@@ -1,113 +1,76 @@
 # Arcane Grimoires: Chosen by Fate
 
-> *Los grimorios eligen a sus portadores.*
+Mod independiente para Minecraft Java 1.21.1 con Fabric, Fabric API y Java 21. En cada mundo, el servidor sortea el grimorio cuando el jugador acepta su destino.
 
-Mod de **Fabric** para **Minecraft 1.21.1** que agrega grimorios elementales. Cada grimorio tiene 8 técnicas que se desbloquean a medida que subís de nivel, y hay un jefe opcional, **Saber**, que entrega la espada **Excalibur**.
+## Jugar y compilar
 
-Versión actual: **0.3.13**
+Instalá el JAR principal junto con Fabric API en la carpeta de mods del cliente. En multijugador, instalá ambos también en el servidor. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
 
----
+Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con X y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, pestañas de nivel y un botón por cada tecla. **X** alterna si te eligieron dos grimorios.
 
-## Requisitos
+Lanzá las técnicas directamente con **Z, C, V, B, R, F, Y y H**, en el orden de desbloqueo. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. Mientras se ve el grimorio, **F** tiene prioridad para lanzar la sexta técnica. Podés reasignar la técnica para dejar libre el intercambio de mano de Minecraft.
 
-| Dependencia   | Versión            |
-|---------------|--------------------|
-| Minecraft     | 1.21.1             |
-| Java          | 21 o superior      |
-| Fabric Loader | 0.20.1 o superior  |
-| Fabric API    | cualquiera         |
-| GeckoLib      | 4.8.2 o superior, menor que 5 |
+El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
 
-Funciona en cliente y servidor (`environment: *`), así que tiene que estar instalado en ambos lados.
+## Los 12 grimorios
 
-## Instalación
+| Rareza | Probabilidad | Grimorios |
+| --- | ---: | --- |
+| Común | 50 % | Llama Ceniza, Vendaval Cortante y Roca Primordial |
+| Raro | 30 % | Mareas Abisales, Relámpago Carmesí y Bosque Espinado |
+| Épico | 14 % | Invierno Eterno, Acero Fantasmal y Eclipse Sombrío |
+| Legendario | 5 % | Vacío Estelar, Reloj Eterno y Gravedad Soberana |
+| Anomalía mítica | 1 % | Dos grimorios distintos del catálogo |
 
-1. Instalá Fabric Loader para Minecraft 1.21.1.
-2. Copiá en la carpeta `mods/` estos archivos:
-   - `arcane-grimoires-0.3.13.jar`
-   - Fabric API
-   - GeckoLib para Fabric 1.21.1 (4.8.2 o superior)
-3. Iniciá el juego con el perfil de Fabric.
+Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR 0.3.5 en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
----
+- **Cuerpo Etéreo.** Mantené Avanzar mirando hacia una pared de hasta tres bloques. Hace falta un espacio libre detrás.
+- **Vuelo Gravitacional.** Usá el doble salto para volar. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie.
+- **Eclipse Total.** Durante el eclipse, apuntá a un lugar libre y pulsá **N** para teletransportarte.
+- **Rebobinar Posición.** Requiere cuatro segundos de historia reciente en la misma dimensión. Restaura posición, vida y maná, y cobra el coste de lanzamiento.
 
-## Cómo se juega
+Las técnicas combinan poses procedurales y geometría 3D con partículas y sonidos de Minecraft. Las poses y los efectos propios del lanzamiento son visuales. El servidor comprueba permisos, maná, nivel y recarga y calcula los impactos. El movimiento gravitacional inclina el modelo del jugador cerca de paredes y techos. La cámara conserva la orientación habitual y el temblor y el FOV respetan los deslizadores de efectos de Minecraft. Cronostasis suspende entidades y hechizos locales mientras el reloj del mundo y la redstone siguen avanzando. El terreno modificado temporalmente puede restaurarse incluso después de reiniciar el servidor.
 
-### Grimorios y técnicas
-Cada grimorio tiene **8 técnicas** que se desbloquean por nivel:
+Los ataques y controles de área incluyen animales, aldeanos, gólems, criaturas neutrales y jugadores válidos. El lanzador y sus invocaciones quedan protegidos de su propia magia. Para golpear a otros jugadores se aplican el PvP del servidor, el fuego amigo de los equipos y las protecciones de Minecraft.
 
-| Técnica | Nivel |
-|---------|-------|
-| 1 | 1   |
-| 2 | 10  |
-| 3 | 20  |
-| 4 | 35  |
-| 5 | 50  |
-| 6 | 65  |
-| 7 | 80  |
-| 8 | 100 |
+## Estructura
 
-Un jugador puede llevar más de un grimorio y alternar entre ellos con una tecla.
+```text
+src/main/java/com/arcanegrimoires/
+  book/      AbstractGrimoire, las 12 clases, rarezas y sorteo
+  data/      estado persistente y progreso del portador
+  net/       intenciones del cliente y estado validado por el servidor
+  ritual/    invocación, entidad temporal y etapas del ritual
+  magic/     impactos, proyectiles, efectos temporales y técnicas
+  client/    bienvenida, códice, acciones, HUD y renderizador del ritual
+  client/vfx/ poses, libro flotante, geometría y efectos de cámara
+  mixin/     guardado del jugador, bloqueo de movimiento y daño
+src/main/resources/
+  assets/    texturas del ritual y de los 12 tomos, nombres de controles
+src/test/    comprobaciones del catálogo, el sorteo y el guardado
+```
 
-### Controles
-Se configuran en *Opciones → Controles → Arcane Grimoires*:
+Para desarrollar otra técnica, implementá un método de lanzamiento en `magic/` y enlazalo con su entrada en la clase del grimorio. Los ejecutores reciben un `Cast` con el jugador, el mundo, la dirección y los métodos de impacto, selección, partículas y programación. El servidor valida el nivel, el coste, el enfriamiento y el grimorio activo antes de llamar al ejecutor. Reservá el código de renderizado para `client/`.
 
-- **Técnica 1 a 8**: lanzar cada técnica
-- **Alternar grimorio**
-- **Abrir códice**: muestra la información del grimorio y sus técnicas
-- **Invocar / mantener: almacén dimensional**: abre un inventario extra personal
-- **Salto entre sombras**
+El sorteo se guarda al aceptar. Si el jugador se desconecta antes de vincular el tomo, al volver se inicia el ritual con el resultado que ya estaba decidido.
 
----
+## Comandos de operador
 
-## Los grimorios
+Estos comandos existen también en el JAR instalado. Requieren trucos en un mundo local o permisos de operador en un servidor. El modo creativo por sí solo no otorga permisos.
 
-| ID interno | Elemento | En resumen |
-|---|---|---|
-| `ash_flame` | Fuego | Proyectiles ígneos, barrera de llamas, lluvia de meteoros, manto de fénix, rayo solar y una Supernova/Cataclismo que deja cráteres. |
-| `cutting_gale` | Viento | Cuchillas de viento, doble salto, tornados, reflejo de proyectiles y un huracán final. |
-| `primordial_stone` | Tierra | Rocas, púas, jaulas de piedra, gólem aliado, martillo gigante y una grieta volcánica de 30 bloques. |
-| `abyssal_tides` | Agua | Chorros a presión, surf (con tabla), burbujas de oxígeno y escudo, prisión de burbujas, cortina de niebla, vórtice y Leviatán. |
-| `crimson_lightning` | Rayo | Rayo en cadena, teletransporte, jabalinas eléctricas, parálisis en área y forma de plasma. |
-| `thornwood` | Naturaleza | Espinas venenosas, garfio de enredadera, drenaje de vida, transformación en Bestia Espinosa y bosque carnívoro. |
-| `eternal_winter` | Hielo | Carámbanos, caminos de hielo, congelación total, tormenta de nieve y lluvia de glaciares. |
-| `phantom_steel` | Acero espectral | Espadas espectrales, escudos orbitales, lluvia de espadas y arena de espadas. |
-| `shadow_eclipse` | Sombra | Proyectiles de sombra, fusión con la sombra, clon oscuro y oscuridad absoluta en área. |
-| `stellar_void` | Espacio | Portales conectados, redirección de ataques, singularidad y fractura espacial. |
-| `eternal_clock` | Tiempo | Rebobinado de 5 s, aceleración de recargas, suspensión de daño, cadenas temporales y **Cronostasis**, que congela el tiempo en 35 bloques. |
-| `sovereign_gravity` | Gravedad | Aplastamiento, caminar por paredes, bloques orbitales, inversión de gravedad y agujero negro. |
+- `/grimorios reroll` vuelve a sortear tus grimorios e inicia el ritual directamente. Usa las probabilidades habituales y puede repetir uno que ya tenías.
+- `/grimorios reroll <jugador>` inicia el sorteo para un jugador conectado. También funciona desde la consola del servidor.
+- `/grimorios vincular ash_flame` elige Llama Ceniza e inicia su ritual. Pulsá **Tab** después de `vincular` para ver los identificadores.
+- `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
+- `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 
-Las descripciones completas de cada técnica, con daño, duración y alcance, están en el **códice** del juego. También se pueden leer en `assets/arcane_grimoires/lang/es_ar.json`.
+El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.
 
-> Varias técnicas (rayo solar, Supernova, grieta volcánica) **modifican el terreno de forma permanente**: dejan cráteres y magma. Tenelo en cuenta en servidores con construcciones.
+- `/grimorios-prueba reiniciar` borra la vinculación del jugador que lo ejecuta dentro del mundo de prueba.
+- `/grimorios-prueba vincular ash_flame` fuerza el ritual de Llama Ceniza.
+- `/grimorios-prueba vincular cutting_gale primordial_stone` fuerza el ritual doble.
+- `/grimorios-prueba lanzar 4` prueba la cuarta técnica activa con las mismas comprobaciones de nivel, maná y enfriamiento que el botón del menú.
 
----
+Los comandos `grimorios-prueba` solo se registran en el entorno de desarrollo.
 
-## Jefe: Saber
 
-- Para desafiarla hay que tener el grimorio **Acero Fantasmal (`phantom_steel`) en nivel 100**.
-- Necesita suelo firme y espacio libre frente al jugador.
-- Solo se puede tener un duelo activo a la vez.
-- **Recompensa: Excalibur.** Se carga manteniendo clic derecho y dispara un haz al soltar. Recarga: 120 s.
-
-También existe un **huevo generador de Saber** para pruebas.
-
----
-
-## Idiomas
-
-- Español (Argentina), `es_ar`
-- Inglés, `en_us`. Las descripciones de las técnicas están en español en ambos archivos.
-
-## Contenido técnico
-
-- Modelos y animaciones con **GeckoLib** (Saber).
-- Shader de post-procesado propio para la Cronostasis.
-- Tipo de daño propio: `arcane_grimoires:abyssal_pressure`.
-- Excalibur está en el tag `minecraft:swords`.
-
----
-
-## Estado del repositorio
-
-Por ahora este repositorio contiene solo el `.jar` compilado. Para poder colaborar en el desarrollo hace falta subir el proyecto fuente (código Java, `build.gradle`, `gradle.properties`, `src/main/resources`, etc.).
