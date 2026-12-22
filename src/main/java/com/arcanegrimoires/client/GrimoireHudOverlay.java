@@ -1,0 +1,176 @@
+package com.arcanegrimoires.client;
+
+import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.client.vfx.SpellVisual;
+import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.net.ArcaneNetwork;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+
+import java.util.LinkedHashMap;
+
+final class GrimoireHudOverlay {
+    private static final ResourceLocation MARKS = ArcaneGrimoires.id("textures/gui/elemental_marks.png");
+    private static final int WIDTH = 81;
+    private static final int HEIGHT = 11;
+    private static final int ROW_SPACING = 10;
+    private static final int RIGHT_OF_CENTER = 91;
+    private static final int FOOD_ROW_FROM_BOTTOM = 39;
+    private static final int LABEL_COLOR = 0xFFF2E4CC;
+    private static final int COOLDOWN_MARGIN = 7;
+    private static final int COOLDOWN_SPACING = 11;
+    private static final int SLOTS = Spell.REQUIRED_LEVELS.length;
+    private static final LinkedHashMap<CooldownKey, CooldownLine> COOLDOWNS = new LinkedHashMap<>();
+
+    private record CooldownKey(AbstractGrimoire book, int slot) {}
+    private record CooldownLine(String text, int color) {}
+
+    private GrimoireHudOverlay() {}
+
+    static void render(GuiGraphics g, Minecraft client) {
+        var book = ArcaneClient.activeBook();
+        var state = ArcaneClient.state;
+        var player = client.player;
+        if (book == null || state == null || state.binding() || player == null || player.isSpectator()) { return; }
+
+        int right = Math.min(g.guiWidth() - 2, g.guiWidth() / 2 + RIGHT_OF_CENTER);
+        int x = right - WIDTH;
+        int y = g.guiHeight() - FOOD_ROW_FROM_BOTTOM - ROW_SPACING * rowsAboveFood(client) - HEIGHT - 3;
+        int mana = Mth.clamp(state.mana(), 0, Progression.MAX_MANA);
+        drawBar(g, book, x, y, mana);
+
+        var font = client.font;
+        int titleWidth = 12 + font.width(book.name);
+        float titleScale = Math.min(.8F, (WIDTH - 2F) / titleWidth);
+        g.pose().pushPose();
+        g.pose().translate(x + (WIDTH - titleWidth * titleScale) / 2, y - 10, 0);
+        g.pose().scale(titleScale, titleScale, 1);
+        drawIcon(g, book, 0, 0);
+        g.drawString(font, book.name, 12, 1, LABEL_COLOR, true);
+        g.pose().popPose();
+
+        String value = mana + " / " + Progression.MAX_MANA + " MP";
+        g.drawString(font, value, x + (WIDTH - font.width(value)) / 2, y + 2, 0xFFF9F1DF, true);
+        drawCooldowns(g, client, right, y - 10);
+    }
+
+    static void clearCooldowns() {
+        COOLDOWNS.clear();
+    }
+
+    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly) {
+        if (state == null || state.binding()) {
+            clearCooldowns();
+            return;
+        }
+        var first = Grimoires.get(state.first());
+        var second = Grimoires.get(state.second());
+        COOLDOWNS.keySet().removeIf(key -> key.book != first && key.book != second);
+        updateBook(first, ticks, 0);
+        updateBook(second, ticks, SLOTS);
+        var water=Grimoires.get("abyssal_tides");
+        if(first==water||second==water){
+            updateExtra(water,SLOTS,"Oxígeno personal",oxygenPersonal);
+            updateExtra(water,SLOTS+1,"Oxígeno aliado",oxygenAlly);
+        }
+    }
+
+    private static void updateExtra(AbstractGrimoire book,int slot,String name,int remaining){
+        var key=new CooldownKey(book,slot);
+        if(remaining<=0){COOLDOWNS.remove(key);return;}
+        int tenths=(remaining+1)/2;
+        int color=FastColor.ARGB32.lerp(.66F,0xFF000000|book.color,0xFFFFEBCB);
+        COOLDOWNS.put(key,new CooldownLine(name+" — "+(tenths/10)+"."+(tenths%10)+"s",color));
+    }
+
+    private static void updateBook(AbstractGrimoire book, int[] ticks, int start) {
+        if (book == null) { return; }
+        int color = FastColor.ARGB32.lerp(.66F, 0xFF000000 | book.color, 0xFFFFEBCB);
+        for (int slot = 0; slot < SLOTS; slot++) {
+            int remaining = ticks[start + slot];
+            var key = new CooldownKey(book, slot);
+            if (remaining <= 0) {
+                COOLDOWNS.remove(key);
+                continue;
+            }
+            int tenths = (remaining + 1) / 2;
+            String time = (tenths / 10) + "." + (tenths % 10) + "s";
+            COOLDOWNS.put(key, new CooldownLine(book.spells.get(slot).name() + " — " + time, color));
+        }
+    }
+
+    private static void drawCooldowns(GuiGraphics g, Minecraft client, int hotbarRight, int manaTop) {
+        if (COOLDOWNS.isEmpty()) { return; }
+        var font = client.font;
+        int widest = 1;
+        for (var line : COOLDOWNS.values()) { widest = Math.max(widest, font.width(line.text)); }
+
+        int right = g.guiWidth() - COOLDOWN_MARGIN;
+        int bottom = g.guiHeight() - COOLDOWN_MARGIN;
+        float scale = Math.min(.85F, (right - COOLDOWN_MARGIN) / (float) widest);
+        float besideHotbar = (right - hotbarRight - 4) / (float) widest;
+        if (besideHotbar >= .72F) {
+            scale = Math.min(scale, besideHotbar);
+        } else {
+            // At narrow GUI sizes keep complete names above the hotbar and mana display.
+            bottom = manaTop - 4;
+        }
+        int height = font.lineHeight + (COOLDOWNS.size() - 1) * COOLDOWN_SPACING;
+        scale = Math.min(scale, (bottom - COOLDOWN_MARGIN) / (float) height);
+        if (scale <= 0) { return; }
+
+        g.pose().pushPose();
+        g.pose().translate(right, bottom, 0);
+        g.pose().scale(scale, scale, 1);
+        int row = -font.lineHeight;
+        for (var line : COOLDOWNS.sequencedValues().reversed()) {
+            g.drawString(font, line.text, -font.width(line.text), row, line.color, true);
+            row -= COOLDOWN_SPACING;
+        }
+        g.pose().popPose();
+    }
+
+    private static int rowsAboveFood(Minecraft client) {
+        var player = client.player;
+        int mountRows = 0;
+        if (player.getVehicle() instanceof LivingEntity mount && mount.showVehicleHealth()) {
+            int hearts = Math.min(30, (int) (mount.getMaxHealth() + .5F) / 2);
+            mountRows = (hearts + 9) / 10;
+        }
+        boolean bubbles = client.gameMode != null && client.gameMode.canHurtPlayer()
+                && (player.isEyeInFluid(FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply());
+        return Math.max(0, mountRows - 1) + (bubbles ? 1 : 0);
+    }
+
+    private static void drawBar(GuiGraphics g, AbstractGrimoire book, int x, int y, int mana) {
+        g.fill(x, y + 1, x + WIDTH + 1, y + HEIGHT + 1, 0xA21A1314);
+        g.fillGradient(x, y, x + WIDTH, y + HEIGHT, 0xFF221C21, 0xFF141014);
+        int filled = Math.round((WIDTH - 2) * mana / (float) Progression.MAX_MANA);
+        if (filled > 0) {
+            int color = 0xFF000000 | book.color;
+            int shade = 0xFF000000 | ((book.color & 0xFEFEFE) >>> 1);
+            g.fillGradient(x + 1, y + 1, x + 1 + filled, y + HEIGHT - 1, color, shade);
+            g.fill(x + 1, y + 1, x + 1 + filled, y + 2, 0x49FFE5AA);
+        }
+        g.renderOutline(x, y, WIDTH, HEIGHT, 0xFF9D7C49);
+        g.fill(x + 2, y, x + WIDTH - 2, y + 1, 0xFFBE9C68);
+    }
+
+    static void drawIcon(GuiGraphics g, AbstractGrimoire book, int x, int y) {
+        int element = SpellVisual.get(book, 0).element();
+        g.blit(MARKS, x, y, element * 9F, 0F, 9, 9, 108, 9);
+    }
+
+    static Component description(String book, int slot) {
+        return Component.translatable("spell.arcane_grimoires." + book + "." + slot);
+    }
+}

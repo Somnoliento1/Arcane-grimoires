@@ -1,0 +1,1199 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.magic.AdvancedSpells;
+import com.arcanegrimoires.magic.AbyssalVortex;
+import com.arcanegrimoires.magic.BubblePrison;
+import com.arcanegrimoires.magic.FireSpells;
+import com.arcanegrimoires.magic.Foresight;
+import com.arcanegrimoires.magic.MagmaLash;
+import com.arcanegrimoires.magic.LeviathanBite;
+import com.arcanegrimoires.magic.LeviathanDeluge;
+import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.PhoenixMantle;
+import com.arcanegrimoires.magic.SolarPillar;
+import com.arcanegrimoires.magic.Supernova;
+import com.arcanegrimoires.magic.TimeSpells;
+import com.arcanegrimoires.net.ArcaneVisuals;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.MultiBufferSource;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.math.Axis;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.util.Mth;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class ArcaneScene {
+    private static final Map<Integer, Avatar> AVATARS = new HashMap<>();
+    private record StorageOpening(AbstractGrimoire book,int start){}
+    private static final Map<Integer,StorageOpening> STORAGE_RIFTS=new HashMap<>();
+    private static final List<CastView> EFFECTS = new ArrayList<>();
+    private static final PressureBurstView PRESSURE_BURSTS=new PressureBurstView();
+    private static final List<SaberCombatView> SABER_EFFECTS = new ArrayList<>();
+    private static final Map<Integer, ThornBeastView> THORN_LASHES = new HashMap<>();
+    private static final Map<Integer, SaberBladeView> SABER_BLADES = new HashMap<>();
+    private static final List<FallingMagic> DROPS = new ArrayList<>();
+    private static final List<WallFlash> WALL_FLASHES = new ArrayList<>();
+    private static final Map<Integer, Integer> MAGMA_STUNS = new HashMap<>();
+    private static final Map<Integer, Integer> AGED_TARGETS = new HashMap<>();
+    private static final LinkedHashMap<Integer, StasisView> STASIS_TARGETS = new LinkedHashMap<>();
+    private static final LinkedHashMap<Long, TemporalLoopView> TEMPORAL_LOOPS = new LinkedHashMap<>();
+    private static final LinkedHashMap<Long,BubblePrisonView> BUBBLE_PRISONS=new LinkedHashMap<>();
+    private static final LinkedHashMap<Long,WaterShellView> WATER_SHELLS=new LinkedHashMap<>();
+    private static final Map<Integer,Vec3> WATER_SHELL_HEADS=new HashMap<>();
+    private record AccelerationKey(int caster,long sequence,int target){}
+    private static final LinkedHashMap<AccelerationKey, AccelerationAbsorption> ACCELERATED = new LinkedHashMap<>();
+    private static final LinkedHashMap<Integer, Integer> HEALING_PARADOXES = new LinkedHashMap<>();
+    private static final LinkedHashMap<Integer, ForesightView> FORESIGHTS = new LinkedHashMap<>();
+    private static final List<ForesightSpark> FORESIGHT_SPARKS = new ArrayList<>();
+    private static final Map<SolarCast, SolarPillarView> SOLAR_PILLARS = new HashMap<>();
+    private static final LinkedHashMap<MeteorCast, MeteorShowerView.Gate> METEOR_GATES = new LinkedHashMap<>();
+    private static final LinkedHashMap<MeteorShot, MeteorShowerView.Flight> METEORS = new LinkedHashMap<>();
+    private static final LinkedHashMap<NovaCast, SupernovaView> NOVAS = new LinkedHashMap<>();
+    private static final LinkedHashMap<LeviathanCast, LeviathanBiteView> LEVIATHANS = new LinkedHashMap<>();
+    private static final Map<LeviathanCast, LeviathanDelugeView> DELUGES = new HashMap<>();
+    private static final Map<VortexCast, AbyssalVortexView> VORTICES = new HashMap<>();
+    private static final Map<Integer,SurfDashView> SURFS = new HashMap<>();
+    static SurfDashView surfDash(Player player) { return SURFS.get(player.getId()); }
+    public static boolean surfing(Player player) { return surfDash(player)!=null; }
+    private record VortexCast(int caster, long sequence) {}
+    private record LeviathanCast(int caster, long sequence) {}
+    private record SolarCast(int caster, long sequence) {}
+    private record NovaCast(int caster, long sequence) {}
+    private record MeteorCast(int caster, long sequence) {}
+    private record MeteorShot(int caster, long sequence, int index) {}
+    private record WallFlash(Vec3 point, Vec3 facing, int start) {}
+    private record ForesightSpark(int player, Vec3 point, int start) {}
+    private static Entity noticeViewer;
+    private static int noticeStart;
+    private static ClientLevel world;
+    private static int tick;
+    private static int worldFrame;
+    private static Vec3 bootCamera;
+    private static float worldScaleX, worldScaleY;
+    private static MultiBufferSource.BufferSource effectBuffers;
+
+    private ArcaneScene() {}
+
+    static final class Avatar {
+        AbstractGrimoire first, second;
+        int active;
+        boolean open;
+        int focus;
+        int movement;
+        int seen = tick;
+        Vec3 oldSurface = Vec3.ZERO, surface = Vec3.ZERO;
+        float oldVisibility, visibility;
+        final GrimoireCarry[] carry={new GrimoireCarry(),new GrimoireCarry()};
+        CastView cast;
+        CastView thermalCast;
+        PhoenixMantleView phoenix;
+
+        AbstractGrimoire book() { return active == 1 && second != null ? second : first; }
+    }
+
+    static final class CastView {
+        final ArcaneVisuals.SpellCue cue;
+        final AbstractGrimoire book;
+        final SpellVisual visual;
+        final CastChoreography.Routine routine;
+        final IncendiarySpark spark;
+        final ThermalBoost boost;
+        final EmberWall wall;
+        final WallInvocation wallInvocation;
+        final MagmaLashView lash;
+        final SolarCast solar;
+        final NovaCast nova;
+        final LeviathanCast deluge;
+        final int start = tick;
+        int contact;
+        boolean lateContact;
+        boolean impact;
+
+        CastView(ArcaneVisuals.SpellCue cue, AbstractGrimoire book) {
+            this.cue = cue;
+            this.book = book;
+            visual = SpellVisual.get(book, cue.slot());
+            routine = CastChoreography.routine(visual);
+            spark = visual.shape() == SpellVisual.Shape.FIRE_BOLTS && !cue.impact() ? new IncendiarySpark(cue) : null;
+            boost = visual.shape() == SpellVisual.Shape.ROCKET && !cue.impact() ? new ThermalBoost(cue) : null;
+            wall = visual.shape() == SpellVisual.Shape.FIRE_WALL && !cue.impact() ? new EmberWall(cue) : null;
+            wallInvocation = wall == null ? null : new WallInvocation(cue);
+            lash = visual.shape() == SpellVisual.Shape.MAGMA_WHIP && !cue.impact() ? new MagmaLashView(cue.facing()) : null;
+            solar = visual.shape() == SpellVisual.Shape.SUN_BEAM ? new SolarCast(cue.player(), cue.sequence()) : null;
+            nova = visual.shape() == SpellVisual.Shape.SUPERNOVA ? new NovaCast(cue.player(), cue.sequence()) : null;
+            deluge = visual.shape() == SpellVisual.Shape.INVERTED_SEA ? new LeviathanCast(cue.player(), cue.sequence()) : null;
+            contact = cue.heavy() ? start + visual.charge() + 4 : -1;
+        }
+
+        float age(float partial) {
+            if (solar != null) {
+                var pillar = SOLAR_PILLARS.get(solar);
+                return pillar == null ? SolarPillar.DURATION : pillar.age(tick + partial);
+            }
+            if (nova != null) {
+                var view = NOVAS.get(nova);
+                return view == null ? Supernova.CHARGE + 20 : view.poseAge(tick + partial);
+            }
+            if (deluge != null) {
+                var view = DELUGES.get(deluge);
+                return view == null ? LeviathanDeluge.DURATION : view.age(tick + partial);
+            }
+            return tick - start + partial;
+        }
+        float poseAge(float partial) {
+            float age = age(partial);
+            if (contact < 0) { return age; }
+            int contactAge = contact - start;
+            int pause = cue.slot() >= 5 ? 3 : 2;
+            float elapsed = age - contactAge;
+            if (lateContact && elapsed >= 0 && elapsed < pause + 17) {
+                return visual.charge() + 5 + Math.max(0, elapsed - pause);
+            }
+            return age - Mth.clamp(elapsed, 0, pause);
+        }
+
+        void recordHeavyHit() {
+            if (contact >= 0) { return; }
+            contact = Math.max(tick, start + visual.charge() + 4);
+            lateContact = contact > start + visual.charge() + 11;
+        }
+    }
+
+    public static void register() {
+        MistCurtainClient.register();
+        PlayerFootLayer.register();
+        ThornBeastLayer.register();
+        ArcaneBookArt.register();
+        GrimoireCarryLayer.register();
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
+            selectWorld(context.client().level);
+            var book=Grimoires.get(packet.book());
+            if(world!=null&&book!=null)STORAGE_RIFTS.put(packet.player(),new StorageOpening(book,tick));
+        });
+        LeviathanBiteView.register();
+        BubblePrisonView.register();
+        AbyssalVortexView.register();
+        SurfModels.register();
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SurfState.ID,(packet,context)->{
+            selectWorld(context.client().level);
+            if (world==null) return;
+            var old=SURFS.get(packet.player());
+            if (packet.age()<0) {
+                if(old!=null && old.sequence==packet.sequence()) { old.close(); SURFS.remove(packet.player()); }
+            } else if(old!=null && old.sequence==packet.sequence()) old.sync(packet,tick);
+            else {
+                if(old!=null) old.close();
+                SURFS.put(packet.player(),new SurfDashView(world,packet,tick));
+            }
+        });
+        ChronostasisClient.register();
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ChronoZone.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            ChronostasisClient.zone(context.client(), packet, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ChronoPose.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            ChronostasisClient.pose(world, packet, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ChronoSynchrony.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            ChronostasisClient.synchrony(world, packet, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.LoopAnchor.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var previous=TEMPORAL_LOOPS.get(packet.id());
+            Vec3 endpoint=previous!=null&&previous.cue().stage()==ArcaneVisuals.LoopStage.ANCHOR
+                    &&packet.stage()==ArcaneVisuals.LoopStage.ANCHOR?previous.fallbackEndpoint(tick,0):packet.endpoint();
+            TEMPORAL_LOOPS.put(packet.id(), new TemporalLoopView(packet,tick,endpoint));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.BubbleCue.ID,(packet,context)->{
+            selectWorld(context.client().level);
+            if(world==null)return;
+            if(packet.age()<0){BUBBLE_PRISONS.remove(packet.id());return;}
+            if(packet.age()>=BubblePrison.END)return;
+            BUBBLE_PRISONS.put(packet.id(),new BubblePrisonView(packet,tick));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ShellCue.ID,(packet,context)->{
+            selectWorld(context.client().level);
+            if(world==null)return;
+            if(packet.age()<0){WATER_SHELLS.remove(packet.id());return;}
+            if(packet.mode()<0||packet.mode()>com.arcanegrimoires.magic.WaterShell.ALLY)return;
+            WATER_SHELLS.put(packet.id(),new WaterShellView(packet,tick));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.LeviathanCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (packet.flight() < 8 || packet.flight() > LeviathanBite.MAX_FLIGHT
+                    || !Float.isFinite(packet.progress()) || packet.progress() < 0 || packet.progress() > 1) { return; }
+            if(world==null)return;
+            var key = new LeviathanCast(packet.player(), packet.sequence());
+            var previous = LEVIATHANS.put(key, new LeviathanBiteView(packet, tick));
+            if(previous == null || previous.cue().stage() != packet.stage())
+                LeviathanBiteView.impactParticles(world, packet);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.DelugeState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var key = new LeviathanCast(packet.player(), packet.sequence());
+            if (packet.age() < 0 || packet.age() >= LeviathanDeluge.DURATION) { DELUGES.remove(key); updateDelugeCamera(context.client()); return; }
+            DELUGES.computeIfAbsent(key, ignored -> new LeviathanDelugeView(packet, tick)).sync(packet.age(), tick);
+            updateDelugeCamera(context.client());
+            if (packet.age() == LeviathanDeluge.DESCENT_TICKS && world != null && world.dimension() == Level.OVERWORLD
+                    && world.hasChunkAt(BlockPos.containing(packet.center()))) {
+                var lightning = EntityType.LIGHTNING_BOLT.create(world);
+                if (lightning != null) {
+                    // A local vanilla bolt supplies the flash and thunder without powering rods or cleaning copper.
+                    int id = -1;
+                    while (world.getEntity(id) != null) { id--; }
+                    lightning.setId(id);
+                    lightning.setVisualOnly(true);
+                    lightning.moveTo(packet.center());
+                    world.addEntity(lightning);
+                }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.VortexState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var key = new VortexCast(packet.player(), packet.sequence());
+            if (packet.age() < 0 || packet.age() >= AbyssalVortex.DURATION) {
+                var removed = VORTICES.remove(key);
+                if (removed != null) { removed.close(); }
+                return;
+            }
+            VORTICES.computeIfAbsent(key, ignored -> new AbyssalVortexView(packet, tick)).sync(packet.age(), tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Appearance.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
+            avatar.first = Grimoires.get(packet.first());
+            avatar.second = Grimoires.get(packet.second());
+            avatar.active = packet.active();
+            avatar.open = packet.open();
+            avatar.focus = net.minecraft.util.Mth.clamp(packet.focus(),0,2);
+            avatar.movement = packet.movement();
+            avatar.seen = tick;
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SpellCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            AbstractGrimoire book = Grimoires.get(packet.book());
+            if (book == null || packet.slot() < 0 || packet.slot() >= 8) { return; }
+            var shape = SpellVisual.get(book, packet.slot()).shape();
+            if (packet.impact() && (shape == SpellVisual.Shape.FIRE_BOLTS || shape == SpellVisual.Shape.SUN_BEAM || shape == SpellVisual.Shape.STASIS
+                    || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
+                    || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
+                    || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
+                    || shape == SpellVisual.Shape.WATER_PRISON || shape == SpellVisual.Shape.WATER_SHIELD || shape == SpellVisual.Shape.PRESSURE_JET)) { return; }
+            if (packet.impact() && !packet.contact() && shape == SpellVisual.Shape.FIRE_WALL) {
+                WALL_FLASHES.add(new WallFlash(packet.target(), packet.facing(), tick));
+                if (WALL_FLASHES.size() > 128) { WALL_FLASHES.removeFirst(); }
+                return;
+            }
+            Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
+            CastView view = new CastView(packet, book);
+            if (packet.impact()) {
+                if (avatar.cast == null || avatar.cast.cue.sequence() != packet.sequence()) { return; }
+                if (packet.heavy()) { avatar.cast.recordHeavyHit(); }
+                view.impact = true;
+            } else {
+                avatar.cast = view;
+                if (view.solar != null || view.nova != null || view.deluge != null || shape == SpellVisual.Shape.METEORS
+                        || shape == SpellVisual.Shape.TEMPORAL_LOOP || shape == SpellVisual.Shape.TIME_CLOCK || shape == SpellVisual.Shape.WATER_DRAGON
+                        || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
+                        || shape == SpellVisual.Shape.WATER_PRISON || shape == SpellVisual.Shape.WATER_SHIELD || shape == SpellVisual.Shape.MIST
+                        || shape == SpellVisual.Shape.PRESSURE_JET || shape == SpellVisual.Shape.WORLD_TREE) { return; }
+                if (view.boost != null) { avatar.thermalCast = view; }
+                if (shape == SpellVisual.Shape.PHOENIX) {
+                    if (avatar.phoenix == null) { avatar.phoenix = new PhoenixMantleView(); }
+                    avatar.phoenix.transform(packet, tick);
+                    return;
+                }
+            }
+            EFFECTS.add(view);
+            if (EFFECTS.size() > 100) { EFFECTS.removeFirst(); }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SaberCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || !Float.isFinite(packet.length()) || packet.length() < 0 || packet.length() > 32
+                    || !Double.isFinite(packet.axis().lengthSqr()) || packet.axis().lengthSqr() < .5) return;
+            SABER_EFFECTS.add(new SaberCombatView(packet, tick));
+            if (SABER_EFFECTS.size() > 64) SABER_EFFECTS.removeFirst();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLash.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || !Double.isFinite(packet.forward().lengthSqr())) return;
+            THORN_LASHES.put(packet.player(), new ThornBeastView(packet, tick));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.PressureTrace.ID,(packet,context)->{
+            selectWorld(context.client().level);
+            if(world!=null)PRESSURE_BURSTS.accept(packet,tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SparkTrace.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            for (CastView effect : EFFECTS.reversed()) {
+                if (effect.spark != null && effect.cue.player() == packet.player() && effect.cue.sequence() == packet.sequence()) {
+                    effect.spark.accept(packet);
+                    break;
+                }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.WallStamp.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            for (CastView effect : EFFECTS.reversed()) {
+                if (effect.wallInvocation != null && effect.cue.player() == packet.player()
+                        && effect.cue.sequence() == packet.sequence()) {
+                    effect.wallInvocation.stamp(packet.point());
+                    break;
+                }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.PhoenixState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (packet.ticks() < 0 || packet.ticks() > PhoenixMantle.DURATION) { return; }
+            Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
+            if (avatar.phoenix == null && packet.ticks() > 0) { avatar.phoenix = new PhoenixMantleView(); }
+            if (avatar.phoenix != null) { avatar.phoenix.sync(packet.ticks(), tick); }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.MagmaStun.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (packet.ticks() > 0 && packet.ticks() <= MagmaLash.STUN_TICKS) {
+                MAGMA_STUNS.put(packet.entity(), tick + packet.ticks());
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.AgingRay.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world != null && packet.ticks() > 0 && packet.ticks() <= AdvancedSpells.AGE_RAY_TICKS) {
+                AGED_TARGETS.put(packet.entity(), tick + packet.ticks());
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Stasis.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.age() > TimeSpells.STASIS_TICKS
+                    || !Float.isFinite(packet.size()) || packet.size() < .66F || packet.size() > 2.65F) { return; }
+            if (packet.stage() == ArcaneVisuals.StasisStage.CANCEL) {
+                STASIS_TARGETS.remove(packet.target());
+                return;
+            }
+            var view = STASIS_TARGETS.get(packet.target());
+            if (view == null || packet.stage() == ArcaneVisuals.StasisStage.START) {
+                view = new StasisView(packet, tick);
+                STASIS_TARGETS.put(packet.target(), view);
+                if (STASIS_TARGETS.size() > 96) { STASIS_TARGETS.pollFirstEntry(); }
+            }
+            view.accept(packet, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Acceleration.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.caster()!=packet.target()&&!packet.tactical()) { return; }
+            var key=new AccelerationKey(packet.caster(),packet.sequence(),packet.target());
+            ACCELERATED.put(key,new AccelerationAbsorption(packet,tick));
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Paradox.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) {
+                HEALING_PARADOXES.put(packet.player(), tick);
+                if (HEALING_PARADOXES.size() > 96) { HEALING_PARADOXES.pollFirstEntry(); }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ForesightOrbit.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.ticks() > Foresight.DURATION || packet.charges() > Foresight.CHARGES) { return; }
+            if (packet.ticks() > 0 && packet.charges() > 0) {
+                FORESIGHTS.put(packet.player(), new ForesightView(tick + packet.ticks(), packet.charges()));
+                if (FORESIGHTS.size() > 96) { FORESIGHTS.pollFirstEntry(); }
+            } else {
+                FORESIGHTS.remove(packet.player());
+            }
+            if (packet.spent() != null) {
+                FORESIGHT_SPARKS.add(new ForesightSpark(packet.player(), packet.spent(), tick));
+                if (FORESIGHT_SPARKS.size() > 96) { FORESIGHT_SPARKS.removeFirst(); }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ForesightNotice.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var player = context.client().player;
+            if (player != null && player.isAlive()) {
+                noticeViewer = player;
+                noticeStart = tick;
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SolarState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.age() < -1 || packet.age() > SolarPillar.DURATION) { return; }
+            var key = new SolarCast(packet.player(), packet.sequence());
+            if (packet.age() == -1 || packet.age() == SolarPillar.DURATION) {
+                SOLAR_PILLARS.remove(key);
+                return;
+            }
+            SOLAR_PILLARS.computeIfAbsent(key, ignored -> new SolarPillarView(packet.point())).sync(packet.age(), tick);
+            if (packet.age() < SolarPillar.CHARGE_TICKS && world.getEntity(packet.player()) instanceof AbstractClientPlayer player) {
+                Avatar avatar = AVATARS.computeIfAbsent(packet.player(), ignored -> new Avatar());
+                if (avatar.cast == null || avatar.cast.cue.sequence() < packet.sequence()) {
+                    var cue = new ArcaneVisuals.SpellCue(packet.player(), "ash_flame", 6, packet.sequence(), false, false,
+                            false, player.getEyePosition(), player.getLookAngle(), packet.point(), List.of());
+                    avatar.cast = new CastView(cue, Grimoires.get(cue.book()));
+                }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.MeteorGate.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.age() > MeteorShower.CHANNEL_TICKS) { return; }
+            var key = new MeteorCast(packet.player(), packet.sequence());
+            var gate = METEOR_GATES.computeIfAbsent(key, ignored -> new MeteorShowerView.Gate(packet, tick));
+            if (!packet.open()) { gate.close(tick, MeteorShower.frame(packet.feet(), packet.pitch(), packet.yaw())); }
+            if (METEOR_GATES.size() > 96) { METEOR_GATES.pollFirstEntry(); }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.MeteorFlight.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.index() >= MeteorShower.SHOTS) { return; }
+            METEORS.put(new MeteorShot(packet.player(), packet.sequence(), packet.index()),
+                    new MeteorShowerView.Flight(packet, tick));
+            if (METEORS.size() > 192) { METEORS.pollFirstEntry(); }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.NovaCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null || packet.charge() > Supernova.CHARGE || packet.duration() > Supernova.CHARGE) { return; }
+            var key = new NovaCast(packet.player(), packet.sequence());
+            if (packet.stage() == ArcaneVisuals.NovaStage.CANCEL) {
+                NOVAS.remove(key);
+                return;
+            }
+            NOVAS.put(key, new SupernovaView(packet, tick));
+            if (NOVAS.size() > 80) { NOVAS.pollFirstEntry(); }
+            if (packet.stage() == ArcaneVisuals.NovaStage.CHARGE
+                    && world.getEntity(packet.player()) instanceof AbstractClientPlayer player) {
+                Avatar avatar = AVATARS.computeIfAbsent(packet.player(), ignored -> new Avatar());
+                if (avatar.cast == null || avatar.cast.cue.sequence() < packet.sequence()) {
+                    var cue = new ArcaneVisuals.SpellCue(packet.player(), "ash_flame", Supernova.SLOT, packet.sequence(),
+                            false, false, false, player.getEyePosition(), player.getLookAngle(), packet.target(), List.of());
+                    avatar.cast = new CastView(cue, Grimoires.get(cue.book()));
+                }
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.AirDrop.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            AbstractGrimoire book = Grimoires.get(packet.book());
+            if (book == null || packet.flight() < 1 || packet.flight() > 100 || packet.delay() < 0 || packet.delay() > 200) { return; }
+            DROPS.add(new FallingMagic(packet, book, tick));
+            if (DROPS.size() > 160) { DROPS.removeFirst(); }
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(ArcaneScene::update);
+        EdenScene.register();
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+            worldFrame++;
+            WATER_SHELL_HEADS.clear();
+            bootCamera = context.world() == world ? context.camera().getPosition() : null;
+        });
+        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+            bootCamera = null;
+            if (world == null || context.world() != world || context.matrixStack() == null || context.consumers() == null) { return; }
+            var stack = context.matrixStack();
+            var buffers = context.consumers();
+            var eye = context.camera().getPosition();
+            worldScaleX = context.projectionMatrix().m00();
+            worldScaleY = context.projectionMatrix().m11();
+            float partial = context.tickCounter().getGameTimeDeltaPartialTick(true);
+            stack.pushPose();
+            stack.translate(-eye.x, -eye.y, -eye.z);
+            boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
+            boolean swordCharge = world.players().stream().anyMatch(com.arcanegrimoires.boss.ExcaliburItem::isCharging);
+            if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || !SABER_BLADES.isEmpty() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
+                    || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
+                    || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()
+                    || !SOLAR_PILLARS.isEmpty()
+                    || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
+                    || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
+                    || !VORTICES.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
+                    || ChronostasisClient.hasZones() || EdenScene.visible() || phoenix) {
+                if (effectBuffers == null) {
+                    var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
+                    materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
+                    materials.put(RenderType.lightning(), new ByteBufferBuilder(65536));
+                    effectBuffers = MultiBufferSource.immediateWithBuffers(materials, new ByteBufferBuilder(256));
+                }
+                var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
+                var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
+                PRESSURE_BURSTS.render(mesh,eye,tick,partial);
+                var saberMesh = mesh.twoSided();
+                EdenScene.render(stack, context.projectionMatrix(), saberMesh, dark, eye, partial);
+                THORN_LASHES.forEach((id, lash) -> {
+                    if (world.getEntity(id) instanceof AbstractClientPlayer player && !player.isInvisible()
+                            && player.distanceToSqr(eye) < 64 * 64 && com.arcanegrimoires.magic.ThornBeast.active(player)) {
+                        lash.renderSpin(saberMesh, player.getPosition(partial), tick + partial);
+                        if (player != Minecraft.getInstance().player || context.camera().isDetached()) {
+                            lash.renderTrail(saberMesh, eye, tick + partial, false);
+                        }
+                    }
+                });
+                if (swordCharge) {
+                    for (var player : world.players()) {
+                        if (!player.isInvisible() && player.distanceToSqr(eye) <= 48 * 48
+                                && com.arcanegrimoires.boss.ExcaliburItem.isCharging(player)) {
+                            SaberCombatView.playerCharge(saberMesh, player, partial);
+                        }
+                    }
+                }
+                for (var effect : SABER_EFFECTS) {
+                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberMesh, tick + partial);
+                }
+                SABER_BLADES.values().forEach(blade -> blade.render(saberMesh, eye, tick + partial));
+                ChronostasisClient.render(stack,effectBuffers,mesh.twoSided(),dark.twoSided(),eye,tick,partial);
+                STORAGE_RIFTS.forEach((id,opening)->{
+                    var entity=world.getEntity(id);
+                    if(!(entity instanceof AbstractClientPlayer p)||!p.isAlive()||p.isInvisible())return;
+                    float age=tick-opening.start()+partial;
+                    float amount=GrimoireCarry.ease(age/3F)*(1-GrimoireCarry.ease((age-8)/6F));
+                    Vec3 look=p.getViewVector(partial);
+                    Vec3 pos=p.getEyePosition(partial).add(look.scale(1.12)).add(0,-.14,0);
+                    stack.pushPose();stack.translate(pos.x,pos.y,pos.z);
+                    stack.mulPose(new org.joml.Quaternionf().rotationY((float)Math.atan2(look.x,look.z)));
+                    stack.scale(.60F,.60F,.60F);
+                    DimensionalRift.draw(stack,effectBuffers,opening.book().color,amount,age);
+                    stack.popPose();
+                });
+                if (!LEVIATHANS.isEmpty()) {
+                    var water = mesh.twoSided();
+                    for (var bite : LEVIATHANS.values()) {
+                        bite.render(stack, effectBuffers, water, eye, tick, partial);
+                    }
+                }
+                for(var prison:BUBBLE_PRISONS.values()){
+                    prison.render(stack,effectBuffers,mesh.twoSided(),world.getEntity(prison.cue().target()),eye,tick,partial);
+                }
+                for(var shell:WATER_SHELLS.values())shell.render(stack,effectBuffers,mesh.twoSided(),world.getEntity(shell.cue().target()),eye,WATER_SHELL_HEADS.get(shell.cue().target()),tick,partial);
+                if (!DELUGES.isEmpty()) {
+                    var water = mesh.twoSided();
+                    DELUGES.forEach((key, view) -> view.render(stack, effectBuffers, water, eye, world.getEntity(key.caster()), tick, partial));
+                }
+                for (var surf : SURFS.values()) surf.render(stack,effectBuffers,tick,partial,eye);
+                if (!VORTICES.isEmpty()) {
+                    var water = mesh.twoSided();
+                    for (var vortex : VORTICES.values()) { vortex.render(stack, effectBuffers, water, eye, tick, partial); }
+                }
+                if (!TEMPORAL_LOOPS.isEmpty()) {
+                    var anchors = mesh.twoSided();
+                    for (var loop : TEMPORAL_LOOPS.values()) {
+                        loop.render(anchors, dark.twoSided(), world.getEntity(loop.cue().target()),
+                                world.getEntity(loop.cue().caster()), eye, tick, partial);
+                    }
+                }
+                for (CastView effect : EFFECTS) {
+                    var caster = world.getEntity(effect.cue.player());
+                    if (effect.cue.origin().distanceToSqr(eye) < 80 * 80
+                            || caster != null && caster.distanceToSqr(eye) < 48 * 48) {
+                        if (effect.spark != null) {
+                            effect.spark.render(mesh, effect.age(partial), eye);
+                        } else if (effect.boost != null) {
+                            var player = caster instanceof AbstractClientPlayer clientPlayer ? clientPlayer : null;
+                            effect.boost.render(mesh, dark, player, effect.age(partial), partial, eye, worldFrame);
+                        } else if (effect.wall != null) {
+                            float age = effect.age(partial);
+                            effect.wallInvocation.render(mesh, age, eye, caster, world, partial, worldFrame);
+                            if (age >= FireSpells.WALL_START_TICKS) {
+                                effect.wall.render(mesh, dark, age - FireSpells.WALL_START_TICKS, eye);
+                            }
+                        } else if (effect.lash != null) {
+                            effect.lash.render(mesh, effect, caster, world, eye, partial, worldFrame);
+                        } else {
+                            SpellEffectsRenderer.render(mesh, dark, effect, partial, caster == null ? null : caster.getEyePosition(partial));
+                        }
+                    }
+                }
+                for (FallingMagic drop : DROPS) {
+                    if (drop.cue().impact().distanceToSqr(eye) < 80 * 80) {
+                        drop.render(mesh, dark, tick - drop.start() + partial);
+                    }
+                }
+                for (WallFlash flash : WALL_FLASHES) {
+                    if (flash.point.distanceToSqr(eye) < 64 * 64) {
+                        EmberWall.flash(mesh, flash.point, flash.facing, eye, tick - flash.start + partial);
+                    }
+                }
+                for (SolarPillarView pillar : SOLAR_PILLARS.values()) {
+                    pillar.render(mesh, dark, eye, pillar.age(tick + partial));
+                }
+                METEOR_GATES.forEach((key, gate) -> gate.render(mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
+                for (var meteor : METEORS.values()) {
+                    meteor.render(mesh, dark, eye, tick - meteor.start() + partial);
+                }
+                NOVAS.forEach((key, nova) -> nova.render(mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
+                MAGMA_STUNS.forEach((id, end) -> {
+                    var target = world.getEntity(id);
+                    float remaining = end - tick - partial;
+                    if (remaining > 0 && target != null && target.isAlive() && !target.isInvisible()
+                            && target.distanceToSqr(eye) < 48 * 48) {
+                        MagmaLashView.stunRing(mesh, target, partial, remaining);
+                    }
+                });
+                if (!AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
+                        || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()) {
+                    var rotation = context.camera().rotation();
+                    var x = rotation.transform(new Vector3f(1, 0, 0));
+                    var y = rotation.transform(new Vector3f(0, 1, 0));
+                    Vec3 right = new Vec3(x.x, x.y, x.z), up = new Vec3(y.x, y.y, y.z);
+                    AGED_TARGETS.forEach((id, end) -> {
+                        var target = world.getEntity(id);
+                        float remaining = end - tick - partial;
+                        if (remaining > 0 && target != null && target.isAlive() && target.distanceToSqr(eye) < 56 * 56) {
+                            Vec3 head = target.getPosition(partial).add(0, target.getBbHeight(), 0);
+                            AgingHourglass.render(dark, head, right, up, remaining);
+                        }
+                    });
+                    STASIS_TARGETS.forEach((id, view) -> view.render(mesh, dark, world.getEntity(id), eye, right, up, tick, partial));
+                    ACCELERATED.forEach((key, view) -> {
+                        view.render(mesh.twoSided(),world.getEntity(key.target()),eye,right,up,partial,tick);
+                    });
+                    HEALING_PARADOXES.forEach((id, start) -> {
+                        if (world.getEntity(id) instanceof AbstractClientPlayer player) {
+                            ParadoxView.render(mesh, player, eye, right, up, tick - start + partial, partial);
+                        }
+                    });
+                    FORESIGHTS.forEach((id, orbit) -> {
+                        if (world.getEntity(id) instanceof AbstractClientPlayer player) {
+                            orbit.render(mesh, player, eye, right, up, tick, partial);
+                        }
+                    });
+                    for (var spark : FORESIGHT_SPARKS) {
+                        if (spark.point.distanceToSqr(eye) < 48 * 48) {
+                            ForesightView.spark(mesh, spark.point, right, up, tick - spark.start + partial);
+                        }
+                    }
+                }
+                if (phoenix) {
+                    for (var player : world.players()) {
+                        Avatar avatar = avatar(player);
+                        if (avatar != null && avatar.phoenix != null && player.isAlive() && !player.isSpectator()
+                                && player.distanceToSqr(eye) < 80 * 80) {
+                            avatar.phoenix.render(mesh, player, tick, partial, worldFrame, eye);
+                        }
+                    }
+                }
+                effectBuffers.endBatch();
+            }
+            stack.popPose();
+        });
+    }
+
+    private static void selectWorld(ClientLevel level) {
+        if (world != level) {
+            clear();
+            world = level;
+        }
+    }
+
+    private static void update(Minecraft client) {
+        selectWorld(client.level);
+        if (world == null || client.isPaused()) { return; }
+        tick++;
+        PRESSURE_BURSTS.update(tick);
+        SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
+        THORN_LASHES.values().removeIf(lash -> lash.expired(tick));
+        SABER_BLADES.entrySet().removeIf(entry -> entry.getValue().stale(tick)
+                || world.getEntity(entry.getKey()) == null);
+        STORAGE_RIFTS.entrySet().removeIf(e->tick-e.getValue().start()>=14);
+        ChronostasisClient.tick(client, world, tick);
+        EFFECTS.removeIf(effect -> effect.age(0) > (effect.impact ? 14 : effect.visual.duration()));
+        for (CastView effect : EFFECTS) {
+            if (effect.boost != null) {
+                var entity = world.getEntity(effect.cue.player());
+                effect.boost.tick(entity instanceof AbstractClientPlayer player ? player : null, effect.age(0), worldFrame);
+            }
+        }
+        DROPS.removeIf(drop -> drop.finished(tick));
+        WALL_FLASHES.removeIf(flash -> tick - flash.start >= EmberWall.FLASH_TICKS);
+        MAGMA_STUNS.values().removeIf(end -> end <= tick);
+        AGED_TARGETS.values().removeIf(end -> end <= tick);
+        STASIS_TARGETS.values().removeIf(view -> view.finished(tick));
+        TEMPORAL_LOOPS.values().removeIf(view -> view.finished(tick));
+        BUBBLE_PRISONS.values().removeIf(view->{
+            var target=world.getEntity(view.cue().target());
+            return view.finished(tick)||target!=null&&!target.isAlive();
+        });
+        WATER_SHELLS.values().removeIf(view->{var target=world.getEntity(view.cue().target());return view.expired(tick)||target!=null&&!target.isAlive();});
+        ACCELERATED.entrySet().removeIf(entry -> {
+            var target = world.getEntity(entry.getKey().target());
+            return entry.getValue().finished(tick) || target != null && !target.isAlive();
+        });
+        HEALING_PARADOXES.values().removeIf(start -> tick - start >= ParadoxView.DURATION);
+        FORESIGHTS.entrySet().removeIf(entry -> {
+            var player = world.getEntity(entry.getKey());
+            return tick >= entry.getValue().end() || player != null && !player.isAlive();
+        });
+        FORESIGHT_SPARKS.removeIf(spark -> tick - spark.start >= ForesightView.SPARK_TICKS);
+        if (noticeViewer != null && (noticeViewer != client.player || !noticeViewer.isAlive()
+                || tick - noticeStart >= Foresight.NOTICE_TICKS)) { noticeViewer = null; }
+        SOLAR_PILLARS.values().removeIf(pillar -> pillar.stale(tick));
+        METEOR_GATES.values().removeIf(gate -> gate.finished(tick));
+        METEORS.values().removeIf(meteor -> meteor.finished(tick));
+        NOVAS.values().removeIf(nova -> nova.finished(tick));
+        LEVIATHANS.values().removeIf(bite -> bite.finished(tick));
+        DELUGES.values().removeIf(deluge -> deluge.finished(tick));
+        updateDelugeCamera(client);
+        SURFS.values().removeIf(surf->{ if(surf.update(tick)) return false; surf.close(); return true; });
+        VORTICES.values().removeIf(vortex -> {
+            if (!vortex.finished(tick)) { return false; }
+            vortex.close();
+            return true;
+        });
+        for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
+            var entry = iterator.next();
+            Entity entity = world.getEntity(entry.getKey());
+            Avatar avatar = entry.getValue();
+            if (entity instanceof AbstractClientPlayer player) {
+                avatar.seen = tick;
+                if (avatar.thermalCast != null && avatar.thermalCast.age(0) > avatar.thermalCast.visual.duration()) {
+                    avatar.thermalCast = null;
+                }
+                if (avatar.phoenix != null) {
+                    if (!player.isAlive() || avatar.phoenix.finished(tick)) { avatar.phoenix = null; }
+                }
+                GrimoireCarryLayer.tick(avatar,player);
+                avatar.oldSurface = avatar.surface;
+                avatar.surface = avatar.surface.lerp(ProceduralPlayerPose.surface(player, avatar.movement), .28);
+            } else if (tick - avatar.seen > 30) {
+                iterator.remove();
+            }
+        }
+    }
+
+    public static void clear() {
+        world = null;
+        tick = 0;
+        worldFrame = 0;
+        bootCamera = null;
+        worldScaleX = worldScaleY = 0;
+        AVATARS.clear();
+        STORAGE_RIFTS.clear();
+        EFFECTS.clear();
+        PRESSURE_BURSTS.clear();
+        SABER_EFFECTS.clear();
+        THORN_LASHES.clear();
+        SABER_BLADES.clear();
+        DROPS.clear();
+        WALL_FLASHES.clear();
+        MAGMA_STUNS.clear();
+        AGED_TARGETS.clear();
+        STASIS_TARGETS.clear();
+        TEMPORAL_LOOPS.clear();
+        BUBBLE_PRISONS.clear();
+        WATER_SHELLS.clear();
+        WATER_SHELL_HEADS.clear();
+        ACCELERATED.clear();
+        HEALING_PARADOXES.clear();
+        FORESIGHTS.clear();
+        FORESIGHT_SPARKS.clear();
+        noticeViewer = null;
+        SOLAR_PILLARS.clear();
+        METEOR_GATES.clear();
+        METEORS.clear();
+        NOVAS.clear();
+        LEVIATHANS.clear();
+        DELUGES.clear();
+        LeviathanCinema.restore(Minecraft.getInstance());
+        VORTICES.values().forEach(AbyssalVortexView::close);
+        SURFS.values().forEach(SurfDashView::close);
+        SURFS.clear();
+        VORTICES.clear();
+        ChronostasisClient.clear();
+    }
+
+    public static void clearPlayerScreenEffects(int player) {
+        var local = Minecraft.getInstance().player;
+        if (local == null || local.getId() == player) {
+            ChronostasisClient.stopSound();
+            DELUGES.entrySet().removeIf(entry->entry.getKey().caster()==player&&entry.getValue().age(tick)<LeviathanDeluge.DESCENT_TICKS);
+            LeviathanCinema.restore(Minecraft.getInstance());
+        }
+        var avatar = AVATARS.get(player);
+        if (avatar != null) {
+            avatar.cast = null;
+            avatar.thermalCast = null;
+        }
+        var surf=SURFS.remove(player); if(surf!=null) surf.close();
+        MAGMA_STUNS.remove(player);
+        AGED_TARGETS.remove(player);
+        BUBBLE_PRISONS.values().removeIf(view->view.cue().target()==player||view.cue().caster()==player);
+        WATER_SHELLS.values().removeIf(view->view.cue().target()==player);
+        STASIS_TARGETS.remove(player);
+        ACCELERATED.keySet().removeIf(key->key.caster()==player||key.target()==player);
+        HEALING_PARADOXES.remove(player);
+        FORESIGHTS.remove(player);
+        FORESIGHT_SPARKS.removeIf(spark -> spark.player == player);
+        if (noticeViewer != null && noticeViewer.getId() == player) { noticeViewer = null; }
+    }
+
+    private static LeviathanDelugeView ownDeluge(Minecraft client,float partial,int end){
+        if(client.player==null||!client.player.isAlive()||client.level!=world)return null;
+        LeviathanDelugeView result=null;long newest=Long.MIN_VALUE;
+        for(var entry:DELUGES.entrySet()){
+            float age=entry.getValue().age(tick+partial);
+            if(entry.getKey().caster()==client.player.getId()&&age>=0&&age<end&&entry.getKey().sequence()>newest){
+                newest=entry.getKey().sequence();result=entry.getValue();
+            }
+        }
+        return result;
+    }
+    private static void updateDelugeCamera(Minecraft client){
+        LeviathanCinema.update(client,ChronostasisClient.cinematicActive()?null:ownDeluge(client,0,LeviathanDeluge.CAMERA_END));
+    }
+    public static boolean delugeInvocation(){
+        return ownDeluge(Minecraft.getInstance(),0,LeviathanDeluge.CINEMATIC_TICKS)!=null;
+    }
+    /** Only the local elevated cinematic avoids opaque vanilla cloud slabs.
+     * Natural rain/thunder, world blocks and the real cloud setting are unchanged. */
+    public static boolean hideDelugeCinemaClouds(){
+        var client=Minecraft.getInstance();
+        var view=ownDeluge(client,0,LeviathanDeluge.CAMERA_END);
+        return view!=null&&client.getCameraEntity()==client.player&&view.age(tick)>=LeviathanDeluge.HEAD_START;
+    }
+    public static boolean delugeCameraActive(){
+        var client=Minecraft.getInstance();
+        return client.player!=null&&client.getCameraEntity()==client.player&&ownDeluge(client,0,LeviathanDeluge.CAMERA_END)!=null;
+    }
+    public static ChronostasisCamera.Shot delugeCameraShot(net.minecraft.world.level.BlockGetter level,Entity entity,float partial){
+        var client=Minecraft.getInstance();
+        var view=ownDeluge(client,partial,LeviathanDeluge.CAMERA_END);
+        if(view==null||entity!=client.player)return null;
+        return LeviathanCinema.compose(view,client.player,level,partial,view.age(tick+partial));
+    }
+    public static net.minecraft.client.CameraType delugeReturnCameraType(float partial){
+        var view=ownDeluge(Minecraft.getInstance(),partial,LeviathanDeluge.CAMERA_END);
+        return view!=null&&LeviathanCinema.returning(view.age(tick+partial))?LeviathanCinema.previousType():null;
+    }
+    public static float delugeCameraReturnWeight(float partial){
+        var view=ownDeluge(Minecraft.getInstance(),partial,LeviathanDeluge.CAMERA_END);
+        return view==null?0:LeviathanCinema.weight(view.age(tick+partial));
+    }
+    public static double delugeCameraFov(float partial){
+        var client=Minecraft.getInstance();
+        if(client.level==null||client.player==null)return -1;
+        var shot=delugeCameraShot(client.level,client.player,partial);
+        return shot==null?-1:shot.fov();
+    }
+
+    public static boolean supernovaCharging(Entity caster) {
+        if (caster == null || caster.level() != world) { return false; }
+        var avatar = avatar(caster);
+        if (avatar == null || avatar.cast == null || avatar.cast.nova == null) { return false; }
+        var nova = NOVAS.get(avatar.cast.nova);
+        return nova != null && nova.charging();
+    }
+
+    public static void releaseMeteorGate(Entity caster) {
+        if (caster.level() != world) { return; }
+        var frame = MeteorShower.frame(caster.position(), caster.getXRot(), caster.getYRot());
+        METEOR_GATES.forEach((key, gate) -> {
+            if (key.caster() == caster.getId()) { gate.close(tick, frame); }
+        });
+    }
+
+    public static boolean magmaStunned(Entity entity) {
+        return entity != null && entity.level() == world && MAGMA_STUNS.getOrDefault(entity.getId(), 0) > tick;
+    }
+
+    public static boolean stasisSuspended(Entity entity) {
+        if (entity == null || entity.level() != world) { return false; }
+        var view = STASIS_TARGETS.get(entity.getId());
+        return view != null && view.suspended(tick);
+    }
+
+    public static boolean oxygenVision(Entity entity){
+        var client=Minecraft.getInstance();
+        return entity!=null&&entity==client.player&&entity.level()==world&&entity.isAlive()
+                &&entity.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)&&WATER_SHELLS.values().stream()
+                .anyMatch(view->view.head()&&view.cue().target()==entity.getId()&&!view.expired(tick));
+    }
+    public static boolean bubbleSuspended(Entity entity){
+        return entity!=null&&entity.level()==world&&BUBBLE_PRISONS.values().stream()
+                .anyMatch(view->view.cue().target()==entity.getId()&&view.suspended(tick));
+    }
+
+    static Vec3 chainPoint(ArcaneVisuals.ChainLink hop, float partial) {
+        Entity target = world == null ? null : world.getEntity(hop.entity());
+        if (target == null || target.isRemoved() || target.position().distanceToSqr(hop.point()) > 18 * 18) {
+            return hop.point();
+        }
+        return target.getPosition(partial).add(0, target.getBbHeight() * .53, 0);
+    }
+    static Avatar avatar(Entity player) { return AVATARS.get(player.getId()); }
+    public static boolean grimoireStored(Entity player,AbstractGrimoire book){
+        var avatar=avatar(player);
+        if(avatar==null)return true;
+        int lane=book==avatar.first?0:book==avatar.second?1:-1;
+        if(lane<0)return true;
+        if(avatar.open&&(avatar.focus==0||avatar.focus==lane+1))return false;
+        var c=avatar.carry[lane];
+        return c.phase==GrimoireCarry.Phase.HIDDEN&&c.prior.presence()<.005F&&c.prior.rift()<.005F;
+    }
+
+    static boolean carryCasting(Entity player,Avatar avatar) {
+        var cast=avatar.cast;
+        if(cast==null||!player.isAlive()||cast.book==null)return false;
+        if(tick-cast.start<14)return true; // a quick spell still gets a full rift entrance
+        if(cast.visual.shape()==SpellVisual.Shape.METEORS){
+            var gate=METEOR_GATES.get(new MeteorCast(player.getId(),cast.cue.sequence()));
+            return gate!=null&&gate.open()&&!gate.finished(tick);
+        }
+        if(cast.visual.shape()==SpellVisual.Shape.SURF_WAVE)return SURFS.containsKey(player.getId());
+        return CastChoreography.active(cast,cast.poseAge(0),0);
+    }
+
+    public static void leviathanArmFoam(AbstractClientPlayer player, PoseStack stack, ModelPart arm,
+                                        MultiBufferSource buffers, boolean right, float partial) {
+        Avatar avatar = avatar(player);
+        if (avatar == null || avatar.cast == null || avatar.cast.visual.shape() != SpellVisual.Shape.WATER_DRAGON) { return; }
+        LeviathanBiteView.armFoam(stack, buffers, arm, right, avatar.cast.poseAge(partial));
+    }
+
+    static void capturePlayerPose(AbstractClientPlayer player, PoseStack stack, PlayerModel<?> model, float partial) {
+        if (bootCamera == null) { return; }
+        Avatar avatar = avatar(player);
+        if (avatar == null) { return; }
+        if (avatar.thermalCast != null) {
+            avatar.thermalCast.boost.capture(stack, model.leftLeg, model.rightLeg, bootCamera, player.getPosition(partial), worldFrame);
+        }
+        if (avatar.phoenix != null) { avatar.phoenix.capture(PlayerFootLayer.back(stack, model.body, bootCamera), worldFrame); }
+        var cast = avatar.cast;
+        if (cast != null && cast.wallInvocation != null && cast.age(partial) <= FireSpells.WALL_KICK_TICKS + 1) {
+            cast.wallInvocation.capture(PlayerFootLayer.sole(stack, model.rightLeg, bootCamera), worldFrame);
+        }
+        if (cast != null && cast.lash != null && cast.age(partial) < cast.visual.duration()) {
+            cast.lash.capture(PlayerFootLayer.rightPalm(stack, model.rightArm, bootCamera), worldFrame);
+        }
+    }
+
+    public static void positionThornPilot(AbstractClientPlayer player, PlayerModel<?> parent, PoseStack stack, float partial) {
+        ThornBeastLayer.positionPilot(player, parent, stack, partial);
+    }
+
+    static ThornBeastView thornLash(net.minecraft.world.entity.player.Player player) {
+        return player.isAlive() && com.arcanegrimoires.magic.ThornBeast.active(player)
+                ? THORN_LASHES.get(player.getId()) : null;
+    }
+
+    static float thornTime(float partial) {
+        return tick + partial;
+    }
+
+    public record ThornCamera(float roll, float yawOffset) {}
+
+    public static ThornCamera thornCamera(LocalPlayer player, float partial) {
+        var lash = thornLash(player);
+        return lash == null ? null : lash.cameraMotion(thornTime(partial));
+    }
+
+    static void captureThornTip(ThornBeastView lash, Vec3 tip, float time) {
+        if (bootCamera != null && !ChronostasisGrade.capturing()) lash.sampleTip(bootCamera.add(tip), time, false);
+    }
+
+    public static boolean renderThornHands(AbstractClientPlayer player, PoseStack stack, MultiBufferSource buffers,
+                                            int light, float partial) {
+        var lash = thornLash(player);
+        return lash != null && ThornBeastLayer.renderHands(lash, player, stack, buffers, light, thornTime(partial), partial);
+    }
+
+    static void renderWaterShellHead(AbstractClientPlayer player,PoseStack stack,ModelPart head,MultiBufferSource buffers,float partial){
+        if(bootCamera==null||ChronostasisGrade.capturing()||WATER_SHELLS.isEmpty()||!player.isAlive()||player.isSpectator()||WaterShellView.firstPerson(player))return;
+        for(var shell:WATER_SHELLS.values()){
+            if(!shell.head()||shell.cue().target()!=player.getId()||!shell.visible(tick,partial))continue;
+            if(shell.transferring(tick,partial))WATER_SHELL_HEADS.put(player.getId(),WaterShellView.headCenter(stack,head,bootCamera));
+            else shell.renderHead(stack,buffers,player,head,tick,partial);
+        }
+    }
+
+    public static void captureFirstPersonLash(AbstractClientPlayer player, PoseStack stack, ModelPart arm) {
+        Avatar avatar = avatar(player);
+        if (avatar == null || avatar.cast == null || avatar.cast.lash == null || worldScaleX == 0 || worldScaleY == 0
+                || avatar.cast.age(0) >= avatar.cast.visual.duration()) { return; }
+        Vec3 relative = PlayerFootLayer.rightPalm(stack, arm, Vec3.ZERO);
+        var view = RenderSystem.getModelViewMatrix();
+        var palm = view.transformPosition(new Vector3f((float) relative.x, (float) relative.y, (float) relative.z));
+        var handProjection = RenderSystem.getProjectionMatrix();
+        // The hand and the world use different fields of view.
+        palm.x *= handProjection.m00() / worldScaleX;
+        palm.y *= handProjection.m11() / worldScaleY;
+        new Matrix4f(view).invert().transformPosition(palm);
+        avatar.cast.lash.captureFirstPerson(new Vec3(palm.x, palm.y, palm.z), worldFrame);
+    }
+
+    public static boolean manifested(Entity player) {
+        Avatar avatar = avatar(player);
+        return avatar != null && avatar.open;
+    }
+
+    public static float fov(Entity viewer, float partial) {
+        if (viewer == null || !viewer.isAlive() || Minecraft.getInstance().options.screenEffectScale().get() == 0) { return 0; }
+        Avatar avatar = avatar(viewer);
+        if (avatar == null || avatar.cast == null) { return 0; }
+        var cast = avatar.cast;
+        if (cast.wall != null || cast.solar != null || cast.nova != null) { return 0; }
+        float age = cast.age(partial), windup = cast.visual.charge();
+        if (cast.boost != null) {
+            float kick = 3.8F * cast.boost.power(partial) * ProceduralPlayerPose.outCubic(age / 2)
+                    * (1 - ProceduralPlayerPose.inOutSine((age - 6) / 13));
+            return (float) (kick * Minecraft.getInstance().options.fovEffectScale().get());
+        }
+        float kick = (float) (age < windup ? -2.1 * Math.sin(age / windup * Math.PI)
+                : 3.8 * Math.exp(-(age - windup) * .36) * Math.sin((age - windup) * .71));
+        return (float) (kick * (.52 + cast.cue.slot() * .10) * Minecraft.getInstance().options.fovEffectScale().get());
+    }
+
+    public static Vec3 shake(Entity viewer, float partial) {
+        if (viewer == null || !viewer.isAlive()) { return Vec3.ZERO; }
+        Vec3 solar = Vec3.ZERO;
+        Vec3 position = viewer.getPosition(partial);
+        for (SolarPillarView pillar : SOLAR_PILLARS.values()) {
+            solar = solar.add(pillar.shake(position, pillar.age(tick + partial)));
+        }
+        double intensity = Minecraft.getInstance().options.screenEffectScale().get();
+        if (solar.lengthSqr() > 9) { solar = solar.normalize().scale(3); }
+        Vec3 novaShake = Vec3.ZERO;
+        for (SupernovaView nova : NOVAS.values()) { novaShake = novaShake.add(nova.shake(position, tick + partial)); }
+        for (LeviathanDelugeView deluge : DELUGES.values()) { novaShake = novaShake.add(deluge.shake(position, tick + partial)); }
+        for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
+        return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
+    }
+
+    public static void saberBlade(com.arcanegrimoires.boss.SaberBossEntity saber, Vec3 heel, Vec3 tip,
+                                  float scale, float partial) {
+        if (saber.level() != world || !Double.isFinite(tip.lengthSqr()) || heel.distanceToSqr(saber.position()) > 16) return;
+        SABER_BLADES.computeIfAbsent(saber.getId(), ignored -> new SaberBladeView())
+                .sample(saber.action(), heel, tip, scale, tick + partial);
+    }
+
+    static float excaliburReleaseAge(int playerId, float partial) {
+        for (int i = SABER_EFFECTS.size() - 1; i >= 0; i--) {
+            var effect = SABER_EFFECTS.get(i);
+            if (effect.cue().boss() == playerId && effect.cue().effect() == ArcaneVisuals.SaberEffect.PLAYER_BEAM) {
+                return tick + partial - effect.start();
+            }
+        }
+        return -1;
+    }
+
+    private static Vec3 castShake(Entity viewer, float partial) {
+        Avatar avatar = avatar(viewer);
+        if (avatar == null || avatar.cast == null) { return Vec3.ZERO; }
+        var cast = avatar.cast;
+        if (cast.boost != null || cast.solar != null || cast.nova != null || cast.deluge != null) { return Vec3.ZERO; }
+        float age = cast.age(partial);
+        if (cast.wall != null) {
+            float impact = age - FireSpells.WALL_KICK_TICKS;
+            if (impact < 0 || impact >= 4) { return Vec3.ZERO; }
+            double tilt = .86 * Math.sin(impact * 2.55) * Math.exp(-impact * .78);
+            return new Vec3(0, tilt * Minecraft.getInstance().options.screenEffectScale().get(), 0);
+        }
+        float release = age - cast.visual.charge();
+        double strength = release < 0 ? .06 * Math.sin(age * 1.5) : .34 * Math.exp(-release * .36) * Math.sin(release * 1.9);
+        double afterHit = cast.contact < 0 ? -1 : tick + partial - cast.contact;
+        if (afterHit >= 0 && afterHit < 7) { strength += .60 * Math.exp(-afterHit * .45) * Math.cos(afterHit * 1.72); }
+        strength *= (.52 + cast.cue.slot() * .09) * Minecraft.getInstance().options.screenEffectScale().get();
+        Vec3 aim = cast.cue.facing();
+        return new Vec3(strength * (aim.x * .85 + .25), strength * (aim.y * .35 - .68), 0);
+    }
+
+    public static void firstPersonHand(net.minecraft.world.entity.player.Player player, PoseStack stack, float partial, boolean right) {
+        Avatar avatar = avatar(player);
+        if (avatar == null || avatar.cast == null || GrimoireCarryLayer.hasShield(player,right)) { return; }
+        var cast = avatar.cast;
+        if(!CastChoreography.active(cast,cast.poseAge(partial),partial))return;
+        boolean mainRight = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        CastChoreography.firstPerson(stack, cast, cast.poseAge(partial), mainRight == right, right, partial);
+    }
+
+    public static boolean twoHandedCast(Entity player, float partial) {
+        Avatar avatar = avatar(player);
+        return !player.isInvisible() && avatar != null && avatar.cast != null && (avatar.cast.solar != null || avatar.cast.nova != null)
+                && CastChoreography.active(avatar.cast, avatar.cast.poseAge(partial), partial);
+    }
+
+    public static void screen(GuiGraphics graphics, Entity player, float partial) {
+        if (!player.isAlive()) { return; }
+        if(WaterShellView.firstPerson(player)){
+            float strength=0;
+            for(var shell:WATER_SHELLS.values()){
+                if(shell.cue().target()!=player.getId()||!shell.visible(tick,partial)||shell.transferring(tick,partial))continue;
+                strength=Math.max(strength,ProceduralPlayerPose.outCubic(shell.age(tick,partial)/4));
+            }
+            if(strength>0)WaterShellVignette.render(graphics,tick+partial,strength);
+        }
+        double intensity = Minecraft.getInstance().options.screenEffectScale().get();
+        if (noticeViewer == player) { ForesightView.notice(graphics, tick - noticeStart + partial, intensity); }
+        Avatar avatar = avatar(player);
+        if (avatar == null || avatar.cast == null) { return; }
+        CastView cast = avatar.cast;
+        float age = cast.age(0);
+        if (age < 0 || intensity <= .01) { return; }
+        if (cast.visual.shape() == SpellVisual.Shape.BIG_BANG && age <= 28) {
+            float expansion = ProceduralPlayerPose.expo(age / 15);
+            int alpha = (int) (160 * intensity * (1 - ProceduralPlayerPose.cubic((age - 17) / 11)));
+            int color = alpha << 24 | 0xD7D0FC;
+            float cx = graphics.guiWidth() * .54F, cy = graphics.guiHeight() * .45F;
+            float span = Math.max(graphics.guiWidth(), graphics.guiHeight());
+            for (int shard = 0; shard < 11; shard++) {
+                double angle = shard * Math.PI * 2 / 11 + Math.sin(shard * 1.9) * .22;
+                float reach = span * (.33F + .22F * Mth.sin(shard * 2.46F + 2)) * expansion;
+                float mx = cx + (float) Math.cos(angle) * reach * .39F;
+                float my = cy + (float) Math.sin(angle) * reach * .39F;
+                crack(graphics, cx, cy, mx, my, color);
+                crack(graphics, mx, my, mx + (float) Math.cos(angle + .20) * reach, my + (float) Math.sin(angle + .20) * reach, color);
+                crack(graphics, mx, my, mx + (float) Math.cos(angle - .53) * reach * .42F,
+                        my + (float) Math.sin(angle - .53) * reach * .42F, color);
+            }
+            int flash = (int) (125 * intensity * Math.max(0, 1 - Math.abs(age - 22) / 5));
+            if (flash > 0) { graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), flash << 24 | 0xF4F1FF); }
+        }
+    }
+
+    private static void crack(GuiGraphics graphics, float x, float y, float endX, float endY, int color) {
+        float dx = endX - x, dy = endY - y;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
+        graphics.fill(0, 0, (int) Math.hypot(dx, dy), 1, color);
+        graphics.pose().popPose();
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

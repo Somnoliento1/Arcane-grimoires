@@ -1,0 +1,378 @@
+package com.arcanegrimoires.net;
+
+import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.data.GrimoireHolder;
+import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.magic.Cast;
+import com.arcanegrimoires.magic.MagicRuntime;
+import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.Supernova;
+import com.arcanegrimoires.magic.SurfMagic;
+import com.arcanegrimoires.magic.PhoenixMantle;
+import com.arcanegrimoires.magic.SpellEffects;
+import com.arcanegrimoires.magic.SpatialSpells;
+import com.arcanegrimoires.magic.GravitySpells;
+import com.arcanegrimoires.magic.TimeSpells;
+import com.arcanegrimoires.magic.WaterShell;
+import com.arcanegrimoires.ritual.Rituals;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+
+public final class ArcaneNetwork {
+    public static final int ACCEPT = 0, CAST = 1, SWAP = 2, JUMP = 3, TRAVERSE = 4, SURFACE = 5, SHADOW_STEP = 6,
+            MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
+    public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
+    public static final int THORN_LASH = 23;
+
+    private ArcaneNetwork() {}
+
+    public record Action(int action, int slot) implements CustomPacketPayload {
+        public static final Type<Action> ID = new Type<>(ArcaneGrimoires.id("action"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC =
+                StreamCodec.of((buf, value) -> {
+                    buf.writeByte(value.action);
+                    buf.writeByte(value.slot);
+                }, buf -> new Action(buf.readUnsignedByte(), buf.readUnsignedByte()));
+        @Override public Type<Action> type() { return ID; }
+    }
+
+    public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
+                        boolean binding, int movementFlags, int[] cooldowns) implements CustomPacketPayload {
+        public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
+            buf.writeUtf(value.first, 40);
+            buf.writeUtf(value.second, 40);
+            buf.writeByte(value.active);
+            buf.writeVarInt(value.level);
+            buf.writeVarInt(value.xp);
+            buf.writeVarInt(value.mana);
+            buf.writeVarInt(value.manaMax);
+            buf.writeBoolean(value.binding);
+            buf.writeByte(value.movementFlags);
+            for (int cooldown : value.cooldowns) {
+                buf.writeVarInt(cooldown);
+            }
+        }, buf -> {
+            String first = buf.readUtf(40), second = buf.readUtf(40);
+            int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
+            int mana = buf.readVarInt(), manaMax = buf.readVarInt();
+            boolean binding = buf.readBoolean();
+            int movementFlags = buf.readUnsignedByte();
+            int[] cooldowns = new int[8];
+            for (int i = 0; i < cooldowns.length; i++) {
+                cooldowns[i] = buf.readVarInt();
+            }
+            return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns);
+        });
+        @Override public Type<State> type() { return ID; }
+    }
+
+    public record Flash(int ticks, int color) implements CustomPacketPayload {
+        public static final Type<Flash> ID = new Type<>(ArcaneGrimoires.id("flash"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Flash> CODEC =
+                StreamCodec.of((buf, value) -> { buf.writeVarInt(value.ticks); buf.writeInt(value.color); },
+                        buf -> new Flash(buf.readVarInt(), buf.readInt()));
+        @Override public Type<Flash> type() { return ID; }
+    }
+
+    public record Cooldowns(int[] ticks,int oxygenPersonal,int oxygenAlly) implements CustomPacketPayload {
+        public static final Type<Cooldowns> ID = new Type<>(ArcaneGrimoires.id("cooldowns"));
+        private static final int SLOTS = Spell.REQUIRED_LEVELS.length * 2;
+        public static final StreamCodec<RegistryFriendlyByteBuf, Cooldowns> CODEC = StreamCodec.of((buf, value) -> {
+            for (int ticks : value.ticks) { buf.writeVarInt(ticks); }
+            buf.writeVarInt(value.oxygenPersonal);buf.writeVarInt(value.oxygenAlly);
+        }, buf -> {
+            int[] ticks = new int[SLOTS];
+            for (int i = 0; i < ticks.length; i++) { ticks[i] = buf.readVarInt(); }
+            return new Cooldowns(ticks,buf.readVarInt(),buf.readVarInt());
+        });
+        @Override public Type<Cooldowns> type() { return ID; }
+    }
+
+    public static void registerServer() {
+        PayloadTypeRegistry.playC2S().register(Action.ID, Action.CODEC);
+        PayloadTypeRegistry.playS2C().register(State.ID, State.CODEC);
+        PayloadTypeRegistry.playS2C().register(Flash.ID, Flash.CODEC);
+        PayloadTypeRegistry.playS2C().register(Cooldowns.ID, Cooldowns.CODEC);
+        ArcaneVisuals.register();
+        ServerPlayNetworking.registerGlobalReceiver(Action.ID,
+                (payload, context) -> handle(context.player(), payload));
+    }
+
+    private static void handle(ServerPlayer player, Action action) {
+        if (action.action == THORN_LASH) { com.arcanegrimoires.magic.ThornBeast.lash(player); return; }
+        if(action.action==PRESS_SHELL){WaterShell.press(player);return;}
+        if(action.action==RELEASE_SHELL){WaterShell.release(player);return;}
+        if(action.action==CANCEL_SHELL){WaterShell.cancelPress(player);return;}
+        if(action.action==ALLY_OXYGEN){WaterShell.cancelPress(player);castOxygen(player,true);return;}
+        if (action.action == PRESS_MANIFEST) { com.arcanegrimoires.storage.DimensionalAccess.press(player); return; }
+        if (action.action == RELEASE_MANIFEST) { com.arcanegrimoires.storage.DimensionalAccess.release(player); return; }
+        if (action.action == CANCEL_MANIFEST) { com.arcanegrimoires.storage.DimensionalAccess.cancel(player); return; }
+        if (action.action == START_SURF) { SurfMagic.start(player); return; }
+        if (action.action == RELEASE_SURF || action.action == CANCEL_SURF) {
+            SurfMagic.release(player, action.action == RELEASE_SURF); return;
+        }
+        if (action.action == SURF_INPUT) { SurfMagic.input(player, action.slot); return; }
+        if (action.action == RELEASE_METEORS) {
+            MeteorShower.release(player);
+            return;
+        }
+        if (action.action == RELEASE_SUPERNOVA || action.action == CANCEL_SUPERNOVA) {
+            Supernova.release(player, action.action == RELEASE_SUPERNOVA);
+            return;
+        }
+        if (player.containerMenu instanceof com.arcanegrimoires.storage.DimensionalStorageMenu) return;
+        if (!player.isAlive() || player.isSpectator() || player.isChangingDimension()) {
+            return;
+        }
+        Progression data = GrimoireHolder.of(player);
+        if (action.action == ACCEPT) {
+            Rituals.accept(player);
+            return;
+        }
+        if (action.action == SYNC_REWIND && action.slot == TimeSpells.REWIND_SLOT) {
+            cast(player, action.slot, false, true);
+            return;
+        }
+        if (!data.assigned() || data.binding || !SpellEffects.canAttack(player)) {
+            return;
+        }
+        if (action.action == MANIFEST) {
+            data.toggleManifest();
+            send(player);
+        } else if (action.action == SWAP && data.dual()) {
+            WaterShell.cancelPress(player);
+            MeteorShower.release(player);
+            Supernova.release(player, false);
+            com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
+            SurfMagic.release(player, false);
+            data.active = 1 - data.active;
+            send(player);
+        } else if (action.action == CAST && action.slot < 8 && action.slot >= 0) {
+            // Explicit input mode avoids a quick Shift press/release racing the crouch packet.
+            cast(player, action.slot, false, false);
+        } else if (action.action == JUMP) {
+            MagicRuntime.windJump(player);
+        } else if (action.action == TRAVERSE) {
+            SpatialSpells.tryPhase(player);
+        } else if (action.action == SURFACE) {
+            GravitySpells.surface(player, action.slot);
+        } else if (action.action == SHADOW_STEP) {
+            SpatialSpells.eclipseBlink(player);
+        }
+    }
+
+    public static boolean cast(ServerPlayer player, int slot) { return cast(player,slot,false); }
+    public static boolean cast(ServerPlayer player, int slot, boolean boardMode) {
+        return cast(player, slot, boardMode, !boardMode && player.isShiftKeyDown() && slot == TimeSpells.REWIND_SLOT
+                && GrimoireHolder.of(player).assigned() && "eternal_clock".equals(GrimoireHolder.of(player).activeBook().id));
+    }
+    private static boolean cast(ServerPlayer player, int slot, boolean boardMode, boolean synchrony) {
+        Progression data = GrimoireHolder.of(player);
+        if (player.containerMenu instanceof com.arcanegrimoires.storage.DimensionalStorageMenu || !player.isAlive() || player.isSpectator() || player.isChangingDimension() || !data.assigned()
+                || data.binding || slot < 0 || slot >= Spell.REQUIRED_LEVELS.length) {
+            return false;
+        }
+        if (!SpellEffects.canAttack(player)) {
+            if (synchrony && "eternal_clock".equals(data.activeBook().id)) {
+                tell(player, com.arcanegrimoires.magic.Chronostasis.invoking(player)
+                        ? "Sincronía Temporal requiere que termine la invocación de Cronostasis."
+                        : "No podés activar Sincronía Temporal en este momento.");
+            }
+            return false;
+        }
+        if (com.arcanegrimoires.magic.SolarPillar.channeling(player)) {
+            tell(player, "Estás canalizando Pilar Solar.");
+            return false;
+        }
+        if (Supernova.charging(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player)) { return false; }
+        var book = data.activeBook();
+        if (!synchrony && !boardMode && slot == com.arcanegrimoires.magic.ThornBeast.SLOT && "thornwood".equals(book.id)
+                && com.arcanegrimoires.magic.ThornBeast.active(player)) {
+            return com.arcanegrimoires.magic.ThornBeast.lash(player);
+        }
+        if (synchrony) {
+            if (boardMode || slot != TimeSpells.REWIND_SLOT || !"eternal_clock".equals(book.id)) return false;
+            return castSynchrony(player, data);
+        }
+        if (Supernova.isSpell(book, slot) && MeteorShower.heldCooldown(player) >= 0) { return false; }
+        if (boardMode && !SurfMagic.isSpell(book, slot)) return false;
+        Spell spell = book.spells.get(slot);
+        int cooldown = data.active * 8 + slot;
+        if (data.cooldowns[cooldown] != 0 || !MagicRuntime.beginCast(player)) {
+            return false;
+        }
+        if (data.level < Spell.REQUIRED_LEVELS[slot]) {
+            tell(player, "Requiere nivel " + Spell.REQUIRED_LEVELS[slot] + ".");
+        } else if (data.mana < spell.mana()) {
+            tell(player, "No tenés suficiente maná.");
+        } else {
+            Cast cast = new Cast(player, book, slot);
+            if (boardMode) SurfMagic.summon(cast); else spell.effect().accept(cast);
+            if (cast.successful()) {
+                int previousLevel = data.level;
+                data.mana = Math.max(0, data.mana - spell.mana());
+                data.cooldowns[cooldown] = SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
+                data.award(7 + slot * 3);
+                data.focusCast(book);
+                ArcaneVisuals.cast(cast, slot);
+                if (data.level > previousLevel) {
+                    tell(player, "Tu grimorio alcanzó el nivel " + data.level + ".");
+                }
+                send(player);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Alternate modes are deliberately not routed through the ordinary slot cooldown. */
+    public static boolean castOxygen(ServerPlayer player,boolean ally){
+        if(!WaterShell.validCaster(player))return false;
+        var data=GrimoireHolder.of(player);
+        if(data.level<Spell.REQUIRED_LEVELS[WaterShell.SLOT]){
+            tell(player,"Requiere nivel 20.");return false;
+        }
+        // Dismissing an existing personal bubble is free and works during its cooldown.
+        if(!ally&&WaterShell.dismissPersonal(player))return true;
+        var book=data.activeBook();
+        var cast=new Cast(player,book,WaterShell.SLOT);
+        ServerPlayer target=ally?WaterShell.aimedAlly(cast):player;
+        if(target==null){tell(player,"Apuntá a un jugador aliado a 12 bloques o menos.");return false;}
+        if(WaterShell.oxygenActive(target)){tell(player,"Ese jugador ya tiene una burbuja de oxígeno.");return false;}
+        int cooldown=ally?data.oxygenAllyCooldown:data.oxygenPersonalCooldown;
+        if(cooldown>0){
+            tell(player,String.format(java.util.Locale.ROOT,"Oxígeno %s — %.1f s",ally?"aliado":"personal",cooldown/20.0));
+            return false;
+        }
+        var spell=book.spells.get(WaterShell.SLOT);
+        if(data.mana<spell.mana()){tell(player,"No tenés suficiente maná.");return false;}
+        if(!MagicRuntime.beginCast(player))return false;
+        if(!WaterShell.oxygen(cast,target,ally))return false;
+        data.mana=Math.max(0,data.mana-spell.mana());
+        if(ally)data.oxygenAllyCooldown=WaterShell.OXYGEN_COOLDOWN;
+        else data.oxygenPersonalCooldown=WaterShell.OXYGEN_COOLDOWN;
+        data.award(7+WaterShell.SLOT*3);
+        data.focusCast(book);
+        cast.focusVisual(target.getEyePosition());ArcaneVisuals.cast(cast,WaterShell.SLOT);
+        send(player);
+        return true;
+    }
+
+    private static boolean castSynchrony(ServerPlayer player, Progression data) {
+        int slot = TimeSpells.REWIND_SLOT;
+        var book = data.activeBook();
+        Spell spell = book.spells.get(slot);
+        if (data.level < Spell.REQUIRED_LEVELS[slot]) {
+            tell(player, "Sincronía Temporal requiere nivel " + Spell.REQUIRED_LEVELS[slot] + ".");
+            return false;
+        }
+        if (data.synchronyCooldown > 0) {
+            tell(player, String.format(java.util.Locale.ROOT, "Sincronía Temporal — %.1f s", data.synchronyCooldown / 20.0));
+            return false;
+        }
+        if (data.mana < spell.mana()) {
+            tell(player, "No tenés suficiente maná para Sincronía Temporal.");
+            return false;
+        }
+        Cast cast = new Cast(player, book, slot);
+        if (!TimeSpells.synchronize(cast)) return false;
+        // Only after all domain and target checks succeed: use its own fixed cooldown, not slot 1.
+        data.mana = Math.max(0, data.mana - spell.mana());
+        data.synchronyCooldown = TimeSpells.SYNCHRONY_COOLDOWN_TICKS;
+        data.award(7 + slot * 3);
+        data.focusCast(book);
+        tell(player, "Sincronía Temporal — aliado liberado · recarga 25 s");
+        send(player);
+        return true;
+    }
+
+    public static void tick(ServerPlayer player) {
+        com.arcanegrimoires.storage.DimensionalAccess.tick(player);
+        SurfMagic.tick(player);
+        PhoenixMantle.tick(player);
+        Rituals.tick(player);
+        Progression data = GrimoireHolder.of(player);
+        if (data.synchronyCooldown > 0) data.synchronyCooldown--;
+        boolean oxygenChanged=data.oxygenPersonalCooldown>0||data.oxygenAllyCooldown>0;
+        boolean oxygenEnded=false;
+        if(data.oxygenPersonalCooldown>0)oxygenEnded|=--data.oxygenPersonalCooldown==0;
+        if(data.oxygenAllyCooldown>0)oxygenEnded|=--data.oxygenAllyCooldown==0;
+        if (data.flightLease && (SpellEffects.movementFlags(player) & 3) == 0) {
+            SpellEffects.releaseFlight(player);
+        }
+        if (!data.assigned() || data.binding) {
+            WaterShell.cancelPress(player);return;
+        }
+        if (player.isAlive()) { SpellEffects.track(player); }
+        int heldCooldown = MeteorShower.heldCooldown(player);
+        int supernovaCooldown = Supernova.heldCooldown(player);
+        boolean cooldownsChanged = false;
+        boolean cooldownEnded = false;
+        for (int i = 0; i < data.cooldowns.length; i++) {
+            if (data.cooldowns[i] > 0 && i != heldCooldown && i != supernovaCooldown) {
+                cooldownsChanged = true;
+                cooldownEnded |= --data.cooldowns[i] == 0;
+            }
+        }
+        if (player.tickCount % 10 == 0) {
+            // Four half-second pulses restore a total of seven mana every two seconds.
+            data.restoreMana(player.tickCount % 40 == 0 ? 1 : 2);
+            send(player);
+        } else if ((cooldownsChanged||oxygenChanged) && (cooldownEnded||oxygenEnded|| player.tickCount % 2 == 0)) {
+            sendCooldowns(player, data, heldCooldown, supernovaCooldown);
+        }
+        WaterShell.tickInput(player);
+    }
+
+    public static void send(ServerPlayer player) {
+        if (!ServerPlayNetworking.canSend(player, State.ID)) {
+            return;
+        }
+        Progression data = GrimoireHolder.of(player);
+        String first = data.binding ? "" : data.first;
+        String second = data.binding ? "" : data.second;
+        int[] cooldowns = new int[8];
+        System.arraycopy(data.cooldowns, data.active * 8, cooldowns, 0, cooldowns.length);
+        ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
+                Progression.MAX_MANA, data.binding, SpellEffects.movementFlags(player), cooldowns));
+        sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player));
+        ArcaneVisuals.sync(player);
+    }
+
+    private static void sendCooldowns(ServerPlayer player, Progression data, int heldMeteor, int heldNova) {
+        if (!ServerPlayNetworking.canSend(player, Cooldowns.ID)) { return; }
+        int[] ticks = data.binding ? new int[Cooldowns.SLOTS] : data.cooldowns.clone();
+        if (heldMeteor >= 0) { ticks[heldMeteor] = 0; }
+        if (heldNova >= 0) { ticks[heldNova] = 0; }
+        ServerPlayNetworking.send(player, new Cooldowns(ticks,data.binding?0:data.oxygenPersonalCooldown,data.binding?0:data.oxygenAllyCooldown));
+    }
+
+    public static void tell(ServerPlayer player, String message) {
+        player.displayClientMessage(Component.literal(message), true);
+    }
+
+    public static void flash(ServerPlayer player, int ticks, int color) {
+        if (ServerPlayNetworking.canSend(player, Flash.ID)) {
+            ServerPlayNetworking.send(player, new Flash(ticks, color));
+        }
+    }
+
+    public static void resetScreenEffects(ServerPlayer player) {
+        flash(player, 0, 0);
+    }
+}
+
+
+
+
+
+
+
+

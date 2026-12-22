@@ -1,0 +1,41 @@
+package com.arcanegrimoires.mixin;
+
+import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
+import com.arcanegrimoires.client.vfx.ExcaliburPose;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(HumanoidModel.class)
+abstract class HumanoidModelMixin {
+    @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
+    private void arcane$resetPose(LivingEntity entity, float walk, float strength, float age, float yaw, float pitch,
+                                  CallbackInfo ci) {
+        if ((Object) this instanceof PlayerModel<?> model && entity instanceof Player) {
+            model.head.resetPose();
+            model.body.resetPose();
+            model.rightArm.resetPose();
+            model.leftArm.resetPose();
+            model.rightLeg.resetPose();
+            model.leftLeg.resetPose();
+        }
+    }
+
+    @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
+    private void arcane$animate(LivingEntity entity, float walk, float strength, float age, float yaw, float pitch,
+                                CallbackInfo ci) {
+        if ((Object) this instanceof PlayerModel<?> model && entity instanceof Player player) {
+            float partial = Mth.clamp(age - entity.tickCount, 0, 1);
+            if (!ExcaliburPose.thirdPerson(model, player, partial)) {
+                ProceduralPlayerPose.apply(model, player, walk, strength, partial);
+            }
+            model.hat.copyFrom(model.head);
+        }
+    }
+}

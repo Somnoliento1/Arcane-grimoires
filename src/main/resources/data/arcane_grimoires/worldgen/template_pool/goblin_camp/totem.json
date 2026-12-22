@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "arcane_grimoires:goblin_camp/totem",
+        "processors": "arcane_grimoires:goblin_camp_foundation",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

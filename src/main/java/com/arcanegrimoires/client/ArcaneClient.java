@@ -1,0 +1,364 @@
+package com.arcanegrimoires.client;
+
+import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.net.ArcaneNetwork;
+import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.Supernova;
+import com.arcanegrimoires.magic.TimeSpells;
+import com.arcanegrimoires.magic.SurfMagic;
+import com.arcanegrimoires.magic.WaterShell;
+import net.minecraft.client.gui.screens.Screen;
+import com.arcanegrimoires.magic.SurfBoardEntity;
+import com.arcanegrimoires.client.vfx.SurfBoardRenderer;
+import com.arcanegrimoires.ArcaneEntities;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.player.LocalPlayer;
+import org.lwjgl.glfw.GLFW;
+
+public final class ArcaneClient implements ClientModInitializer {
+    static ArcaneNetwork.State state;
+    static int selected;
+    private static ScreenFlash flash;
+    private static LocalPlayer screenEffectsPlayer;
+    private static int airborneTicks;
+    private static boolean jumpWasDown, openedWelcome;
+    private static ChannelKey channelKey;
+    private static ManifestKey manifestKey;
+    private static ShellKey shellKey;
+    private record ShellKey(LocalPlayer player,int key,int scan,boolean mouse,boolean ally,int lane){}
+    private record ManifestKey(LocalPlayer player,int key,int scan,boolean mouse,int start,boolean bound){}
+    private record ChannelKey(int slot, int key, int scan, boolean mouse) {}
+    private record ScreenFlash(int start, int duration, int color) {}
+    private static final String CATEGORY = "key.categories.arcane_grimoires";
+    static KeyMapping manifest;
+    static KeyMapping codex;
+    static KeyMapping swap;
+    static KeyMapping shadowStep;
+    static final KeyMapping[] SPELL_KEYS = new KeyMapping[8];
+    private static final int[] CHANNEL_SLOTS = {MeteorShower.SLOT, Supernova.SLOT, SurfMagic.SLOT};
+
+    @Override
+    public void onInitializeClient() {
+        manifest = key("key.arcane_grimoires.manifest", GLFW.GLFW_KEY_G);
+        codex = key("key.arcane_grimoires.codex", GLFW.GLFW_KEY_K);
+        swap = key("key.arcane_grimoires.switch_book", GLFW.GLFW_KEY_X);
+        shadowStep = key("key.arcane_grimoires.shadow_step", GLFW.GLFW_KEY_N);
+        int[] defaults = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_V, GLFW.GLFW_KEY_B,
+                GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_H};
+        for (int i = 0; i < defaults.length; i++) {
+            SPELL_KEYS[i] = key("key.arcane_grimoires.spell_" + i, defaults[i]);
+        }
+        ArcaneScene.register();
+        net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.storage.DimensionalStorageMenu.TYPE,DimensionalStorageScreen::new);
+
+        EntityRendererRegistry.register(ArcaneEntities.RITUAL, GrimoireRitualRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.SHADOW, ShadowEchoRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.SABER, SaberRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
+            if (state != null && (!state.first().isEmpty() || state.binding())
+                    && packet.first().isEmpty() && !packet.binding()) {
+                openedWelcome = false;
+            }
+            state = packet;
+            if ((packet.binding() || !packet.first().isEmpty())
+                    && context.client().screen instanceof GrimoireSelectionScreen) {
+                context.client().setScreen(null);
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.Flash.ID, (packet, context) -> {
+            boolean alive = updateScreenEffectsPlayer(context.client());
+            if (packet.ticks() <= 0) {
+                clearScreenEffects();
+            } else if (alive) {
+                flash = new ScreenFlash(screenEffectsPlayer.tickCount, packet.ticks(), packet.color());
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.Cooldowns.ID,
+                (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly()));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> reset());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            boolean alive = updateScreenEffectsPlayer(client);
+            if(manifestKey!=null && (!alive || client.player!=manifestKey.player || client.screen!=null
+                    || client.getOverlay()!=null || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed()
+                    || !matches(manifest,manifestKey.key,manifestKey.scan,manifestKey.mouse))) {
+                releaseManifest(client,false);
+            }
+            if(shellKey!=null&&(!alive||client.player!=shellKey.player||client.screen!=null||client.getOverlay()!=null
+                    ||!client.isWindowActive()||!client.mouseHandler.isMouseGrabbed()||state==null||state.active()!=shellKey.lane
+                    ||!WaterShell.isSpell(activeBook(),WaterShell.SLOT)
+                    ||!matches(SPELL_KEYS[WaterShell.SLOT],shellKey.key,shellKey.scan,shellKey.mouse))){
+                releaseShell(client,false);
+            }
+            if (channelKey != null && (client.player == null || client.screen != null || client.getOverlay() != null
+                    || !alive || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || !hasChannelBinding(channelKey.slot))) {
+                releaseChannel(client, false);
+            }
+            if (alive && client.player.getVehicle() instanceof SurfBoardEntity board)
+                board.setLocalBoost(client.screen==null && client.options.keySprint.isDown());
+            if (alive && ArcaneScene.surfing(client.player) && client.player.tickCount%3==0) {
+                int flags = (client.options.keyLeft.isDown()?4:0)|(client.options.keyRight.isDown()?8:0);
+                send(ArcaneNetwork.SURF_INPUT,flags);
+            }
+            if (!alive || state == null) {
+                return;
+            }
+            if (!openedWelcome && client.screen == null && !state.binding() && state.first().isEmpty()) {
+                openedWelcome = true;
+                client.setScreen(new GrimoireSelectionScreen());
+            }
+            while (manifest.consumeClick()) { /* Raw press/release owns G; never toggle on a repeat. */ }
+            while (codex.consumeClick()) {
+                if (!state.binding() && client.screen == null) {
+                    client.setScreen(state.first().isEmpty() ? new GrimoireSelectionScreen() : new GrimoireBookScreen());
+                }
+            }
+            for (int slot = 0; slot < SPELL_KEYS.length; slot++) {
+                while (SPELL_KEYS[slot].consumeClick()) {
+                    var book = activeBook();
+                    if (client.screen == null && book != null && !holdSpell(book, slot) && !WaterShell.isSpell(book,slot)) {
+                        sendSpell(client, slot);
+                    }
+                }
+            }
+            while (swap.consumeClick()) { if (client.screen == null) { send(ArcaneNetwork.SWAP, 0); } }
+            boolean jumping = client.options.keyJump.isDown();
+            airborneTicks = client.player.onGround() ? 0 : Math.min(3, airborneTicks + 1);
+            if (jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
+                    && activeBook().id.equals("cutting_gale")) {
+                send(ArcaneNetwork.JUMP, 0);
+            }
+            jumpWasDown = jumping;
+            while (shadowStep.consumeClick()) {
+                if (client.screen == null && (state.movementFlags() & 4) != 0) { send(ArcaneNetwork.SHADOW_STEP, 0); }
+            }
+            if (client.screen == null) {
+                movementInput(client);
+            }
+        });
+        HudRenderCallback.EVENT.register((graphics, timer) -> renderHud(graphics, timer.getGameTimeDeltaPartialTick(true)));
+    }
+
+    private static void movementInput(Minecraft client) {
+        var keys = client.options;
+        int tick = client.player.tickCount;
+        if ((state.movementFlags() & 1) != 0 && keys.keyUp.isDown() && tick % 5 == 0) {
+            send(ArcaneNetwork.TRAVERSE, 0);
+        }
+        if ((state.movementFlags() & 2) != 0 && tick % 4 == 0) {
+            int keysDown = (keys.keyUp.isDown() ? 1 : 0) | (keys.keyDown.isDown() ? 2 : 0)
+                    | (keys.keyLeft.isDown() ? 4 : 0) | (keys.keyRight.isDown() ? 8 : 0)
+                    | (keys.keyJump.isDown() ? 16 : 0) | (keys.keyShift.isDown() ? 32 : 0);
+            if (keysDown != 0) { send(ArcaneNetwork.SURFACE, keysDown); }
+        }
+    }
+
+    private static void reset() {
+        state = null;
+        selected = 0;
+        flash = null;
+        screenEffectsPlayer = null;
+        openedWelcome = false;
+        jumpWasDown = false;
+        channelKey = null;
+        manifestKey = null;
+        shellKey=null;
+        airborneTicks = 0;
+        GrimoireHudOverlay.clearCooldowns();
+        ArcaneScene.clear();
+    }
+
+    private static boolean updateScreenEffectsPlayer(Minecraft client) {
+        var player = client.player;
+        if (screenEffectsPlayer != player) {
+            clearScreenEffects();
+            screenEffectsPlayer = player;
+        }
+        if (player == null || !player.isAlive() || client.screen instanceof DeathScreen) {
+            clearScreenEffects();
+            return false;
+        }
+        return true;
+    }
+
+    private static void clearScreenEffects() {
+        flash = null;
+        if (screenEffectsPlayer != null) { ArcaneScene.clearPlayerScreenEffects(screenEffectsPlayer.getId()); }
+    }
+
+    private static KeyMapping key(String name, int key) {
+        return KeyBindingHelper.registerKeyBinding(new KeyMapping(name, InputConstants.Type.KEYSYM, key, CATEGORY));
+    }
+
+    static void send(int action, int slot) {
+        if (ClientPlayNetworking.canSend(ArcaneNetwork.Action.ID)) {
+            ClientPlayNetworking.send(new ArcaneNetwork.Action(action, slot));
+        }
+    }
+
+    private static void sendSpell(Minecraft client, int slot) {
+        var book = activeBook();
+        boolean synchrony = slot == TimeSpells.REWIND_SLOT && book != null && "eternal_clock".equals(book.id)
+                && client.player != null && (client.player.isShiftKeyDown() || client.options.keyShift.isDown());
+        send(synchrony ? ArcaneNetwork.SYNC_REWIND : ArcaneNetwork.CAST, slot);
+    }
+
+    static AbstractGrimoire activeBook() {
+        return state == null ? null : Grimoires.get(state.active() == 1 ? state.second() : state.first());
+    }
+
+    public static boolean tryCombatBinding(Minecraft client, int key, int scan, int action, boolean mouse) {
+        if(action==GLFW.GLFW_RELEASE&&shellKey!=null&&shellKey.key==key&&shellKey.scan==scan&&shellKey.mouse==mouse){
+            releaseShell(client,true);return true;
+        }
+        if(action==GLFW.GLFW_RELEASE && manifestKey!=null && manifestKey.key==key
+                && manifestKey.scan==scan && manifestKey.mouse==mouse) {
+            releaseManifest(client,true);
+            return true;
+        }
+        if (action == GLFW.GLFW_RELEASE && channelKey != null && channelKey.key == key
+                && channelKey.scan == scan && channelKey.mouse == mouse) {
+            releaseChannel(client, true);
+            return false;
+        }
+        if (action == GLFW.GLFW_RELEASE || client.screen != null || client.getOverlay() != null || client.player == null
+                || state == null || state.binding() || !client.mouseHandler.isMouseGrabbed()) { return false; }
+        boolean pressed = action == GLFW.GLFW_PRESS;
+        if (matches(manifest, key, scan, mouse)) {
+            if(pressed && manifestKey==null && client.player.isAlive()){
+                boolean bound=activeBook()!=null;
+                manifestKey=new ManifestKey(client.player,key,scan,mouse,client.player.tickCount,bound);
+                if(bound)send(ArcaneNetwork.PRESS_MANIFEST,0);
+            }
+            return true;
+        }
+        if (matches(codex, key, scan, mouse)) {
+            if (pressed) { client.setScreen(activeBook() == null ? new GrimoireSelectionScreen() : new GrimoireBookScreen()); }
+            return true;
+        }
+        if (!state.second().isEmpty() && matches(swap, key, scan, mouse)) {
+            if (pressed) { send(ArcaneNetwork.SWAP, 0); }
+            return true;
+        }
+        if ((state.movementFlags() & 4) != 0 && matches(shadowStep, key, scan, mouse)) {
+            if (pressed) { send(ArcaneNetwork.SHADOW_STEP, 0); }
+            return true;
+        }
+        for (int slot : CHANNEL_SLOTS) {
+            if (hasChannelBinding(slot) && matches(SPELL_KEYS[slot], key, scan, mouse)) {
+                if (pressed && channelKey == null) {
+                    channelKey = new ChannelKey(slot, key, scan, mouse);
+                    send(slot==SurfMagic.SLOT ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
+                }
+                return true;
+            }
+        }
+        if(WaterShell.isSpell(activeBook(),WaterShell.SLOT)&&matches(SPELL_KEYS[WaterShell.SLOT],key,scan,mouse)){
+            if(pressed&&shellKey==null&&client.player.isAlive()){
+                boolean ally=Screen.hasControlDown();
+                shellKey=new ShellKey(client.player,key,scan,mouse,ally,state.active());
+                send(ally?ArcaneNetwork.ALLY_OXYGEN:ArcaneNetwork.PRESS_SHELL,WaterShell.SLOT);
+            }
+            return true;
+        }
+        if (activeBook() == null) { return false; }
+        for (int slot = 0; slot < SPELL_KEYS.length; slot++) {
+            if (matches(SPELL_KEYS[slot], key, scan, mouse)) {
+                if (pressed) { sendSpell(client, slot); }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void releaseShell(Minecraft client,boolean released){
+        var held=shellKey;shellKey=null;
+        if(held==null||held.ally||client.player==null)return;
+        send(released?ArcaneNetwork.RELEASE_SHELL:ArcaneNetwork.CANCEL_SHELL,WaterShell.SLOT);
+    }
+
+    private static void releaseManifest(Minecraft client,boolean released){
+        var held=manifestKey;manifestKey=null;
+        if(held==null||client.player==null)return;
+        if(held.bound)send(released?ArcaneNetwork.RELEASE_MANIFEST:ArcaneNetwork.CANCEL_MANIFEST,0);
+        else if(released&&client.screen==null&&client.player==held.player
+                &&client.player.tickCount-held.start<10&&activeBook()==null)
+            client.setScreen(new GrimoireSelectionScreen());
+    }
+
+    private static boolean hasChannelBinding(int slot) {
+        var book = activeBook();
+        return state != null && !state.binding() && book != null && holdSpell(book, slot);
+    }
+
+    private static boolean holdSpell(AbstractGrimoire book, int slot) {
+        return MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot);
+    }
+
+    private static void releaseChannel(Minecraft client, boolean released) {
+        int slot = channelKey.slot;
+        channelKey = null;
+        if (client.player == null) { return; }
+        if (slot==SurfMagic.SLOT) { send(released ? ArcaneNetwork.RELEASE_SURF : ArcaneNetwork.CANCEL_SURF,0); }
+        else if (slot == MeteorShower.SLOT) {
+            ArcaneScene.releaseMeteorGate(client.player);
+            send(ArcaneNetwork.RELEASE_METEORS, 0);
+        } else {
+            send(released ? ArcaneNetwork.RELEASE_SUPERNOVA : ArcaneNetwork.CANCEL_SUPERNOVA, 0);
+        }
+    }
+
+    private static boolean matches(KeyMapping binding, int key, int scan, boolean mouse) {
+        return binding != null && !binding.isUnbound() && (mouse ? binding.matchesMouse(key) : binding.matches(key, scan));
+    }
+
+    private static void renderHud(GuiGraphics graphics, float partial) {
+        Minecraft client = Minecraft.getInstance();
+        if (!updateScreenEffectsPlayer(client) || client.options.hideGui) {
+            return;
+        }
+        if (flash != null) {
+            int age = client.player.tickCount - flash.start;
+            if (age < 0 || age >= flash.duration) {
+                flash = null;
+            } else {
+                int alpha = (int) (188 * (1 - age / (float) flash.duration * 0.65F));
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), alpha << 24 | flash.color);
+            }
+        }
+        if (client.screen == null) {
+            ArcaneScene.screen(graphics, client.player, partial);
+            GrimoireHudOverlay.render(graphics, client);
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,25 @@
+package com.arcanegrimoires.mixin;
+
+import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.ChronostasisClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.KeyboardInput;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(KeyboardInput.class)
+abstract class MagmaStunInputMixin extends Input {
+    @Inject(method = "tick", at = @At("RETURN"))
+    private void arcane$stopMovementWhileStunned(boolean slowing, float factor, CallbackInfo ci) {
+        var player = Minecraft.getInstance().player;
+        if (ArcaneScene.magmaStunned(player) || ArcaneScene.stasisSuspended(player)
+                || ArcaneScene.bubbleSuspended(player) || ArcaneScene.supernovaCharging(player) || ChronostasisClient.frozen(player) || ChronostasisClient.cinematicActive() || ArcaneScene.delugeInvocation()) {
+            forwardImpulse = 0;
+            leftImpulse = 0;
+            up = down = left = right = jumping = false;
+        }
+    }
+}

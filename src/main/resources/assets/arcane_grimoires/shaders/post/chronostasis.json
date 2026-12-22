@@ -1,0 +1,8 @@
+{
+  "targets": ["chronostasis_color", "chronostasis_immune"],
+  "passes": [
+    { "name": "arcane_grimoires_chronostasis", "intarget": "minecraft:main", "outtarget": "chronostasis_color",
+      "auxtargets": [{"name": "ImmuneSampler", "id": "chronostasis_immune"}] },
+    { "name": "blit", "intarget": "chronostasis_color", "outtarget": "minecraft:main" }
+  ]
+}

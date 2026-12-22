@@ -1,0 +1,9 @@
+{
+  "structures": [{ "structure": "arcane_grimoires:goblin_camp", "weight": 1 }],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1968543217,
+    "spacing": 42,
+    "separation": 18
+  }
+}

@@ -1,0 +1,45 @@
+plugins {
+    id "dev.architectury.loom" version "1.10.455"
+}
+
+group = "com.arcanegrimoires"
+version = "0.3.16"
+
+repositories {
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraft:minecraft:1.21.1"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:0.20.1"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:0.116.18+1.21.1"
+    // GeckoLib 4.8.2, Fabric 1.21.1 (the version ID pins the loader-specific artifact).
+    modImplementation "maven.modrinth:geckolib:fHBvu50G"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand version: project.version }
+}
+
+tasks.register("verifyGrimoires", JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "com.arcanegrimoires.GrimoireChecks"
+}
+
+tasks.named("check") { dependsOn "verifyGrimoires" }

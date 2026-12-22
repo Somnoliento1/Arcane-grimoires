@@ -1,0 +1,146 @@
+package com.arcanegrimoires.magic;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+public final class MechanicsChecks {
+    private MechanicsChecks() {}
+
+    public static void verify() {
+        check(BubblePrison.REACH==23&&BubblePrison.LAUNCH==8&&BubblePrison.FIRST_HEAD==78
+                        &&BubblePrison.SECOND_HEAD==118&&BubblePrison.END==158,
+                "Bubble prison launch and three exact stage durations");
+        int main=0,headOne=0,headTwo=0;
+        for(int tick=1;tick<=BubblePrison.END;tick++)if(BubblePrison.drainPulse(tick)){
+            if(tick<=BubblePrison.FIRST_HEAD)main++;else if(tick<=BubblePrison.SECOND_HEAD)headOne++;else headTwo++;
+        }
+        check(main*BubblePrison.DPS/2==10.5F&&headOne*BubblePrison.DPS/2==6&&headTwo*BubblePrison.DPS/2==6,
+                "Exact magic drain of 10.5, 6 and 6 across the three capsules");
+        check(BubblePrison.rise(8)==0&&BubblePrison.rise(24)==2.2&&BubblePrison.phase(77)==1
+                        &&BubblePrison.phase(78)==2&&BubblePrison.phase(118)==3&&BubblePrison.phase(158)==4,
+                "Lift is 2.2 blocks; movement resumes at first head phase");
+        check(Chronostasis.SYNCHRONY_TICKS == 90 && TimeSpells.SYNCHRONY_RANGE == 18
+                        && TimeSpells.SYNCHRONY_COOLDOWN_TICKS == 500 && TimeSpells.REWIND_SLOT == 1,
+                "Tactical rewind has an independent 25-second timer, eighteen-block aim and ninety-tick exemption");
+        check(Chronostasis.synchronyEnd(0) == 90 && Chronostasis.synchronyEnd(50) == 140
+                        && Chronostasis.synchronyEnd(110) == 200 && Chronostasis.synchronyEnd(199) == 200,
+                "Synchronization ends at 90 ticks or when the owning domain breaks, whichever occurs first");
+        var full = TimeSpells.AccelerationMode.FULL;
+        var tactical = TimeSpells.AccelerationMode.SUPPORT_CASTER;
+        check(TimeSpells.ACCELERATION_RADIUS == 8 && full.ticks == 200 && tactical.ticks == 100,
+                "Tactical support reaches eight blocks; full and reduced haste last ten and five seconds");
+        check(TimeSpells.casterAcceleration(false, false) == full
+                        && TimeSpells.casterAcceleration(false, true) == full
+                        && TimeSpells.casterAcceleration(true, false) == full
+                        && TimeSpells.casterAcceleration(true, true) == tactical,
+                "Only sneaking with at least one valid ally reduces the caster's buff");
+        int[] pending = {0, 1, 2, 3, 4, 5, 20, 21, 40, 41, 80, 81, 100, 101, 200, 201};
+        int[] allyPending = pending.clone(), casterPending = pending.clone();
+        full.reducePending(allyPending);
+        tactical.reducePending(casterPending);
+        for (int i = 0; i < pending.length; i++) {
+            check(allyPending[i] == (pending[i] + 1) / 2, "Full mode halves both grimoires' pending cooldowns");
+            check(casterPending[i] == (pending[i] * 3 + 3) / 4, "Tactical caster reduces both grimoires' pending cooldowns by 25 percent");
+        }
+        check(TemporalLoop.DURATION == 160 && TemporalLoop.MAX_TARGETS == 5
+                        && TemporalLoop.CAST_RADIUS == 10 && TemporalLoop.SAFE_RADIUS == 1.5,
+                "Five nearest targets, eight seconds, spherical ten-block cast and safe circle");
+        check(TimeSpells.ACCELERATION_ANIMATION_TICKS == 20 && TimeSpells.ACCELERATION_LIFT_TICKS == 8
+                        && TimeSpells.ACCELERATION_ABSORB_TICK == 16,
+                "Only the visual changes: three clocks rise, travel, and flash in twenty ticks");
+        check(TemporalLoop.damagePerSecond(0) == 0
+                        && TemporalLoop.damagePerSecond(1.49 * 1.49) == 0
+                        && TemporalLoop.damagePerSecond(1.5 * 1.5) == 0
+                        && TemporalLoop.tension(1.5 * 1.5) == 0
+                        && TemporalLoop.damagePerSecond(1.501 * 1.501) > 1
+                        && TemporalLoop.damagePerSecond(8.25 * 8.25) == 2.25F
+                        && TemporalLoop.damagePerSecond(225) == 3.5F
+                        && TemporalLoop.damagePerSecond(20 * 20) > 3.5F
+                        && TemporalLoop.damagePerSecond(28.5 * 28.5) == 6F
+                        && TemporalLoop.damagePerSecond(1000000) == 6F
+                        && TemporalLoop.HEAL_FRACTION == .35F,
+                "No heat or damage inside inclusive safe radius; continuous 1 to 6 DPS without distance cutoff, 35 percent lifesteal");
+        int last = 0, pulses = 0;
+        float accrued = 0, applied = 0;
+        for (int age = 1; age <= TemporalLoop.DURATION; age++) {
+            accrued += TemporalLoop.damagePerSecond(40*40) / 20F;
+            if (TemporalLoop.drainPulse(age)) {
+                check(age-last >= 10, "Leave vanilla damage cooldown between pulses");
+                last = age;
+                pulses++;
+                applied += accrued;
+                accrued = 0;
+            }
+        }
+        check(last == 160 && pulses == 16 && Math.abs(applied-48F)<.001F && accrued==0,
+                "All 160 ticks are delivered in sixteen half-second pulses");
+        check(TemporalLoop.distanceToSegmentSquared(new Vec3(500,3,0),Vec3.ZERO,new Vec3(1000,0,0))==9,
+                "Viewers along a very long chain are eligible even far from either endpoint");
+        check(!Supernova.colossal(89) && Supernova.colossal(90) && Supernova.CHARGE == 120
+                        && Supernova.PRESSURE == 30 && Supernova.FALL_IMMUNITY == 200,
+                "Supernova must enter Cataclysm at 4.5 seconds and protect against falls for ten seconds");
+        var medium = Supernova.MEDIUM_CRATER;
+        var colossal = Supernova.COLOSSAL_CRATER;
+        check(medium.contains(-9, 0, 0) && medium.contains(8, 0, 0) && !medium.contains(9, 0, 0)
+                        && medium.contains(0, 7, 0) && !medium.contains(0, 8, 0),
+                "The medium crater must be eighteen blocks wide and eight deep");
+        check(colossal.contains(-19, 0, 0) && colossal.contains(18, 0, 0) && !colossal.contains(19, 0, 0)
+                        && colossal.contains(0, 17, 0) && !colossal.contains(0, 18, 0),
+                "The colossal crater must be thirty-eight blocks wide and eighteen deep");
+        check(MeteorShower.shotAt(0) == -1 && MeteorShower.shotAt(5) == -1 && MeteorShower.shotAt(6) == 0
+                        && MeteorShower.shotAt(89) == -1 && MeteorShower.shotAt(90) == 14 && MeteorShower.shotAt(91) == -1,
+                "The shower must fire once per six ticks and stop at fifteen meteors");
+        for (int pitch : new int[]{-90, -40, 0, 35, 90}) {
+            var frame = MeteorShower.frame(new Vec3(3, 7, -5), pitch, 126);
+            check(frame.center().equals(new Vec3(3, 11, -5)) && Math.abs(frame.normal().dot(frame.up())) < 1e-5
+                            && Math.abs(frame.normal().dot(frame.right())) < 1e-5
+                            && Math.abs(frame.right().cross(frame.up()).length() - 1) < 1e-5,
+                    "The gate must stay four blocks above the caster and perpendicular to aim, including vertical aim");
+        }
+
+        check(SolarPillar.FIRST_SEAL + (SolarPillar.RINGS - 1) * SolarPillar.SEAL_INTERVAL < SolarPillar.CHARGE_TICKS,
+                "All six seals must open before the beam begins");
+        check(SolarPillar.CHARGE_TICKS == 300 && SolarPillar.COLLAPSE_TICK == 370 && SolarPillar.DURATION == 380,
+                "The solar sequence must take 15 seconds to charge, 3.5 to fire and 0.5 to collapse");
+        check(SolarPillar.cavity(7, 0, 0) && SolarPillar.cavity(-7, 0, 0)
+                        && !SolarPillar.cavity(8, 0, 0) && !SolarPillar.cavity(7, 0, 7),
+                "The crater must be circular and fifteen blocks wide");
+        check(SolarPillar.cavity(0, 7, 0) && !SolarPillar.cavity(0, 8, 0)
+                        && !SolarPillar.cavity(7, 7, 0) && !SolarPillar.cavity(0, -1, 0),
+                "The crater must taper to eight layers and must not excavate above the impact");
+
+        Vec3 normal = new Vec3(0, 0, 1);
+        check(SpatialPortals.crossing(new Vec3(0, 0, -2), new Vec3(0, 0, 3), Vec3.ZERO, normal) == 0.4,
+                "A projectile must cross a portal along the swept segment");
+        check(Double.isInfinite(SpatialPortals.crossing(new Vec3(2, 0, -2), new Vec3(2, 0, 3), Vec3.ZERO, normal)),
+                "A projectile outside the disk must keep flying");
+        check(Double.isInfinite(SpatialPortals.crossing(new Vec3(0, 0, -3), new Vec3(0, 0, -2), Vec3.ZERO, normal)),
+                "A portal behind a solid hit cannot intercept");
+
+        var registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+        var pos = new BlockPos(15, -32, -24);
+        var state = Blocks.PACKED_ICE.defaultBlockState();
+        CompoundTag entry = new CompoundTag();
+        entry.putLong("pos", pos.asLong());
+        entry.putLong("end", 625);
+        entry.put("original", NbtUtils.writeBlockState(Blocks.WATER.defaultBlockState()));
+        entry.put("spell", NbtUtils.writeBlockState(state));
+        ListTag list = new ListTag();
+        list.add(entry);
+        CompoundTag saved = new CompoundTag();
+        saved.put("leases", list);
+        TerrainLeases restored = TerrainLeases.load(saved, registries);
+        check(restored.contains(pos, state), "Reloading must remember the conjured block");
+        check(restored.save(new CompoundTag(), registries).equals(saved), "Reloading must preserve the prior block and expiry");
+    }
+
+    private static void check(boolean valid, String message) {
+        if (!valid) { throw new AssertionError(message); }
+    }
+}

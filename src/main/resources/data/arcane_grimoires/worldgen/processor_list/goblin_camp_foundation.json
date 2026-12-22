@@ -1,0 +1,5 @@
+{
+  "processors": [
+    { "processor_type": "arcane_grimoires:goblin_foundation" }
+  ]
+}

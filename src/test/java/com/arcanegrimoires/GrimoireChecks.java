@@ -1,0 +1,261 @@
+package com.arcanegrimoires;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.book.Rarity;
+import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.ritual.RitualOrder;
+import com.arcanegrimoires.client.vfx.SpellVisual;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.util.RandomSource;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+public final class GrimoireChecks {
+    private GrimoireChecks() {}
+
+    public static void main(String[] args) throws IOException {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        verifyCatalogue();
+        verifyVisuals();
+        verifyRitualOrder();
+        verifyLottery();
+        verifyMageArsenal();
+        verifyPersistence();
+        verifyRebinding();
+        verifyManifestFocus();
+        com.arcanegrimoires.magic.MechanicsChecks.verify();
+        com.arcanegrimoires.client.vfx.OrbitChecks.verify();
+        com.arcanegrimoires.client.vfx.CarryChecks.verify();
+        com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();
+        System.out.println("Verificadas 96 técnicas, textos de interfaz, ritual de 12 tomos únicos, órbita ritual, portación doble, guardado, terreno y portales.");
+    }
+
+    private static void verifyMageArsenal() {
+        var random = RandomSource.create(0xBA51CA);
+        int[] counts = new int[8];
+        for (int draw = 0; draw < 100000; draw++) {
+            int mask = com.arcanegrimoires.magic.MageArsenal.roll(random);
+            require(com.arcanegrimoires.magic.MageArsenal.valid(mask), "A mage must have three distinct spells");
+            for (int slot = 0; slot < 8; slot++) {
+                if ((mask & (1 << slot)) != 0) counts[slot]++;
+            }
+        }
+        for (int count : counts) require(count > 0, "All eight spells must be obtainable");
+        require(counts[7] >= 850 && counts[7] <= 1150, "Ultimate should occur around one percent");
+        require(counts[3] > counts[4] && counts[4] > counts[5] && counts[5] > counts[6], "Advanced spells must be rarer");
+        for (int seed = 0; seed < 10000; seed++) {
+            long variedSeed = seed * 7654321L;
+            boolean expected = RandomSource.create(variedSeed).nextInt(100) == 0;
+            int mask = com.arcanegrimoires.magic.MageArsenal.roll(RandomSource.create(variedSeed));
+            require(((mask & com.arcanegrimoires.magic.MageArsenal.ULTIMATE) != 0) == expected,
+                    "The ultimate must use exactly one independent 1-in-100 draw");
+        }
+        System.out.println("Arsenales de mago verificados: " + Arrays.toString(counts));
+    }
+
+    private static void verifyRitualOrder() {
+        var random = RandomSource.create(0x513EA1);
+        var permutations = new HashSet<Long>();
+        var first = Grimoires.ALL.get(5);
+        var second = Grimoires.ALL.get(10);
+        for (int draw = 0; draw < 40; draw++) {
+            long order = RitualOrder.shuffle(random);
+            permutations.add(order);
+            var shown = new HashSet<>();
+            int singleDiscards = 0, dualDiscards = 0, survivors = 0;
+            for (int slot = 0; slot < RitualOrder.SIZE; slot++) {
+                require(shown.add(RitualOrder.book(order, slot)), "A ritual cannot show a grimoire twice");
+                if (RitualOrder.winner(order, slot, first, null) < 0) {
+                    require(RitualOrder.discardRank(order, slot, first, null) == singleDiscards++, "Single eliminations must be sequential");
+                }
+                int lane = RitualOrder.winner(order, slot, first, second);
+                if (lane < 0) {
+                    require(RitualOrder.discardRank(order, slot, first, second) == dualDiscards++, "Dual eliminations must be sequential");
+                } else {
+                    survivors |= 1 << lane;
+                }
+            }
+            require(shown.size() == 12 && shown.containsAll(Grimoires.ALL), "Exactly the real catalog must appear");
+            require(singleDiscards == 11 && dualDiscards == 10 && survivors == 3, "Only winners survive their ritual");
+        }
+        require(permutations.size() > 30, "The positions must be shuffled independently of the winners");
+    }
+
+    private static void verifyVisuals() throws IOException {
+        var shapes = new HashSet<Object>();
+        JsonObject strings;
+        try (var resource = GrimoireChecks.class.getResourceAsStream("/assets/arcane_grimoires/lang/en_us.json")) {
+            require(resource != null, "Missing default spell descriptions");
+            try (var reader = new InputStreamReader(resource, StandardCharsets.UTF_8)) {
+                strings = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+        }
+        for (var book : Grimoires.ALL) {
+            for (int slot = 0; slot < 8; slot++) {
+                var visual = SpellVisual.get(book, slot);
+                require(shapes.add(visual.shape()), "Repeated visual shape for " + book.id + " slot " + slot);
+                require(visual.duration() > visual.charge(), "The cast needs an execution stage");
+                String key = "spell.arcane_grimoires." + book.id + "." + slot;
+                require(strings.has(key) && strings.has(key + ".short"), "Missing full or short description: " + key);
+            }
+        }
+        require(shapes.size() == 96, "Every spell must have a visual profile");
+    }
+
+    private static void verifyCatalogue() {
+        require(Grimoires.ALL.size() == 12, "The registry must contain 12 books");
+        require(Grimoires.ALL.stream().flatMap(book -> book.spells.stream()).count() == 96, "96 spell slots expected");
+        require(Grimoires.ALL.stream().flatMap(book -> book.spells.stream()).allMatch(spell -> spell.effect() != null),
+                "All 96 spell slots must be playable");
+        require(Arrays.equals(Spell.REQUIRED_LEVELS, new int[]{1, 10, 20, 35, 50, 65, 80, 100}), "Incorrect unlock levels");
+        var phoenix = Grimoires.get("ash_flame").spells.get(5);
+        require(phoenix.name().equals("Manto del Fénix") && Spell.REQUIRED_LEVELS[5] == 65
+                && phoenix.mana() == 43 && phoenix.cooldownSeconds() == 50, "Incorrect Phoenix Mantle slot or costs");
+        var chains = Grimoires.get("eternal_clock").spells.get(6);
+        require(chains.name().equals("Cadenas del Tiempo") && Spell.REQUIRED_LEVELS[6] == 80
+                && chains.mana() == 55 && chains.cooldownSeconds() == 38, "Temporal chains stay in the original saved slot");
+        var acceleration = Grimoires.get("eternal_clock").spells.get(2);
+        require(acceleration.name().equals("Aceleración Temporal") && Spell.REQUIRED_LEVELS[2] == 20
+                && acceleration.mana() == 19 && acceleration.cooldownSeconds() == 18, "Acceleration keeps its original slot and base costs");
+        var rewind = Grimoires.get("eternal_clock").spells.get(1);
+        require(rewind.name().equals("Rebobinar Posición") && Spell.REQUIRED_LEVELS[1] == 10
+                && rewind.mana() == 12 && rewind.cooldownSeconds() == 8, "Personal rewind keeps its slot and cooldown");
+        for (var book : Grimoires.ALL) {
+            require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), new int[]{8, 12, 19, 24, 32, 43, 55, 80}),
+                    "Incorrect rank costs for the fixed mana pool: " + book.id);
+        }
+        for (var rarity : Rarity.values()) {
+            if (rarity != Rarity.MYTHIC) {
+                require(Grimoires.ALL.stream().filter(book -> book.rarity == rarity).count() == 3, "Expected three books for " + rarity);
+            }
+        }
+    }
+
+    private static void verifyLottery() {
+        final int draws = 100000;
+        var random = RandomSource.create(0xA71CE);
+        var counts = new EnumMap<Rarity, Integer>(Rarity.class);
+        for (int i = 0; i < draws; i++) {
+            var selection = Grimoires.select(random);
+            boolean dual = selection.second() != null;
+            require(!dual || selection.first() != selection.second(), "Dual books cannot repeat");
+            counts.merge(dual ? Rarity.MYTHIC : selection.first().rarity, 1, Integer::sum);
+        }
+        for (var rarity : Rarity.values()) {
+            int expected = draws * rarity.weight / 100;
+            int observed = counts.getOrDefault(rarity, 0);
+            require(Math.abs(observed - expected) < 6 * Math.sqrt(expected), "Unexpected frequency for " + rarity);
+        }
+    }
+
+    private static void verifyPersistence() {
+        var data = new Progression();
+        data.choose(new Grimoires.Selection(Grimoires.ALL.get(2), Grimoires.ALL.get(7)));
+        data.active = 1;
+        data.mana = 27;
+        data.award(40);
+        data.cooldowns[10] = 83;
+        data.cooldowns[1] = 120;
+        data.synchronyCooldown = 381;
+        data.phoenixTicks = 542;
+        data.manifested = true;
+        var saved = data.save();
+        var restored = new Progression();
+        restored.load(saved);
+        require(restored.save().equals(saved), "The exact binding and progression must survive a save/load round trip");
+        require(restored.synchronyCooldown == 381 && restored.cooldowns[1] == 120,
+                "Personal rewind and tactical synchrony preserve independent saved timers");
+        var oldSave = saved.copy();
+        oldSave.remove("synchrony_cooldown");
+        var legacy = new Progression();
+        legacy.load(oldSave);
+        require(legacy.synchronyCooldown == 0 && legacy.cooldowns[1] == 120,
+                "Older saves gain a ready synchrony without changing the normal cooldown");
+        require(restored.phoenixTicks == 542, "The remaining Phoenix Mantle time must survive a save");
+        saved.remove("phoenix_ticks");
+        restored.load(saved);
+        require(restored.phoenixTicks == 0, "Old saves must not grant a Phoenix Mantle");
+        require(restored.level == 2 && restored.mana == 37 && restored.activeBook() == Grimoires.ALL.get(7), "Incorrect level rewards or active book");
+        restored.award(1000000);
+        require(restored.level == 100 && restored.xp == 0 && restored.mana == 100 && restored.save().getInt("mana_max") == 100,
+                "Progression must cap both mana and level at 100");
+        saved.putString("grimoire_id_2", saved.getString("grimoire_id_1"));
+        restored.load(saved);
+        require(!restored.dual() && restored.active == 0, "A malformed save cannot produce a duplicate dual binding");
+        saved.putInt("mana_max", 397);
+        saved.putInt("mana_current", 198);
+        restored.load(saved);
+        require(restored.mana == 50 && restored.save().getInt("mana_max") == 100, "Old saves must preserve their mana percentage");
+        restored.load(restored.save());
+        require(restored.mana == 50, "A migrated save must not be rescaled again");
+        restored.restoreMana(Integer.MAX_VALUE);
+        require(restored.mana == 100, "Mana restoration must saturate even for unusually large refunds");
+    }
+
+    private static void verifyRebinding() {
+        var first = Grimoires.ALL.get(0);
+        var second = Grimoires.ALL.get(1);
+        var newBook = Grimoires.ALL.get(2);
+        var data = new Progression();
+        data.choose(new Grimoires.Selection(first, second));
+        data.award(43);
+        data.mana = 71;
+        data.active = 1;
+        data.manifested = true;
+        data.cooldowns[2] = 50;
+        data.cooldowns[12] = 81;
+        data.choose(new Grimoires.Selection(second, first));
+        require(data.activeBook() == second && data.binding && !data.manifested, "Rebinding must start with the new primary book");
+        require(data.level == 2 && data.xp == 3 && data.mana == 71, "Rebinding must preserve progression and mana");
+        require(data.cooldowns[4] == 81 && data.cooldowns[10] == 50, "Cooldowns must follow retained books when their order changes");
+
+        data.choose(new Grimoires.Selection(newBook, null));
+        require(data.activeBook() == newBook && !data.dual(), "Rebinding to one book must drop the previous secondary book");
+        require(Arrays.stream(data.cooldowns).allMatch(ticks -> ticks == 0), "A new book must not inherit the previous book's cooldowns");
+        var resumed = new Progression();
+        resumed.load(data.save());
+        require(resumed.binding && resumed.activeBook() == newBook && resumed.level == 2 && resumed.mana == 71,
+                "A pending reroll and its progression must survive a save");
+    }
+
+    private static void verifyManifestFocus() {
+        var fire = Grimoires.get("ash_flame");
+        var water = Grimoires.get("abyssal_tides");
+        var data = new Progression();
+        data.choose(new Grimoires.Selection(fire,water));
+        data.binding = false;
+        data.toggleManifest();
+        require(data.bookManifested(0)&&data.bookManifested(1),"G deploys both books");
+        data.focusCast(fire);
+        require(data.bookManifested(0)&&!data.bookManifested(1),"fire cast focuses fire");
+        data.active=1;
+        require(data.bookManifested(0)&&!data.bookManifested(1),"selection alone never changes focus");
+        data.focusCast(water);
+        require(!data.bookManifested(0)&&data.bookManifested(1),"water cast changes focus");
+        var restored = new Progression();
+        restored.load(data.save());
+        require(!restored.bookManifested(0)&&restored.bookManifested(1),"focused appearance persists across sessions");
+        restored.toggleManifest();
+        require(!restored.bookManifested(0)&&!restored.bookManifested(1),"G off hides both");
+        restored.toggleManifest();
+        require(restored.bookManifested(0)&&restored.bookManifested(1),"G on resets focus");
+        var legacy = restored.save();
+        legacy.remove("manifest_focus");
+        restored.load(legacy);
+        require(restored.bookManifested(0)&&restored.bookManifested(1),"old saves retain initial dual deployment");
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) { throw new AssertionError(message); }
+    }
+}
+

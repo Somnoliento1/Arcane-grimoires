@@ -1,0 +1,7 @@
+{
+  "chronostasis_tick": {
+    "sounds": [
+      { "name": "arcane_grimoires:chronostasis_tick", "stream": false }
+    ]
+  }
+}

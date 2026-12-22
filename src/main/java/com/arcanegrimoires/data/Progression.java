@@ -1,0 +1,155 @@
+package com.arcanegrimoires.data;
+
+import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.magic.PhoenixMantle;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+import java.util.Arrays;
+
+public final class Progression {
+    public static final int MAX_LEVEL = 100;
+    public static final int MAX_MANA = 100;
+    public String first = "";
+    public String second = "";
+    public int active;
+    public int level = 1;
+    public int xp;
+    public int mana = MAX_MANA;
+    public boolean binding;
+    public boolean manifested;
+    /** Reserved for the Phantasmal Steel affinity progression. */
+    public boolean phantomSteelMaxAffinity;
+    /** 0 = both bound books; 1/2 = the last successfully cast book, not merely the selected HUD tab. */
+    public int manifestFocus;
+    public String lastAppearance = "";
+    public int lastVisualFlags = -1;
+    public boolean flightLease;
+    public int phoenixTicks;
+    public int phoenixStartedAt = -1;
+    /** Separate from the sixteen ordinary spell slots, including personal rewind. */
+    public int synchronyCooldown;
+    public int oxygenPersonalCooldown, oxygenAllyCooldown;
+    public long excaliburReadyAt;
+    public final int[] cooldowns = new int[16];
+
+    public boolean assigned() { return !first.isEmpty(); }
+    public boolean dual() { return !second.isEmpty(); }
+    public AbstractGrimoire activeBook() { return Grimoires.get(active == 1 && dual() ? second : first); }
+
+    public void toggleManifest() {
+        manifested = !manifested;
+        manifestFocus = 0;
+    }
+
+    public void focusCast(AbstractGrimoire book) {
+        if (!manifested || !dual() || book == null) return;
+        if (book.id.equals(first)) manifestFocus = 1;
+        else if (book.id.equals(second)) manifestFocus = 2;
+    }
+
+    public boolean bookManifested(int lane) {
+        return manifested && !binding && assigned() && (lane == 0 || lane == 1 && dual())
+                && (manifestFocus == 0 || manifestFocus == lane + 1);
+    }
+
+    public void choose(Grimoires.Selection selection) {
+        String previousFirst = first;
+        String previousSecond = second;
+        int[] previousCooldowns = cooldowns.clone();
+        first = selection.first().id;
+        second = selection.second() == null ? "" : selection.second().id;
+        active = 0;
+        Arrays.fill(cooldowns, 0);
+        retainCooldowns(first, 0, previousFirst, previousSecond, previousCooldowns);
+        if (dual()) { retainCooldowns(second, 8, previousFirst, previousSecond, previousCooldowns); }
+        if(!"abyssal_tides".equals(first)&&!"abyssal_tides".equals(second))oxygenPersonalCooldown=oxygenAllyCooldown=0;
+        binding = true;
+        manifested = false;
+        manifestFocus = 0;
+    }
+
+    private void retainCooldowns(String book, int offset, String previousFirst, String previousSecond, int[] previous) {
+        if (book.equals(previousFirst)) {
+            System.arraycopy(previous, 0, cooldowns, offset, 8);
+        } else if (book.equals(previousSecond)) {
+            System.arraycopy(previous, 8, cooldowns, offset, 8);
+        }
+    }
+
+    public static int nextLevelXp(int level) {
+        return 30 + level * 10;
+    }
+
+    public void award(int amount) {
+        if (level == MAX_LEVEL || amount <= 0) {
+            return;
+        }
+        xp += amount;
+        while (level < MAX_LEVEL && xp >= nextLevelXp(level)) {
+            xp -= nextLevelXp(level);
+            level++;
+            restoreMana(10);
+        }
+        if (level == MAX_LEVEL) {
+            xp = 0;
+        }
+    }
+
+    public void restoreMana(int amount) {
+        mana += Mth.clamp(amount, 0, MAX_MANA - mana);
+    }
+
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("grimoire_id_1", first);
+        tag.putString("grimoire_id_2", second);
+        tag.putBoolean("is_dual_wielder", dual());
+        tag.putInt("active_grimoire", active);
+        tag.putInt("grimoire_level", level);
+        tag.putInt("grimoire_xp", xp);
+        tag.putInt("mana_current", mana);
+        tag.putInt("mana_max", MAX_MANA);
+        tag.putBoolean("binding_pending", binding);
+        tag.putBoolean("manifested", manifested);
+        tag.putBoolean("phantom_steel_max_affinity", phantomSteelMaxAffinity);
+        tag.putInt("manifest_focus", manifested && dual() ? manifestFocus : 0);
+        tag.putBoolean("spell_flight", flightLease);
+        tag.putInt("phoenix_ticks", phoenixTicks);
+        tag.putIntArray("cooldowns", cooldowns);
+        tag.putInt("synchrony_cooldown", synchronyCooldown);
+        tag.putInt("oxygen_personal_cooldown", oxygenPersonalCooldown);
+        tag.putInt("oxygen_ally_cooldown", oxygenAllyCooldown);
+        tag.putLong("excalibur_ready_at", excaliburReadyAt);
+        return tag;
+    }
+
+    public void load(CompoundTag tag) {
+        String savedFirst = tag.getString("grimoire_id_1");
+        String savedSecond = tag.getString("grimoire_id_2");
+        first = Grimoires.get(savedFirst) != null ? savedFirst : "";
+        second = assigned() && Grimoires.get(savedSecond) != null && !savedSecond.equals(first) ? savedSecond : "";
+        active = dual() && tag.getInt("active_grimoire") == 1 ? 1 : 0;
+        level = Mth.clamp(tag.getInt("grimoire_level"), 1, MAX_LEVEL);
+        xp = level < MAX_LEVEL ? Mth.clamp(tag.getInt("grimoire_xp"), 0, nextLevelXp(level) - 1) : 0;
+        int savedMax = Mth.clamp(tag.getInt("mana_max"), MAX_MANA, 397);
+        int savedMana = tag.contains("mana_current") ? Mth.clamp(tag.getInt("mana_current"), 0, savedMax) : savedMax;
+        mana = (savedMana * MAX_MANA + savedMax / 2) / savedMax;
+        binding = assigned() && tag.getBoolean("binding_pending");
+        manifested = assigned() && tag.getBoolean("manifested");
+        phantomSteelMaxAffinity = tag.getBoolean("phantom_steel_max_affinity");
+        manifestFocus = manifested && dual() && !binding ? Mth.clamp(tag.getInt("manifest_focus"), 0, 2) : 0;
+        flightLease = tag.getBoolean("spell_flight");
+        phoenixTicks = Mth.clamp(tag.getInt("phoenix_ticks"), 0, PhoenixMantle.DURATION);
+        synchronyCooldown = Mth.clamp(tag.getInt("synchrony_cooldown"), 0,
+                com.arcanegrimoires.magic.TimeSpells.SYNCHRONY_COOLDOWN_TICKS);
+        oxygenPersonalCooldown=Mth.clamp(tag.getInt("oxygen_personal_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
+        oxygenAllyCooldown=Mth.clamp(tag.getInt("oxygen_ally_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
+        excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
+        phoenixStartedAt = -1;
+        int[] saved = tag.getIntArray("cooldowns");
+        for (int i = 0; i < cooldowns.length; i++) {
+            cooldowns[i] = i < saved.length ? Mth.clamp(saved[i], 0, 12000) : 0;
+        }
+    }
+}

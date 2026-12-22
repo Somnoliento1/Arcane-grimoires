@@ -1,0 +1,13 @@
+{
+  "vertex": "blit",
+  "fragment": "arcane_grimoires_chronostasis",
+  "attributes": ["Position"],
+  "samplers": [{"name": "DiffuseSampler"}, {"name": "ImmuneSampler"}],
+  "uniforms": [
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"OutSize","type":"float","count":2,"values":[1,1]},
+    {"name":"Mode","type":"float","count":1,"values":[0]},
+    {"name":"Pulse","type":"float","count":1,"values":[0]},
+    {"name":"MaskReady","type":"float","count":1,"values":[0]}
+  ]
+}

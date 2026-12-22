@@ -1,0 +1,197 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import com.arcanegrimoires.magic.SurfBoardEntity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+public final class ProceduralPlayerPose {
+    private record Pose(float torso, float twist, float lean, float right, float left, float spread,
+                        float rightLeg, float leftLeg, float head) {}
+
+    private static final Pose[] IDLE = {
+            new Pose(.21F,-.20F,.02F,-.75F,-.54F,.20F,.19F,-.14F,-.10F),
+            new Pose(.19F,.30F,-.13F,-.18F,-.74F,.27F,.22F,-.12F,-.16F),
+            new Pose(.29F,-.07F,0,-.32F,-.48F,.42F,.28F,.17F,-.17F),
+            new Pose(.07F,.15F,.06F,-.44F,-.24F,.35F,.03F,-.10F,-.06F),
+            new Pose(.33F,-.16F,-.10F,-.35F,.25F,.16F,.19F,-.26F,-.13F),
+            new Pose(-.04F,.14F,.06F,-.26F,-.40F,.34F,-.13F,.12F,.11F),
+            new Pose(-.06F,-.06F,.08F,-.47F,-.47F,.26F,.08F,.04F,.09F),
+            new Pose(.12F,-.41F,.04F,-.72F,-.16F,.17F,.13F,-.20F,-.13F),
+            new Pose(.39F,.20F,-.13F,-.22F,.18F,.18F,.29F,-.18F,-.23F),
+            new Pose(-.14F,0,.02F,-.31F,-.31F,.54F,.00F,.00F,.10F),
+            new Pose(.01F,.14F,-.04F,-.35F,-.88F,.22F,-.02F,.11F,-.10F),
+            new Pose(.17F,-.08F,-.05F,-.49F,-.19F,.41F,.16F,.20F,-.09F)
+    };
+
+    private ProceduralPlayerPose() {}
+
+    public static void apply(HumanoidModel<?> model, Player player, float walk, float strength, float partial) {
+        var dash=ArcaneScene.surfDash(player);
+        var board=player.getVehicle() instanceof SurfBoardEntity b ? b : null;
+        if (dash!=null || board!=null) {
+            surfPose(model,player,dash!=null?dash.bank(partial):board.bank(partial),partial);
+            return;
+        }
+        var avatar = ArcaneScene.avatar(player);
+        if (avatar == null || player.isSpectator() || player.isSleeping() || player.isFallFlying() || player.isSwimming()) { return; }
+        var cast = avatar.cast;
+        float poseAge = cast == null ? 0 : cast.poseAge(partial);
+        boolean casting = cast != null && CastChoreography.active(cast, poseAge, partial);
+        var book = casting ? cast.book : avatar.book();
+        if (book == null || (!casting && (!avatar.open || player.isUsingItem()))) {
+            return;
+        }
+        int element = SpellVisual.get(book, 0).element();
+        Pose base = IDLE[element];
+        float bodyX = model.body.xRot, bodyY = model.body.yRot, bodyZ = model.body.zRot;
+        // Shield arms retain the vanilla carrying/blocking rotations even when
+        // a spell is cast. The floating book itself no longer poses either arm.
+        boolean shieldRight=GrimoireCarryLayer.hasShield(player,true),shieldLeft=GrimoireCarryLayer.hasShield(player,false);
+        float rx=model.rightArm.xRot,ry=model.rightArm.yRot,rz=model.rightArm.zRot;
+        float lx=model.leftArm.xRot,ly=model.leftArm.yRot,lz=model.leftArm.zRot;
+        float moving = Mth.clamp(strength * 1.65F, 0, 1);
+        float sprint = player.isSprinting() ? moving : 0;
+        float breath = Mth.sin((player.tickCount + partial) * (.095F + element * .009F));
+        float step = Mth.sin(walk * (.59F + element * .014F));
+        float weight = Mth.lerp(partial, avatar.oldVisibility, avatar.visibility);
+        if (casting) { weight = Math.max(weight, bookGesture(cast, partial)); }
+        add(model.body, base.torso + sprint * (.14F + (element % 3) * .025F), base.twist * (1 - moving * .5F) + moving * step * .12F,
+                base.lean + breath * .015F, weight);
+        add(model.head, base.head, -base.twist * .46F, -base.lean * .45F, weight);
+        if(!shieldRight&&(casting||avatar.carry[1].book==null))
+            add(model.rightArm, base.right * (1 - moving * .35F) + sprint * step * .19F, -base.twist * .35F, base.spread, weight);
+        if(!shieldLeft&&(casting||avatar.carry[0].book==null))
+            add(model.leftArm, base.left * (1 - moving * .35F) - sprint * step * .19F, -base.twist * .35F, -base.spread, weight);
+        add(model.rightLeg, base.rightLeg * (1 - moving) + sprint * .18F, .035F * (element - 5), .03F, weight);
+        add(model.leftLeg, base.leftLeg * (1 - moving) + sprint * .18F, -.035F * (element - 5), -.03F, weight);
+        if (casting) {
+            CastChoreography.paint(model, cast, poseAge, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
+                    moving, !player.onGround(), partial);
+        }
+        if(shieldRight){model.rightArm.xRot=rx;model.rightArm.yRot=ry;model.rightArm.zRot=rz;}
+        if(shieldLeft){model.leftArm.xRot=lx;model.leftArm.yRot=ly;model.leftArm.zRot=lz;}
+        var inverseBase = new Quaternionf().rotationZYX(bodyZ, bodyY, bodyX).conjugate();
+        var torsoDelta = new Quaternionf().rotationZYX(model.body.zRot, model.body.yRot, model.body.xRot).mul(inverseBase);
+        connect(model.head, model.body, torsoDelta);
+        connect(model.rightArm, model.body, torsoDelta);
+        connect(model.leftArm, model.body, torsoDelta);
+        connect(model.rightLeg, model.body, torsoDelta);
+        connect(model.leftLeg, model.body, torsoDelta);
+    }
+
+    private static void surfPose(HumanoidModel<?> model,Player player,float bank,float partial) {
+        float sway=Mth.sin((player.tickCount+partial)*.19F)*.045F;
+        model.body.xRot=.13F+sway; model.body.yRot=.12F; model.body.zRot=-bank*.36F;
+        model.head.xRot=-.10F; model.head.yRot=-.98F; model.head.zRot=bank*.18F;
+        model.rightArm.xRot=-.24F+sway; model.rightArm.yRot=.22F; model.rightArm.zRot=1.22F+bank*.45F;
+        model.leftArm.xRot=.13F-sway; model.leftArm.yRot=-.26F; model.leftArm.zRot=-1.26F+bank*.45F;
+        model.rightLeg.xRot=-.26F; model.leftLeg.xRot=.28F;
+        model.rightLeg.yRot=.13F; model.leftLeg.yRot=-.12F;
+        model.rightLeg.zRot=.36F; model.leftLeg.zRot=-.32F;
+    }
+
+    public static void root(Player player, PoseStack stack, float yaw, float partial) {
+        var dash=ArcaneScene.surfDash(player);
+        var board=player.getVehicle() instanceof SurfBoardEntity b ? b : null;
+        if (dash!=null || board!=null) {
+            float bank=dash!=null? dash.bank(partial):board.bank(partial);
+            float heading=board!=null?Mth.rotLerp(partial,board.yRotO,board.getYRot()):Mth.rotLerp(partial,player.yRotO,player.getYRot());
+            if (dash!=null) stack.translate(0,dash.playerLift(player,partial),0);
+            stack.mulPose(Axis.YP.rotationDegrees(Mth.wrapDegrees(yaw-heading)+70));
+            stack.translate(0,.62,0);
+            stack.mulPose(Axis.ZP.rotation(bank*.56F));
+            stack.translate(0,-.62,0);
+            return;
+        }
+        var avatar = ArcaneScene.avatar(player);
+        if (avatar == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
+        Vec3 surface = avatar.oldSurface.lerp(avatar.surface, partial);
+        if (surface.lengthSqr() > .005) {
+            Vec3 local = surface.yRot(yaw * Mth.DEG_TO_RAD);
+            stack.translate(0, .72, 0);
+            if (surface.y > .05) { stack.mulPose(Axis.ZP.rotationDegrees((float) (surface.y * 180))); }
+            else {
+                stack.mulPose(Axis.XP.rotationDegrees((float) (local.z * 88)));
+                stack.mulPose(Axis.ZP.rotationDegrees((float) (-local.x * 88)));
+            }
+            stack.translate(0, -.72, 0);
+        }
+        if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
+            stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
+        }
+        var cast = avatar.cast;
+        if (cast == null) { return; }
+        float age = cast.poseAge(partial);
+        if (CastChoreography.active(cast, age, partial)) { CastChoreography.root(stack, cast, age, yaw, partial); }
+    }
+
+    static Vec3 surface(Player player, int flags) {
+        if ((flags & 2) == 0 || player.onGround() || player.isSpectator()) { return Vec3.ZERO; }
+        var level = player.level();
+        var box = player.getBoundingBox();
+        for (Vec3 normal : new Vec3[]{new Vec3(0,.34,0), new Vec3(.32,0,0), new Vec3(-.32,0,0),
+                new Vec3(0,0,.32), new Vec3(0,0,-.32)}) {
+            if (!level.noBlockCollision(player, box.move(normal))) { return normal.normalize(); }
+        }
+        return player.getAbilities().flying ? new Vec3(0, 0, .19) : Vec3.ZERO;
+    }
+
+    static float bookGesture(ArcaneScene.CastView cast, float partial) {
+        float age = cast.age(partial);
+        if (cast.visual.shape() == SpellVisual.Shape.TEMPORAL_LOOP) { return 0; }
+        if (cast.solar != null) {
+            float open = outCubic(age / 4) * (1 - inOutSine((age - 8) / 16));
+            float release = age - cast.visual.charge();
+            return Math.max(open, outCubic((release + 2) / 4) * (1 - inOutSine((release - 7) / 16)));
+        }
+        if (cast.nova != null) {
+            return outCubic(age / 9) * (1 - inOutSine((age - cast.visual.charge() - 2) / 15));
+        }
+        return outCubic(age / 4) * (1 - inOutSine((age - cast.visual.charge() - 6) / 16));
+    }
+
+    public static float cubic(float value) {
+        float t = Mth.clamp(value, 0, 1);
+        return t < .5F ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    static float inOutSine(float value) {
+        return (1 - Mth.cos(Mth.PI * Mth.clamp(value, 0, 1))) / 2;
+    }
+
+    static float outCubic(float value) {
+        float remaining = 1 - Mth.clamp(value, 0, 1);
+        return 1 - remaining * remaining * remaining;
+    }
+
+    public static float expo(float value) {
+        float t = Mth.clamp(value, 0, 1);
+        return t == 0 || t == 1 ? t : 1 - (float) Math.pow(2, -10 * t);
+    }
+
+    private static void add(ModelPart part, float x, float y, float z, float mix) {
+        part.xRot += x * mix;
+        part.yRot += y * mix;
+        part.zRot += z * mix;
+    }
+
+    private static void connect(ModelPart limb, ModelPart torso, Quaternionf rotation) {
+        var socket = rotation.transform(new Vector3f(limb.x - torso.x, limb.y - torso.y, limb.z - torso.z));
+        limb.setPos(torso.x + socket.x, torso.y + socket.y, torso.z + socket.z);
+    }
+}
+
+
+
+
+
+
+
+

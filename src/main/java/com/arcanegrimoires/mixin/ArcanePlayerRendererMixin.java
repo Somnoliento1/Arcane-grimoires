@@ -1,0 +1,66 @@
+package com.arcanegrimoires.mixin;
+
+import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
+import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.magic.ThornBeast;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(PlayerRenderer.class)
+abstract class ArcanePlayerRendererMixin {
+    @Inject(method = "setModelProperties", at = @At("TAIL"))
+    private void arcane$hideThornPilotBody(AbstractClientPlayer player, CallbackInfo ci) {
+        if (!ThornBeast.active(player)) return;
+        var model = ((PlayerRenderer) (Object) this).getModel();
+        model.body.visible = false;
+        model.jacket.visible = false;
+        model.rightArm.visible = false;
+        model.leftArm.visible = false;
+        model.rightSleeve.visible = false;
+        model.leftSleeve.visible = false;
+        model.rightLeg.visible = false;
+        model.leftLeg.visible = false;
+        model.rightPants.visible = false;
+        model.leftPants.visible = false;
+    }
+
+    @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
+    private void arcane$hideThornPilotHands(PoseStack stack, MultiBufferSource buffers, int light,
+                                           AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
+        if (ThornBeast.active(player)) ci.cancel();
+    }
+
+    @Inject(method = "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("TAIL"))
+    private void arcane$widenBeast(AbstractClientPlayer player, PoseStack stack, float partial, CallbackInfo ci) {
+        float width = ThornBeast.widthCorrection(player);
+        if (width != 1) stack.scale(width, 1, width);
+    }
+
+    @Inject(method = "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V", at = @At("TAIL"))
+    private void arcane$root(AbstractClientPlayer player, PoseStack stack, float age, float yaw, float partial,
+                             float scale, CallbackInfo ci) {
+        ProceduralPlayerPose.root(player, stack, yaw, partial);
+    }
+
+    @Inject(method = "renderHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/AbstractClientPlayer;getSkin()Lnet/minecraft/client/resources/PlayerSkin;"))
+    private void arcane$recordRightPalm(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                         ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
+        boolean right = arm == ((PlayerRenderer) (Object) this).getModel().rightArm;
+        if (right) {
+            ArcaneScene.captureFirstPersonLash(player, stack, arm);
+        }
+        if (right == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)) {
+            ArcaneScene.leviathanArmFoam(player, stack, arm, buffers, right, 0);
+        }
+    }
+}
+
+
