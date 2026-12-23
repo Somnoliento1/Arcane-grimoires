@@ -1,6 +1,7 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.SteelCue;
 import com.arcanegrimoires.net.SteelCue.Kind;
@@ -20,7 +21,8 @@ import java.util.Map;
 
 /**
  * Dominio de la Forja Infinita. It opens without harming anyone, then marks the ground under its enemies
- * and raises a sword from every mark, and ends when a colossal sword falls on its center.
+ * and raises a sword from every mark, and ends when a colossal sword falls on its center and splits into
+ * the {@link TwinBlades}.
  */
 public final class InfiniteForge {
     public static final int SLOT = 7;
@@ -28,6 +30,8 @@ public final class InfiniteForge {
     public static final int OPENING = 40, PULSE = 20, PULSES = 8, MARK_DELAY = 10, MAX_MARKS = 8;
     public static final int VERDICT_READY = 60, VERDICT_FALL = 15, VERDICT = 200;
     public static final float MARK_DAMAGE = 6, HEART_DAMAGE = 40, DOMAIN_DAMAGE = 22;
+    /** Whoever stands inside is slowed; it is renewed often and lasts little so it ends on the way out. */
+    static final int SLOW_PERIOD = 5, SLOW_TICKS = 8, SLOW_AMPLIFIER = 1;
     /** Stages carried by the visual cue. */
     public static final int RUNNING = 0, STRUCK = 1, BROKEN = 2;
     private static final Map<ServerPlayer, InfiniteForge> ACTIVE = new IdentityHashMap<>();
@@ -36,6 +40,7 @@ public final class InfiniteForge {
 
     private final Cast cast;
     private final Vec3 center;
+    private final int cooldownSlot;
     private final List<Mark> marks = new ArrayList<>();
     private int age;
     private int fallStart = -1;
@@ -43,6 +48,7 @@ public final class InfiniteForge {
     private InfiniteForge(Cast cast) {
         this.cast = cast;
         center = cast.aimGround(26);
+        cooldownSlot = GrimoireHolder.of(cast.player).active * 8 + SLOT;
     }
 
     public static boolean isSpell(AbstractGrimoire book, int slot) {
@@ -51,8 +57,14 @@ public final class InfiniteForge {
 
     public static boolean active(ServerPlayer player) { return ACTIVE.containsKey(player); }
 
+    static int heldCooldown(ServerPlayer player) {
+        var forge = ACTIVE.get(player);
+        return forge == null ? -1 : forge.cooldownSlot;
+    }
+
     public static void start(Cast cast) {
         cancel(cast.player);
+        TwinBlades.stop(cast.player);
         var forge = new InfiniteForge(cast);
         ACTIVE.put(cast.player, forge);
         cast.focusVisual(forge.center);
@@ -96,6 +108,7 @@ public final class InfiniteForge {
             close(BROKEN);
             return false;
         }
+        if (age % SLOW_PERIOD == 0) { slow(); }
         if (fallStart < 0 && age == VERDICT - VERDICT_FALL) { beginFall(); }
         if (fallStart < 0 && marksAt(age)) { mark(); }
         if (age == VERDICT_READY && fallStart < 0) {
@@ -112,6 +125,15 @@ public final class InfiniteForge {
         }
         if (age % 20 == 0) { sync(RUNNING); }
         return true;
+    }
+
+    /** Radius covered by the ring while it opens, as it is drawn. */
+    static double reach(int age) { return RADIUS * (1 - Math.pow(1 - Math.clamp(age / (double) OPENING, 0, 1), 3)); }
+
+    private void slow() {
+        for (var target : cast.enemies(center, reach(age))) {
+            cast.effect(target, MobEffects.MOVEMENT_SLOWDOWN, SLOW_TICKS, SLOW_AMPLIFIER);
+        }
     }
 
     private void mark() {
@@ -155,6 +177,7 @@ public final class InfiniteForge {
             }
         }
         close(STRUCK);
+        TwinBlades.plant(cast, center, cooldownSlot);
     }
 
     private void close(int stage) {

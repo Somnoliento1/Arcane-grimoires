@@ -6,10 +6,12 @@ import com.arcanegrimoires.magic.InfiniteForge;
 import com.arcanegrimoires.magic.RoyalArsenal;
 import com.arcanegrimoires.magic.SteelSpells;
 import com.arcanegrimoires.magic.SwordDance;
+import com.arcanegrimoires.magic.TwinBlades;
 import com.arcanegrimoires.net.SteelCue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -17,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -49,6 +52,7 @@ public final class SteelScene {
     private static final List<Spark> SPARKS = new ArrayList<>();
     private static final List<Slash> SLASHES = new ArrayList<>();
     private static final LinkedHashMap<Key, InfiniteForgeView> FORGES = new LinkedHashMap<>();
+    private static final Map<Integer, TwinBladesView> TWINS = new HashMap<>();
     private static ClientLevel world;
     private static int tick;
 
@@ -135,6 +139,25 @@ public final class SteelScene {
                 var forge = FORGES.get(key);
                 if (forge != null) { forge.mark(cue.point(), tick + Mth.clamp(cue.a(), 1, 40)); }
             }
+            case TWIN_STATE -> {
+                if (cue.a() < 0 || cue.a() >= TwinBlades.State.values().length) { return; }
+                var twins = TWINS.get(cue.player());
+                if (twins == null || twins.sequence != cue.sequence()) {
+                    if (cue.a() == TwinBlades.State.CLOSED.ordinal()) { return; }
+                    twins = new TwinBladesView(cue.sequence());
+                    TWINS.put(cue.player(), twins);
+                }
+                twins.sync(cue, tick);
+            }
+            case TWIN_SWING, TWIN_GUARD, TWIN_FINALE -> {
+                var twins = TWINS.get(cue.player());
+                if (twins == null || twins.sequence != cue.sequence()) { return; }
+                switch (cue.kind()) {
+                    case TWIN_SWING -> twins.swing(cue, tick);
+                    case TWIN_GUARD -> twins.guard(cue, tick);
+                    default -> twins.fly(cue, tick);
+                }
+            }
         }
     }
 
@@ -169,6 +192,9 @@ public final class SteelScene {
         SPARKS.removeIf(spark -> tick - spark.start > Spark.LIFE);
         SLASHES.removeIf(slash -> tick - slash.start > Slash.LIFE);
         FORGES.values().removeIf(forge -> forge.finished(tick));
+        TWINS.entrySet().removeIf(entry -> entry.getValue().finished(tick) || gone(entry.getKey()));
+        var client = Minecraft.getInstance();
+        TwinBladesCinema.update(client, client.player == null ? null : TWINS.get(client.player.getId()), tick);
     }
 
     private static boolean gone(int id) {
@@ -190,11 +216,14 @@ public final class SteelScene {
         SPARKS.clear();
         SLASHES.clear();
         FORGES.clear();
+        TWINS.clear();
+        TwinBladesCinema.restore(Minecraft.getInstance());
     }
 
     static boolean visible() {
         return !(DAGGERS.isEmpty() && PLANTED.isEmpty() && DANCES.isEmpty() && SHATTERS.isEmpty() && GUILLOTINES.isEmpty()
-                && STORMS.isEmpty() && CROWNS.isEmpty() && THROWN.isEmpty() && SPARKS.isEmpty() && SLASHES.isEmpty() && FORGES.isEmpty());
+                && STORMS.isEmpty() && CROWNS.isEmpty() && THROWN.isEmpty() && SPARKS.isEmpty() && SLASHES.isEmpty() && FORGES.isEmpty()
+                && TWINS.isEmpty());
     }
 
     static void render(ArcaneMesh glow, ArcaneMesh solid, Vec3 eye, float partial) {
@@ -220,6 +249,7 @@ public final class SteelScene {
         for (var spark : SPARKS) { spark.render(glow, now - spark.start); }
         for (var slash : SLASHES) { slash.render(solid, glow, now - slash.start); }
         FORGES.values().forEach(forge -> forge.render(solid, glow, eye, now));
+        TWINS.forEach((id, twins) -> twins.render(solid, glow, shown(id, eye, 80), eye, now, partial));
     }
 
     private static AbstractClientPlayer shown(int id, Vec3 eye, double range) {
@@ -233,9 +263,36 @@ public final class SteelScene {
         return storm != null && storm.open;
     }
 
+    /** Starts the sweep of this click at once; the server's answer corrects whose turn it was. */
+    public static boolean predictSwing(Player player) {
+        var twins = player.level() == world ? TWINS.get(player.getId()) : null;
+        return twins != null && twins.predict(tick);
+    }
+
+    /** Small tremble while the drill leaves and tears the ground. */
+    static Vec3 finaleShake(Vec3 position, float partial) {
+        Vec3 total = Vec3.ZERO;
+        for (var twins : TWINS.values()) { total = total.add(twins.shake(position, tick + partial)); }
+        return total;
+    }
+
+    /** Degrees the view opens as the wielder's own drill leaves. */
+    public static float finaleFov(Entity viewer, float partial) {
+        var twins = viewer == null ? null : TWINS.get(viewer.getId());
+        return twins == null ? 0 : (float) (twins.fov(tick + partial) * Minecraft.getInstance().options.fovEffectScale().get());
+    }
+
+    /** Lifts the camera a little during the finale and joins it with the player's own view on both ends. */
+    public static TwinBladesCinema.Shot finaleShot(BlockGetter level, Entity viewer, Vec3 camera, float partial) {
+        return TwinBladesCinema.compose(level, viewer, camera, tick + partial, partial);
+    }
+
     /** Keeps the casting arm pointed at the crosshair for as long as the swords are being fired. */
     public static void aimArm(HumanoidModel<?> model, Player player, float partial) {
-        if (player.level() != world || !firing(player)) { return; }
+        if (player.level() != world) { return; }
+        var twins = TWINS.get(player.getId());
+        if (twins != null) { twins.pose(model, player, tick + partial, partial); }
+        if (!firing(player)) { return; }
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         if (GrimoireCarryLayer.hasShield(player, right)) { return; }
         var storm = STORMS.get(player.getId());
@@ -308,7 +365,7 @@ public final class SteelScene {
         private Vec3 offset(float steps) { return hand.scale(1 - Mth.clamp(steps / 2.5, 0, 1)); }
     }
 
-    private static Vec3 roll(Vec3 axis, double angle) {
+    static Vec3 roll(Vec3 axis, double angle) {
         Vec3 x = axis.cross(Math.abs(axis.y) < .95 ? UP : EAST).normalize();
         return x.scale(Math.cos(angle)).add(axis.cross(x).scale(Math.sin(angle)));
     }
@@ -449,7 +506,7 @@ public final class SteelScene {
         }
     }
 
-    private static void shards(ArcaneMesh solid, Vec3 center, Vec3 along, Vec3 out, double spread, float alpha, int count) {
+    static void shards(ArcaneMesh solid, Vec3 center, Vec3 along, Vec3 out, double spread, float alpha, int count) {
         for (int i = 0; i < count; i++) {
             double place = (i - (count - 1) * .5) / count;
             Vec3 at = center.add(along.scale(place * (1.3 + 1.5 * spread))).add(out.scale(spread * (.35 + .3 * (i % 3))))

@@ -81,7 +81,7 @@ final class InfiniteForgeView {
         if (presence <= .01F) { return; }
         float open = ProceduralPlayerPose.outCubic(age / InfiniteForge.OPENING);
         floor(glow, age, open, presence, after);
-        sky(solid, glow, age, open, presence * (after < 0 ? 1 : 1 - Mth.clamp(after / 10, 0, 1)));
+        sky(glow, open, presence * (after < 0 ? 1 : 1 - Mth.clamp(after / 10, 0, 1)));
         master(solid, glow, age, presence, falling);
         field(solid, glow, age, presence, falling);
         embers(glow, age, open, presence);
@@ -138,43 +138,10 @@ final class InfiniteForgeView {
         if (seed % 4 == 1) { glow.line(at.subtract(side.scale(size * .6)), at.add(side.scale(size * .6)), UP, width, GOLD, ink); }
     }
 
-    private void sky(ArcaneMesh solid, ArcaneMesh glow, float age, float open, float presence) {
+    /** Ember glow the colossal sword is born from. */
+    private void sky(ArcaneMesh glow, float open, float presence) {
         if (presence <= .01F || open <= .05F) { return; }
-        Vec3 top = center.add(0, SKY, 0);
-        double size = .4 + .6 * open;
-        float alpha = presence * open * .92F;
-        gear(solid, glow, top, 7.2 * size, age * .020, 22, SteelArmory.BRONZE, alpha);
-        gear(solid, glow, top.add(8.9 * size, .8, 2.6 * size), 3.4 * size, -age * .0423 + .1, 11, SteelArmory.SHADE, alpha);
-        gear(solid, glow, top.add(-7.0 * size, -.7, 6.5 * size), 4.2 * size, -age * .0342 - .2, 13, SteelArmory.IRON, alpha);
-        gear(solid, glow, top.add(-3.4 * size, 1.1, -8.8 * size), 3.7 * size, -age * .0389, 12, SteelArmory.BRONZE, alpha);
-        glow.glowDisc(top.add(0, -.3, 0), EAST, SOUTH, 3.0 * size, EMBER, .42F * alpha);
-    }
-
-    private static void gear(ArcaneMesh solid, ArcaneMesh glow, Vec3 center, double size, double turn, int teeth, int color, float alpha) {
-        double thick = .30;
-        int parts = teeth * 4;
-        for (int i = 0; i < parts; i++) {
-            double a = turn + i * Math.PI * 2 / parts, b = turn + (i + 1) * Math.PI * 2 / parts;
-            double ra = size * (i % 4 == 1 || i % 4 == 2 ? 1 : .86), rb = size * ((i + 1) % 4 == 1 || (i + 1) % 4 == 2 ? 1 : .86);
-            Vec3 oa = ArcaneMesh.radial(center, EAST, SOUTH, ra, a), ob = ArcaneMesh.radial(center, EAST, SOUTH, rb, b);
-            Vec3 ia = ArcaneMesh.radial(center, EAST, SOUTH, size * .66, a), ib = ArcaneMesh.radial(center, EAST, SOUTH, size * .66, b);
-            Vec3 down = new Vec3(0, -thick, 0);
-            SteelArmory.face(solid, ia.add(down), oa.add(down), ob.add(down), ib.add(down), color, 1, alpha);
-            SteelArmory.face(solid, ia, oa, ob, ib, color, 1, alpha);
-            SteelArmory.face(solid, oa, oa.add(down), ob.add(down), ob, color, 1.3, alpha);
-            SteelArmory.face(solid, ia, ia.add(down), ib.add(down), ib, color, .7, alpha);
-            glow.line(oa.add(down), ob.add(down), UP, size * .022, GOLD, alpha * .75F);
-        }
-        for (int i = 0; i < 6; i++) {
-            Vec3 out = ArcaneMesh.radial(Vec3.ZERO, EAST, SOUTH, 1, turn + i * Math.PI / 3), side = new Vec3(-out.z, 0, out.x);
-            SteelArmory.block(solid, center.add(out.scale(size * .43)).add(0, -thick / 2, 0), out, UP, side, size * .25, thick * .4, size * .045, color, alpha);
-        }
-        glow.ring(center.add(0, -thick, 0), EAST, SOUTH, size * .66, turn, 40, size * .018, GOLD, alpha * .8F);
-        for (int i = 0; i < 20; i++) {
-            double a = i * Math.PI / 10, b = a + Math.PI / 10;
-            SteelArmory.face(solid, center.add(0, -thick, 0), ArcaneMesh.radial(center.add(0, -thick, 0), EAST, SOUTH, size * .20, a),
-                    ArcaneMesh.radial(center.add(0, -thick, 0), EAST, SOUTH, size * .20, b), center.add(0, -thick, 0), color, 1.1, alpha);
-        }
+        glow.glowDisc(center.add(0, SKY - .3, 0), EAST, SOUTH, 3.0 * (.4 + .6 * open), EMBER, .39F * presence * open);
     }
 
     private void master(ArcaneMesh solid, ArcaneMesh glow, float age, float presence, float falling) {

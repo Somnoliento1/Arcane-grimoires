@@ -1093,6 +1093,7 @@ public final class ArcaneScene {
         for (SupernovaView nova : NOVAS.values()) { novaShake = novaShake.add(nova.shake(position, tick + partial)); }
         for (LeviathanDelugeView deluge : DELUGES.values()) { novaShake = novaShake.add(deluge.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(SteelScene.finaleShake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }

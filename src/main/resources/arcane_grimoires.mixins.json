@@ -3,12 +3,13 @@
   "minVersion": "0.8",
   "package": "com.arcanegrimoires.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "WyvernArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin"],
+  "mixins": ["ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "WyvernArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin", "TwinBladesArmorMixin"],
   "client": [
     "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
-    "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
+    "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "TwinBladesAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
     "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }
 
+

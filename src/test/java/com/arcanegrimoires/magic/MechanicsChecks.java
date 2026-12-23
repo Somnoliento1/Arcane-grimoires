@@ -173,6 +173,39 @@ public final class MechanicsChecks {
         check(pulses == InfiniteForge.PULSES && InfiniteForge.marksAt(40) && InfiniteForge.marksAt(180) && !InfiniteForge.marksAt(20),
                 "Eight pulses after a harmless opening");
         check(InfiniteForge.PULSES * InfiniteForge.MARK_DAMAGE + InfiniteForge.HEART_DAMAGE == 88, "Eighty-eight damage at most per domain");
+        check(InfiniteForge.PULSES * InfiniteForge.MARK_DAMAGE + InfiniteForge.HEART_DAMAGE + 2 * TwinBlades.FINALE_DAMAGE == 208
+                        && InfiniteForge.DOMAIN_DAMAGE == 22, "The finale adds sixty damage per sword and the sentence keeps its own");
+        check(InfiniteForge.SLOW_AMPLIFIER == 1 && InfiniteForge.SLOW_TICKS > InfiniteForge.SLOW_PERIOD && InfiniteForge.SLOW_TICKS <= 10
+                        && InfiniteForge.reach(0) == 0 && InfiniteForge.reach(40) == 20 && InfiniteForge.reach(200) == 20,
+                "Slowness II follows the ring, never lapses inside and ends within half a second of leaving");
+        check(TwinBlades.otherBlade(0) == 1 && TwinBlades.otherBlade(1) == 0 && TwinBlades.SWING_HIT < TwinBlades.SWING_INTERVAL,
+                "The swords take turns and each sweep lands before the next one may start");
+        check(Math.abs(TwinBlades.charged(8, 0, 1) * TwinBlades.SWING_SCALE - 10.8F) < 1.0E-4 && Math.abs(TwinBlades.charged(8, 2, 0) - 1.6F) < 1.0E-4
+                        && TwinBlades.EXTRA_SCALE == .75F && TwinBlades.ARMOR_KEPT == .75F, "A full netherite sweep is worth 10.8 and a hurried one loses damage");
+        check(TwinBlades.inArc(0, new Vec3(0, 0, 5)) && TwinBlades.inArc(0, new Vec3(3.9, 1, 3)) && !TwinBlades.inArc(0, new Vec3(4.5, 0, 3))
+                        && !TwinBlades.inArc(0, new Vec3(0, 0, -3)), "The sweep covers 110 degrees in front");
+        check(TwinBlades.absorbed(15, 4, 4) && !TwinBlades.absorbed(15, 6, 4) && !TwinBlades.absorbed(10, 4, 4)
+                        && TwinBlades.GUARD_COOLDOWN == 40 && TwinBlades.GUARD_CHANCE == .35F, "Only hits that would hurt try the interception");
+        check(TwinBlades.State.ORBIT.ticks == 300 && TwinBlades.State.LAUNCH.ticks * TwinBlades.FINALE_SPEED == 30
+                        && Math.abs(Math.toDegrees(Math.asin(-TwinBlades.limitDown(new Vec3(1, -5, 0)).y)) - 35) < 1.0E-6
+                        && TwinBlades.limitDown(new Vec3(0, 3, 0)).y == 1, "Fifteen seconds in orbit, thirty blocks of flight and never steeper than 35 degrees down");
+        int tunnel = 0, widest = 0;
+        for (int step = 0; step < 30; step++) {
+            int slice = 0;
+            for (int x = -4; x <= 4; x++) {
+                for (int y = -4; y <= 4; y++) {
+                    for (int z = -4; z <= 40; z++) {
+                        Vec3 block = new Vec3(x, y, z);
+                        if (FinaleTunnel.inside(new Vec3(0, 0, step), new Vec3(0, 0, step + 1), block)
+                                && (step == 0 || !FinaleTunnel.inside(new Vec3(0, 0, 0), new Vec3(0, 0, step), block))) { slice++; }
+                    }
+                }
+            }
+            tunnel += slice;
+            if (step > 0) { widest = Math.max(widest, slice); }
+        }
+        check(tunnel <= FinaleTunnel.DEFAULT_MAX && widest <= FinaleTunnel.MAX_PER_TICK, "A straight tunnel fits the block limits: " + tunnel + ", " + widest);
+        check(FinaleTunnel.yields(1.5F) && FinaleTunnel.yields(0) && !FinaleTunnel.yields(50) && !FinaleTunnel.yields(-1), "Obsidian, portals and bedrock resist");
         check(SteelSpells.horizonReach(0) == 0 && SteelSpells.horizonReach(17) == 25 && SteelSpells.horizonReach(40) == 25
                         && SteelSpells.HORIZON_DAMAGE == 30, "The cut covers twenty-five blocks in eighteen ticks");
         check(SwordDance.DURATION == 240 && SwordDance.CHARGES == 4 && SwordDance.CONTACT_INTERVAL == 20, "Four swords for twelve seconds");

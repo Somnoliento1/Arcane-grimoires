@@ -35,15 +35,17 @@ public final class SteelSpells {
         BladeStorm.stop(player);
         RoyalArsenal.stop(player);
         InfiniteForge.cancel(player);
+        TwinBlades.stop(player);
     }
 
     /** What someone who starts seeing this player now has missed. */
     public static List<SteelCue> snapshots(ServerPlayer player) {
-        var cues = new ArrayList<SteelCue>(4);
+        var cues = new ArrayList<SteelCue>(5);
         SwordDance.snapshot(player, cues);
         BladeStorm.snapshot(player, cues);
         RoyalArsenal.snapshot(player, cues);
         InfiniteForge.snapshot(player, cues);
+        TwinBlades.snapshot(player, cues);
         return cues;
     }
 

@@ -251,8 +251,11 @@ public final class MagicRuntime {
 
     public static float adjustDamage(LivingEntity entity, DamageSource source, float amount) {
         amount = SpellEffects.critical(source, amount);
+        TwinBlades.recordHit(entity, source, amount);
         return source.is(DamageTypeTags.IS_PROJECTILE) && marked(entity, Mark.PRESSURE_ARMOR) ? amount * 0.2F : amount;
     }
+
+    public static float effectiveArmor(DamageSource source, float armor) { return SteelDamage.effectiveArmor(source, armor); }
 
     public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
         var direct = source.getDirectEntity();
