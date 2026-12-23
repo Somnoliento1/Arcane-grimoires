@@ -60,6 +60,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private static final int SECOND_CUT = 25;
     private static final int LOCK_AIM_TICK = 72;
     private static final int PARRY_TICKS = 10;
+    private static final int PARRY_SUCCESS_TICKS = 5;
     private static final int PARRY_RESISTANCE_TICKS = 100;
     private static final int PARRY_COOLDOWN = 110;
     private static final double PARRY_RANGE = 3.75;
@@ -78,12 +79,15 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation ULTIMATE = RawAnimation.begin().thenPlayAndHold("EXCALIBUR");
     private static final RawAnimation REACTION = RawAnimation.begin().thenPlayAndHold("palm_face");
     private static final RawAnimation PARRY = RawAnimation.begin().thenPlayAndHold("parry");
+    private static final RawAnimation PARRY_SUCCESS = RawAnimation.begin().thenPlayAndHold("parry succes");
+    private static final RawAnimation DODGE = RawAnimation.begin().thenPlayAndHold("esquive");
     private static final RawAnimation DEFEAT = RawAnimation.begin().thenPlayAndHold("death");
     private static final DustParticleOptions GOLD_DUST = new DustParticleOptions(new Vector3f(1, .77F, .24F), .62F);
 
     public enum Action {
-        IDLE(0), SLASH(32), ULTIMATE(100), DODGE(49), VICTORY(49), DRAW(DRAW_TICKS),
-        SHEATHE(SHEATHE_TICKS), DEFEAT(DEFEAT_TICKS), PARRY(PARRY_TICKS);
+        IDLE(0), SLASH(32), ULTIMATE(100), DODGE(12), VICTORY(49), DRAW(DRAW_TICKS),
+        SHEATHE(SHEATHE_TICKS), DEFEAT(DEFEAT_TICKS), PARRY(PARRY_TICKS),
+        PARRY_SUCCESS(PARRY_SUCCESS_TICKS);
 
         final int duration;
         Action(int duration) { this.duration = duration; }
@@ -133,6 +137,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     }
 
     public Action action() { return ACTIONS[entityData.get(ATTACK)]; }
+    private boolean isParrying() { return action() == Action.PARRY || action() == Action.PARRY_SUCCESS; }
     public boolean isArmed() { return entityData.get(ARMED); }
     public boolean isDyingSequence() { return entityData.get(DEFEAT_START) >= 0; }
     public float defeatAge(float partial) {
@@ -155,8 +160,10 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
                 case SHEATHE -> state.setAndContinue(SHEATHE);
                 case SLASH -> state.setAndContinue(SLASH);
                 case ULTIMATE -> state.setAndContinue(ULTIMATE);
-                case DODGE, VICTORY -> state.setAndContinue(REACTION);
+                case DODGE -> state.setAndContinue(DODGE);
+                case VICTORY -> state.setAndContinue(REACTION);
                 case PARRY -> state.setAndContinue(PARRY);
+                case PARRY_SUCCESS -> state.setAndContinue(PARRY_SUCCESS);
                 case IDLE, DEFEAT -> {
                     state.resetCurrentAnimation();
                     yield PlayState.STOP;
@@ -328,7 +335,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         Action action = action();
         actionTick++;
         getNavigation().stop();
-        if (action == Action.PARRY) {
+        if (isParrying()) {
             holdFacing();
         } else if (action == Action.DRAW || action == Action.SLASH || action == Action.ULTIMATE) {
             int trackingWindow = action == Action.ULTIMATE ? LOCK_AIM_TICK
@@ -388,7 +395,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         if (level() instanceof ServerLevel && source.getEntity() instanceof LivingEntity attacker
                 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (challenger != null && !challenges(attacker.getUUID())) return false;
-            if (amount > 0 && action() == Action.PARRY && attacker instanceof ServerPlayer && SpellEffects.canAttack(this)) {
+            if (amount > 0 && isParrying() && attacker instanceof ServerPlayer && SpellEffects.canAttack(this)) {
                 double facing = incomingDirection(source, attacker).dot(aim);
                 if (facing <= -PARRY_FACING_DOT) amount *= BACKSTAB_MULTIPLIER;
                 rewardParry = facing >= PARRY_FACING_DOT && !parryRewarded;
@@ -419,6 +426,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
 
     private void rewardParry(ServerLevel server) {
         parryRewarded = true;
+        begin(Action.PARRY_SUCCESS);
         addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, PARRY_RESISTANCE_TICKS));
         playSound(SoundEvents.SHIELD_BLOCK, 1, 1.35F);
         Vec3 contact = position().add(aim.scale(.45)).add(0, 1.05, 0);
