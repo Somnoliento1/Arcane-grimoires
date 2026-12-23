@@ -1,7 +1,12 @@
 package com.arcanegrimoires.mob;
 
 import com.arcanegrimoires.magic.SpellEffects;
+import java.util.List;
+import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -32,7 +37,10 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-/** A five-block brute that walks on its knuckles, bounds at its target and rakes everything in front of it. */
+/**
+ * A five-block brute that walks on its knuckles, bounds at its target and rakes everything in front of it.
+ * {@link HornedYetiMoves} runs its three special attacks.
+ */
 public final class HornedYetiEntity extends Monster implements GeoEntity {
     // The clips' foot speed matches these modifiers at MOVEMENT_SPEED .3. Change them together.
     private static final double STROLL_SPEED = .59;
@@ -50,9 +58,30 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     private static final RawAnimation ATTACK = RawAnimation.begin().thenPlay("animation.horned_yeti.attack");
     private static final RawAnimation DEATH = RawAnimation.begin().thenPlayAndHold("animation.horned_yeti.death");
 
+    /** What a special attack is doing. Each step but NONE plays the clip of the same name. */
+    enum Move {
+        NONE, LEAP, SLAM, CHARGE_START, CHARGE(true), SKID, CRASH, GRAB, THROW, MISS;
+
+        private final RawAnimation clip;
+
+        Move() { this(false); }
+
+        Move(boolean loops) {
+            String name = "animation.horned_yeti." + name().toLowerCase(Locale.ROOT);
+            clip = loops ? RawAnimation.begin().thenLoop(name) : RawAnimation.begin().thenPlayAndHold(name);
+        }
+    }
+
+    private static final Move[] MOVES = Move.values();
+    private static final EntityDataAccessor<Byte> MOVE =
+            SynchedEntityData.defineId(HornedYetiEntity.class, EntityDataSerializers.BYTE);
+
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private LivingEntity victim;
     private int attackTick;
+    /** Ticks since the current move began, counted on both sides to place whoever is in the hand. */
+    private int moveTick;
+    private HornedYetiMoves moves;
 
     public HornedYetiEntity(EntityType<? extends HornedYetiEntity> type, Level level) {
         super(type, level);
@@ -72,8 +101,38 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     }
 
     @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(MOVE, (byte) 0);
+    }
+
+    Move move() { return MOVES[entityData.get(MOVE)]; }
+    boolean isSweeping() { return attackTick > 0; }
+
+    void setMove(Move move) {
+        entityData.set(MOVE, (byte) move.ordinal());
+        moveTick = 0;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (MOVE.equals(key)) moveTick = 0;
+    }
+
+    @Override
+    public void tick() {
+        moveTick++;
+        super.tick();
+        // Nobody rides it outside the throw.
+        if (!level().isClientSide() && isVehicle() && move() != Move.THROW) ejectPassengers();
+    }
+
+    @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        moves = new HornedYetiMoves(this);
+        goalSelector.addGoal(1, moves);
         // The goal also marks the mob as aggressive, a synced flag that selects the running clip.
         goalSelector.addGoal(2, new MeleeAttackGoal(this, CHASE_SPEED, true));
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, STROLL_SPEED));
@@ -91,7 +150,7 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     /** Starts the swing. The damage waits for the impact tick. */
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (attackTick > 0 || !(target instanceof LivingEntity living) || !SpellEffects.canAttack(this)) return false;
+        if (attackTick > 0 || move() != Move.NONE || !(target instanceof LivingEntity living) || !SpellEffects.canAttack(this)) return false;
         victim = living;
         attackTick = 1;
         triggerAnim("combat", "attack");
@@ -108,6 +167,8 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
         if (victim != null && attackTick < IMPACT_TICK) getLookControl().setLookAt(victim, 30, 30);
         if (attackTick == IMPACT_TICK) sweep();
         if (++attackTick > ATTACK_TICKS) {
+            // The swing cancelled the path, and the melee goal is slow to look for a new one.
+            if (victim != null && victim.isAlive()) getNavigation().moveTo(victim, CHASE_SPEED);
             attackTick = 0;
             victim = null;
         }
@@ -118,12 +179,42 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
         playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.4F, .5F);
         if (!SpellEffects.canAttack(this)) return;
         Vec3 front = Vec3.directionFromRotation(0, yBodyRot);
-        for (LivingEntity hit : level().getEntitiesOfClass(LivingEntity.class, getAttackBoundingBox(),
-                living -> living != this && (living == victim || living instanceof Player) && canAttack(living))) {
+        for (LivingEntity hit : victims(getAttackBoundingBox(), victim)) {
             Vec3 offset = hit.position().subtract(position()).multiply(1, 0, 1);
             if (offset.dot(front) >= 0 && hasLineOfSight(hit)) super.doHurtTarget(hit);
         }
     }
+
+    /** The target and any player inside the area. Other creatures are left alone. */
+    List<LivingEntity> victims(AABB area, LivingEntity target) {
+        return level().getEntitiesOfClass(LivingEntity.class, area,
+                living -> living != this && (living == target || living instanceof Player) && canAttack(living));
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && !level().isClientSide()) moves.hurtWhileActing(amount);
+        return hurt;
+    }
+
+    /** Keeps the catch in the right palm, held by the waist. */
+    @Override
+    protected void positionRider(Entity passenger, MoveFunction place) {
+        if (!hasPassenger(passenger)) return;
+        Vec3 palm = position().add(HornedYetiGrip.offset(moveTick - 2, yBodyRot));
+        place.accept(passenger, palm.x, palm.y - passenger.getBbHeight() * .6, palm.z);
+    }
+
+    /** A throw starts from the hand, unless that spot is inside a wall. */
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return level().noCollision(passenger, passenger.getBoundingBox()) ? passenger.position()
+                : super.getDismountLocationForPassenger(passenger);
+    }
+
+    /** The catch never steers it. */
+    @Override public LivingEntity getControllingPassenger() { return null; }
 
     @Override
     protected void tickDeath() {
@@ -137,12 +228,23 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "movement", 5, state -> {
-            if (isDeadOrDying()) return PlayState.STOP;
+            // Idle for the length of a special attack, or it shows through for a frame between that attack's clips.
+            if (isDeadOrDying() || move() != Move.NONE) {
+                state.getController().forceAnimationReset();
+                return PlayState.STOP;
+            }
             if (!state.isMoving()) return state.setAndContinue(IDLE);
             return state.setAndContinue(isAggressive() ? RUN : WALK);
         }));
         controllers.add(new AnimationController<>(this, "combat", 3, state -> PlayState.STOP)
                 .triggerableAnim("attack", ATTACK));
+        controllers.add(new AnimationController<>(this, "special", 2, state -> {
+            Move move = move();
+            if (move != Move.NONE && !isDeadOrDying()) return state.setAndContinue(move.clip);
+            // Without the reset, using the same attack twice in a row would not replay its clip.
+            state.getController().forceAnimationReset();
+            return PlayState.STOP;
+        }));
         // Registered last, so the collapse overrides a swing in progress.
         controllers.add(new AnimationController<>(this, "death", 0, state ->
                 isDeadOrDying() ? state.setAndContinue(DEATH) : PlayState.STOP));
