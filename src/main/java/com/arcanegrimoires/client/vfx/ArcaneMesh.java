@@ -129,6 +129,21 @@ public final class ArcaneMesh {
         }
     }
 
+    /** One quad with an independent color and opacity at every corner. */
+    void shaded(Vec3 a, int colorA, float alphaA, Vec3 b, int colorB, float alphaB,
+                Vec3 c, int colorC, float alphaC, Vec3 d, int colorD, float alphaD) {
+        vertex(a, colorA, alphaA);
+        vertex(b, colorB, alphaB);
+        vertex(c, colorC, alphaC);
+        vertex(d, colorD, alphaD);
+        if (twoSided) {
+            vertex(d, colorD, alphaD);
+            vertex(c, colorC, alphaC);
+            vertex(b, colorB, alphaB);
+            vertex(a, colorA, alphaA);
+        }
+    }
+
     void glowDisc(Vec3 center, Vec3 u, Vec3 v, double radius, int color, float alpha) {
         int sides = 12;
         Vec3 before = center.add(u.scale(radius));

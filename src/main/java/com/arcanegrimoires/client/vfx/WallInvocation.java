@@ -13,10 +13,12 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
+import static com.arcanegrimoires.client.vfx.AshFire.*;
+
+/** The burning kick: fire gathers on the boot, the stomp cracks the ground and the cracks race to the wall. */
 final class WallInvocation {
-    private static final int ORANGE = 0xFF5410, GOLD = 0xFFAB30, WHITE = 0xFFF4BC;
-    private static final Vec3 UP = new Vec3(0, 1, 0), EAST = new Vec3(1, 0, 0), DOWN = UP.scale(-1);
-    private static final int GROUND_SECTIONS = 12;
+    private static final Vec3 DOWN = UP.scale(-1);
+    private static final int GROUND_SECTIONS = 12, STAMP_TICKS = 24;
 
     private record SparkPoint(float age, Vec3 point) {}
 
@@ -43,15 +45,14 @@ final class WallInvocation {
         if (wavePath == null) { floorHit = point; }
     }
 
-    void render(ArcaneMesh glow, float age, Vec3 eye, Entity caster, ClientLevel level, float partial, int frame) {
+    void render(AshFire ash, float age, Entity caster, ClientLevel level, float partial, int frame) {
         float sinceStamp = age - FireSpells.WALL_KICK_TICKS;
-        if (sinceStamp > 12) { return; }
-        ArcaneMesh twoSided = glow.twoSided();
+        if (sinceStamp > STAMP_TICKS) { return; }
         Boot boot = captureFrame == frame ? captured : fallback(caster, partial, age);
         if (sinceStamp <= .25F) { remember(boot.point(), age); }
-        drawArc(glow, age, eye);
+        drawArc(ash, age);
         if (sinceStamp < 0) {
-            flameOnBoot(twoSided, boot, eye, age);
+            flameOnBoot(ash, boot, age);
             return;
         }
         if (wavePath == null) {
@@ -61,8 +62,8 @@ final class WallInvocation {
             }
             buildPath(point.add(0, .045, 0), level, caster);
         }
-        drawStamp(twoSided, sinceStamp);
-        if (sinceStamp <= FireSpells.WALL_WAVE_TICKS + 3) { drawWave(twoSided, sinceStamp); }
+        drawWave(ash, sinceStamp);
+        drawStamp(ash, sinceStamp);
     }
 
     private Boot fallback(Entity caster, float partial, float age) {
@@ -78,34 +79,33 @@ final class WallInvocation {
         while (arc.size() > 25 || age - arc.getFirst().age > 5) { arc.removeFirst(); }
     }
 
-    private void drawArc(ArcaneMesh glow, float age, Vec3 eye) {
-        SparkPoint previous = null;
-        for (SparkPoint point : arc) {
-            float fade = Mth.clamp(1 - (age - point.age) / 4.1F, 0, 1);
-            if (previous != null && fade > .02F) {
-                Vec3 view = eye.subtract(point.point).normalize();
-                float width = .07F + fade * .12F;
-                glow.line(previous.point, point.point, view, width * 2.15, ORANGE, fade * .36F);
-                glow.line(previous.point, point.point, view, width, GOLD, fade * .8F);
-                glow.line(previous.point, point.point, view, width * .32, WHITE, fade);
-            }
-            previous = point;
+    private void drawArc(AshFire ash, float age) {
+        var points = arc.toArray(SparkPoint[]::new);
+        if (points.length < 2) { return; }
+        int joints = points.length - 1;
+        ash.strip(t -> {
+            int i = Math.min(joints - 1, (int) (t * joints));
+            return points[i].point.lerp(points[i + 1].point, t * joints - i);
+        }, joints, t -> .10 + .24 * t, t -> .32 + .62 * t, t -> {
+            var point = points[(int) Math.round(t * joints)];
+            return Mth.clamp(1 - (age - point.age) / 4.6, 0, 1) * (.25 + .75 * t);
+        });
+        for (int i = 0; i < points.length; i += 2) {
+            double old = age - points[i].age;
+            Vec3 at = fall(points[i].point, new Vec3(signed(i) * .03, .02, signed(i + 1) * .03), old, .006);
+            ash.flake(at, .045 * (1 - old / 5.5), i, age * 2, .9 - old * .22);
         }
     }
 
-    private void flameOnBoot(ArcaneMesh glow, Boot boot, Vec3 eye, float age) {
-        float heat = ProceduralPlayerPose.outCubic((age + .35F) / 1.45F);
-        Vec3 foot = boot.point();
-        Vec3 shin = foot.subtract(boot.down().scale(.46));
-        Vec3 view = eye.subtract(foot).normalize();
-        Vec3 u = (Math.abs(view.y) < .9 ? UP : EAST).cross(view).normalize();
-        glow.glowDisc(foot, u, view.cross(u), .29, ORANGE, heat * .63F);
-        glow.glowDisc(foot, u, view.cross(u), .135, WHITE, heat);
-        for (int lick = 0; lick < 3; lick++) {
-            double angle = lick * 2 * Math.PI / 3 + age * 1.1;
-            glow.ribbon(t -> ArcaneMesh.radial(shin.lerp(foot, t).add(0, .13 * (1 - t), 0), right, forward,
-                    (.08 + .065 * Math.sin(t * Math.PI)), angle + t * 5.4), 6, view, .09, ORANGE, WHITE, heat * .86F);
+    private void flameOnBoot(AshFire ash, Boot boot, float age) {
+        double heat = ease((age + .35) / 2.2);
+        Vec3 foot = boot.point(), shin = foot.subtract(boot.down().scale(.40));
+        for (int lick = 0; lick < 7; lick++) {
+            double angle = lick * TURN / 7 + age * .7;
+            Vec3 root = ArcaneMesh.radial(foot.lerp(shin, lick % 3 * .34), right, forward, .13, angle);
+            ash.tongue(root, UP.add(ArcaneMesh.radial(Vec3.ZERO, right, forward, .35, angle)), .42 * heat, .15, lick + 4, age * 1.7, .97, heat);
         }
+        ash.glow(foot, .42 * heat, .82, .85 * heat);
     }
 
     private static Vec3 snapToGround(Vec3 at, ClientLevel level, Entity caster, double above, double below) {
@@ -131,33 +131,40 @@ final class WallInvocation {
         return wavePath[i].lerp(wavePath[i + 1], offset - i);
     }
 
-    private void drawStamp(ArcaneMesh mesh, float age) {
+    private void drawStamp(AshFire ash, float age) {
         Vec3 center = wavePath[0];
-        float fade = 1 - ProceduralPlayerPose.inOutSine(age / 10);
-        if (fade <= .01F) { return; }
-        float bloom = ProceduralPlayerPose.outCubic((age + .25F) / 3);
-        RunicSeal.incendiary(mesh, center, right, forward, .24 + .48 * bloom, age * 2.8, fade);
-        mesh.ring(center.add(0, .03, 0), right, forward, .35 + .62 * bloom, age * .2, 32, .065, GOLD, fade);
-        for (int spark = 0; spark < 10; spark++) {
-            double angle = spark * Math.PI * .2;
-            Vec3 ray = ArcaneMesh.radial(center, right, forward, .36 + bloom * (.49 + (spark % 3) * .085), angle)
-                    .add(0, .31 * Math.sin(Math.PI * bloom * .8), 0);
-            mesh.cross(ray.lerp(center, .21), ray, .038, WHITE, fade);
+        double bloom = ease((age + .25) / 5), fade = 1 - smooth(age / 11), rest = 1 - age / STAMP_TICKS;
+        ash.scorch(center.add(0, -.03, 0), right, forward, .55 + .5 * bloom, 17, .75 * smooth(rest * 2.5));
+        ash.cracks(center.add(0, -.02, 0), right, forward, .10, .45 + .95 * bloom, 8, 23, .075, .95 * rest, smooth(rest * 2.2));
+        for (int i = 0; i < 8; i++) {
+            Vec3 at = ArcaneMesh.radial(center, right, forward, .35 + .85 * bloom, i * TURN / 8 + noise(i)).add(0, .12 + age * .02, 0);
+            ash.puff(at, .15 + .24 * bloom, i + 3, .7 - age * .1, .50 * rest);
+        }
+        ash.shock(center.add(0, .03, 0), right, forward, .2 + 1.5 * bloom, .5, .67, fade);
+        ash.crown(center, right, forward, UP, .12 + .5 * bloom, 9, .75 * fade, .26 * fade, .7, age * 1.6, .97, fade);
+        for (int i = 0; i < 8; i++) {
+            Vec3 speed = ArcaneMesh.radial(new Vec3(0, .11 + .08 * noise(i + 2), 0), right, forward, .05 + .05 * noise(i), i * GOLDEN);
+            Vec3 at = fall(center, speed, age, .013);
+            if (at.y > center.y - .05) { ash.slag(at, .12 * smooth(rest * 2), i + 5, age * .4, .85 * rest); }
         }
     }
 
-    private void drawWave(ArcaneMesh glow, float age) {
-        double head = Mth.clamp(age / FireSpells.WALL_WAVE_TICKS, 0, 1);
-        double trail = Math.max(0, head - .50);
-        float fade = 1 - ProceduralPlayerPose.outCubic((age - FireSpells.WALL_WAVE_TICKS) / 3);
-        for (int lane = -1; lane <= 1; lane++) {
-            final int branch = lane;
-            glow.ribbon(t -> along(Mth.lerp(t, trail, head))
-                            .add(right.scale(branch * .19 * Math.sin(t * Math.PI)))
-                            .add(0, .035 + .14 * t * (1 + .43 * Math.sin(t * 13 + branch + age * 2.1)), 0),
-                    12, UP, lane == 0 ? .195 : .10, ORANGE, lane == 0 ? WHITE : GOLD, fade);
+    /** A fuse of eruptions that travels from the boot to the wall. */
+    private void drawWave(AshFire ash, float age) {
+        double head = Mth.clamp(age / FireSpells.WALL_WAVE_TICKS, 0, 1), rest = smooth((1 - age / STAMP_TICKS) * 2.2);
+        int joints = 14;
+        Vec3 last = along(0);
+        for (int i = 1; i <= joints * head; i++) {
+            double t = i / (double) joints;
+            Vec3 next = along(t).add(right.scale(signed(i + 70) * .17 * Math.sin(t * Math.PI))).add(0, -.02, 0);
+            double passed = age - t * FireSpells.WALL_WAVE_TICKS;
+            ash.fracture(last, next, UP, .15 - .003 * passed, 1 - passed * .045, rest);
+            double burst = 1 - smooth(passed / 7);
+            for (int lane = -1; lane <= 1; lane++) {
+                ash.tongue(next.add(right.scale(lane * .16)), UP.add(forward.scale(.45)).add(right.scale(lane * .4)),
+                        (.55 + .65 * t) * burst * (lane == 0 ? 1 : .62), .27 * burst, i * 3 + lane, age * 1.6, .97, burst);
+            }
+            last = next;
         }
-        Vec3 point = along(head).add(0, .105, 0);
-        glow.line(point.add(right.scale(-.16)), point.add(right.scale(.16)), UP, .12, WHITE, fade);
     }
 }

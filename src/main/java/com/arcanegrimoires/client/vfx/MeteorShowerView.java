@@ -3,15 +3,16 @@ package com.arcanegrimoires.client.vfx;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.MeteorShower.GateFrame;
 import com.arcanegrimoires.net.ArcaneVisuals;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import static com.arcanegrimoires.client.vfx.AshFire.*;
+
+/** A furnace mouth opens overhead and spits slag that breaks apart where it lands. */
 final class MeteorShowerView {
-    private static final Vec3 UP = new Vec3(0, 1, 0), EAST = new Vec3(1, 0, 0);
-    private static final int RED = 0xF94409, ORANGE = 0xFF8215, GOLD = 0xFFB82E, WHITE = 0xFFF4CA;
-    private static final double TURN = Math.PI * 2;
-    private static final int CLOSE_TICKS = 9;
-    private static final int IMPACT_TICKS = 11;
+    private static final int CLOSE_TICKS = 18, IMPACT_TICKS = 26;
+    private static final double GATE_RADIUS = 2.16;
 
     private MeteorShowerView() {}
 
@@ -27,6 +28,7 @@ final class MeteorShowerView {
         }
 
         boolean open() { return closed < 0; }
+        int closedAt() { return closed; }
 
         void close(int tick, GateFrame frame) {
             if (closed < 0) {
@@ -39,146 +41,152 @@ final class MeteorShowerView {
             return closed >= 0 ? tick - closed >= CLOSE_TICKS : tick - start > MeteorShower.CHANNEL_TICKS + CLOSE_TICKS;
         }
 
-        void render(ArcaneMesh glow, ArcaneMesh solid, Vec3 camera, Entity player, int tick, float partial) {
+        void render(AshFire ash, Entity player, int tick, float partial) {
             if (open() && player != null) {
                 last = MeteorShower.frame(player.getPosition(partial), player.getViewXRot(partial), player.getViewYRot(partial));
             }
-            if (last.center().distanceToSqr(camera) > 72 * 72) { return; }
-            var mesh = glow.twoSided();
-            if (!open()) {
-                scatter(mesh, last, tick - closed + partial);
-                return;
-            }
+            if (last.center().distanceToSqr(ash.eye) > 72 * 72) { return; }
             float age = tick - start + partial;
-            float arrival = ProceduralPlayerPose.outCubic((age + .15F) / 5);
-            double size = 2.16 * (.36 + .64 * arrival);
-            double spin = age * 4.45;
-            Vec3 center = last.center(), right = last.right(), up = last.up();
-            Vec3 inset = center.add(last.normal().scale(Math.copySign(.027, center.subtract(camera).dot(last.normal()))));
-            solid.ring(inset, right, up, size, spin * .037, 64, .11, 0xAA2408, arrival * .87F);
-            solid.ring(inset, right, up, size * .83, -spin * .037, 56, .085, 0x9E3208, arrival * .71F);
-            RunicSeal.solar(mesh, center, right, up, size, spin, arrival * .84F);
-            mesh.ring(center, right, up, size * 1.08, -.11 * age, 48, .031, ORANGE, arrival * .62F);
-            float castPulse = 1 - Math.min(1, (age % MeteorShower.INTERVAL) / 3.5F);
-            mesh.glowDisc(center, right, up, .73 + castPulse * .23, RED, arrival * (.22F + .42F * castPulse));
-            for (int ember = 0; ember < 9; ember++) {
-                double phase = ember * TURN / 9 + age * .115;
-                Vec3 head = ArcaneMesh.radial(center, right, up, size * .893, phase);
-                Vec3 tail = ArcaneMesh.radial(center, right, up, size * .903, phase - .15);
-                mesh.line(tail, head, last.normal(), .052, GOLD, arrival * .84F);
-            }
+            if (open()) { furnace(ash, last, age); }
+            else { collapse(ash, last, tick - closed + partial, age); }
         }
     }
 
-    record Flight(ArcaneVisuals.MeteorFlight cue, int start) {
+    private static void furnace(AshFire ash, GateFrame gate, float age) {
+        double opening = ease((age + .15) / 7), size = GATE_RADIUS * (.18 + .82 * opening);
+        double sinceShot = age < MeteorShower.INTERVAL ? 9 : age % MeteorShower.INTERVAL;
+        double recoil = 1 - smooth(sinceShot / 4.5);
+        Vec3 center = gate.center(), right = gate.right(), up = gate.up(), out = gate.normal();
+        ash.scorch(center.subtract(out.scale(.05)), right, up, size * 1.12, 5, .86 * opening);
+        for (int arm = 0; arm < 9; arm++) {
+            double turn = arm * TURN / 9 - age * .17;
+            ash.strip(t -> ArcaneMesh.radial(center.add(out.scale(-.38 * t)), right, up, size * (.97 - .90 * t), turn + t * 2.5), 11,
+                    t -> size * (.36 - .24 * t), t -> .30 + .52 * t + .10 * recoil, t -> opening * Math.min(1, t * 5 + .1) * .88);
+        }
+        ash.disc(center.subtract(out.scale(.1)), right, up, size * (.48 + .22 * recoil), .82 + .14 * recoil, opening * (.68 + .3 * recoil));
+        ash.seal(center.add(out.scale(.04)), right, up, size * .98, age * 3.2, opening * .85);
+        for (int i = 0; i < 20; i++) {
+            double angle = i * TURN / 20 + age * .03;
+            Vec3 radial = ArcaneMesh.radial(Vec3.ZERO, right, up, 1, angle);
+            Vec3 lean = radial.add(ArcaneMesh.radial(Vec3.ZERO, right, up, .75, angle + TURN / 4)).add(0, .35, 0);
+            ash.tongue(center.add(radial.scale(size * 1.02)), lean, (.42 + .42 * noise(i)) * (1 + .45 * recoil) * opening, .34, i, age, .84, .86 * opening);
+        }
+        for (int i = 0; i < 13; i++) {
+            double angle = i * TURN / 13 - age * .055, orbit = size * (1.10 + .08 * Math.sin(age * .12 + i * 2)) + recoil * .12;
+            Vec3 at = ArcaneMesh.radial(center, right, up, orbit, angle).add(out.scale(.12 * Math.sin(age * .1 + i)));
+            ash.slag(at, (.23 + .19 * noise(i + 3)) * opening, i, age * .06 + i, .46 + .4 * recoil);
+        }
+        for (int i = 0; i < 14; i++) {
+            double fall = Mth.frac(age * .042 + noise(i + 60));
+            Vec3 at = ArcaneMesh.radial(center, right, up, size * (.5 + .55 * noise(i)), i * GOLDEN).add(out.scale(.5 * fall)).add(0, -2.1 * fall * fall, 0);
+            if (i % 2 == 0) { ash.ember(at, .035 * (1 - fall), .9 - .4 * fall, opening * (1 - fall)); }
+            else { ash.flake(at, .055 * (1 - fall) * opening, i, age, .8 - fall); }
+        }
+        if (recoil > .02) { ash.shock(center.add(out.scale(.3 + sinceShot * .22)), right, up, .35 + .22 * sinceShot, .35, .72, recoil * .9); }
+    }
+
+    /** The ring loses its hold: slag drops, fire folds inwards and smoke is left behind. */
+    private static void collapse(AshFire ash, GateFrame gate, float age, float clock) {
+        double fold = ease(age / 7), rest = 1 - age / CLOSE_TICKS, fire = 1 - smooth(age / 7);
+        Vec3 center = gate.center();
+        for (int i = 0; i < 12; i++) {
+            Vec3 at = ArcaneMesh.radial(center, gate.right(), gate.up(), GATE_RADIUS * (.25 + .7 * noise(i)), i * GOLDEN).add(0, age * .035, 0);
+            ash.puff(at, .3 + .5 * fold, i, .7 - age * .09, .55 * rest * Math.min(1, age * .5));
+        }
+        for (int arm = 0; arm < 9; arm++) {
+            double turn = arm * TURN / 9 - clock * .17 - fold * 1.6;
+            ash.strip(t -> ArcaneMesh.radial(center, gate.right(), gate.up(), GATE_RADIUS * (1 - fold) * (1 - .9 * t), turn + t * 2.5), 9,
+                    t -> .6 * (1 - .6 * t) * fire, t -> .4 + .5 * t, t -> fire);
+        }
+        ash.glow(center, .4 + 1.1 * fire, .92, fire);
+        for (int i = 0; i < 13; i++) {
+            Vec3 from = ArcaneMesh.radial(center, gate.right(), gate.up(), GATE_RADIUS * 1.1, i * TURN / 13 - clock * .055);
+            Vec3 at = fall(from, from.subtract(center).scale(.022).add(0, .04, 0), age, .017);
+            ash.slag(at, (.23 + .19 * noise(i + 3)) * smooth(rest * 1.7), i, clock * .06 + i + age * .15, .5 * rest);
+        }
+    }
+
+    /** {@code mouth} is where the slag left the gate; an impact uses it to keep drawing the last of the trail. */
+    record Flight(ArcaneVisuals.MeteorFlight cue, int start, Vec3 mouth) {
         boolean finished(int tick) {
             return tick - start >= (cue.impact() ? IMPACT_TICKS : Math.ceil(MeteorShower.RANGE / MeteorShower.SPEED) + 1);
         }
 
-        void render(ArcaneMesh glow, ArcaneMesh solid, Vec3 camera, float time) {
+        void render(AshFire ash, float time) {
             Vec3 axis = cue.direction().normalize();
-            Vec3 point = cue.impact() ? cue.point()
-                    : cue.point().add(axis.scale(MeteorShower.SPEED * Math.max(0, time - 1)));
-            if (point.distanceToSqr(camera) > 90 * 90) { return; }
-            Vec3 right = transverse(axis), up = right.cross(axis);
-            var mesh = glow.twoSided();
             if (cue.impact()) {
-                impact(mesh, camera, point.add(axis.scale(.055)), right, up, axis, time);
+                if (cue.point().distanceToSqr(ash.eye) < 90 * 90) {
+                    if (mouth != null) {
+                        Vec3 path = cue.point().subtract(mouth);
+                        trail(ash, mouth, path.normalize(), path.length(), path.length() / MeteorShower.SPEED + time, cue.index());
+                    }
+                    impact(ash, cue.point().add(axis.scale(.05)), axis, time, cue.index());
+                }
                 return;
             }
-            float emergence = ProceduralPlayerPose.outCubic((time + .5F) / 2.3F);
-            rock(solid, mesh, point, axis, right, up, cue.index() * .73 + time * .24, emergence);
-            flame(mesh, point, camera, axis, right, up, time, cue.index(), emergence);
+            double travelled = MeteorShower.SPEED * Math.max(0, time - 1);
+            Vec3 point = cue.point().add(axis.scale(travelled));
+            if (point.distanceToSqr(ash.eye) > 90 * 90) { return; }
+            trail(ash, cue.point(), axis, travelled, Math.max(0, time - 1), cue.index());
+            body(ash, point, axis, time, cue.index());
         }
     }
 
-    private static void rock(ArcaneMesh solid, ArcaneMesh glow, Vec3 point, Vec3 axis, Vec3 right, Vec3 up,
-                             double spin, float size) {
-        Vec3 tip = point.add(axis.scale(.21 * size));
-        Vec3 base = point.add(axis.scale(-.19 * size));
-        Vec3[] ridge = new Vec3[6];
-        Vec3[] rear = new Vec3[6];
-        int[] basalt = {0x302221, 0x49332A, 0x1F1B20, 0x5B3C31, 0x302027, 0x443036};
-        for (int i = 0; i < ridge.length; i++) {
-            double angle = spin + i * TURN / ridge.length;
-            double radius = size * (.194 + .030 * Math.sin(i * 7.23 + .7));
-            ridge[i] = ArcaneMesh.radial(point.add(axis.scale(.044 * Math.cos(i * 2) * size)), right, up, radius, angle);
-            rear[i] = ArcaneMesh.radial(base, right, up, radius * .62, angle + .25);
+    private static void body(AshFire ash, Vec3 point, Vec3 axis, float time, int index) {
+        double size = ease((time + .5) / 2.3);
+        Vec3 u = perpendicular(axis), v = axis.cross(u);
+        double length = (2.5 + .3 * Math.sin(index + time * .9)) * size;
+        ash.strip(t -> point.add(axis.scale(.30 - length * t)).add(u.scale(.12 * t * Math.sin(t * 7 - time))), 10,
+                t -> .92 * size * Math.pow(1 - t, .7) * Math.min(1, .5 + t * 3), t -> .90 - .62 * t, t -> (1 - t * t) * .9);
+        for (int i = 0; i < 5; i++) {
+            double turn = i * TURN / 5 + time * .3 + index;
+            Vec3 root = ArcaneMesh.radial(point.add(axis.scale(.16)), u, v, .22 * size, turn);
+            ash.tongue(root, axis.scale(-1).add(ArcaneMesh.radial(Vec3.ZERO, u, v, .13, turn)), length * .72, .32 * size, i + index, time * 1.7, .86, .85);
         }
-        for (int i = 0; i < ridge.length; i++) {
-            int next = (i + 1) % ridge.length;
-            solid.quad(tip, ridge[i], ridge[next], tip, basalt[(i + 1) % basalt.length], 1);
-            solid.quad(ridge[i], rear[i], rear[next], ridge[next], basalt[i], 1);
-            solid.quad(base, rear[next], rear[i], base, 0x251A1B, 1);
-            if (i % 2 == 0) {
-                Vec3 root = tip.lerp(ridge[i], .39).add(axis.scale(.016));
-                Vec3 joint = tip.lerp(ridge[i].lerp(ridge[next], .36), .75).add(axis.scale(.018));
-                Vec3 end = ridge[i].lerp(ridge[next], .56).add(axis.scale(.023));
-                glow.cross(root, joint, .022 * size, WHITE, .96F);
-                glow.cross(joint, end, .017 * size, GOLD, .92F);
-                glow.cross(end, end.lerp(rear[next], .55), .014 * size, RED, .89F);
-            }
+        ash.slag(point, .47 * size, index, time * .33, .62);
+        ash.slag(ArcaneMesh.radial(point.add(axis.scale(.14)), u, v, .19 * size, index + time * .33), .31 * size, index + 20, time * .41, .72);
+        ash.slag(ArcaneMesh.radial(point.subtract(axis.scale(.17)), u, v, .21 * size, index + 2.4 + time * .33), .27 * size, index + 40, -time * .37, .55);
+        ash.glow(point.add(axis.scale(.2)), .62 * size, .78, .72);
+    }
+
+    private static void trail(AshFire ash, Vec3 from, Vec3 axis, double reach, double now, int index) {
+        double step = .62;
+        for (int i = 0; i * step < reach; i++) {
+            double old = now - i * step / MeteorShower.SPEED, life = old / 15;
+            if (life <= .05 || life >= 1) { continue; }
+            int id = index * 60 + i;
+            Vec3 at = from.add(axis.scale(i * step)).add(signed(id) * .02 * old, .014 * old, signed(id + 1) * .02 * old);
+            ash.puff(at, .27 + .034 * old, id, .62 - old * .10, .36 * (1 - life));
+            if (i % 3 == 1) { continue; }
+            if (i % 3 == 0) { ash.flake(fall(at, new Vec3(signed(id + 2) * .02, 0, signed(id + 3) * .02), old, .006), .055 * (1 - life), id, now, .9 - life * 1.6); }
+            else { ash.ember(fall(at, Vec3.ZERO, old, .005), .034 * (1 - life), .9 - .5 * life, 1 - life); }
         }
     }
 
-    private static void flame(ArcaneMesh mesh, Vec3 point, Vec3 camera, Vec3 axis, Vec3 right, Vec3 up, float time,
-                              int index, float strength) {
-        Vec3 nose = point.add(axis.scale(.235 * strength));
-        Vec3 sight = camera.subtract(nose).normalize(), side = transverse(sight);
-        mesh.glowDisc(nose, side, side.cross(sight), .38 * strength, ORANGE, .81F);
-        mesh.glowDisc(nose.add(axis.scale(.059)), side, side.cross(sight), .21 * strength, WHITE, 1);
-        double length = (1.66 + .28 * Math.sin(index + time * .45)) * strength;
-        for (int strand = 0; strand < 6; strand++) {
-            double phase = strand * TURN / 6 - time * .27 + index;
-            mesh.ribbon(t -> ArcaneMesh.radial(nose.subtract(axis.scale(length * t)), right, up,
-                            strength * (.10 + .26 * Math.sin(Math.PI * Math.pow(t, .55))) * (1 - .83 * t),
-                            phase + t * (2.6 + .32 * Math.sin(time * .22))),
-                    8, sight, .21 * strength, strand % 2 == 0 ? RED : ORANGE, GOLD, .68F * strength);
-        }
+    private static void impact(AshFire ash, Vec3 point, Vec3 normal, float time, int index) {
+        double bloom = ease(time / 6), fade = 1 - smooth(time / 9), rest = 1 - time / IMPACT_TICKS;
+        double radius = MeteorShower.IMPACT_RADIUS;
+        Vec3 right = perpendicular(normal), up = right.cross(normal);
+        ash.scorch(point.subtract(normal.scale(.03)), right, up, radius * (.35 + .45 * bloom), index, .80 * smooth(rest * 2.5));
+        ash.cracks(point.subtract(normal.scale(.02)), right, up, .12, radius * (.3 + .55 * bloom), 7, index * 3, .10, .92 * rest, smooth(rest * 2));
         for (int i = 0; i < 9; i++) {
-            double t = ((time * .13 + i * .618) % 1), angle = index + i * 2.4 + t * 2.2;
-            Vec3 mark = ArcaneMesh.radial(nose.subtract(axis.scale(length * (t + .15))), right, up, .18 + .34 * t, angle);
-            mesh.cross(mark.subtract(axis.scale(.14 + .13 * t)), mark, .027, i % 3 == 0 ? GOLD : RED,
-                    strength * (float) Math.sin(Math.PI * t));
+            Vec3 at = ArcaneMesh.radial(point, right, up, radius * (.25 + .55 * bloom) * (.6 + .4 * noise(i + index)), i * GOLDEN)
+                    .add(normal.scale(.25 + time * .035 * (1 + noise(i))));
+            ash.puff(at, .30 + .46 * bloom, i + index * 9, .85 - time * .10, .62 * rest);
         }
-    }
-
-    private static void impact(ArcaneMesh mesh, Vec3 camera, Vec3 point, Vec3 right, Vec3 up, Vec3 normal, float time) {
-        float life = time / IMPACT_TICKS;
-        if (life >= 1) { return; }
-        float fade = 1 - life;
-        double radius = .19 + MeteorShower.IMPACT_RADIUS * ProceduralPlayerPose.outCubic(life);
-        mesh.ring(point, right, up, radius, time * .14, 40, .25, RED, fade * .56F);
-        mesh.ring(point.add(normal.scale(.026)), right, up, radius, time * .14, 40, .061, GOLD, fade);
-        Vec3 sight = camera.subtract(point).normalize(), side = transverse(sight);
-        mesh.glowDisc(point, side, side.cross(sight), .32 + radius * .39, GOLD, fade * fade * .91F);
-        for (int i = 0; i < 18; i++) {
-            double angle = i * 2.39996;
-            double radial = radius * (.41 + (i % 5) * .17);
-            Vec3 center = point.add(normal.scale(.045 + Math.sin(life * Math.PI) * (.11 + (i % 4) * .22)));
-            Vec3 back = ArcaneMesh.radial(center, right, up, Math.max(0, radial - .17 - life * .20), angle);
-            Vec3 tip = ArcaneMesh.radial(center, right, up, radial, angle);
-            mesh.cross(back, tip, .064 * fade, i % 4 == 0 ? WHITE : ORANGE, fade);
+        ash.shock(point.add(normal.scale(.05)), right, up, .2 + radius * bloom, .62, .68, fade);
+        ash.crown(point, right, up, normal, radius * (.10 + .42 * bloom), 10, 1.35 * fade + .05, .46 * fade + .03, .42 + .8 * bloom, time * 1.6, .94, fade);
+        for (int i = 0; i < 3; i++) {
+            ash.tongue(point, normal.add(ArcaneMesh.radial(Vec3.ZERO, right, up, .22, i * TURN / 3)), 1.9 * fade * (.4 + .6 * bloom), .62 * fade, i + index, time * 1.5, 1, fade);
         }
-    }
-
-    private static void scatter(ArcaneMesh mesh, GateFrame frame, float age) {
-        float fade = 1 - age / CLOSE_TICKS;
-        if (fade <= 0) { return; }
-        Vec3 center = frame.center();
-        mesh.glowDisc(center, frame.right(), frame.up(), .49 + .08 * age, ORANGE, fade * fade * .84F);
-        for (int i = 0; i < 24; i++) {
-            double angle = i * 2.39996;
-            double radius = 1.95 + age * (.053 + (i % 5) * .019);
-            Vec3 base = center.add(frame.normal().scale(.015 * age * (i % 6 - 2)))
-                    .add(0, -.005 * age * age, 0);
-            Vec3 a = ArcaneMesh.radial(base, frame.right(), frame.up(), radius - .16 - age * .015, angle - .06);
-            Vec3 b = ArcaneMesh.radial(base, frame.right(), frame.up(), radius, angle);
-            mesh.cross(a, b, .057 * fade, i % 3 == 0 ? WHITE : ORANGE, fade);
+        ash.glow(point.add(normal.scale(.35)), .7 + .5 * bloom, .92, fade * fade);
+        for (int i = 0; i < 11; i++) {
+            double lift = .16 + .12 * noise(i + index);
+            Vec3 speed = ArcaneMesh.radial(normal.scale(lift), right, up, .08 + .10 * noise(i * 3 + index), i * GOLDEN);
+            double land = lift * normal.y / .017;
+            double air = Math.min(time, land), slide = Math.max(0, time - land);
+            Vec3 at = fall(point, speed, air, .017).add(speed.multiply(1, 0, 1).scale(ease(slide / 6) * 1.6)).add(0, slide > 0 ? .07 : 0, 0);
+            ash.slag(at, (.13 + .13 * noise(i)) * smooth(rest * 2.2), i + index, air * .4, .85 * rest);
         }
-    }
-
-    private static Vec3 transverse(Vec3 direction) {
-        return direction.cross(Math.abs(direction.y) > .92 ? EAST : UP).normalize();
     }
 }
