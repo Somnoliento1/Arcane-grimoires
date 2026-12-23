@@ -61,14 +61,8 @@ public final class AbyssalVortex {
     }
 
     private static BlockHitResult findGround(Cast cast) {
-        if (cast.player == null) {
-            LivingEntity target = cast.target(REACH);
-            if (target != null) {
-                Vec3 feet = target.position();
-                return cast.level.clip(new ClipContext(feet.add(0, .3, 0), feet.add(0, -REACH, 0),
-                        ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, cast.caster));
-            }
-        }
+        LivingEntity target = cast.target(REACH);
+        if (target != null) { return cast.floorBelow(target, REACH); }
         var aim = cast.level.clip(new ClipContext(cast.eye, cast.eye.add(cast.look.scale(REACH)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, cast.caster));
         if (aim.getType() == HitResult.Type.BLOCK && aim.getDirection() == Direction.UP) { return aim; }

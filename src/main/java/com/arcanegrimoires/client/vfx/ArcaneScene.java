@@ -443,8 +443,13 @@ public final class ArcaneScene {
             selectWorld(context.client().level);
             if (world == null || packet.age() < -1 || packet.age() > SolarPillar.DURATION) { return; }
             var key = new SolarCast(packet.player(), packet.sequence());
-            if (packet.age() == -1 || packet.age() == SolarPillar.DURATION) {
+            if (packet.age() == -1) {
                 SOLAR_PILLARS.remove(key);
+                return;
+            }
+            if (packet.age() == SolarPillar.DURATION) {
+                var spent = SOLAR_PILLARS.get(key);
+                if (spent != null) { spent.expire(tick); }
                 return;
             }
             SOLAR_PILLARS.computeIfAbsent(key, ignored -> new SolarPillarView(packet.point())).sync(packet.age(), tick);
@@ -468,8 +473,9 @@ public final class ArcaneScene {
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.MeteorFlight.ID, (packet, context) -> {
             selectWorld(context.client().level);
             if (world == null || packet.index() >= MeteorShower.SHOTS) { return; }
-            METEORS.put(new MeteorShot(packet.player(), packet.sequence(), packet.index()),
-                    new MeteorShowerView.Flight(packet, tick));
+            var shot = new MeteorShot(packet.player(), packet.sequence(), packet.index());
+            var flown = METEORS.get(shot);
+            METEORS.put(shot, new MeteorShowerView.Flight(packet, tick, flown == null ? null : flown.cue().point()));
             if (METEORS.size() > 192) { METEORS.pollFirstEntry(); }
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.NovaCue.ID, (packet, context) -> {
@@ -530,11 +536,14 @@ public final class ArcaneScene {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
+                    materials.put(AshFire.PIGMENT, new ByteBufferBuilder(65536));
                     materials.put(RenderType.lightning(), new ByteBufferBuilder(65536));
+                    materials.put(AshFire.LIGHT, new ByteBufferBuilder(65536));
                     effectBuffers = MultiBufferSource.immediateWithBuffers(materials, new ByteBufferBuilder(256));
                 }
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
                 var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
+                var ash = new AshFire(stack, effectBuffers, eye);
                 PRESSURE_BURSTS.render(mesh,eye,tick,partial);
                 var saberMesh = mesh.twoSided();
                 EdenScene.render(stack, context.projectionMatrix(), saberMesh, dark, eye, partial);
@@ -604,18 +613,18 @@ public final class ArcaneScene {
                     if (effect.cue.origin().distanceToSqr(eye) < 80 * 80
                             || caster != null && caster.distanceToSqr(eye) < 48 * 48) {
                         if (effect.spark != null) {
-                            effect.spark.render(mesh, effect.age(partial), eye);
+                            effect.spark.render(ash, effect.age(partial));
                         } else if (effect.boost != null) {
                             var player = caster instanceof AbstractClientPlayer clientPlayer ? clientPlayer : null;
-                            effect.boost.render(mesh, dark, player, effect.age(partial), partial, eye, worldFrame);
+                            effect.boost.render(ash, player, effect.age(partial), partial, worldFrame);
                         } else if (effect.wall != null) {
                             float age = effect.age(partial);
-                            effect.wallInvocation.render(mesh, age, eye, caster, world, partial, worldFrame);
+                            effect.wallInvocation.render(ash, age, caster, world, partial, worldFrame);
                             if (age >= FireSpells.WALL_START_TICKS) {
-                                effect.wall.render(mesh, dark, age - FireSpells.WALL_START_TICKS, eye);
+                                effect.wall.render(ash, age - FireSpells.WALL_START_TICKS);
                             }
                         } else if (effect.lash != null) {
-                            effect.lash.render(mesh, effect, caster, world, eye, partial, worldFrame);
+                            effect.lash.render(ash, effect, caster, world, partial, worldFrame);
                         } else {
                             SpellEffectsRenderer.render(mesh, dark, effect, partial, caster == null ? null : caster.getEyePosition(partial));
                         }
@@ -628,23 +637,23 @@ public final class ArcaneScene {
                 }
                 for (WallFlash flash : WALL_FLASHES) {
                     if (flash.point.distanceToSqr(eye) < 64 * 64) {
-                        EmberWall.flash(mesh, flash.point, flash.facing, eye, tick - flash.start + partial);
+                        EmberWall.flash(ash, flash.point, flash.facing, tick - flash.start + partial);
                     }
                 }
                 for (SolarPillarView pillar : SOLAR_PILLARS.values()) {
-                    pillar.render(mesh, dark, eye, pillar.age(tick + partial));
+                    pillar.render(ash, tick + partial);
                 }
-                METEOR_GATES.forEach((key, gate) -> gate.render(mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
+                METEOR_GATES.forEach((key, gate) -> gate.render(ash, world.getEntity(key.caster()), tick, partial));
                 for (var meteor : METEORS.values()) {
-                    meteor.render(mesh, dark, eye, tick - meteor.start() + partial);
+                    meteor.render(ash, tick - meteor.start() + partial);
                 }
-                NOVAS.forEach((key, nova) -> nova.render(mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
+                NOVAS.forEach((key, nova) -> nova.render(ash, mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
                 MAGMA_STUNS.forEach((id, end) -> {
                     var target = world.getEntity(id);
                     float remaining = end - tick - partial;
                     if (remaining > 0 && target != null && target.isAlive() && !target.isInvisible()
                             && target.distanceToSqr(eye) < 48 * 48) {
-                        MagmaLashView.stunRing(mesh, target, partial, remaining);
+                        MagmaLashView.stunRing(ash, target, partial, remaining);
                     }
                 });
                 if (!AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
@@ -686,7 +695,7 @@ public final class ArcaneScene {
                         Avatar avatar = avatar(player);
                         if (avatar != null && avatar.phoenix != null && player.isAlive() && !player.isSpectator()
                                 && player.distanceToSqr(eye) < 80 * 80) {
-                            avatar.phoenix.render(mesh, player, tick, partial, worldFrame, eye);
+                            avatar.phoenix.render(ash, player, tick, partial, worldFrame);
                         }
                     }
                 }
@@ -928,6 +937,13 @@ public final class ArcaneScene {
     public static boolean bubbleSuspended(Entity entity){
         return entity!=null&&entity.level()==world&&BUBBLE_PRISONS.values().stream()
                 .anyMatch(view->view.cue().target()==entity.getId()&&view.suspended(tick));
+    }
+
+    /** Ticks since the slag gate of this cast closed, or -1 while the caster is still channelling. */
+    static float meteorRelease(CastView cast, float partial) {
+        var gate = METEOR_GATES.get(new MeteorCast(cast.cue.player(), cast.cue.sequence()));
+        if (gate == null) { return cast.age(partial) < 4 ? -1 : 99; }
+        return gate.open() ? -1 : tick - gate.closedAt() + partial;
     }
 
     static Vec3 chainPoint(ArcaneVisuals.ChainLink hop, float partial) {

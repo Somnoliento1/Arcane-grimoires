@@ -43,7 +43,7 @@ public final class PlantSpells {
     }
 
     public static void roots(Cast c) {
-        Vec3 center = c.ground(c.aim(23));
+        Vec3 center = c.aimGround(23);
         c.focusVisual(center);
         var victims = c.enemies(center, 7);
         victims.forEach(hit -> MagicRuntime.pin(c.player, hit, 105));
@@ -60,7 +60,7 @@ public final class PlantSpells {
     }
 
     public static void spores(Cast c) {
-        Vec3 center = c.ground(c.aim(23));
+        Vec3 center = c.aimGround(23);
         c.later(160, age -> {
             if (age % 4 == 0) {
                 c.particles(ParticleTypes.SPORE_BLOSSOM_AIR, center.add(0, 1.2, 0), 28, 2.7, 0.09);

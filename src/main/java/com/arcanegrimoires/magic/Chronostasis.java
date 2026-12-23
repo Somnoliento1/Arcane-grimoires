@@ -71,7 +71,7 @@ public final class Chronostasis {
     }
 
     static void cast(Cast cast) {
-        Vec3 center = cast.ground(cast.aim(19));
+        Vec3 center = cast.aimGround(19);
         cast.focusVisual(center);
         var field = new Chronostasis(cast, center);
         WORLDS.computeIfAbsent(cast.level, ignored -> new ArrayList<>()).add(field);

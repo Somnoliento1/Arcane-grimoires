@@ -72,7 +72,7 @@ public final class IceSpells {
     }
 
     public static void blizzard(Cast c) {
-        Vec3 center = c.ground(c.aim(29));
+        Vec3 center = c.aimGround(29);
         c.later(180, age -> {
             if (age % 4 == 0) {
                 c.particles(ParticleTypes.SNOWFLAKE, center.add(0, 2.6, 0), 70, 3.7, 0.16);
@@ -137,7 +137,7 @@ public final class IceSpells {
     }
 
     public static void iceAge(Cast c) {
-        Vec3 center = c.ground(c.aim(25));
+        Vec3 center = c.aimGround(25);
         c.focusVisual(center);
         c.later(170, age -> {
             if (age % 10 == 0) {

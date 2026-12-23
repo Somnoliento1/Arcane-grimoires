@@ -61,6 +61,8 @@ public final class SolarPillar {
 
     private static BlockHitResult findGround(Cast c) {
         var aim = clip(c, c.eye, c.eye.add(c.look.scale(REACH)));
+        var enemy = c.aimedEnemy(c.eye, aim.getLocation(), .68);
+        if (enemy != null) { return c.floorBelow(enemy, 32); }
         if (aim.getType() == HitResult.Type.BLOCK && aim.getDirection() == Direction.UP) { return aim; }
         Vec3 sample = aim.getLocation();
         if (aim.getType() == HitResult.Type.BLOCK && aim.getDirection().getAxis().isHorizontal()) {

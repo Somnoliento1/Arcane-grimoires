@@ -17,6 +17,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -127,9 +128,53 @@ public final class Cast {
     }
 
     public LivingEntity target(double reach) {
-        Vec3 end = aim(reach);
-        var hits = hits(eye, end, 0.68);
+        return aimedEnemy(eye, aim(reach), 0.68);
+    }
+
+    /** First enemy the crosshair crosses before reaching {@code end}, or null. */
+    LivingEntity aimedEnemy(Vec3 from, Vec3 end, double width) {
+        var hits = hits(from, end, width);
         return hits.isEmpty() ? null : hits.getFirst();
+    }
+
+    /** Where an area spell lands: on the enemy in the crosshair, or on the block behind when there is none. */
+    public Vec3 aimGround(double distance) {
+        LivingEntity enemy = target(distance);
+        if (enemy == null) { return ground(aim(distance)); }
+        Vec3 feet = enemy.position();
+        var floor = floorBelow(enemy, 2.5);
+        Vec3 point = floor.getType() == HitResult.Type.MISS ? feet : floor.getLocation().add(0, 0.05, 0);
+        focusVisual(point);
+        return point;
+    }
+
+    /** Starts at the feet of the target, so a roof over its head is never mistaken for the floor. */
+    BlockHitResult floorBelow(LivingEntity target, double depth) {
+        Vec3 feet = target.position();
+        return level.clip(new ClipContext(feet.add(0, 0.3, 0), feet.add(0, -depth, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
+    }
+
+    /** Point seen under the crosshair, on an enemy or on a block. */
+    public Vec3 aimPoint(double distance) {
+        Vec3 end = aim(distance);
+        return firstContact(eye, end).orElse(end);
+    }
+
+    /** Direction for a projectile that does not leave from the eyes, so it still meets the enemy in the crosshair. */
+    Vec3 aimFrom(Vec3 start, double distance) {
+        Vec3 end = clip(eye, eye.add(look.scale(distance)));
+        LivingEntity enemy = aimedEnemy(eye, end, 0.3);
+        return enemy == null ? look : bodyPoint(enemy, eye, end).subtract(start).normalize();
+    }
+
+    /** Point of the body closest to the line of sight. */
+    static Vec3 bodyPoint(LivingEntity target, Vec3 from, Vec3 to) {
+        AABB box = target.getBoundingBox();
+        Vec3 center = box.getCenter(), sight = to.subtract(from).normalize();
+        Vec3 near = from.add(sight.scale(Math.max(0, center.subtract(from).dot(sight))));
+        return new Vec3(Math.clamp(near.x, box.minX, box.maxX), Math.clamp(near.y, box.minY, box.maxY),
+                Math.clamp(near.z, box.minZ, box.maxZ));
     }
 
     public List<LivingEntity> enemies(Vec3 center, double radius) {

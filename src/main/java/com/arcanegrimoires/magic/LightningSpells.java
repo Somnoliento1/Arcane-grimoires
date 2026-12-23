@@ -106,7 +106,7 @@ public final class LightningSpells {
     }
 
     public static void judgment(Cast c) {
-        Vec3 at = c.ground(c.aim(34));
+        Vec3 at = c.aimGround(34);
         c.focusVisual(at);
         c.showSkyDrop(com.arcanegrimoires.net.ArcaneVisuals.DropForm.SKY_BOLT, at, new Vec3(0, 15, 0), 16, 4);
         c.sound(SoundEvents.BEACON_POWER_SELECT, at, 0.85F, 0.65F);

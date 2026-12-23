@@ -81,7 +81,7 @@ public final class EdenGarden {
     }
 
     public static void cast(Cast cast) {
-        Vec3 center = cast.ground(cast.aim(27));
+        Vec3 center = cast.ground(cast.aimGround(27));
         if (!supported(cast, center)) {
             cast.fail("Apuntá a un suelo firme para invocar el Jardín del Edén Perdido.");
             return;
