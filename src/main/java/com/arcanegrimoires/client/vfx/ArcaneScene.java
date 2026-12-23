@@ -647,7 +647,7 @@ public final class ArcaneScene {
                 for (var meteor : METEORS.values()) {
                     meteor.render(ash, tick - meteor.start() + partial);
                 }
-                NOVAS.forEach((key, nova) -> nova.render(ash, world.getEntity(key.caster()), tick, partial));
+                NOVAS.forEach((key, nova) -> nova.render(ash, mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
                 MAGMA_STUNS.forEach((id, end) -> {
                     var target = world.getEntity(id);
                     float remaining = end - tick - partial;

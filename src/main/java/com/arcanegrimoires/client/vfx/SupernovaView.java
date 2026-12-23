@@ -9,10 +9,11 @@ import net.minecraft.world.phys.Vec3;
 
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
-/** A crust of ash swells around a star, breaks once it turns colossal, and ends as a mushroom cloud. */
+/** A ball of plasma grows over the caster, is thrown, and ends as a mushroom cloud. */
 final class SupernovaView {
     /** The mushroom cloud and the ash rain keep playing after the damage of the blast. */
     private static final int AFTERMATH_TICKS = 74;
+    private static final int RED = 0xF8250D, CRIMSON = 0xB81716, ORANGE = 0xFF720A, GOLD = 0xFFB82C, WHITE = 0xFFF2AC;
     private final NovaCue cue;
     private final int start;
 
@@ -27,141 +28,138 @@ final class SupernovaView {
     }
 
     boolean finished(int tick) {
-        int limit = charging() ? Supernova.CHARGE - cue.charge() + 10 : cue.duration() + (cue.stage() == NovaStage.BLAST ? AFTERMATH_TICKS : 5);
+        int limit = switch (cue.stage()) {
+            case CHARGE -> Supernova.CHARGE - cue.charge() + 10;
+            case BLAST -> cue.duration() + AFTERMATH_TICKS;
+            // Digging the crater can delay the blast on a busy server; hold the star in place until it arrives.
+            case FLIGHT, PRESSURE -> cue.duration() + 30;
+            default -> cue.duration() + 5;
+        };
         return tick - start >= limit;
     }
 
-    void render(AshFire ash, Entity caster, int tick, float partial) {
+    void render(AshFire ash, ArcaneMesh glow, ArcaneMesh pigment, Vec3 camera, Entity caster, int tick, float partial) {
         float age = tick - start + partial;
+        var mesh = glow.twoSided();
         switch (cue.stage()) {
             case CHARGE -> {
                 Vec3 feet = caster == null ? cue.origin() : caster.getPosition(partial);
                 float charge = poseAge(tick + partial);
                 double radius = Supernova.chargeRadius(charge);
                 Vec3 center = feet.add(0, 2.8 + radius, 0);
-                if (center.distanceToSqr(ash.eye) > 112 * 112) { return; }
-                charge(ash, feet, center, radius, charge);
+                if (center.distanceToSqr(camera) > 112 * 112) { return; }
+                sphere(mesh, pigment, camera, center, radius, 1, charge, 1);
+                gather(mesh, feet, center, radius, charge);
             }
-            case FLIGHT -> flight(ash, age);
+            case FLIGHT -> {
+                double radius = cue.colossal() ? Supernova.COLOSSAL_RADIUS : Supernova.MEDIUM_RADIUS;
+                float progress = Mth.clamp(age / cue.duration(), 0, 1);
+                double blend = ProceduralPlayerPose.outCubic(age / 7);
+                double size = Mth.lerp(blend, Supernova.chargeRadius(cue.charge()), radius);
+                Vec3 goal = cue.target().add(0, radius, 0);
+                Vec3 center = cue.origin().lerp(goal, progress).add(0, Math.sin(progress * Math.PI) * (cue.colossal() ? 2.1 : 1.4), 0);
+                if (center.distanceToSqr(camera) > 112 * 112) { return; }
+                sphere(mesh, pigment, camera, center, size, 1 - .07 * progress, age + cue.charge(), 1);
+                wake(mesh, camera, center, center.subtract(goal).normalize(), size, age);
+            }
             case PRESSURE -> {
-                if (ash.eye.distanceToSqr(cue.target()) > 112 * 112) { return; }
-                pressure(ash, age);
+                if (camera.distanceToSqr(cue.target()) > 112 * 112) { return; }
+                pressure(ash, mesh, pigment, age);
             }
             case BLAST -> {
-                if (ash.eye.distanceToSqr(cue.target()) < 128 * 128) { blast(ash, age); }
+                if (camera.distanceToSqr(cue.target()) < 128 * 128) { blast(ash, age); }
             }
             default -> {}
         }
     }
 
-    private static double crust(double charge) {
-        return .92 - .34 * smooth(charge / Supernova.COLOSSAL_AT) - .58 * smooth((charge - Supernova.COLOSSAL_AT) / 7);
-    }
-
-    private static void charge(AshFire ash, Vec3 feet, Vec3 center, double radius, float age) {
-        double arrive = ease(age / 10), broken = age - Supernova.COLOSSAL_AT, star = smooth(broken / 9);
-        double heart = 1 + .03 * Math.sin(age * .5) + .02 * Math.sin(age * 1.13);
-        double size = radius * arrive * heart;
-        ash.glow(center, size * (1.65 + .35 * star), .52 + .20 * star, .62 * arrive);
-        ash.corona(center, size, 1, 20, size * (.34 + .26 * star) + .3, age, .74 + .18 * star, .90 * arrive);
-        ash.star(center, size, 1, age, crust(age), .72 + .26 * star, 1, 22);
-        disk(ash, center, size, age, arrive, star);
-        siphon(ash, feet, center, size, age, arrive);
-        if (broken >= 0 && broken < 22) { shed(ash, center, radius, broken); }
-    }
-
-    /** Accretion disk: soot and slag orbiting on a tilted plane. */
-    private static void disk(AshFire ash, Vec3 center, double radius, double age, double presence, double star) {
-        Vec3 normal = new Vec3(.30 * Math.sin(age * .012), 1, .34).normalize(), u = perpendicular(normal), v = normal.cross(u);
-        int sides = 44;
-        double inner = radius * 1.22, outer = radius * (1.75 + .16 * star);
-        for (int i = 0; i < sides; i++) {
-            double a = i * TURN / sides, b = (i + 1) * TURN / sides;
-            float left = (float) (presence * (.52 + .40 * Math.sin(a * 3 - age * .16))), right = (float) (presence * (.52 + .40 * Math.sin(b * 3 - age * .16)));
-            int hot = heat(.60 + .16 * star), cold = VolumeMesh.blend(SMOKE, heat(.3), .45);
-            Vec3 middleA = ArcaneMesh.radial(center, u, v, (inner * 2 + outer) / 3, a), middleB = ArcaneMesh.radial(center, u, v, (inner * 2 + outer) / 3, b);
-            Vec3 innerA = ArcaneMesh.radial(center, u, v, inner, a), innerB = ArcaneMesh.radial(center, u, v, inner, b);
-            Vec3 outerA = ArcaneMesh.radial(center, u, v, outer, a), outerB = ArcaneMesh.radial(center, u, v, outer, b);
-            ash.pigment.shaded(innerA, hot, 0, innerB, hot, 0, middleB, hot, right, middleA, hot, left);
-            ash.pigment.shaded(middleA, hot, left, middleB, hot, right, outerB, cold, 0, outerA, cold, 0);
-            ash.light.shaded(innerA, hot, 0, innerB, hot, 0, middleB, hot, right * .45F, middleA, hot, left * .45F);
+    private static void sphere(ArcaneMesh glow, ArcaneMesh solid, Vec3 camera, Vec3 center, double radius,
+                               double squash, float age, float alpha) {
+        int around = 44, bands = 24;
+        Vec3 facing = camera.subtract(center).normalize();
+        var grid = new Vec3[bands + 1][around];
+        var palette = new int[bands + 1][around];
+        for (int row = 0; row <= bands; row++) {
+            double latitude = -Math.PI / 2 + row * Math.PI / bands;
+            for (int k = 0; k < around; k++) {
+                double theta = k * TURN / around;
+                grid[row][k] = surface(center, radius * .981, squash, latitude, theta);
+                palette[row][k] = plasma(latitude, theta, age);
+            }
         }
-        for (int i = 0; i < 34; i++) {
-            double lane = noise(i), orbit = radius * (1.28 + .52 * lane), turn = i * GOLDEN + age * (.105 - .045 * lane);
-            Vec3 at = ArcaneMesh.radial(center, u, v, orbit, turn).add(normal.scale(signed(i + 3) * .06 * radius));
-            if (i % 2 == 0) { ash.slag(at, (.05 + .07 * noise(i + 6)) * radius * presence + .05, i, age * .08 + i, .40 + .35 * star); }
-            else { ash.flake(at, (.035 + .03 * noise(i)) * radius * presence + .04, i, age, .6 * (1 - lane)); }
+        for (int j = 0; j < bands; j++) {
+            for (int k = 0; k < around; k++) {
+                int next = (k + 1) % around;
+                solid.coloredQuad(grid[j][k], grid[j][next], grid[j + 1][next], grid[j + 1][k],
+                        palette[j][k], palette[j][next], palette[j + 1][next], palette[j + 1][k], alpha * .95F);
+            }
         }
-    }
 
-    /** Fire pulled out of the caster's hands and ash pulled out of the air. */
-    private static void siphon(AshFire ash, Vec3 feet, Vec3 center, double radius, double age, double presence) {
-        Vec3 hands = feet.add(0, 2.35, 0), pole = center.add(0, -radius * .92, 0);
-        for (int i = 0; i < 6; i++) {
-            double turn = i * TURN / 6 + age * .16;
-            ash.strip(t -> ArcaneMesh.radial(hands.lerp(pole, t), EAST, SOUTH, (.16 + .34 * radius * t) * (1 + .2 * Math.sin(t * 9 - age * .6)), turn + t * 2.6), 10,
-                    t -> .10 + .10 * radius * t, t -> .92 - .28 * t, t -> presence * .92);
+        for (int spiral = 0; spiral < 10; spiral++) {
+            double turn = spiral * TURN / 10 + age * (spiral % 2 == 0 ? .093 : -.078);
+            int strand = spiral;
+            glow.ribbon(t -> {
+                double latitude = (t - .5) * Math.PI * .87 + Math.sin(t * 11 + turn) * .13;
+                double angle = turn + t * (strand % 2 == 0 ? 4.3 : -4.5) + Math.sin(t * 14 + age * .22) * .22;
+                double width = radius * (1.016 + .048 * Math.sin(angle * 5 + t * 17 - age * .15));
+                return surface(center, width, squash, latitude, angle);
+            }, 27, facing, Math.max(.07, radius * .052), spiral % 2 == 0 ? RED : ORANGE, spiral % 3 == 0 ? WHITE : GOLD, alpha * .86F);
         }
-        ash.glow(hands, .5, .92, .8 * presence * ash.near(hands));
-        for (int i = 0; i < 46; i++) {
-            double life = Mth.frac(age * (.017 + .012 * noise(i)) + noise(i + 200)), pull = Math.pow(1 - life, 1.35);
-            double latitude = signed(i + 4) * 1.15, turn = i * GOLDEN + life * 3.1;
-            Vec3 out = new Vec3(Math.cos(turn) * Math.cos(latitude), Math.sin(latitude), Math.sin(turn) * Math.cos(latitude));
-            Vec3 at = center.add(out.scale(radius * .98 + (2.5 + radius * 1.5) * pull));
-            double size = Math.sin(Math.PI * Math.min(1, life + .06)) * presence;
-            if (i % 4 == 0) { ash.ember(at, .05 + .010 * radius, .5 + .45 * life, size); }
-            else { ash.flake(at, (.08 + .020 * radius) * size, i, age, life * 1.2 - .15); }
+        Vec3 side = perpendicular(facing), up = side.cross(facing);
+        Vec3 uncovered = center.add(facing.x * radius * 1.02, facing.y * radius * squash * 1.02, facing.z * radius * 1.02);
+        glow.glowDisc(uncovered, side, up, radius * .81, GOLD, alpha * .64F);
+        glow.glowDisc(uncovered.add(facing.scale(.035)), side, up, radius * .48, WHITE, alpha);
+        for (int emitter = 0; emitter < 5; emitter++) {
+            double angle = age * .10 + emitter * 2.39996;
+            Vec3 at = surface(center, radius * 1.05, squash, Math.sin(angle) * .76, angle);
+            Vec3 tip = surface(center, radius * (1.16 + .065 * Math.sin(angle * 2)), squash, Math.sin(angle + .31) * .77, angle + .33);
+            VolumeMesh.arc(glow, at, tip, (int) age / 3 * 131 + emitter, Math.max(.024, radius * .014), RED, GOLD, alpha * .57F);
         }
     }
 
-    /** At the colossal threshold the crust is thrown off in plates. */
-    private static void shed(AshFire ash, Vec3 center, double radius, double age) {
-        double rest = 1 - age / 22, fade = 1 - smooth(age / 11), swell = ease(age / 11);
-        Vec3 view = ash.eye.subtract(center).normalize(), u = perpendicular(view), v = view.cross(u);
-        ash.shock(center, u, v, radius * (1.05 + 1.25 * swell), radius * .4, .78, fade);
-        ash.shock(center, EAST, SOUTH, radius * (1.05 + 1.7 * swell), radius * .5, .64, fade);
-        for (int i = 0; i < 44; i++) {
-            double latitude = Math.asin(signed(i + 2)), turn = i * GOLDEN;
-            Vec3 out = new Vec3(Math.cos(turn) * Math.cos(latitude), Math.sin(latitude), Math.sin(turn) * Math.cos(latitude));
-            Vec3 at = center.add(out.scale(radius * 1.03 + 9 * ease(age / 18) * (.4 + .6 * noise(i)))).add(0, -.016 * age * age, 0);
-            ash.slag(at, (.35 + .55 * noise(i + 8)) * smooth(rest * 2), i, age * .14 + i, .30 + .4 * rest);
+    private static int plasma(double latitude, double theta, double age) {
+        double turbulence = Math.sin(theta * 4 + age * .13 + latitude * 5) * .56
+                + Math.sin(theta * 7 - latitude * 13 - age * .23) * .44;
+        double flow = .5 + .5 * Math.sin(theta * 6 + latitude * 10 + age * .205 + turbulence * 2.6);
+        double filament = Math.pow(flow, 5);
+        int heat = VolumeMesh.blend(CRIMSON, ORANGE, .24 + .70 * flow);
+        return VolumeMesh.blend(heat, WHITE, filament * .87);
+    }
+
+    private static Vec3 direction(double latitude, double angle) {
+        return new Vec3(Math.cos(angle) * Math.cos(latitude), Math.sin(latitude), Math.sin(angle) * Math.cos(latitude));
+    }
+
+    private static Vec3 surface(Vec3 center, double radius, double squash, double latitude, double angle) {
+        return center.add(direction(latitude, angle).multiply(radius, radius * squash, radius));
+    }
+
+    private static void gather(ArcaneMesh glow, Vec3 feet, Vec3 center, double radius, float age) {
+        Vec3 hand = feet.add(0, 2.51, 0);
+        for (int i = 0; i < 5; i++) {
+            double turn = i * TURN / 5 + age * .23;
+            Vec3 from = ArcaneMesh.radial(hand, EAST, SOUTH, .49 + .13 * Math.sin(turn * 2), turn);
+            Vec3 end = surface(center, radius * 1.045, 1, -1.01 + .11 * Math.sin(turn * 2), turn);
+            VolumeMesh.arc(glow, from, end, (int) age / 3 * 11 + i * 131, .049, RED, WHITE, .85F);
+        }
+        for (int i = 0; i < 15; i++) {
+            double phase = Mth.frac(age * .044 + i * .618), turn = i * 2.39996 + phase * 2.85;
+            Vec3 cap = hand.lerp(center, phase * .93);
+            Vec3 at = ArcaneMesh.radial(cap, EAST, SOUTH, (.7 + radius * .42) * (1 - phase), turn);
+            glow.cross(at.add(0, -.27, 0), at, .062, i % 4 == 0 ? WHITE : ORANGE, (float) Math.sin(phase * Math.PI));
         }
     }
 
-    private Vec3 course(double progress, double radius) {
-        return cue.origin().lerp(cue.target().add(0, radius, 0), progress)
-                .add(0, Math.sin(progress * Math.PI) * (cue.colossal() ? 2.1 : 1.4), 0);
-    }
-
-    private void flight(AshFire ash, float age) {
-        double radius = cue.colossal() ? Supernova.COLOSSAL_RADIUS : Supernova.MEDIUM_RADIUS;
-        double progress = Mth.clamp(age / cue.duration(), 0, 1), clock = age + cue.charge();
-        double size = Mth.lerp(ease(age / 7), Supernova.chargeRadius(cue.charge()), radius);
-        Vec3 center = course(progress, radius);
-        if (center.distanceToSqr(ash.eye) > 112 * 112) { return; }
-        Vec3 back = course(progress - .02, radius).subtract(course(progress + .02, radius)).normalize();
-        Vec3 side = perpendicular(back), up = back.cross(side);
-        for (int i = 1; i < 14; i++) {
-            double old = i * 1.15;
-            if (old > age) { break; }
-            Vec3 at = course((age - old) / cue.duration(), radius).add(new Vec3(signed(i), signed(i + 1), signed(i + 2)).scale(size * .30));
-            ash.puff(at, size * (.42 + .035 * i), i, .75 - i * .07, .58 * (1 - i / 14.0));
-        }
-        for (int ray = 0; ray < 11; ray++) {
-            double turn = ray * TURN / 11 + age * .14;
-            Vec3 root = ArcaneMesh.radial(center.add(back.scale(size * .12)), side, up, size * .84, turn);
-            ash.tongue(root, back.add(ArcaneMesh.radial(Vec3.ZERO, side, up, .12, turn)), size * (1.7 + .5 * noise(ray)), size * .58, ray, clock * .8, .84, .88);
-        }
-        ash.glow(center, size * 1.7, .66, .62);
-        ash.star(center, size, 1 - .06 * progress, clock, crust(cue.charge()), cue.colossal() ? .98 : .82, 1, 22);
-        for (int i = 0; i < 26; i++) {
-            double life = Mth.frac(age * .06 + noise(i + 200));
-            Vec3 at = ArcaneMesh.radial(center.add(back.scale(size * (.4 + 2.6 * life))), side, up, size * (.9 + .5 * noise(i)), i * GOLDEN + life);
-            ash.slag(at, size * .075 * (1 - life), i, age * .2 + i, .8 - .4 * life);
+    private static void wake(ArcaneMesh glow, Vec3 camera, Vec3 center, Vec3 back, double size, float age) {
+        Vec3 side = perpendicular(back), up = back.cross(side), view = camera.subtract(center).normalize();
+        for (int ray = 0; ray < 5; ray++) {
+            double turn = ray * TURN / 5 + age * .15;
+            glow.ribbon(t -> ArcaneMesh.radial(center.add(back.scale(size * (.5 + 1.26 * t))), side, up,
+                            size * (.59 - .42 * t), turn + t * 1.4), 14, view, size * .13, RED, GOLD, .61F);
         }
     }
 
-    private void pressure(AshFire ash, float age) {
+    private void pressure(AshFire ash, ArcaneMesh glow, ArcaneMesh pigment, float age) {
         double load = Mth.clamp(age / Supernova.PRESSURE, 0, 1), hit = ease(age / 5);
         double implode = smooth((age - Supernova.PRESSURE + 6) / 6);
         double squash = 1 - .46 * smooth(age / 9) + .14 * Math.sin(age * .8) * (1 - load);
@@ -174,9 +172,7 @@ final class SupernovaView {
         ash.shock(ground.add(0, .3, 0), EAST, SOUTH, 6 + 17 * ease(age / 12), 4, .72, 1 - smooth(age / 13));
         ash.shock(ground.add(0, .4, 0), EAST, SOUTH, 24 * (1 - implode) + 2, 5, .80, .8 * Math.sin(Math.PI * implode));
         fissures(ash, age, load);
-        ash.glow(center, radius * (1.7 + .5 * implode), .70 + .25 * load, .66);
-        ash.corona(center, radius, squash, 24, radius * .42, age * 1.6 + 60, .92, .92);
-        ash.star(center, radius, squash, age * 1.8 + 131, 0, .92 + .08 * load, 1, 24);
+        sphere(glow, pigment, ash.eye, center, radius, squash, age + 131, 1);
         ash.crown(ground, EAST, SOUTH, UP, Supernova.COLOSSAL_RADIUS * .92 * (1 - .5 * implode), 26, 4.6 * hit * (1 - implode), 2.3, .9, age * 1.2, .90, .9);
         for (int i = 0; i < 40; i++) {
             double life = Mth.frac(age * .045 + noise(i + 200));
