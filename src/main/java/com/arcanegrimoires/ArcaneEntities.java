@@ -4,6 +4,7 @@ import com.arcanegrimoires.ritual.GrimoireRitualEntity;
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.magic.ShadowEcho;
 import com.arcanegrimoires.magic.CarnivorousPlantEntity;
+import com.arcanegrimoires.mob.GnomeEngineerEntity;
 import com.arcanegrimoires.mob.SkeletonGladiatorEntity;
 import com.arcanegrimoires.worldgen.GoblinEntity;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
@@ -51,6 +52,11 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("skeleton_gladiator"), EntityType.Builder.of(SkeletonGladiatorEntity::new, MobCategory.MONSTER)
                     .sized(.7F, 2.1F).eyeHeight(1.8F).clientTrackingRange(8)
                     .build(ArcaneGrimoires.ID + ":skeleton_gladiator"));
+
+    public static final EntityType<GnomeEngineerEntity> GNOME_ENGINEER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("gnome_engineer"), EntityType.Builder.of(GnomeEngineerEntity::new, MobCategory.CREATURE)
+                    .sized(.7F, 1.4F).eyeHeight(.97F).clientTrackingRange(8)
+                    .build(ArcaneGrimoires.ID + ":gnome_engineer"));
 
     private ArcaneEntities() {}
 

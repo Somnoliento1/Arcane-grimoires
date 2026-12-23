@@ -18,5 +18,10 @@ public final class ArcaneMobs {
         Item egg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("skeleton_gladiator_spawn_egg"),
                 new SpawnEggItem(ArcaneEntities.SKELETON_GLADIATOR, 0xCDBB92, 0xA11F25, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(egg));
+
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.GNOME_ENGINEER, GnomeEngineerEntity.createAttributes());
+        Item gnomeEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("gnome_engineer_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.GNOME_ENGINEER, 0x217680, 0xD86F28, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(gnomeEgg));
     }
 }

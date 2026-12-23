@@ -261,6 +261,8 @@
   "entity.arcane_grimoires.saber": "Saber",
   "entity.arcane_grimoires.skeleton_gladiator": "Skeleton Gladiator",
   "item.arcane_grimoires.skeleton_gladiator_spawn_egg": "Skeleton Gladiator Spawn Egg",
+  "entity.arcane_grimoires.gnome_engineer": "Gnome Engineer",
+  "item.arcane_grimoires.gnome_engineer_spawn_egg": "Gnome Engineer Spawn Egg",
   "item.arcane_grimoires.saber_spawn_egg": "Saber Spawn Egg",
   "item.arcane_grimoires.excalibur": "Excalibur",
   "item.arcane_grimoires.excalibur.beam": "Hold right click to charge. Release to fire. Cooldown: 120 s.",
