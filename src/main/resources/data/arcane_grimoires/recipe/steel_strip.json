@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "arcane_grimoires:steel_ingot"
+  },
+  "result": {
+    "id": "arcane_grimoires:steel_strip",
+    "count": 2
+  }
+}

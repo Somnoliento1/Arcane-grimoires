@@ -3,9 +3,13 @@ plugins {
 }
 
 group = "com.arcanegrimoires"
-version = "0.3.16"
+version = project.mod_version
 
 repositories {
+    maven {
+        url = "https://maven.blamejared.com"
+        content { includeGroup "mezz.jei" }
+    }
     maven {
         name = "Modrinth"
         url = "https://api.modrinth.com/maven"
@@ -14,6 +18,8 @@ repositories {
 }
 
 dependencies {
+    modCompileOnly("mezz.jei:jei-1.21.1-common-api:19.21.1.248") { transitive = false }
+    modCompileOnly("mezz.jei:jei-1.21.1-fabric-api:19.21.1.248") { transitive = false }
     minecraft "net.minecraft:minecraft:1.21.1"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:0.20.1"
