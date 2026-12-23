@@ -210,6 +210,7 @@ final class AshFire {
 
     /** Tumbling flake of ash. Warm flakes keep a burning rim. */
     void flake(Vec3 center, double size, int seed, double time, double warmth) {
+        size *= near(center);
         if (size < .008) { return; }
         double yaw = time * (.13 + .12 * noise(seed)) + seed, roll = time * .17 * signed(seed + 2) + seed * 2.1;
         Vec3 a = new Vec3(Math.cos(yaw), Math.sin(roll) * .7, Math.sin(yaw)).normalize();
@@ -219,7 +220,7 @@ final class AshFire {
                 heat(.3 + warmth * .5), Mth.clamp(warmth, 0, 1));
         solid.quad(center.subtract(u).subtract(v), center.add(u).subtract(v), center.add(u).add(v), center.subtract(u).add(v), color, 1);
         if (warmth > .12) {
-            Vec3 edge = u.scale(1.35), rise = v.scale(1.35);
+            Vec3 edge = u.scale(1.12), rise = v.scale(1.12);
             light.quad(center.subtract(edge).subtract(rise), center.add(edge).subtract(rise), center.add(edge).add(rise),
                     center.subtract(edge).add(rise), heat(.35 + warmth * .4), (float) Math.min(.8, warmth));
         }
@@ -227,6 +228,7 @@ final class AshFire {
 
     /** Small square ember, in the scale of the game's own pixels. */
     void ember(Vec3 center, double size, double warmth, double alpha) {
+        size *= near(center);
         if (alpha < .02 || size < .004) { return; }
         Vec3 view = eye.subtract(center).normalize(), u = perpendicular(view).scale(size), v = view.cross(u);
         Vec3 a = center.subtract(u).subtract(v), b = center.add(u).subtract(v), c = center.add(u).add(v), d = center.subtract(u).add(v);
@@ -242,6 +244,7 @@ final class AshFire {
 
     /** A cube of slag whose faces are split into basalt and molten cells. */
     void slag(Vec3 center, double size, int seed, double spin, double warmth) {
+        size *= .4 + .6 * smooth((center.distanceTo(eye) - .5) / 1.7);
         if (size < .012) { return; }
         double yaw = spin + seed * 1.3, tilt = spin * .73 + seed * 2.1;
         Vec3 x = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));

@@ -7,6 +7,8 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.function.DoubleFunction;
+
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 import static com.arcanegrimoires.client.vfx.PhoenixFeathers.*;
 
@@ -164,9 +166,11 @@ final class PhoenixMantleView {
         double height = .5 + 5.4 * smooth(age / PhoenixMantle.RISE_TICKS);
         for (int streamer = 0; streamer < 6; streamer++) {
             double phase = streamer * TURN / 6;
-            ash.strip(t -> ArcaneMesh.radial(source.add(0, height * t, 0), side, forward,
-                            1.05 * (1 - .82 * t) + .12 * Math.sin(t * 9 - age * .5), phase + t * 5.2 - age * .34), 15,
-                    t -> .42 * Math.sin(Math.PI * Math.min(1, .12 + t * .84)), t -> .46 + .42 * t, t -> alpha * .88 * Math.min(1, (1 - t) * 4));
+            DoubleFunction<Vec3> climb = t -> ArcaneMesh.radial(source.add(0, height * t, 0), side, forward,
+                    1.05 * (1 - .82 * t) + .12 * Math.sin(t * 9 - age * .5), phase + t * 5.2 - age * .34);
+            ash.strip(climb, 15,
+                    t -> .42 * Math.sin(Math.PI * Math.min(1, .12 + t * .84)), t -> .46 + .42 * t, t -> alpha * .88 * Math.min(1, (1 - t) * 4)
+                            * smooth((climb.apply(t).distanceTo(ash.eye) - .85) / 1.3));
         }
         ash.crown(source.add(0, .04, 0), side, forward, UP, 1.05, 11, 1.05 * alpha * smooth(age / 7), .40, .12, age, .84, alpha * .9);
     }
