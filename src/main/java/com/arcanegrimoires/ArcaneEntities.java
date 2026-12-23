@@ -5,6 +5,7 @@ import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.magic.ShadowEcho;
 import com.arcanegrimoires.magic.CarnivorousPlantEntity;
 import com.arcanegrimoires.mob.GnomeEngineerEntity;
+import com.arcanegrimoires.mob.HornedYetiEntity;
 import com.arcanegrimoires.mob.SkeletonGladiatorEntity;
 import com.arcanegrimoires.worldgen.GoblinEntity;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
@@ -57,6 +58,11 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("gnome_engineer"), EntityType.Builder.of(GnomeEngineerEntity::new, MobCategory.CREATURE)
                     .sized(.7F, 1.4F).eyeHeight(.97F).clientTrackingRange(8)
                     .build(ArcaneGrimoires.ID + ":gnome_engineer"));
+
+    public static final EntityType<HornedYetiEntity> HORNED_YETI = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("horned_yeti"), EntityType.Builder.of(HornedYetiEntity::new, MobCategory.MONSTER)
+                    .sized(2.8F, 4.4F).eyeHeight(3).immuneTo(net.minecraft.world.level.block.Blocks.POWDER_SNOW).clientTrackingRange(10)
+                    .build(ArcaneGrimoires.ID + ":horned_yeti"));
 
     private ArcaneEntities() {}
 
