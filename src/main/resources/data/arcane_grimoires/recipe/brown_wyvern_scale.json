@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "arcane_grimoires:wyvern_scale"
+    }
+  ],
+  "result": {
+    "id": "arcane_grimoires:brown_wyvern_scale"
+  }
+}

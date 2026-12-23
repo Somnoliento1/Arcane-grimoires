@@ -1,7 +1,91 @@
 {
   "chronostasis_tick": {
     "sounds": [
-      { "name": "arcane_grimoires:chronostasis_tick", "stream": false }
+      {
+        "name": "arcane_grimoires:chronostasis_tick",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.roar": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.roar",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/roar",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.growl": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.growl",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/growl",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.hurt": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.hurt",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/hurt",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.death": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.death",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/death",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.wing_flap": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.wing_flap",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/wing_flap",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.bite": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.bite",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/bite",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.storm_breath": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.storm_breath",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/storm_breath",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.land": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.land",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/land",
+        "stream": false
+      }
+    ]
+  },
+  "wyvern.tail_swipe": {
+    "subtitle": "subtitles.arcane_grimoires.wyvern.tail_swipe",
+    "sounds": [
+      {
+        "name": "arcane_grimoires:wyvern/tail_swipe",
+        "stream": false
+      }
     ]
   }
 }

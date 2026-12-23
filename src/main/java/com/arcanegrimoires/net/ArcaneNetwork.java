@@ -28,7 +28,7 @@ public final class ArcaneNetwork {
     public static final int ACCEPT = 0, CAST = 1, SWAP = 2, JUMP = 3, TRAVERSE = 4, SURFACE = 5, SHADOW_STEP = 6,
             MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
     public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
-    public static final int THORN_LASH = 23;
+    public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25;
 
     private ArcaneNetwork() {}
 
@@ -106,6 +106,15 @@ public final class ArcaneNetwork {
     }
 
     private static void handle(ServerPlayer player, Action action) {
+        if (action.action == WYVERN_INPUT || action.action == WYVERN_ATTACK) {
+            if (player.getVehicle() instanceof com.arcanegrimoires.experimental.WyvernEntity wyvern
+                    && player.isAlive() && !player.isSpectator() && !player.isChangingDimension()) {
+                if (action.action == WYVERN_INPUT) wyvern.setRideControls(player, action.slot);
+                else if (action.slot == 0) wyvern.requestAttack(player, com.arcanegrimoires.experimental.WyvernRiding.Attack.BITE);
+                else if (action.slot == 1) wyvern.requestAttack(player, com.arcanegrimoires.experimental.WyvernRiding.Attack.BREATH);
+            }
+            return;
+        }
         if (action.action == THORN_LASH) { com.arcanegrimoires.magic.ThornBeast.lash(player); return; }
         if(action.action==PRESS_SHELL){WaterShell.press(player);return;}
         if(action.action==RELEASE_SHELL){WaterShell.release(player);return;}

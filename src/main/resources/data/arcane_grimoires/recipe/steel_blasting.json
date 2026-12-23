@@ -1,0 +1,14 @@
+{
+  "type": "arcane_grimoires:steel_blasting",
+  "iron": {
+    "item": "minecraft:iron_ingot"
+  },
+  "coke": {
+    "item": "arcane_grimoires:coal_coke"
+  },
+  "cookingtime": 400,
+  "result": {
+    "id": "arcane_grimoires:steel_ingot",
+    "count": 1
+  }
+}

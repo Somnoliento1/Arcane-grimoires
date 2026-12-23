@@ -38,6 +38,8 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.worldgen.GoblinCampWorldgen.register();
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();
         com.arcanegrimoires.magic.CorruptedMageRegistration.register();
+        com.arcanegrimoires.experimental.WyvernContent.register();
+        com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
         com.arcanegrimoires.storage.DimensionalStorageMenu.register();
@@ -90,6 +92,8 @@ public final class ArcaneGrimoires implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DAMAGE.register(ThornBeast::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(com.arcanegrimoires.magic.WaterShell::afterDamage);
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+            if (entity instanceof com.arcanegrimoires.experimental.WyvernEntity && player.getVehicle() == entity)
+                return net.minecraft.world.InteractionResult.FAIL;
             if (!SpellEffects.canAttack(player)) return net.minecraft.world.InteractionResult.FAIL;
             if (player instanceof ServerPlayer serverPlayer && ThornBeast.active(serverPlayer)) {
                 ThornBeast.lash(serverPlayer);

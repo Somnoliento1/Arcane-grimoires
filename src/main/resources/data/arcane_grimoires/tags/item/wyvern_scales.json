@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "arcane_grimoires:brown_wyvern_scale",
+    "arcane_grimoires:red_wyvern_scale",
+    "arcane_grimoires:green_wyvern_scale",
+    "arcane_grimoires:blue_wyvern_scale"
+  ]
+}
