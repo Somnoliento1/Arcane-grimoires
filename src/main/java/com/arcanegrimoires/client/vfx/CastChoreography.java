@@ -133,6 +133,13 @@ final class CastChoreography {
     private static final Frame NOVA_THROW = new Frame(j(.48,-.06,.10), j(-1.44,.20,.45), j(-1.37,-.32,-.45),
             j(-.42,.07,.26), j(.47,-.15,-.26), j(-.03,.075,-.05));
 
+    // The lead arm starts across the body and opens the horizon with a single level cut.
+    private static final Frame HORIZON_DRAW = new Frame(j(.10,.62,.04), j(-1.18,-1.12,.10), j(-.30,.30,-.38),
+            j(-.30,.20,.10), j(.34,-.14,-.10), j(-.04,-.52,0));
+    private static final Frame HORIZON_CUT = new Frame(j(.16,-.64,-.04), j(-1.42,.98,.12), j(.46,-.22,-.52),
+            j(-.42,-.10,.12), j(.44,.10,-.12), j(-.08,.55,0));
+    private static final Frame HORIZON_REST = new Frame(j(.10,-.48,-.03), j(-.72,1.04,.42), j(.32,-.16,-.40),
+            j(-.28,-.08,.10), j(.30,.08,-.10), j(-.04,.40,0));
     private static final Frame CINDER_GATHER = new Frame(j(.13,-.34,.05), j(-.98,.30,.28), j(-1.16,.62,-.30),
             j(.24,-.06,.10), j(-.30,.08,-.10), j(.10,.28,-.02));
     private static final Frame CINDER_COCK = new Frame(j(-.02,-.42,.05), j(-1.02,.44,.44), j(-.78,.34,-.42),
@@ -167,6 +174,7 @@ final class CastChoreography {
             case ELECTRIC_BLINK, SWORD_STEP, REWIND -> new Routine(DUEL, RUN, TUCK, Root.HOP);
             case SURF_WAVE, ICE_BRIDGE, GRAVITY_FLIGHT -> new Routine(LAND, SURFER, FLOAT, Root.SURF);
             case FIRE_WALL -> new Routine(WALL_WINDUP, WALL_LIFT, WALL_PLANT, Root.STEP);
+            case EXCALIBUR -> new Routine(HORIZON_DRAW, HORIZON_CUT, HORIZON_REST, Root.PLANTED);
             case MAGMA_WHIP -> new Routine(LASH_WINDUP, LASH_CRACK, LASH_FOLLOW, Root.LASH);
             case STALAGMITES, ROOTS -> new Routine(STAMP, SLAM, PALMS, Root.STAMP);
             case ICE_MIRROR -> new Routine(DUEL, CROSS, PALMS, Root.PLANTED);
@@ -217,6 +225,9 @@ final class CastChoreography {
             if (time < 3) { return NEUTRAL.blend(routine.charge, ProceduralPlayerPose.outCubic(time / 3)); }
             if (time < 7) { return routine.charge.blend(routine.release, ProceduralPlayerPose.outCubic((time - 3) / 4)); }
             return routine.release.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - 7) / 8));
+        }
+        if (cast.visual.shape() == SpellVisual.Shape.EXCALIBUR && time < 2) {
+            return NEUTRAL.blend(routine.charge, ProceduralPlayerPose.outCubic(time / 2));
         }
         if (cast.deluge != null) {
             if (time < LeviathanDeluge.DESCENT_TICKS) {
@@ -291,7 +302,7 @@ final class CastChoreography {
         if (cast.visual.shape() == SpellVisual.Shape.METEORS) { return slagPose(cast, time); }
         if (cast.visual.shape() == SpellVisual.Shape.PHOENIX) { return phoenixPose(time); }
         float charge = cast.visual.charge();
-        float released = time - charge;
+        float released = time - (cast.visual.shape() == SpellVisual.Shape.EXCALIBUR ? 2 : charge);
         float finish = routine.root == Root.HOVER ? 15 : 10;
         if (released < 0) { return NEUTRAL.blend(routine.charge, ProceduralPlayerPose.inOutSine(time / charge)); }
         if (released < 5) { return routine.charge.blend(routine.release, ProceduralPlayerPose.outCubic(released / 5)); }

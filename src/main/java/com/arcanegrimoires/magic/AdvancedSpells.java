@@ -52,14 +52,6 @@ public final class AdvancedSpells {
         c.sound(SoundEvents.GLASS_BREAK, c.eye, 0.8F, 1.45F);
     }
 
-    public static void dagger(Cast c) {
-        c.ring(c.eye.add(c.look.scale(0.6)), 0.58, 18, 0);
-        c.projectile(c.eye, c.look, 2.8, 34, 0.23, false,
-                hit -> { c.damage(hit, 10); c.fx(hit.position().add(0, 0.8, 0), 13); },
-                p -> c.trace(p.subtract(c.look.scale(0.5)), p.add(c.look.scale(0.55)), 6));
-        c.sound(SoundEvents.TRIDENT_THROW.value(), c.eye, 0.75F, 1.5F);
-    }
-
     public static void darkSlash(Cast c) {
         c.projectile(c.eye, c.look, 1.95, 26, 0.63, false, hit -> {
             c.damage(hit, 3);

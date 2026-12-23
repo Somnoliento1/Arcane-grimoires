@@ -1,139 +1,139 @@
 package com.arcanegrimoires.magic;
 
-import com.arcanegrimoires.net.ArcaneVisuals.DropForm;
+import com.arcanegrimoires.net.ArcaneNetwork;
+import com.arcanegrimoires.net.SteelCue;
+import com.arcanegrimoires.net.SteelCue.Kind;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
-import java.util.HashSet;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+
+/** The short abilities of Acero Fantasmal; the sustained ones have their own classes. */
 public final class SteelSpells {
+    public static final double DAGGER_SPEED = 4, DAGGER_RANGE = 48;
+    public static final double STEP_RANGE = 30;
+    public static final int STEP_FLIGHT = 6;
+    public static final int GUILLOTINE_DELAY = 9, GUILLOTINE_FLIGHT = 15;
+    public static final double GUILLOTINE_HEIGHT = 14, GUILLOTINE_RADIUS = 3;
+    public static final int GUILLOTINE_SLOW_TICKS = 60, GUILLOTINE_SLOW_AMPLIFIER = 3;
+    public static final double HORIZON_RANGE = 25, HORIZON_WIDTH = 3.8;
+    public static final int HORIZON_TICKS = 18;
+    public static final float HORIZON_DAMAGE = 30;
+
     private SteelSpells() {}
 
+    /** Ends every sustained ability of the player: death, disconnection or change of dimension. */
+    public static void stop(ServerPlayer player) {
+        SwordDance.stop(player);
+        BladeStorm.stop(player);
+        RoyalArsenal.stop(player);
+        InfiniteForge.cancel(player);
+    }
+
+    /** What someone who starts seeing this player now has missed. */
+    public static List<SteelCue> snapshots(ServerPlayer player) {
+        var cues = new ArrayList<SteelCue>(4);
+        SwordDance.snapshot(player, cues);
+        BladeStorm.snapshot(player, cues);
+        RoyalArsenal.snapshot(player, cues);
+        InfiniteForge.snapshot(player, cues);
+        return cues;
+    }
+
+    public static void dagger(Cast c) {
+        // The client draws each step as it is resolved, so the model is always where the projectile really is.
+        c.tracedProjectile(c.eye, c.look, DAGGER_SPEED, DAGGER_RANGE, .23, hit -> {
+            c.damage(hit, 10);
+            c.fx(hit.position().add(0, .8, 0), 13);
+        }, (step, from, to, struck) -> {
+            SteelCue.send(c, Kind.DAGGER, from, to, step, struck ? 1 : 0, 0);
+            if (struck) { c.sound(SoundEvents.TRIDENT_HIT, to, .55F, 1.75F); }
+        });
+        c.sound(SoundEvents.TRIDENT_THROW.value(), c.eye, .75F, 1.6F);
+    }
+
     public static void swordStep(Cast c) {
-        Vec3 end = c.aim(24);
-        if (end.distanceTo(c.eye) >= 23.98) { c.fail("La hoja necesita clavarse en una superficie."); return; }
-        Vec3 feet = end.subtract(c.look.scale(0.52)).add(0, -1.47, 0);
-        if (!c.canPlace(c.player, feet)) { feet = c.ground(end.subtract(c.look.scale(1.13))); }
-        if (!c.canPlace(c.player, feet)) { c.fail("No hay espacio para seguir la hoja."); return; }
-        Vec3 at = feet;
-        c.trace(c.eye, end, 27);
-        c.later(7, age -> {
-            if (age == 6 && c.blink(at)) {
-                c.fx(at.add(0, 0.65, 0), 30);
-                c.sound(SoundEvents.ENDERMAN_TELEPORT, at, 0.8F, 1.56F);
+        Vec3 end = c.aim(STEP_RANGE);
+        if (end.distanceTo(c.eye) >= STEP_RANGE - .02) { c.fail("La hoja necesita clavarse en una superficie."); return; }
+        if (landing(c, end) == null) { c.fail("No hay espacio para seguir la hoja."); return; }
+        SteelCue.send(c, Kind.STEP, end, c.eye, STEP_FLIGHT, 0, 0);
+        c.sound(SoundEvents.TRIDENT_THROW.value(), c.eye, .8F, 1.05F);
+        c.later(STEP_FLIGHT + 1, age -> {
+            if (age < STEP_FLIGHT) { return true; }
+            c.sound(SoundEvents.TRIDENT_HIT_GROUND, end, .9F, .82F);
+            // Something may have closed the gap while the sword was in the air.
+            Vec3 feet = landing(c, end);
+            if (feet == null || !c.blink(feet)) {
+                ArcaneNetwork.tell(c.player, "Ya no hay espacio junto a la hoja: recuperás el maná.");
+                SpellEffects.refundMana(c.player, c.book.spells.get(1).mana());
+                return false;
             }
-            return true;
+            c.fx(feet.add(0, .65, 0), 30);
+            c.sound(SoundEvents.ENDERMAN_TELEPORT, feet, .8F, 1.56F);
+            var nearby = c.enemies(end, SwordStepHook.ENEMY_RADIUS).stream()
+                    .min(Comparator.comparingDouble(enemy -> enemy.position().distanceToSqr(end))).orElse(null);
+            SwordStepHook.HOOKS.forEach(hook -> hook.onSwordPlanted(c, end, nearby));
+            return false;
         });
     }
 
-    public static void shields(Cast c) {
-        int[] charges = {4};
-        SpellEffects.ward(c.player, SpellEffects.Ward.PRESSURE_SHIELDS, 240, (source, amount) -> {
-            if (source.getEntity() == null && !source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) { return true; }
-            if (charges[0] <= 0) { return true; }
-            charges[0]--;
-            c.fx(c.player.getEyePosition(), 12);
-            c.sound(SoundEvents.SHIELD_BLOCK, c.player.position(), 0.92F, 1.23F);
-            return false;
-        });
-        c.later(240, age -> {
-            if (age % 4 == 0) {
-                for (int i = 0; i < charges[0]; i++) {
-                    double angle = age * 0.26 + i * Math.PI / 2;
-                    Vec3 at = c.player.position().add(Math.cos(angle) * 1.24, 0.68, Math.sin(angle) * 1.24);
-                    c.trace(at, at.add(0, 0.89, 0), 7);
-                }
-            }
-            return charges[0] > 0;
-        });
+    private static Vec3 landing(Cast c, Vec3 end) {
+        Vec3 feet = end.subtract(c.look.scale(.52)).add(0, -1.47, 0);
+        if (c.canPlace(c.player, feet)) { return feet; }
+        feet = c.ground(end.subtract(c.look.scale(1.13)));
+        return c.canPlace(c.player, feet) ? feet : null;
     }
 
     public static void guillotine(Cast c) {
         var target = c.target(28);
         Vec3 center = target == null ? c.ground(c.aim(28)) : target.position();
         c.focusVisual(center);
-        c.fall(DropForm.EXECUTIONER, center, new Vec3(0, 14, 0), 9, 15, () -> impact(c, center, 3, 17));
-    }
-
-    private static void blade(Cast c, Vec3 spot, double length) {
-        c.trace(spot, spot.add(0, length, 0), 12);
-        Vec3 guard = spot.add(0, length * 0.72, 0);
-        c.trace(guard.subtract(c.right.scale(length * 0.12)), guard.add(c.right.scale(length * 0.12)), 6);
-    }
-
-    private static void impact(Cast c, Vec3 center, double radius, float damage) {
-        c.sound(SoundEvents.TRIDENT_HIT_GROUND, center, 0.65F, 0.92F);
-        c.particles(ParticleTypes.CRIT, center, 17, 0.56, 0.1);
-        c.enemies(center, radius).forEach(hit -> {
-            c.damage(hit, damage);
-            c.push(hit, new Vec3(0, 0.25, 0));
+        SteelCue.send(c, Kind.GUILLOTINE, center, c.forward, GUILLOTINE_DELAY, GUILLOTINE_FLIGHT, 0);
+        c.sound(SoundEvents.CHAIN_PLACE, center, 1.2F, .62F);
+        int fall = GUILLOTINE_DELAY + GUILLOTINE_FLIGHT;
+        c.later(fall + 1, age -> {
+            if (age == GUILLOTINE_DELAY) { c.sound(SoundEvents.CHAIN_BREAK, center.add(0, 4, 0), 1.3F, .7F); }
+            if (age == fall) { behead(c, center); }
+            return true;
         });
     }
 
-    public static void bladeRain(Cast c) {
-        Vec3 center = c.ground(c.aim(30));
-        c.focusVisual(center);
-        for (int i = 0; i < 30; i++) {
-            double a = i * 2.399963;
-            double r = 6.8 * Math.sqrt((i + 0.6) / 30);
-            Vec3 point = c.ground(center.add(Math.cos(a) * r, 0, Math.sin(a) * r));
-            c.fall(DropForm.SPELLBLADE, point, new Vec3(0, 11, 0), 4 + i * 2, 12, () -> impact(c, point, 1.6, 6));
+    private static void behead(Cast c, Vec3 center) {
+        c.sound(SoundEvents.TRIDENT_HIT_GROUND, center, .8F, .7F);
+        c.sound(SoundEvents.ANVIL_LAND, center, .45F, .8F);
+        c.particles(ParticleTypes.CRIT, center, 17, .56, .1);
+        for (var hit : c.enemies(center, GUILLOTINE_RADIUS)) {
+            if (c.damage(hit, 17)) {
+                c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, GUILLOTINE_SLOW_TICKS, GUILLOTINE_SLOW_AMPLIFIER);
+            }
+            c.push(hit, new Vec3(0, .25, 0));
         }
     }
 
-    public static void arsenal(Cast c) {
-        SpellEffects.onBasicAttack(c.player, 300, (target, amount) -> {
-            for (int i = -1; i <= 1; i++) {
-                Vec3 origin = c.player.getEyePosition().add(c.right.scale(i * 0.56)).add(0, 0.36, 0);
-                Vec3 direction = target.getEyePosition().subtract(origin).add(c.right.scale(i * 0.22));
-                c.projectile(origin, direction, 1.8, 13, 0.23, false,
-                        hit -> c.magicDamage(hit, 3.4F), point -> c.fx(point, 4));
-            }
-        });
-        c.later(300, age -> {
-            if (age % 7 == 0) {
-                for (int i = 0; i < 12; i++) {
-                    double angle = i * Math.PI / 6 + age * 0.04;
-                    blade(c, c.player.position().add(Math.cos(angle) * 1.38, 0.62, Math.sin(angle) * 1.38), 0.57);
-                }
-            }
-            return true;
-        });
+    /** Distance covered by the cut when the server resolves the given tick. */
+    public static double horizonReach(double age) {
+        return Math.clamp(age, 0, HORIZON_TICKS - 1) * HORIZON_RANGE / (HORIZON_TICKS - 1);
     }
 
-    public static void excalibur(Cast c) {
+    public static void horizon(Cast c) {
         var hits = new HashSet<Integer>();
-        c.later(18, age -> {
-            Vec3 point = c.eye.add(c.look.scale(age * 25 / 17.0));
-            if (c.clip(c.eye, point).distanceToSqr(point) > 0.05) { return false; }
-            c.arc(point, 0.18, 3.6);
-            for (var hit : c.enemies(point, 3.8)) {
-                if (hits.add(hit.getId())) { c.magicDamage(hit, 22); }
-            }
-            return true;
-        });
-    }
-
-    public static void forge(Cast c) {
-        Vec3 center = c.ground(c.aim(26));
-        c.sound(SoundEvents.ANVIL_LAND, center, 1.55F, 0.62F);
-        c.later(150, age -> {
-            if (age % 6 == 0) {
-                c.ring(center, 20, 38, age * 0.06F);
-                for (int i = 0; i < 12; i++) {
-                    double phi = (i + age * 0.36) * 2.399963;
-                    double radius = 19.8 * Math.sqrt((i + 0.3) / 12);
-                    Vec3 at = c.ground(center.add(Math.cos(phi) * radius, 0, Math.sin(phi) * radius));
-                    blade(c, at, 2.6);
-                }
-            }
-            if (age % 15 == 0) {
-                c.enemies(center, 20).forEach(hit -> {
-                    blade(c, hit.position(), 2.8);
-                    c.damage(hit, 9);
-                    c.push(hit, new Vec3(0, 0.24, 0));
-                });
+        Vec3 end = c.clip(c.eye, c.eye.add(c.look.scale(HORIZON_RANGE)));
+        SteelCue.send(c, Kind.SLASH, c.eye, c.look, HORIZON_TICKS, (int) Math.round(end.distanceTo(c.eye) * 100), 0);
+        c.sound(SoundEvents.PLAYER_ATTACK_SWEEP, c.eye, 1.4F, .5F);
+        c.sound(SoundEvents.TRIDENT_RETURN, c.eye, 1.1F, 1.8F);
+        c.sound(SoundEvents.ANVIL_PLACE, c.eye, .28F, 2F);
+        c.later(HORIZON_TICKS, age -> {
+            Vec3 point = c.eye.add(c.look.scale(horizonReach(age)));
+            if (c.clip(c.eye, point).distanceToSqr(point) > .05) { return false; }
+            for (var hit : c.enemies(point, HORIZON_WIDTH)) {
+                if (hits.add(hit.getId())) { c.magicDamage(hit, HORIZON_DAMAGE); }
             }
             return true;
         });

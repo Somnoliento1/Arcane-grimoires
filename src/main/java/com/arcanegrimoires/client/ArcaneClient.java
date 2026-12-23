@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.TimeSpells;
@@ -46,7 +47,7 @@ public final class ArcaneClient implements ClientModInitializer {
     private static ShellKey shellKey;
     private record ShellKey(LocalPlayer player,int key,int scan,boolean mouse,boolean ally,int lane){}
     private record ManifestKey(LocalPlayer player,int key,int scan,boolean mouse,int start,boolean bound){}
-    private record ChannelKey(int slot, int key, int scan, boolean mouse) {}
+    private record ChannelKey(String book, int slot, int key, int scan, boolean mouse) {}
     private record ScreenFlash(int start, int duration, int color) {}
     private static final String CATEGORY = "key.categories.arcane_grimoires";
     static KeyMapping manifest;
@@ -126,7 +127,7 @@ public final class ArcaneClient implements ClientModInitializer {
                 releaseShell(client,false);
             }
             if (channelKey != null && (client.player == null || client.screen != null || client.getOverlay() != null
-                    || !alive || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || !hasChannelBinding(channelKey.slot))) {
+                    || !alive || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || !hasChannelBinding(channelKey.slot) || !channelKey.book.equals(activeBook().id))) {
                 releaseChannel(client, false);
             }
             if (alive && client.player.getVehicle() instanceof SurfBoardEntity board)
@@ -329,7 +330,7 @@ public final class ArcaneClient implements ClientModInitializer {
         for (int slot : CHANNEL_SLOTS) {
             if (hasChannelBinding(slot) && matches(SPELL_KEYS[slot], key, scan, mouse)) {
                 if (pressed && channelKey == null) {
-                    channelKey = new ChannelKey(slot, key, scan, mouse);
+                    channelKey = new ChannelKey(activeBook().id, slot, key, scan, mouse);
                     send(slot==SurfMagic.SLOT ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
                 }
                 return true;
@@ -374,15 +375,19 @@ public final class ArcaneClient implements ClientModInitializer {
     }
 
     private static boolean holdSpell(AbstractGrimoire book, int slot) {
-        return MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot);
+        return MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot)
+                || BladeStorm.isSpell(book, slot);
     }
 
     private static void releaseChannel(Minecraft client, boolean released) {
-        int slot = channelKey.slot;
+        var held = channelKey;
+        int slot = held.slot;
         channelKey = null;
         if (client.player == null) { return; }
         if (slot==SurfMagic.SLOT) { send(released ? ArcaneNetwork.RELEASE_SURF : ArcaneNetwork.CANCEL_SURF,0); }
-        else if (slot == MeteorShower.SLOT) {
+        else if (BladeStorm.isSpell(Grimoires.get(held.book), slot)) {
+            send(released ? ArcaneNetwork.RELEASE_BLADES : ArcaneNetwork.CANCEL_BLADES, 0);
+        } else if (slot == MeteorShower.SLOT) {
             ArcaneScene.releaseMeteorGate(client.player);
             send(ArcaneNetwork.RELEASE_METEORS, 0);
         } else {

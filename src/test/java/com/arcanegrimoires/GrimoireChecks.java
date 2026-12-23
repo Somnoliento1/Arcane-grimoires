@@ -131,6 +131,10 @@ public final class GrimoireChecks {
         var rewind = Grimoires.get("eternal_clock").spells.get(1);
         require(rewind.name().equals("Rebobinar Posición") && Spell.REQUIRED_LEVELS[1] == 10
                 && rewind.mana() == 12 && rewind.cooldownSeconds() == 8, "Personal rewind keeps its slot and cooldown");
+        var steel = Grimoires.get("phantom_steel").spells;
+        require(steel.get(2).name().equals("Danza de Espadas") && steel.get(2).cooldownSeconds() == 25
+                && steel.get(6).name().equals("Veredicto del Horizonte") && steel.get(6).cooldownSeconds() == 38,
+                "Incorrect Acero Fantasmal names or cooldowns");
         for (var book : Grimoires.ALL) {
             require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), new int[]{8, 12, 19, 24, 32, 43, 55, 80}),
                     "Incorrect rank costs for the fixed mana pool: " + book.id);

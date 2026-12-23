@@ -189,6 +189,7 @@ public final class ArcaneScene {
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         ArcaneBookArt.register();
+        SteelScene.register();
         GrimoireCarryLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
             selectWorld(context.client().level);
@@ -532,7 +533,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || ChronostasisClient.hasZones() || EdenScene.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -647,6 +648,7 @@ public final class ArcaneScene {
                 for (var meteor : METEORS.values()) {
                     meteor.render(ash, tick - meteor.start() + partial);
                 }
+                SteelScene.render(mesh.twoSided(), dark, eye, partial);
                 NOVAS.forEach((key, nova) -> nova.render(ash, mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
                 MAGMA_STUNS.forEach((id, end) -> {
                     var target = world.getEntity(id);
@@ -705,7 +707,7 @@ public final class ArcaneScene {
         });
     }
 
-    private static void selectWorld(ClientLevel level) {
+    static void selectWorld(ClientLevel level) {
         if (world != level) {
             clear();
             world = level;
@@ -717,6 +719,7 @@ public final class ArcaneScene {
         if (world == null || client.isPaused()) { return; }
         tick++;
         PRESSURE_BURSTS.update(tick);
+        SteelScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
         THORN_LASHES.values().removeIf(lash -> lash.expired(tick));
         SABER_BLADES.entrySet().removeIf(entry -> entry.getValue().stale(tick)
@@ -826,6 +829,7 @@ public final class ArcaneScene {
         SURFS.clear();
         VORTICES.clear();
         ChronostasisClient.clear();
+        SteelScene.clear();
     }
 
     public static void clearPlayerScreenEffects(int player) {
@@ -1135,8 +1139,9 @@ public final class ArcaneScene {
         Avatar avatar = avatar(player);
         if (avatar == null || avatar.cast == null || GrimoireCarryLayer.hasShield(player,right)) { return; }
         var cast = avatar.cast;
-        if(!CastChoreography.active(cast,cast.poseAge(partial),partial))return;
         boolean mainRight = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        if (mainRight == right && SteelScene.firing(player)) { SteelScene.aimHand(stack, right); return; }
+        if(!CastChoreography.active(cast,cast.poseAge(partial),partial))return;
         CastChoreography.firstPerson(stack, cast, cast.poseAge(partial), mainRight == right, right, partial);
     }
 

@@ -185,6 +185,7 @@ public final class MagicRuntime {
         MistCurtain.clearOwner(player);
         SurfMagic.cancel(player);
         LeviathanDeluge.cancelInvocation(player);
+        SteelSpells.stop(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> data.marks.remove(player.getUUID()));
     }

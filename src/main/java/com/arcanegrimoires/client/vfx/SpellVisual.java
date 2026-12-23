@@ -56,7 +56,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
                     SolarPillar.DURATION,Supernova.CHARGE + 16}, {19,28,26,83,38,100,32,140},
             {28,45,84,39,105,100,47,85}, {24,53,97,BubblePrison.END,LeviathanBite.GESTURE_TICKS,105,AbyssalVortex.DURATION,LeviathanDeluge.DURATION},
             {20,22,100,35,63,145,43,98}, {19,31,70,93,100,100,100,EdenGarden.INVOCATION + 8},
-            {23,112,95,88,130,110,72,160}, {20,25,120,44,70,140,33,123},
+            {23,112,95,88,130,110,72,160}, {20,25,60,44,40,60,40,60},
             {18,65,85,66,60,120,34,170}, {29,300,125,120,85,240,115,65},
             {20,32,TimeSpells.ACCELERATION_ANIMATION_TICKS,117,54,240,10,Chronostasis.DEPLOY_TICKS+Chronostasis.DURATION}, {24,260,145,82,134,135,59,103}
     };
@@ -73,7 +73,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
                     case MAGMA_WHIP -> MagmaLash.CRACK_TICKS;
                     case WATER_DRAGON -> LeviathanBite.WINDUP;
                     case WATER_PRISON -> BubblePrison.LAUNCH;
-                    case PRESSURE_JET -> 0;
+                    case PRESSURE_JET, EXCALIBUR -> 0;
                     case INVERTED_SEA -> LeviathanDeluge.DESCENT_TICKS;
                     case ABYSSAL_VORTEX -> AbyssalVortex.OPEN_TICKS;
                     case PHOENIX -> PhoenixMantle.RISE_TICKS;

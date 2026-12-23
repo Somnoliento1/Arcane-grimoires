@@ -4,7 +4,9 @@ import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.Cast;
+import com.arcanegrimoires.magic.InfiniteForge;
 import com.arcanegrimoires.magic.MagicRuntime;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.Supernova;
@@ -28,7 +30,8 @@ public final class ArcaneNetwork {
     public static final int ACCEPT = 0, CAST = 1, SWAP = 2, JUMP = 3, TRAVERSE = 4, SURFACE = 5, SHADOW_STEP = 6,
             MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
     public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
-    public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25;
+    public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25,
+            RELEASE_BLADES = 26, CANCEL_BLADES = 27;
 
     private ArcaneNetwork() {}
 
@@ -132,6 +135,10 @@ public final class ArcaneNetwork {
             MeteorShower.release(player);
             return;
         }
+        if (action.action == RELEASE_BLADES || action.action == CANCEL_BLADES) {
+            BladeStorm.release(player, action.action == RELEASE_BLADES);
+            return;
+        }
         if (action.action == RELEASE_SUPERNOVA || action.action == CANCEL_SUPERNOVA) {
             Supernova.release(player, action.action == RELEASE_SUPERNOVA);
             return;
@@ -159,6 +166,7 @@ public final class ArcaneNetwork {
             WaterShell.cancelPress(player);
             MeteorShower.release(player);
             Supernova.release(player, false);
+            BladeStorm.stop(player);
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
             SurfMagic.release(player, false);
             data.active = 1 - data.active;
@@ -205,6 +213,14 @@ public final class ArcaneNetwork {
         if (!synchrony && !boardMode && slot == com.arcanegrimoires.magic.ThornBeast.SLOT && "thornwood".equals(book.id)
                 && com.arcanegrimoires.magic.ThornBeast.active(player)) {
             return com.arcanegrimoires.magic.ThornBeast.lash(player);
+        }
+        // Repeating the key acts on the running ability, so it must not wait for the cooldown or the cast gate.
+        if (!synchrony && !boardMode && BladeStorm.isSpell(book, slot) && BladeStorm.active(player)) {
+            BladeStorm.stop(player);
+            return false;
+        }
+        if (!synchrony && !boardMode && InfiniteForge.isSpell(book, slot) && InfiniteForge.active(player)) {
+            return InfiniteForge.pronounce(player);
         }
         if (synchrony) {
             if (boardMode || slot != TimeSpells.REWIND_SLOT || !"eternal_clock".equals(book.id)) return false;
@@ -322,10 +338,11 @@ public final class ArcaneNetwork {
         if (player.isAlive()) { SpellEffects.track(player); }
         int heldCooldown = MeteorShower.heldCooldown(player);
         int supernovaCooldown = Supernova.heldCooldown(player);
+        int bladesCooldown = BladeStorm.heldCooldown(player);
         boolean cooldownsChanged = false;
         boolean cooldownEnded = false;
         for (int i = 0; i < data.cooldowns.length; i++) {
-            if (data.cooldowns[i] > 0 && i != heldCooldown && i != supernovaCooldown) {
+            if (data.cooldowns[i] > 0 && i != heldCooldown && i != supernovaCooldown && i != bladesCooldown) {
                 cooldownsChanged = true;
                 cooldownEnded |= --data.cooldowns[i] == 0;
             }
@@ -335,7 +352,7 @@ public final class ArcaneNetwork {
             data.restoreMana(player.tickCount % 40 == 0 ? 1 : 2);
             send(player);
         } else if ((cooldownsChanged||oxygenChanged) && (cooldownEnded||oxygenEnded|| player.tickCount % 2 == 0)) {
-            sendCooldowns(player, data, heldCooldown, supernovaCooldown);
+            sendCooldowns(player, data, heldCooldown, supernovaCooldown, bladesCooldown);
         }
         WaterShell.tickInput(player);
     }
@@ -351,15 +368,14 @@ public final class ArcaneNetwork {
         System.arraycopy(data.cooldowns, data.active * 8, cooldowns, 0, cooldowns.length);
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
                 Progression.MAX_MANA, data.binding, SpellEffects.movementFlags(player), cooldowns));
-        sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player));
+        sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player));
         ArcaneVisuals.sync(player);
     }
 
-    private static void sendCooldowns(ServerPlayer player, Progression data, int heldMeteor, int heldNova) {
+    private static void sendCooldowns(ServerPlayer player, Progression data, int... held) {
         if (!ServerPlayNetworking.canSend(player, Cooldowns.ID)) { return; }
         int[] ticks = data.binding ? new int[Cooldowns.SLOTS] : data.cooldowns.clone();
-        if (heldMeteor >= 0) { ticks[heldMeteor] = 0; }
-        if (heldNova >= 0) { ticks[heldNova] = 0; }
+        for (int slot : held) { if (slot >= 0) { ticks[slot] = 0; } }
         ServerPlayNetworking.send(player, new Cooldowns(ticks,data.binding?0:data.oxygenPersonalCooldown,data.binding?0:data.oxygenAllyCooldown));
     }
 

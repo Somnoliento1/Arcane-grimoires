@@ -55,9 +55,9 @@ public final class SpellEffects {
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
-        PRESSURE_SHIELDS, STATIC_FIELD, MIST }
+        PRESSURE_SHIELDS, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
     private record Guard(long end, DamageGuard callback) {}
     private record BasicAttack(long end, BiConsumer<LivingEntity, Float> effect) {}
     private record Retaliation(long end, BiConsumer<DamageSource, Float> effect) {}
@@ -99,6 +99,14 @@ public final class SpellEffects {
                 living.stopUsingItem();
                 living.setDeltaMovement(Vec3.ZERO);
             }
+        }
+    }
+
+    static void unmark(Entity entity, Mark effect) {
+        if (entity.level() instanceof ServerLevel level) {
+            var data = LEVELS.get(level);
+            var marks = data == null ? null : data.marks.get(entity.getUUID());
+            if (marks != null) { marks.remove(effect); }
         }
     }
 
@@ -203,6 +211,7 @@ public final class SpellEffects {
             retaliation.effect.accept(source, damage);
         }
         if (source.is(DamageTypes.PLAYER_ATTACK) && source.getEntity() instanceof ServerPlayer player) {
+            unmark(player, Mark.DUELIST_EDGE);
             BasicAttack attack = data.attacks.get(player.getUUID());
             if (attack != null && attack.end > now) {
                 attack.effect.accept(target, damage);
@@ -218,8 +227,9 @@ public final class SpellEffects {
     }
 
     public static float critical(DamageSource source, float amount) {
-        return source.is(DamageTypes.PLAYER_ATTACK) && source.getEntity() instanceof ServerPlayer player
-                && has(player, Mark.ECLIPSE) ? amount * 1.5F : amount;
+        if (!source.is(DamageTypes.PLAYER_ATTACK) || !(source.getEntity() instanceof ServerPlayer player)) { return amount; }
+        float base = has(player, Mark.ECLIPSE) ? amount * 1.5F : amount;
+        return has(player, Mark.DUELIST_EDGE) ? base + SwordStepHook.DUELIST_DAMAGE : base;
     }
 
     public static int cooldown(ServerPlayer player, int ticks) {
