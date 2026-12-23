@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "arcane_grimoires:wyvern_nest",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 14,
+    "separation": 8,
+    "salt": 194351821
+  }
+}

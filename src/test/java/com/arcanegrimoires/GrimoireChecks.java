@@ -33,6 +33,8 @@ public final class GrimoireChecks {
         verifyRebinding();
         verifyManifestFocus();
         com.arcanegrimoires.magic.MechanicsChecks.verify();
+        com.arcanegrimoires.experimental.WyvernFlightChecks.verify();
+        com.arcanegrimoires.experimental.WyvernNestChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();

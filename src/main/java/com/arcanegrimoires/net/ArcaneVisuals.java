@@ -816,7 +816,7 @@ public final class ArcaneVisuals {
         if (focus == null && cast.eye.distanceToSqr(cast.player.getEyePosition()) > 4) {
             focus = cast.player.getEyePosition();
         }
-        Vec3 target = hit != null ? hit : focus != null ? focus : cast.aim(slot >= 6 ? 18 : 12);
+        Vec3 target = hit != null ? hit : focus != null ? focus : cast.aimPoint(slot >= 6 ? 18 : 12);
         broadcast(cast.player, cue(cast, slot, target, false, hit != null, cast.visualHeavyImpact()));
     }
 

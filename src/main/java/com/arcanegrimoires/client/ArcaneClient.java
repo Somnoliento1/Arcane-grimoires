@@ -1,6 +1,8 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.metallurgy.Metallurgy;
+import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
@@ -12,6 +14,7 @@ import com.arcanegrimoires.magic.SurfMagic;
 import com.arcanegrimoires.magic.WaterShell;
 import net.minecraft.client.gui.screens.Screen;
 import com.arcanegrimoires.magic.SurfBoardEntity;
+import com.arcanegrimoires.experimental.WyvernEntity;
 import com.arcanegrimoires.client.vfx.SurfBoardRenderer;
 import com.arcanegrimoires.ArcaneEntities;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -36,6 +39,9 @@ public final class ArcaneClient implements ClientModInitializer {
     private static LocalPlayer screenEffectsPlayer;
     private static int airborneTicks;
     private static boolean jumpWasDown, openedWelcome;
+    private static WyvernEntity wyvernPressedMount;
+    private static int wyvernPressedKeys;
+    private static KeyMapping wyvernBite, wyvernBreath;
     private static ChannelKey channelKey;
     private static ManifestKey manifestKey;
     private static ShellKey shellKey;
@@ -53,6 +59,8 @@ public final class ArcaneClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        wyvernBite = key("key.arcane_grimoires.wyvern_bite", GLFW.GLFW_KEY_J);
+        wyvernBreath = key("key.arcane_grimoires.wyvern_breath", GLFW.GLFW_KEY_U);
         manifest = key("key.arcane_grimoires.manifest", GLFW.GLFW_KEY_G);
         codex = key("key.arcane_grimoires.codex", GLFW.GLFW_KEY_K);
         swap = key("key.arcane_grimoires.switch_book", GLFW.GLFW_KEY_X);
@@ -63,6 +71,13 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.spell_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        com.arcanegrimoires.metallurgy.WyvernArmor.setTooltipPlayer(() -> net.minecraft.client.Minecraft.getInstance().player);
+        net.minecraft.client.gui.screens.MenuScreens.register(Metallurgy.MENU, IndustrialFurnaceScreen::new);
+        ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFFABC1D4, Metallurgy.STEEL, Metallurgy.STRIP);
+        ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFF98ABD1, Metallurgy.COKE);
+        ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFFFFC278, Metallurgy.WAXED);
+        Metallurgy.ARMOR.forEach(piece -> ColorProviderRegistry.ITEM.register(
+                (stack, layer) -> layer == 0 ? 0xFFAA6936 : -1, piece));
         net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.storage.DimensionalStorageMenu.TYPE,DimensionalStorageScreen::new);
 
         EntityRendererRegistry.register(ArcaneEntities.RITUAL, GrimoireRitualRenderer::new);
@@ -70,6 +85,8 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.SABER, SaberRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
+        EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
+        EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
@@ -95,6 +112,7 @@ public final class ArcaneClient implements ClientModInitializer {
                 (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> reset());
+        ClientTickEvents.START_CLIENT_TICK.register(ArcaneClient::wyvernInput);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean alive = updateScreenEffectsPlayer(client);
             if(manifestKey!=null && (!alive || client.player!=manifestKey.player || client.screen!=null
@@ -142,7 +160,8 @@ public final class ArcaneClient implements ClientModInitializer {
             while (swap.consumeClick()) { if (client.screen == null) { send(ArcaneNetwork.SWAP, 0); } }
             boolean jumping = client.options.keyJump.isDown();
             airborneTicks = client.player.onGround() ? 0 : Math.min(3, airborneTicks + 1);
-            if (jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
+            boolean ridingWyvern = client.player.getVehicle() instanceof WyvernEntity;
+            if (!ridingWyvern && jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
                     && activeBook().id.equals("cutting_gale")) {
                 send(ArcaneNetwork.JUMP, 0);
             }
@@ -150,11 +169,33 @@ public final class ArcaneClient implements ClientModInitializer {
             while (shadowStep.consumeClick()) {
                 if (client.screen == null && (state.movementFlags() & 4) != 0) { send(ArcaneNetwork.SHADOW_STEP, 0); }
             }
-            if (client.screen == null) {
+            if (client.screen == null && !ridingWyvern) {
                 movementInput(client);
             }
         });
         HudRenderCallback.EVENT.register((graphics, timer) -> renderHud(graphics, timer.getGameTimeDeltaPartialTick(true)));
+    }
+
+    private static void wyvernInput(Minecraft client) {
+        WyvernFlightView.tick(client);
+        if (client.player != null && client.player.isAlive() && client.player.getVehicle() instanceof WyvernEntity wyvern) {
+            int controls = 0;
+            if (client.screen == null && client.getOverlay() == null && client.isWindowActive() && client.mouseHandler.isMouseGrabbed()) {
+                var keys = client.options;
+                controls = (keys.keyUp.isDown() ? WyvernEntity.RIDE_FORWARD : 0)
+                        | (keys.keyDown.isDown() ? WyvernEntity.RIDE_BACK : 0)
+                        | (keys.keyLeft.isDown() ? WyvernEntity.RIDE_LEFT : 0)
+                        | (keys.keyRight.isDown() ? WyvernEntity.RIDE_RIGHT : 0)
+                        | (keys.keySprint.isDown() ? WyvernEntity.RIDE_BOOST : 0)
+                        | (keys.keyJump.isDown() ? WyvernEntity.RIDE_JUMP : 0);
+                if (wyvernPressedMount == wyvern) controls |= wyvernPressedKeys;
+            }
+            // Feed held keys before the vehicle's next simulation tick.
+            wyvern.setRideControls(client.player, controls);
+            send(ArcaneNetwork.WYVERN_INPUT, controls);
+        }
+        wyvernPressedMount = null;
+        wyvernPressedKeys = 0;
     }
 
     private static void movementInput(Minecraft client) {
@@ -178,6 +219,8 @@ public final class ArcaneClient implements ClientModInitializer {
         screenEffectsPlayer = null;
         openedWelcome = false;
         jumpWasDown = false;
+        wyvernPressedMount = null;
+        wyvernPressedKeys = 0;
         channelKey = null;
         manifestKey = null;
         shellKey=null;
@@ -238,6 +281,28 @@ public final class ArcaneClient implements ClientModInitializer {
                 && channelKey.scan == scan && channelKey.mouse == mouse) {
             releaseChannel(client, true);
             return false;
+        }
+        if (action == GLFW.GLFW_PRESS && client.player != null && client.player.getVehicle() instanceof WyvernEntity wyvern
+                && client.screen == null && client.getOverlay() == null && client.mouseHandler.isMouseGrabbed()) {
+            var keys = client.options;
+            boolean bite = matches(wyvernBite, key, scan, mouse);
+            if (bite || matches(wyvernBreath, key, scan, mouse)) {
+                send(ArcaneNetwork.WYVERN_ATTACK, bite ? 0 : 1);
+                return true;
+            }
+            int pressed = (matches(keys.keyUp, key, scan, mouse) ? WyvernEntity.RIDE_FORWARD : 0)
+                    | (matches(keys.keyDown, key, scan, mouse) ? WyvernEntity.RIDE_BACK : 0)
+                    | (matches(keys.keyLeft, key, scan, mouse) ? WyvernEntity.RIDE_LEFT : 0)
+                    | (matches(keys.keyRight, key, scan, mouse) ? WyvernEntity.RIDE_RIGHT : 0)
+                    | (matches(keys.keySprint, key, scan, mouse) ? WyvernEntity.RIDE_BOOST : 0)
+                    | (matches(keys.keyJump, key, scan, mouse) ? WyvernEntity.RIDE_JUMP : 0);
+            if (pressed != 0) {
+                // Preserve taps that occur entirely between two client ticks.
+                if (wyvernPressedMount != wyvern) wyvernPressedKeys = 0;
+                wyvernPressedMount = wyvern;
+                wyvernPressedKeys |= pressed;
+                return false;
+            }
         }
         if (action == GLFW.GLFW_RELEASE || client.screen != null || client.getOverlay() != null || client.player == null
                 || state == null || state.binding() || !client.mouseHandler.isMouseGrabbed()) { return false; }
@@ -349,6 +414,7 @@ public final class ArcaneClient implements ClientModInitializer {
             }
         }
         if (client.screen == null) {
+            WyvernFlightView.wind(graphics, client, partial);
             ArcaneScene.screen(graphics, client.player, partial);
             GrimoireHudOverlay.render(graphics, client);
         }

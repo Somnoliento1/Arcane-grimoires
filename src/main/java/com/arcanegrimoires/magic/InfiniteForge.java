@@ -42,7 +42,7 @@ public final class InfiniteForge {
 
     private InfiniteForge(Cast cast) {
         this.cast = cast;
-        center = cast.ground(cast.aim(26));
+        center = cast.aimGround(26);
     }
 
     public static boolean isSpell(AbstractGrimoire book, int slot) {

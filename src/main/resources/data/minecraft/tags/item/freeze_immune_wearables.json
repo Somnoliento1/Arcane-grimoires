@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "arcane_grimoires:waxed_helmet",
+    "arcane_grimoires:waxed_chestplate",
+    "arcane_grimoires:waxed_leggings",
+    "arcane_grimoires:waxed_boots"
+  ]
+}

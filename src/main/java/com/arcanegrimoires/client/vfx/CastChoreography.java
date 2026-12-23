@@ -6,6 +6,8 @@ import com.arcanegrimoires.magic.EdenGarden;
 import com.arcanegrimoires.magic.MagmaLash;
 import com.arcanegrimoires.magic.LeviathanBite;
 import com.arcanegrimoires.magic.LeviathanDeluge;
+import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.PhoenixMantle;
 import com.arcanegrimoires.magic.SolarPillar;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.TimeSpells;
@@ -138,6 +140,27 @@ final class CastChoreography {
             j(-.42,-.10,.12), j(.44,.10,-.12), j(-.08,.55,0));
     private static final Frame HORIZON_REST = new Frame(j(.10,-.48,-.03), j(-.72,1.04,.42), j(.32,-.16,-.40),
             j(-.28,-.08,.10), j(.30,.08,-.10), j(-.04,.40,0));
+    private static final Frame CINDER_GATHER = new Frame(j(.13,-.34,.05), j(-.98,.30,.28), j(-1.16,.62,-.30),
+            j(.24,-.06,.10), j(-.30,.08,-.10), j(.10,.28,-.02));
+    private static final Frame CINDER_COCK = new Frame(j(-.02,-.42,.05), j(-1.02,.44,.44), j(-.78,.34,-.42),
+            j(.20,-.05,.10), j(-.34,.08,-.10), j(.02,.36,-.03));
+    private static final Frame CINDER_FLICK = new Frame(j(.24,.34,-.05), j(-1.64,-.16,.05), j(.24,-.10,-.52),
+            j(.34,-.06,.09), j(-.46,.10,-.10), j(-.14,-.28,.03));
+    private static final Frame SLAG_CALL = new Frame(j(-.20,.05,-.04), j(-2.72,-.18,.34), j(-2.58,.16,-.40),
+            j(-.22,.05,.13), j(.24,-.05,-.13), j(-.30,0,.02));
+    private static final Frame SLAG_RIGHT = new Frame(j(.24,.36,-.06), j(-1.18,-.30,.12), j(-2.36,.22,-.52),
+            j(-.26,.05,.13), j(.30,-.05,-.13), j(-.12,-.26,.02));
+    private static final Frame SLAG_LEFT = new Frame(j(.24,-.36,.06), j(-2.36,-.22,.52), j(-1.18,.30,-.12),
+            j(.30,.05,.13), j(-.26,-.05,-.13), j(-.12,.26,-.02));
+    private static final Frame PHOENIX_CRADLE = new Frame(j(.42,.02,0), j(-.86,-.62,.10), j(-.86,.62,-.10),
+            j(-.34,.08,.12), j(.30,-.08,-.12), j(.34,0,0));
+    private static final Frame PHOENIX_CALL = new Frame(j(-.26,.02,0), j(-2.62,-.10,.62), j(-2.62,.10,-.62),
+            j(-.12,.08,.14), j(.16,-.08,-.14), j(-.56,0,0));
+    private static final Frame PHOENIX_BRACE = new Frame(j(.36,0,0), j(.52,.16,.48), j(.52,-.16,-.48),
+            j(-.44,.08,.15), j(.42,-.08,-.15), j(-.18,0,0));
+    private static final Frame PHOENIX_UNFURL = new Frame(j(-.32,0,0), j(-.36,.10,1.62), j(-.36,-.10,-1.62),
+            j(.20,.06,.16), j(-.12,-.06,-.16), j(-.24,0,0));
+    private static final int PHOENIX_POSE_TICKS = PhoenixMantle.TRANSFORM_TICKS + 22;
 
     private CastChoreography() {}
 
@@ -171,7 +194,9 @@ final class CastChoreography {
             case TEMPORAL_LOOP -> new Routine(ANCHOR_READY, ANCHOR_DROP, NEUTRAL, Root.FIXED);
             case LENS, SINGULARITY -> new Routine(SKY, FLOAT, CROSS, Root.HOVER);
             case ROCKET -> new Routine(TAKEOFF, JET_FLIGHT, NEUTRAL, Root.FLIGHT);
-            case PHOENIX -> new Routine(CROSS, SKY, FLOAT, Root.PLANTED);
+            case FIRE_BOLTS -> new Routine(CINDER_GATHER, CINDER_FLICK, NEUTRAL, Root.PLANTED);
+            case METEORS -> new Routine(SLAG_CALL, SLAG_RIGHT, NEUTRAL, Root.FIXED);
+            case PHOENIX -> new Routine(PHOENIX_CRADLE, PHOENIX_CALL, NEUTRAL, Root.FIXED);
             case REPULSION, PLASMA -> new Routine(TUCK, WHIRL, THRUST, Root.SPIN);
             case DRILL -> new Routine(RUN, TUCK, THRUST, Root.ROLL);
             case SHADOW_MERGE -> new Routine(CROSS, TUCK, RUN, Root.MELT);
@@ -273,6 +298,9 @@ final class CastChoreography {
             if (elapsed < 3) { return routine.release.blend(routine.finish, ProceduralPlayerPose.outCubic(elapsed / 3)); }
             return routine.finish.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((elapsed - 3) / 8));
         }
+        if (cast.visual.shape() == SpellVisual.Shape.FIRE_BOLTS) { return sparkPose(time); }
+        if (cast.visual.shape() == SpellVisual.Shape.METEORS) { return slagPose(cast, time); }
+        if (cast.visual.shape() == SpellVisual.Shape.PHOENIX) { return phoenixPose(time); }
         float charge = cast.visual.charge();
         float released = time - (cast.visual.shape() == SpellVisual.Shape.EXCALIBUR ? 2 : charge);
         float finish = routine.root == Root.HOVER ? 15 : 10;
@@ -294,6 +322,47 @@ final class CastChoreography {
             return WALL_LIFT.blend(WALL_PLANT, falling * falling);
         }
         return WALL_PLANT.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - 10) / 11));
+    }
+
+    /** One flick of the wrist for each cinder. */
+    private static Frame sparkPose(float time) {
+        float shots = time - IncendiarySpark.CHARGE_TICKS + 1;
+        if (shots < 0) {
+            Frame gathered = CINDER_GATHER.blend(CINDER_COCK, ProceduralPlayerPose.inOutSine((time - 2) / 2));
+            return NEUTRAL.blend(gathered, ProceduralPlayerPose.outCubic(time / 2.5F));
+        }
+        int last = 2 * FireSpells.SPARK_INTERVAL;
+        if (shots < last) {
+            float beat = shots % FireSpells.SPARK_INTERVAL;
+            float flick = beat < 1 ? beat * beat : 1 - .62F * ProceduralPlayerPose.inOutSine((beat - 1) / (FireSpells.SPARK_INTERVAL - 1));
+            float from = shots < FireSpells.SPARK_INTERVAL ? 0 : .38F;
+            return CINDER_COCK.blend(CINDER_FLICK, beat < 1 ? Mth.lerp(flick, from, 1) : flick);
+        }
+        float end = shots - last;
+        if (end < 1) { return CINDER_COCK.blend(CINDER_FLICK, Mth.lerp(end * end, .38F, 1)); }
+        return CINDER_FLICK.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((end - 4) / 12));
+    }
+
+    /** The caster conducts the rain: arms alternate, one swing per piece of slag. */
+    private static Frame slagPose(ArcaneScene.CastView cast, float time) {
+        float beat = time / MeteorShower.INTERVAL;
+        int shot = (int) beat;
+        Frame target = shot == 0 ? SLAG_CALL : shot % 2 == 1 ? SLAG_RIGHT : SLAG_LEFT;
+        Frame before = shot < 2 ? SLAG_CALL : shot % 2 == 1 ? SLAG_LEFT : SLAG_RIGHT;
+        Frame swing = before.blend(target, ProceduralPlayerPose.outCubic((beat - shot) * 1.9F));
+        float release = ArcaneScene.meteorRelease(cast, time - (float) Math.floor(time));
+        float hold = ProceduralPlayerPose.outCubic(time / 5) * (release < 0 ? 1 : 1 - ProceduralPlayerPose.inOutSine(release / 10));
+        return NEUTRAL.blend(swing, hold);
+    }
+
+    /** Cradle the ash, lift the bird, brace for its dive and open out with the wings. */
+    private static Frame phoenixPose(float time) {
+        float rise = PhoenixMantle.RISE_TICKS, contact = PhoenixMantle.TRANSFORM_TICKS;
+        if (time < 5) { return NEUTRAL.blend(PHOENIX_CRADLE, ProceduralPlayerPose.outCubic(time / 5)); }
+        if (time < rise) { return PHOENIX_CRADLE.blend(PHOENIX_CALL, ProceduralPlayerPose.inOutSine((time - 5) / (rise - 7))); }
+        if (time < contact) { return PHOENIX_CALL.blend(PHOENIX_BRACE, ProceduralPlayerPose.inOutSine((time - rise - 3) / 8)); }
+        if (time < contact + 7) { return PHOENIX_BRACE.blend(PHOENIX_UNFURL, ProceduralPlayerPose.outCubic((time - contact) / 5)); }
+        return PHOENIX_UNFURL.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - contact - 8) / 14));
     }
 
     static float wallLegPitch(float time) { return wallPose(time).leadLeg.pitch; }
@@ -335,6 +404,10 @@ final class CastChoreography {
         if (cast.visual.shape() == SpellVisual.Shape.TEMPORAL_LOOP) { return time < cast.visual.duration(); }
         if (cast.visual.shape() == SpellVisual.Shape.TIME_CLOCK) { return time < TimeSpells.ACCELERATION_ANIMATION_TICKS; }
         if (cast.lash != null) { return time < cast.visual.duration(); }
+        if (cast.visual.shape() == SpellVisual.Shape.PHOENIX) { return time < PHOENIX_POSE_TICKS; }
+        if (cast.visual.shape() == SpellVisual.Shape.METEORS) {
+            return time < MeteorShower.CHANNEL_TICKS + 10 && ArcaneScene.meteorRelease(cast, partial) < 10;
+        }
         if (cast.solar != null) { return time < SolarPillar.CHARGE_TICKS + 17; }
         if (cast.nova != null) { return time < Supernova.CHARGE + 16; }
         return cast.boost == null ? time < cast.visual.charge() + tail(cast)

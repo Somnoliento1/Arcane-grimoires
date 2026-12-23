@@ -12,12 +12,12 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
+import static com.arcanegrimoires.client.vfx.AshFire.*;
+
+/** Two boot thrusters: the ground blooms on takeoff and the flight leaves a cooling wake. */
 final class ThermalBoost {
     static final int DURATION = 49;
-    private static final int EXHAUST_TICKS = 36, TRAIL_TICKS = 9;
-    private static final double TURN = Math.PI * 2;
-    private static final int EMBER = 0xFF5415, GOLD = 0xFFB132, WHITE = 0xFFF4C3;
-    private static final Vec3 EAST = new Vec3(1, 0, 0), UP = new Vec3(0, 1, 0), NORTH = new Vec3(0, 0, -1);
+    private static final int EXHAUST_TICKS = 36, TRAIL_TICKS = 15, LAUNCH_TICKS = 22;
 
     private record Feet(Boot left, Boot right) {}
     private record TrailPoint(double time, Feet feet, float power) {}
@@ -91,115 +91,119 @@ final class ThermalBoost {
         return castForward.lengthSqr() > .5 ? castForward : Vec3.directionFromRotation(0, fallbackYaw);
     }
 
-    void render(ArcaneMesh mesh, ArcaneMesh smoke, AbstractClientPlayer player, float age, float partial, Vec3 camera, int frame) {
-        if (age < 17) { launch(mesh.twoSided(), smoke, age, camera); }
-        TrailPoint previous = null;
-        for (TrailPoint next : trail) {
-            if (previous != null) { ribbons(mesh, previous, next, age, camera); }
-            previous = next;
-        }
+    void render(AshFire ash, AbstractClientPlayer player, float age, float partial, int frame) {
+        if (age < LAUNCH_TICKS) { launch(ash, age); }
         float thrust = power(partial) * ProceduralPlayerPose.outCubic((age + .24F) / 1.4F);
-        if (player == null || thrust <= .02F) { return; }
-        Feet feet = feet(player, player.getPosition(partial), frame);
+        Feet feet = player == null ? null : feet(player, player.getPosition(partial), frame);
+        TrailPoint current = feet == null || thrust <= .02F ? null : new TrailPoint(age, feet, thrust);
+        wake(ash, current, age, true);
+        wake(ash, current, age, false);
+        if (current == null) { return; }
         Vec3 exhaust = direction(partial).scale(-.80);
-        Vec3 spread = feet.left.point().subtract(feet.right.point()).normalize().scale(.19);
-        jet(mesh, feet.left, exhaust.add(spread), age, thrust, camera);
-        jet(mesh, feet.right, exhaust.subtract(spread), age + .9, thrust, camera);
-        if (previous != null) { ribbons(mesh, previous, new TrailPoint(age, feet, thrust), age, camera); }
+        Vec3 spread = feet.left.point().subtract(feet.right.point()).normalize().scale(.17);
+        jet(ash, feet.left, exhaust.add(spread), age, thrust, 1);
+        jet(ash, feet.right, exhaust.subtract(spread), age + .9, thrust, 2);
     }
 
-    private void launch(ArcaneMesh mesh, ArcaneMesh smoke, float age, Vec3 camera) {
-        double spread = ProceduralPlayerPose.outCubic(age / 12);
-        float seal = 1 - ProceduralPlayerPose.inOutSine((age - 4) / 9);
-        RunicSeal.incendiary(mesh, ground, EAST, NORTH, .79 + .68 * spread, age * 2.7, seal * .82F);
-        float shock = 1 - ProceduralPlayerPose.outCubic(age / 13);
-        mesh.ring(ground.add(0, .04, 0), EAST, NORTH, .49 + 2.8 * spread, age * .04, 48, .075, GOLD, shock);
-        mesh.ring(ground.add(0, .065, 0), EAST, NORTH, .38 + 2.55 * spread, -age * .06, 40, .14, EMBER, shock * .65F);
-        float smokeFade = (1 - ProceduralPlayerPose.inOutSine((age - 3) / 14)) * .49F;
-        for (int spark = 0; spark < 12; spark++) {
-            double angle = spark * TURN / 12;
-            double ripple = Math.sin(spark * 2.39);
-            double radius = .52 + (2.32 + ripple * .37) * spread;
-            Vec3 from = ArcaneMesh.radial(ground, EAST, NORTH, radius * .84, angle - .07);
-            Vec3 tip = ArcaneMesh.radial(ground, EAST, NORTH, radius, angle).add(0, (.24 + .11 * ripple) * (1 - spread), 0);
-            Vec3 flank = ArcaneMesh.radial(ground, EAST, NORTH, radius * .88, angle + .085);
-            mesh.quad(from, tip, flank, from, EMBER, shock * .9F);
-            mesh.line(from.lerp(flank, .5), tip, UP, .047, WHITE, shock * .75F);
-
-            Vec3 puff = ArcaneMesh.radial(ground, EAST, NORTH, radius * .86, angle + .14)
-                    .add(0, .13 + spread * (.38 + .16 * ripple), 0);
-            Vec3 face = camera.subtract(puff).normalize();
-            Vec3 u = perpendicular(face), v = face.cross(u);
-            smoke.glowDisc(puff, u, v, .18 + .33 * spread, 0xB05C31, smokeFade);
-            mesh.glowDisc(puff, u, v, .08 + .20 * spread, 0xFF8527, smokeFade * .49F);
+    /** The ground bursts open: a flower of fire, a pressure front, slag and a skirt of ash. */
+    private void launch(AshFire ash, float age) {
+        double spread = ease(age / 11), fade = 1 - smooth((age - 2) / 9), rest = 1 - age / LAUNCH_TICKS;
+        ash.scorch(ground, EAST, SOUTH, 1.1 + .7 * spread, 3, .80 * smooth(rest * 3));
+        ash.cracks(ground.add(0, .012, 0), EAST, SOUTH, .15, .4 + 2.1 * spread, 9, 11, .10, .95 * rest, smooth(rest * 2.4));
+        for (int i = 0; i < 16; i++) {
+            double angle = i * TURN / 16 + signed(i) * .2, reach = .5 + (2.0 + .8 * noise(i + 4)) * spread;
+            Vec3 at = ArcaneMesh.radial(ground, EAST, SOUTH, reach, angle).add(0, .18 + age * .028 * (1 + noise(i)), 0);
+            ash.puff(at, .26 + .42 * spread, i, .75 - age * .10, .62 * rest);
+        }
+        ash.shock(ground.add(0, .05, 0), EAST, SOUTH, .4 + 3.3 * spread, .95, .66, fade);
+        ash.crown(ground, EAST, SOUTH, UP, .30 + 1.35 * spread, 13, 1.55 * fade + .1, .46 * fade + .04, .35 + 1.1 * spread,
+                age * 1.3, .96, fade);
+        double column = 1 - smooth(age / 7);
+        for (int i = 0; i < 4; i++) {
+            ash.tongue(ground, initialDirection.add(ArcaneMesh.radial(Vec3.ZERO, EAST, SOUTH, .22, i * TURN / 4)),
+                    (1.5 + 1.7 * spread) * (.4 + .6 * column), .62 * column, i + 20, age * 1.5, 1, column);
+        }
+        ash.glow(ground.add(0, .35, 0), 1.5 * column + .2, .92, column);
+        for (int i = 0; i < 12; i++) {
+            Vec3 speed = ArcaneMesh.radial(new Vec3(0, .17 + .13 * noise(i + 3), 0), EAST, SOUTH, .08 + .10 * noise(i), i * GOLDEN);
+            Vec3 at = fall(ground, speed, age, .014);
+            if (at.y < ground.y) { continue; }
+            if (i % 2 == 0) { ash.slag(at, .19 * smooth(rest * 2), i, age * .34, .85 * rest); }
+            else { ash.ember(at, .04 * rest, .85, rest); }
         }
     }
 
-    private static void jet(ArcaneMesh mesh, Boot boot, Vec3 exhaust, double age, float power, Vec3 camera) {
+    /** Exhaust with a white throat, shock diamonds and licks that curl around it. */
+    private static void jet(AshFire ash, Boot boot, Vec3 exhaust, double age, float power, int seed) {
         Vec3 axis = exhaust.add(boot.down().scale(.47)).normalize();
         Vec3 u = perpendicular(axis), v = axis.cross(u);
-        double pulse = 1 + .09 * Math.sin(age * 2.11) + .055 * Math.sin(age * 3.72);
-        double length = (1.05 + 1.22 * power) * pulse;
-        cone(mesh, boot.point(), axis, u, v, length, .192, age, EMBER, power * .44F, camera);
-        cone(mesh, boot.point(), axis, u, v, length * .84, .124, age + .55, GOLD, power * .72F, camera);
-        cone(mesh, boot.point(), axis, u, v, length * .59, .075, age + 1, WHITE, power * .94F, camera);
-    }
-
-    private static void cone(ArcaneMesh mesh, Vec3 root, Vec3 axis, Vec3 u, Vec3 v, double length, double width,
-                             double age, int color, float alpha, Vec3 camera) {
-        int rings = 5, sides = 9;
-        Vec3 previous = root;
-        double priorWidth = width * .57;
-        for (int ring = 1; ring <= rings; ring++) {
-            double t = ring / (double) rings;
-            Vec3 center = root.add(axis.scale(length * t)).add(u.scale(.10 * t * t * Math.sin(age * 1.4 - t * 5.4)));
-            double radius = width * Math.pow(1 - t, .72) * (1 + .55 * Math.sin(Math.PI * t));
-            float opacity = alpha * (float) (1 - .67 * t) * cameraFade(previous.lerp(center, .5), camera);
-            if (opacity > .008F) {
-                for (int section = 0; section < sides; section++) {
-                    double a = TURN * section / sides + age * .17, b = a + TURN / sides;
-                    mesh.quad(ArcaneMesh.radial(previous, u, v, priorWidth, a), ArcaneMesh.radial(previous, u, v, priorWidth, b),
-                            ArcaneMesh.radial(center, u, v, radius, b), ArcaneMesh.radial(center, u, v, radius, a), color, opacity);
-                }
-            }
-            previous = center;
-            priorWidth = radius;
+        double pulse = 1 + .08 * Math.sin(age * 2.11) + .05 * Math.sin(age * 3.72);
+        double length = (1.0 + 1.5 * power) * pulse, clear = ash.near(boot.point().add(axis.scale(length * .3)));
+        if (clear < .02) { return; }
+        ash.strip(t -> boot.point().add(axis.scale(length * t)).add(u.scale(.12 * t * t * Math.sin(age * 1.4 - t * 5.4))), 9,
+                t -> .40 * Math.pow(1 - t, .6) * (.62 + .9 * t), t -> 1 - .72 * t, t -> power * clear * (1 - t * t));
+        for (int lick = 0; lick < 3; lick++) {
+            double turn = age * .8 + lick * TURN / 3;
+            ash.strip(t -> ArcaneMesh.radial(boot.point().add(axis.scale(length * (.12 + 1.02 * t))), u, v, .05 + .16 * t, turn + t * 4), 7,
+                    t -> .15 * Math.sin(Math.PI * Math.min(.96, t + .1)), t -> .72 - .44 * t, t -> power * clear * (1 - t) * .9);
+        }
+        for (int diamond = 0; diamond < 3; diamond++) {
+            ash.glow(boot.point().add(axis.scale(length * (.13 + .19 * diamond))), (.21 - .045 * diamond) * pulse, 1,
+                    power * clear * (.92 - .22 * diamond));
+        }
+        for (int i = 0; i < 5; i++) {
+            double life = Mth.frac(age * .16 + i * .618);
+            Vec3 at = ArcaneMesh.radial(boot.point().add(axis.scale(length * (.4 + 1.3 * life))), u, v, .08 + .30 * life, i * GOLDEN + seed);
+            ash.ember(at, .034 * (1 - life), .85 - .4 * life, power * clear * (1 - life));
         }
     }
 
-    private void ribbons(ArcaneMesh mesh, TrailPoint from, TrailPoint to, double age, Vec3 camera) {
-        if (age - to.time > TRAIL_TICKS || to.time <= from.time) { return; }
-        ribbon(mesh, from, to, from.feet.left.point(), to.feet.left.point(), age, camera, 0);
-        ribbon(mesh, from, to, from.feet.right.point(), to.feet.right.point(), age, camera, Math.PI);
-    }
-
-    private void ribbon(ArcaneMesh mesh, TrailPoint from, TrailPoint to, Vec3 start, Vec3 end,
-                        double age, Vec3 camera, double turn) {
-        Vec3 delta = end.subtract(start);
-        if (delta.lengthSqr() < .002 || delta.lengthSqr() > 16) { return; }
-        Vec3 axis = delta.normalize();
-        Vec3 u = trailSide.subtract(axis.scale(trailSide.dot(axis))).normalize();
-        if (u.lengthSqr() < .5) { u = perpendicular(axis); }
-        Vec3 v = axis.cross(u);
-        Vec3 last = ArcaneMesh.radial(start, u, v, .095, from.time * 2.5 + turn);
-        for (int step = 1; step <= 7; step++) {
-            double t = step / 7.0, time = Mth.lerp(t, from.time, to.time);
-            double fade = Mth.clamp(1 - (age - time) / TRAIL_TICKS, 0, 1);
-            Vec3 next = ArcaneMesh.radial(start.lerp(end, t), u, v, .095, time * 2.5 + turn);
-            float opacity = (float) (fade * Mth.lerp(t, from.power, to.power)) * cameraFade(last.lerp(next, .5), camera);
-            if (opacity > .008F) {
-                Vec3 face = camera.subtract(next).normalize();
-                mesh.line(last, next, face, .16, EMBER, opacity * .36F);
-                mesh.line(last, next, face, .055, GOLD, opacity * .90F);
-                mesh.line(last, next, face, .020, WHITE, opacity * .87F);
-            }
-            last = next;
+    /** Fire that cools behind each boot, first into dark smoke and then into falling flakes. */
+    private void wake(AshFire ash, TrailPoint current, double age, boolean leftFoot) {
+        int size = trail.size() + (current == null ? 0 : 1);
+        if (size < 2) { return; }
+        Vec3[] points = new Vec3[size];
+        double[] times = new double[size], force = new double[size];
+        int at = 0;
+        for (TrailPoint point : trail) {
+            points[at] = (leftFoot ? point.feet.left : point.feet.right).point();
+            times[at] = point.time;
+            force[at++] = point.power;
         }
+        if (current != null) {
+            points[at] = (leftFoot ? current.feet.left : current.feet.right).point();
+            times[at] = age;
+            force[at] = current.power;
+        }
+        Vec3 across = trailSide;
+        for (int i = 0; i < size - 1; i++) {
+            double old = age - times[i], life = old / TRAIL_TICKS;
+            if (life >= 1 || life < 0) { continue; }
+            int id = (int) (times[i] * 2) + (leftFoot ? 0 : 500);
+            Vec3 loose = points[i].add(across.scale(signed(id) * .025 * old)).add(0, .012 * old, 0);
+            double clear = ash.near(loose) * force[i];
+            if (old > 2) { ash.puff(loose, .10 + .032 * old, id, .55 - old * .09, .50 * (1 - life) * clear); }
+            Vec3 crumb = fall(points[i], across.scale(signed(id + 1) * .05), old, .004);
+            ash.flake(crumb, .055 * (1 - life) * clear, id, age * 2, .9 - life * 1.6);
+        }
+        int joints = size - 1;
+        ash.strip(t -> {
+            double place = t * joints;
+            int i = Math.min(joints - 1, (int) place);
+            return points[i].lerp(points[i + 1], place - i);
+        }, joints * 2, t -> {
+            double old = age - sample(times, t);
+            return .13 + .026 * old;
+        }, t -> .86 - (age - sample(times, t)) * .085, t -> {
+            double old = age - sample(times, t);
+            int i = Math.min(joints, (int) Math.round(t * joints));
+            return Mth.clamp(1 - old / 8.5, 0, 1) * sample(force, t) * ash.near(points[i]);
+        });
     }
 
-    private static float cameraFade(Vec3 point, Vec3 camera) {
-        return ProceduralPlayerPose.inOutSine((float) ((point.distanceTo(camera) - .52) / 1.2));
+    private static double sample(double[] values, double t) {
+        double place = t * (values.length - 1);
+        int i = Math.min(values.length - 2, (int) place);
+        return Mth.lerp(place - i, values[i], values[i + 1]);
     }
-
-    private static Vec3 perpendicular(Vec3 axis) { return axis.cross(Math.abs(axis.y) > .91 ? EAST : UP).normalize(); }
 }

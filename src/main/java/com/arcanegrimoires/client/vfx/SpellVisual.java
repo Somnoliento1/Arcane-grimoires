@@ -52,7 +52,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
             {Motion.STOMP, Motion.SURF, Motion.GUARD, Motion.RISE, Motion.HEAVY, Motion.SPIN, Motion.SALVO, Motion.ULTIMATE}
     };
     private static final int[][] DURATIONS = {
-            {31,ThermalBoost.DURATION,FireSpells.WALL_TICKS + FireSpells.WALL_START_TICKS,MagmaLashView.DURATION,65,40,
+            {IncendiarySpark.DURATION,ThermalBoost.DURATION,FireSpells.WALL_TICKS + FireSpells.WALL_START_TICKS + EmberWall.CRUMBLE_TICKS,MagmaLashView.DURATION,65,40,
                     SolarPillar.DURATION,Supernova.CHARGE + 16}, {19,28,26,83,38,100,32,140},
             {28,45,84,39,105,100,47,85}, {24,53,97,BubblePrison.END,LeviathanBite.GESTURE_TICKS,105,AbyssalVortex.DURATION,LeviathanDeluge.DURATION},
             {20,22,100,35,63,145,43,98}, {19,31,70,93,100,100,100,EdenGarden.INVOCATION + 8},

@@ -3,113 +3,147 @@ package com.arcanegrimoires.client.vfx;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-final class PhoenixFeathers {
-    static final int RED = 0xF43F12, ORANGE = 0xFF791E, GOLD = 0xFFB841, WHITE = 0xFFF0AF;
-    private static final int PRIMARIES = 10;
+import static com.arcanegrimoires.client.vfx.AshFire.*;
 
+/** Phoenix anatomy: a jointed wing with primaries, secondaries and coverts, each feather burning at the tip. */
+final class PhoenixFeathers {
     record Frame(Vec3 root, Vec3 side, Vec3 up, Vec3 back) {
         Vec3 point(double x, double y, double z) { return root.add(side.scale(x)).add(up.scale(y)).add(back.scale(z)); }
     }
 
+    /** Shoulder, elbow, wrist and fingertip of one wing at one instant. */
+    private record Arm(Vec3 shoulder, Vec3 elbow, Vec3 wrist, Vec3 finger, Vec3 out, Vec3 down, Vec3 back) {
+        Vec3 along(double t) {
+            if (t < .34) { return shoulder.lerp(elbow, t / .34); }
+            return t < .72 ? elbow.lerp(wrist, (t - .34) / .38) : wrist.lerp(finger, (t - .72) / .28);
+        }
+    }
+
+    private static final int FLIGHT_FEATHERS = 17, COVERTS = 11;
+
     private PhoenixFeathers() {}
 
-    static void wings(ArcaneMesh mesh, Frame frame, float time, double spread, double size,
-                      float light, double dissolve, Vec3 eye) {
+    static void wings(AshFire ash, Frame frame, double time, double spread, double size, double strength, double dissolve) {
         for (int side = -1; side <= 1; side += 2) {
-            double strike = Math.sin(time * .19 + .72) * .27;
-            Vec3 hinge = wingPoint(frame, side, 0, 0, 0, spread, size, strike);
-            Vec3 wrist = wingPoint(frame, side, 1.8, .77, .21, spread, size, strike);
-            Vec3 tip = wingPoint(frame, side, 3.68, 1.56, .42, spread, size, strike);
-            if (dissolve < .52) {
-                fireLayer(mesh, frame, side, time, spread, size, strike, light * (1 - (float) (dissolve * 1.9)), eye);
-                mesh.ribbon(t -> hinge.lerp(tip, t).lerp(wrist, Math.sin(t * Math.PI) * .38), 9, frame.back,
-                        .13 * size, ORANGE, GOLD, light * (1 - (float) dissolve) * .57F);
+            Arm arm = arm(frame, side, time, spread, size);
+            double solid = strength * (1 - smooth(dissolve * 1.6));
+            flightFeathers(ash, arm, side, time, spread, size, strength, dissolve);
+            coverts(ash, arm, side, time, size, solid);
+            if (solid > .02) {
+                ash.strip(arm::along, 12, t -> (.27 - .17 * t) * size, t -> .95 - .28 * t, t -> solid * ash.near(arm.along(t)));
             }
-            for (int index = 0; index < PRIMARIES; index++) {
-                double f = index / (double) (PRIMARIES - 1);
-                double flutter = Math.sin(time * .32 - index * .52 + side * .18) * .068;
-                Vec3 from = wingPoint(frame, side, .10 + 2.72 * f, .10 + .94 * f, .07 + .33 * f,
-                        spread, size, strike);
-                Vec3 featherTip = wingPoint(frame, side, .65 + 3.08 * f, -.65 + 2.27 * f * f + flutter,
-                        .52 + .49 * Math.sin(f * Math.PI), spread, size, strike);
-                float near = (float) Mth.clamp((eye.distanceTo(from.lerp(featherTip, .45)) - .52) / .95, 0, 1);
-                double broken = Mth.clamp(dissolve * 1.9 - (1 - f) * .73, 0, 1);
-                if (near > .02F && broken < .97) {
-                    Vec3 shorter = featherTip.lerp(from, broken * .74);
-                    feather(mesh, from, shorter, frame.back, (.225 - .091 * f) * size,
-                            index % 3 == 0 ? RED : ORANGE, light * near * (float) (1 - broken));
-                    if (index < 7) {
-                        Vec3 cover = from.lerp(shorter, .55).add(frame.up.scale(.15 * size));
-                        feather(mesh, hinge.lerp(from, .84), cover, frame.back, .105 * size, GOLD,
-                                light * near * (1 - (float) broken) * .76F);
-                    }
-                }
-                if (dissolve > 0) {
-                    fragments(mesh, featherTip, frame, side, index, dissolve, light, eye);
-                }
+            shed(ash, arm, side, time, size, strength, dissolve);
+        }
+    }
+
+    private static Arm arm(Frame frame, int side, double time, double spread, double size) {
+        double beat = Math.sin(time * .19), late = Math.sin(time * .19 - .75), last = Math.sin(time * .19 - 1.35);
+        double closed = 1 - spread;
+        Vec3 shoulder = frame.point(side * .13 * size, .04 * size, .02);
+        Vec3 elbow = bone(frame, shoulder, side, .58 + .26 * beat + .30 * closed, .30 + .75 * closed, .92 * size);
+        Vec3 wrist = bone(frame, elbow, side, .40 + .34 * late - .22 * closed, -.10 + .85 * closed, 1.18 * size);
+        Vec3 finger = bone(frame, wrist, side, -.02 + .42 * last - .95 * closed, .06 + .50 * closed, .86 * size);
+        Vec3 out = finger.subtract(shoulder).normalize();
+        Vec3 down = frame.up.scale(-1).add(out.scale(out.dot(frame.up))).normalize();
+        return new Arm(shoulder, elbow, wrist, finger, out, down, frame.back);
+    }
+
+    private static Vec3 bone(Frame frame, Vec3 from, int side, double lift, double sweep, double length) {
+        double flat = Math.cos(lift) * length;
+        return from.add(frame.side.scale(side * flat * Math.cos(sweep))).add(frame.up.scale(Math.sin(lift) * length))
+                .add(frame.back.scale(flat * Math.sin(sweep)));
+    }
+
+    private static void flightFeathers(AshFire ash, Arm arm, int side, double time, double spread, double size,
+                                       double strength, double dissolve) {
+        for (int i = 0; i < FLIGHT_FEATHERS; i++) {
+            double f = i / (FLIGHT_FEATHERS - 1.0);
+            double gone = Mth.clamp(dissolve * 2.1 - (1 - f) * .9, 0, 1);
+            if (gone >= .98) { continue; }
+            Vec3 root = arm.along(.05 + .93 * f);
+            double fan = Math.pow(f, 1.7) * (1.32 * spread + .12);
+            double flutter = .07 * Math.sin(time * .34 - i * .55 + side * .2) + .05 * Math.sin(time * .83 + i * 1.9);
+            Vec3 direction = arm.down.scale(Math.cos(fan)).add(arm.out.scale(Math.sin(fan) + .14))
+                    .add(arm.back.scale(.20 + flutter)).normalize();
+            double length = size * (.78 + 1.02 * Math.sin(Math.PI * (.16 + .62 * f))) * (1 - .55 * gone);
+            double clear = strength * ash.near(root.add(direction.scale(length * .4))) * (1 - gone);
+            Vec3 curl = arm.back.scale(length * (.16 + .5 * flutter)).add(arm.out.scale(length * .10));
+            feather(ash, root, direction.scale(length), curl, arm.back, (.31 - .08 * f) * size, .96, .24, clear);
+            if (i % 2 == 0 && clear > .05) {
+                Vec3 tip = root.add(direction.scale(length * .84)).add(curl.scale(.72));
+                ash.tongue(tip, direction.add(0, .55, 0), .52 * size, .17 * size, i + 5 * side, time, .60, clear * .85);
             }
         }
     }
 
-    private static void fireLayer(ArcaneMesh mesh, Frame frame, int side, float age, double spread, double size,
-                                  double beat, float alpha, Vec3 eye) {
-        Vec3 lastUpper = null, lastLower = null;
-        for (int column = 0; column <= 16; column++) {
-            double t = column / 16.0;
-            double flame = Math.sin(t * 31 - age * .58) * (.055 + .08 * t);
-            Vec3 upper = wingPoint(frame, side, 3.54 * t, .04 + 1.4 * t, .03 + .46 * t, spread, size, beat);
-            Vec3 lower = wingPoint(frame, side, .40 + 3.33 * t, -.54 + 2.01 * t * t + flame,
-                    .43 + .37 * Math.sin(t * Math.PI), spread, size, beat);
-            if (lastUpper != null) {
-                float near = (float) Mth.clamp((eye.distanceTo(upper.lerp(lower, .5)) - .72) / .9, 0, 1);
-                float brightness = alpha * near * (float) (.78 + .22 * Math.sin(t * 24 - age * .44));
-                mesh.gradient(lastUpper, upper, lower, lastLower, GOLD, .49F * brightness, ORANGE, .06F * brightness);
-                Vec3 middle = upper.lerp(lower, .51), lastMiddle = lastUpper.lerp(lastLower, .51);
-                mesh.gradient(lastUpper, upper, middle, lastMiddle, WHITE, .23F * brightness, ORANGE, .03F * brightness);
+    private static void coverts(AshFire ash, Arm arm, int side, double time, double size, double strength) {
+        if (strength < .02) { return; }
+        for (int row = 0; row < 2; row++) {
+            for (int i = 0; i < COVERTS; i++) {
+                double f = (i + row * .5) / COVERTS;
+                Vec3 root = arm.along(f * .96 + .02).subtract(arm.back.scale(.025 * (row + 1)));
+                double fan = Math.pow(f, 1.7) * 1.15;
+                Vec3 direction = arm.down.scale(Math.cos(fan)).add(arm.out.scale(Math.sin(fan) + .2)).normalize();
+                double length = size * (row == 0 ? .74 : .43) * (1 - .30 * f) * (1 + .05 * Math.sin(time * .3 + i));
+                feather(ash, root, direction.scale(length), arm.back.scale(length * .1), arm.back,
+                        size * (row == 0 ? .25 : .20), row == 0 ? .84 : 1, row == 0 ? .50 : .66,
+                        strength * ash.near(root));
             }
-            lastUpper = upper;
-            lastLower = lower;
         }
     }
 
-    private static Vec3 wingPoint(Frame frame, int side, double x, double y, double z, double spread, double size, double beat) {
-        double across = .22 + x * spread;
-        return frame.point(side * across * size, (y * (.58 + .42 * spread) + x * beat) * size,
-                (z + x * (.41 * (1 - spread) + .13 * beat)) * size);
+    /** Broad vane with a rounded outline, a glowing shaft and a temperature that drops towards the tip. */
+    static void feather(AshFire ash, Vec3 base, Vec3 shape, Vec3 curl, Vec3 normal, double width, double root, double tip, double alpha) {
+        if (alpha < .02 || shape.lengthSqr() < .0004) { return; }
+        Vec3 across = normal.cross(shape).normalize();
+        int sections = 5;
+        Vec3 lastMiddle = null, lastLeft = null, lastRight = null;
+        int lastHot = 0, lastEdge = 0;
+        float lastAlpha = 0;
+        for (int i = 0; i <= sections; i++) {
+            double t = i / (double) sections;
+            double half = width * .5 * Math.min(1, .28 + t * 2.4) * Math.pow(1 - t * .97, .42);
+            Vec3 middle = base.add(shape.scale(t)).add(curl.scale(t * t));
+            Vec3 left = middle.subtract(across.scale(half * .72)).add(shape.scale(.05 * t)), right = middle.add(across.scale(half * 1.25)).subtract(shape.scale(.05));
+            double warmth = Mth.lerp(t, root, tip);
+            int hot = heat(warmth), edge = heat(warmth - .16);
+            float strong = (float) (alpha * (1 - .22 * t));
+            if (lastMiddle != null) {
+                ash.pigment.shaded(lastLeft, lastEdge, lastAlpha * .88F, lastMiddle, lastHot, lastAlpha, middle, hot, strong, left, edge, strong * .88F);
+                ash.pigment.shaded(lastMiddle, lastHot, lastAlpha, lastRight, lastEdge, lastAlpha * .80F, right, edge, strong * .80F, middle, hot, strong);
+                ash.light.shaded(lastLeft, lastEdge, 0, lastMiddle, lastHot, lastAlpha * .34F, middle, hot, strong * .34F, left, edge, 0);
+                ash.light.shaded(lastMiddle, lastHot, lastAlpha * .34F, lastRight, lastEdge, 0, right, edge, 0, middle, hot, strong * .34F);
+                ash.pigment.line(lastMiddle, middle, normal, width * .085, heat(warmth + .22), strong);
+            }
+            lastMiddle = middle;
+            lastLeft = left;
+            lastRight = right;
+            lastHot = hot;
+            lastEdge = edge;
+            lastAlpha = strong;
+        }
     }
 
-    static void feather(ArcaneMesh mesh, Vec3 base, Vec3 tip, Vec3 normal, double width, int color, float alpha) {
-        Vec3 shape = tip.subtract(base);
-        if (shape.lengthSqr() < .0001 || alpha < .007F) { return; }
-        Vec3 across = normal.cross(shape).normalize().scale(width);
-        Vec3 belly = base.lerp(tip, .39);
-        Vec3 ridge = belly.add(normal.scale(width * .27));
-        Vec3 left = belly.subtract(across), right = belly.add(across.scale(.73));
-        mesh.gradient(base, left, tip, ridge, color, alpha * .54F, color, alpha * .27F);
-        mesh.gradient(base, ridge, tip, right, GOLD, alpha * .71F, ORANGE, alpha * .23F);
-        Vec3 spine = base.lerp(tip, .73).add(normal.scale(width * .09));
-        mesh.line(base, spine, normal, width * .50, GOLD, alpha * .47F);
-        mesh.line(base, spine, normal, width * .15, WHITE, alpha * .70F);
-    }
-
-    static void ember(ArcaneMesh mesh, Vec3 position, Vec3 eye, double size, float alpha) {
-        Vec3 normal = eye.subtract(position).normalize();
-        Vec3 side = (Math.abs(normal.y) < .9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).cross(normal).normalize();
-        mesh.glowDisc(position, side, normal.cross(side), size * 1.8, ORANGE, alpha * .69F);
-        mesh.glowDisc(position, side, normal.cross(side), size, WHITE, alpha);
-    }
-
-    private static void fragments(ArcaneMesh mesh, Vec3 tip, Frame frame, int side, int index, double dissolve,
-                                  float light, Vec3 eye) {
-        for (int piece = 0; piece < 3; piece++) {
-            double release = dissolve - (1 - index / 9.0) * .29 - piece * .095;
-            if (release <= 0) { continue; }
-            Vec3 point = tip.add(frame.side.scale(side * release * (.48 + piece * .25)))
-                    .add(0, release * (1.46 + index * .073), 0)
-                    .add(frame.back.scale(release * (index % 2 == 0 ? .68 : -.46)));
-            float alpha = light * (float) (Math.sin(Math.min(1, release) * Math.PI) * (1 - dissolve * .55));
-            ember(mesh, point, eye, .065 + .024 * piece, alpha);
-            mesh.cross(point.add(0, -.16, 0), point, .022, GOLD, alpha);
+    /** Loose ash while the wings live, and a storm of it when they burn out. */
+    private static void shed(AshFire ash, Arm arm, int side, double time, double size, double strength, double dissolve) {
+        for (int i = 0; i < 7; i++) {
+            double life = Mth.frac(time * .021 + i * .618 + side * .23);
+            Vec3 from = arm.along(noise(i + 7)).add(arm.down.scale(size * (.5 + .7 * noise(i))));
+            Vec3 at = from.add(arm.back.scale(life * .7)).add(.25 * Math.sin(time * .07 + i), -1.15 * life, .2 * Math.cos(time * .06 + i));
+            double amount = strength * (1 - dissolve) * Math.sin(Math.PI * life) * ash.near(at);
+            if (i % 2 == 0) { ash.flake(at, .055 * amount, i, time, .8 - life); }
+            else { ash.ember(at, .028, .85 - .4 * life, amount); }
+        }
+        if (dissolve <= 0 || dissolve >= 1) { return; }
+        for (int i = 0; i < 46; i++) {
+            double f = noise(i + 100), born = (1 - f) * .42, life = (dissolve - born) / (1 - born);
+            if (life <= 0) { continue; }
+            Vec3 from = arm.along(f).add(arm.down.scale(size * 1.3 * noise(i + 200)));
+            Vec3 at = from.add(arm.out.scale(life * .8 * noise(i))).add(arm.back.scale(life * (.2 + noise(i + 3))))
+                    .add(.2 * Math.sin(time * .3 + i), life * (1.7 * noise(i + 5) - .5), 0);
+            double amount = Math.sin(Math.PI * Math.min(1, life * .9 + .1)) * ash.near(at);
+            if (i % 3 == 0) { ash.ember(at, .038, .9 - .5 * life, amount * strength); }
+            else { ash.flake(at, .085 * amount, i, time * 1.4, .95 - life * 1.5); }
         }
     }
 }

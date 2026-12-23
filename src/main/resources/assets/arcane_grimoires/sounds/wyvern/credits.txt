@@ -1,0 +1,22 @@
+Wyvern sound effects
+
+The following recordings are CC0 1.0 (public domain). They were trimmed,
+equalized, adjusted in pitch where appropriate, and encoded as mono Ogg Vorbis.
+
+roar.ogg: "Fierce Dragon Roar" by JoelAudio
+https://freesound.org/people/JoelAudio/sounds/85568/
+https://sfxfree.com/sound/fs-85568-fierce-dragon-roar
+
+growl.ogg, hurt.ogg, bite.ogg, death.ogg: "Dragon: Snarl, Roar + Attack" by Breviceps
+https://freesound.org/people/Breviceps/sounds/466830/
+https://sfxfree.com/sound/fs-466830-dragon-roar-and-snarl
+
+wing_flap.ogg, tail_swipe.ogg: "Large Wing Takeoff Flap" by _stubb
+https://sfxfree.com/sound/fs-389634-large-wing-takeoff-flap
+
+storm_breath.ogg: "Dragon Roar" by frasbr
+https://freesound.org/people/frasbr/sounds/145729/
+https://sfxfree.com/sound/fs-145729-dragon-breath-roar
+
+land.ogg: original impact audio from Arcane Grimoires.
+License: https://creativecommons.org/publicdomain/zero/1.0/

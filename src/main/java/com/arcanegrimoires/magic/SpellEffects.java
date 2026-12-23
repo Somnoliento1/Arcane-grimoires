@@ -41,7 +41,8 @@ public final class SpellEffects {
 
     static boolean alliedSummon(ServerPlayer caster, LivingEntity target) {
         return target.getTags().contains(SUMMON_OWNER + caster.getUUID())
-                || target instanceof ShadowEcho echo && echo.ownedBy(caster);
+                || target instanceof ShadowEcho echo && echo.ownedBy(caster)
+                || target instanceof com.arcanegrimoires.experimental.WyvernEntity wyvern && wyvern.isOwnedBy(caster);
     }
 
     public static boolean validTarget(ServerPlayer caster, LivingEntity target) {

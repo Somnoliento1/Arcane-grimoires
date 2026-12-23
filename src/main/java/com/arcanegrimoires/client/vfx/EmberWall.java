@@ -5,13 +5,15 @@ import com.arcanegrimoires.net.ArcaneVisuals;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-final class EmberWall {
-    static final int FLASH_TICKS = 9;
-    private static final int RED = 0xE8360F, ORANGE = 0xFF711D, GOLD = 0xFFBB46, WHITE = 0xFFF2AD;
-    private static final Vec3 UP = new Vec3(0, 1, 0), EAST = new Vec3(1, 0, 0), SOUTH = new Vec3(0, 0, 1);
-    private static final double TURN = Math.PI * 2;
+import static com.arcanegrimoires.client.vfx.AshFire.*;
 
-    private record FlamePoint(Vec3 position, int color, float alpha) {}
+/** A rampart of live coals. It climbs out of the ground from the center and finally crumbles into ash. */
+final class EmberWall {
+    static final int FLASH_TICKS = 13;
+    /** Purely visual collapse that starts once the wall stops burning and blocking. */
+    static final int CRUMBLE_TICKS = 18;
+    private static final int COLUMNS = 9, ROWS = 4;
+    private static final double BLOCK = .44, HEIGHT = 3;
 
     private final Vec3 base, front, across;
 
@@ -21,137 +23,148 @@ final class EmberWall {
         across = front.cross(UP);
     }
 
-    void render(ArcaneMesh glow, ArcaneMesh dark, float age, Vec3 camera) {
-        float life = 1 - ProceduralPlayerPose.inOutSine((age - (FireSpells.WALL_TICKS - 5)) / 5);
-        if (life <= .005F) { return; }
-        ArcaneMesh fire = glow.twoSided();
-        float opening = ProceduralPlayerPose.outCubic((age + .45F) / 3);
-        float rise = ProceduralPlayerPose.expo(age / 6);
-        fissure(fire, dark, age, opening, life);
-        if (rise > 0) {
-            boolean nearby = base.distanceToSqr(camera) < 24 * 24;
-            curtains(fire, age, rise, life, nearby ? 32 : 18, nearby ? 10 : 6);
-            hotBase(fire, age, rise, life);
-            embers(glow, age, camera, rise, life);
-        }
+    void render(AshFire ash, float age) {
+        double ruin = age - FireSpells.WALL_TICKS;
+        if (ruin >= CRUMBLE_TICKS) { return; }
+        double life = 1 - smooth((ruin + 3) / 8), rest = 1 - Mth.clamp(ruin / CRUMBLE_TICKS, 0, 1);
+        double opening = ease((age + .4) / 4);
+        fissure(ash, age, opening, rest);
+        smoke(ash, age, ruin, rest);
+        coals(ash, age, ruin);
+        if (life > .01) { flames(ash, age, life); }
+        embers(ash, age, life);
     }
 
-    private void fissure(ArcaneMesh glow, ArcaneMesh dark, float age, float opening, float life) {
-        Vec3 previous = null;
-        for (int cut = 0; cut <= 20; cut++) {
-            double x = (cut / 10.0 - 1) * 2 * opening;
-            double z = Math.sin(cut * 3.66) * .075 + Math.sin(cut * 1.51) * .066;
-            Vec3 next = local(x, .018, z);
-            if (previous != null) {
-                dark.line(previous, next, UP, .25, 0x351608, life * opening * .83F);
-                glow.line(previous.add(0, .004, 0), next.add(0, .004, 0), UP, .23, RED, life * opening * .35F);
-                glow.line(previous.add(0, .009, 0), next.add(0, .009, 0), UP, .068, GOLD, life * opening * .94F);
-                glow.line(previous.add(0, .013, 0), next.add(0, .013, 0), UP, .025, WHITE, life * opening);
-            }
-            previous = next;
-        }
-
-        float presence = life * opening * (.43F + .39F * (1 - ProceduralPlayerPose.inOutSine((age - 6) / 11)));
-        for (int seal = -1; seal <= 1; seal++) {
-            Vec3 position = local(1.37 * seal * opening, .028, 0);
-            RunicSeal.incendiary(glow, position, across, front, (seal == 0 ? .35 : .255) * opening,
-                    age * (seal == 0 ? -1.4 : 1.6), presence);
-        }
-    }
-
-    private void curtains(ArcaneMesh glow, float age, float rise, float life, int columns, int rows) {
-        for (int layer = -1; layer <= 1; layer++) {
-            FlamePoint[] previous = null;
-            for (int column = 0; column <= columns; column++) {
-                double x = column * 4.0 / columns - 2;
-                FlamePoint[] points = new FlamePoint[rows + 1];
-                for (int row = 0; row <= rows; row++) {
-                    double height = row / (double) rows;
-                    points[row] = flame(x, height, age, layer, rise, life);
-                    if (previous != null && row > 0) {
-                        FlamePoint a = previous[row - 1], b = points[row - 1], c = points[row], d = previous[row];
-                        glow.gradient(a.position, b.position, c.position, d.position,
-                                a.color, (a.alpha + b.alpha) * .5F, c.color, (c.alpha + d.alpha) * .5F);
-                    }
+    private void fissure(AshFire ash, float age, double opening, double rest) {
+        double heat = (.86 + .10 * Math.sin(age * .21)) * rest;
+        Vec3 last = null;
+        for (int cut = 0; cut <= 16; cut++) {
+            double x = (cut / 8.0 - 1) * 2.1 * opening;
+            Vec3 next = local(x, .018, Math.sin(cut * 3.66) * .09 + Math.sin(cut * 1.51) * .07);
+            if (last != null) {
+                double taper = 1 - .82 * Math.pow(Math.abs(cut - .5 - 8) / 8, 3);
+                ash.fracture(last, next, UP, .26 * taper, heat, rest);
+                if (cut % 3 == 1 && cut > 2 && cut < 15) {
+                    double hand = cut % 2 == 0 ? 1 : -1, reach = (.45 + .4 * noise(cut)) * opening;
+                    Vec3 elbow = next.add(front.scale(hand * reach * .55)).add(across.scale(.16 * signed(cut + 3)));
+                    ash.fracture(next, elbow, UP, .08, heat * .85, rest);
+                    ash.fracture(elbow, elbow.add(front.scale(hand * reach * .5)).add(across.scale(.22 * signed(cut + 7))), UP,
+                            .04, heat * .62, rest);
                 }
-                previous = points;
             }
+            last = next;
         }
+        double surge = 1 - smooth((age - 2) / 10);
+        ash.shock(base.add(0, .05, 0), across, front, .3 + 2.7 * ease(age / 9), .8, .64, surge);
+        ash.seal(base.add(0, .035, 0), across, front, 1.15 * opening, age * 1.2, (.30 + .6 * surge) * rest);
     }
 
-    private void hotBase(ArcaneMesh glow, float age, float rise, float life) {
-        for (int side = -1; side <= 1; side += 2) {
-            Vec3 lastBase = null, lastTip = null;
-            for (int segment = 0; segment <= 24; segment++) {
-                double x = segment / 6.0 - 2;
-                double wave = .5 + .5 * Math.sin(x * 7.4 - age * .66 + side * 1.3);
-                double y = (.18 + .32 * wave * wave) * rise;
-                Vec3 basePoint = local(x, .022, side * (.15 + .027 * wave));
-                Vec3 tip = local(x, y, side * (.11 + .13 * wave));
-                if (lastBase != null) {
-                    glow.gradient(lastBase, basePoint, tip, lastTip, WHITE, life * .86F, GOLD, 0);
-                    glow.line(lastBase.add(0, .018, 0), basePoint.add(0, .018, 0), UP, .085, WHITE, life * .8F);
+    private double top(int column) { return .56 + .44 * noise(column * 5 + 2) - .10 * Math.abs(column - (COLUMNS - 1) * .5) / 4; }
+
+    private void coals(AshFire ash, float age, double ruin) {
+        for (int column = 0; column < COLUMNS; column++) {
+            double x = (column / (COLUMNS - 1.0) - .5) * 3.62;
+            double delay = Math.abs(x) * 1.5;
+            double rise = overshoot((age - delay) / 7);
+            int blocks = Math.max(2, (int) Math.round(ROWS * top(column)));
+            for (int row = 0; row < blocks; row++) {
+                int id = column * 13 + row * 5;
+                double size = BLOCK * (1.05 - .10 * row) * (.88 + .22 * noise(id));
+                double height = (row + .42) * BLOCK * .96 - (1 - rise) * (blocks + .6) * BLOCK;
+                double pulse = .5 + .5 * Math.sin(age * .13 + x * 1.7 - row * .9);
+                double warmth = .44 + .20 * pulse + .30 * (1 - smooth((age - 5) / 16)) - row * .03;
+                Vec3 at = local(x + .05 * signed(id + 1), height, .11 * signed(id + 2));
+                double turn = .32 * signed(id + 3), roll = .10 * signed(id + 4), scale = 1;
+                if (ruin > 0) {
+                    double loose = Math.max(0, ruin - (blocks - row) * 1.1 - noise(id) * 2);
+                    Vec3 push = front.scale(signed(id + 8) * .075).add(across.scale(signed(id + 9) * .035)).add(0, .03, 0);
+                    at = fall(at, push, loose, .021);
+                    at = new Vec3(at.x, Math.max(base.y + size * .3, at.y), at.z);
+                    roll += loose * .17 * signed(id + 6);
+                    warmth *= 1 - .055 * ruin;
+                    scale = 1 - smooth((ruin - 7 - 3 * noise(id)) / 8);
                 }
-                lastBase = basePoint;
-                lastTip = tip;
+                if (height < -size || scale < .03) { continue; }
+                Vec3 x1 = across.scale(Math.cos(turn)).add(front.scale(Math.sin(turn)));
+                Vec3 z0 = across.scale(-Math.sin(turn)).add(front.scale(Math.cos(turn)));
+                Vec3 xAxis = x1.scale(Math.cos(roll)).add(UP.scale(Math.sin(roll)));
+                Vec3 yAxis = x1.scale(-Math.sin(roll)).add(UP.scale(Math.cos(roll)));
+                double half = size * .5 * scale;
+                ash.block(at, xAxis, yAxis, z0, half, half, half * .86, id, warmth, 3);
             }
         }
     }
 
-    private FlamePoint flame(double x, double t, double age, int layer, float rise, float life) {
-        double tongue = .62 * Math.sin(x * 7.9 + layer * 1.8 - age * .30)
-                + .38 * Math.sin(x * 16.8 - layer * .89 + age * .56);
-        double crown = Mth.clamp(.82 + .23 * tongue + .075 * Math.sin(age * .46 + x * 2.9), .59, 1);
-        double y = 3 * crown * t * rise;
-        double flicker = Math.sin(x * 11.3 + layer * 2.5 - y * 5.8 + age * .73);
-        double billow = Math.sin(x * 3.2 + layer * .98 - y * 2.75 + age * .44);
-        double z = layer * (.09 + .13 * t) + (.04 + .12 * t) * billow;
-        double swing = .09 * t * Math.sin(age * .57 - y * 3.1 + layer + x * 4.7);
-        double edge = .76 + .24 * Mth.clamp((2 - Math.abs(x)) * 5, 0, 1);
-        double baseLight = Math.max(0, 1 - t * 3.7);
-        double stream = .46 + .45 * Math.pow(.5 + .5 * flicker, 1.35);
-        double opacity = edge * stream * Mth.clamp((1 - t) * 2.6, 0, 1) * (layer == 0 ? .65 : .38);
-        int upper = VolumeMesh.blend(RED, ORANGE, .38 + .32 * (1 - t) + .15 * flicker);
-        int color = VolumeMesh.blend(upper, WHITE, baseLight * .93);
-        return new FlamePoint(local(Mth.clamp(x + swing, -2, 2), y, z), color, (float) (opacity * life));
+    private void flames(AshFire ash, float age, double life) {
+        boolean close = base.distanceToSqr(ash.eye) < 26 * 26;
+        int count = close ? 13 : 8;
+        for (int layer = 0; layer < 3; layer++) {
+            for (int i = 0; i < count; i++) {
+                int id = layer * 31 + i;
+                double x = ((i + .5) / count - .5) * 3.8 + .10 * signed(id);
+                double rise = ease((age - Math.abs(x) * 1.5 - layer) / 8) * life;
+                double burst = 1 + .35 * (1 - smooth((age - 4) / 10));
+                double depth = (layer - 1) * .25;
+                double foot = layer == 1 ? .55 : .02;
+                double height = layer == 1 ? HEIGHT - .75 : (1.35 + .8 * noise(id + 4));
+                height *= .74 + .26 * Math.sin(age * .11 + id * 1.9);
+                ash.tongue(local(x, foot, depth), UP.add(front.scale(depth * .35)), height * rise * burst,
+                        layer == 1 ? .62 : .44, id, age, layer == 1 ? .82 : .95, (layer == 1 ? .74 : .82) * Math.min(1, rise * 1.5));
+            }
+        }
     }
 
-    private void embers(ArcaneMesh glow, float age, Vec3 camera, float rise, float life) {
-        for (int ember = 0; ember < 28; ember++) {
-            double duration = 18 + (ember * 7 % 15);
-            double elapsed = age - (ember * 5 % 26) * .38;
+    private void smoke(AshFire ash, float age, double ruin, double rest) {
+        double arrive = ease((age - 4) / 10);
+        for (int i = 0; i < 9; i++) {
+            double phase = Mth.frac(age * .021 + i * .618);
+            Vec3 at = local(signed(i + 3) * 1.8 + .3 * Math.sin(age * .05 + i), 2.2 + 1.9 * phase, signed(i + 9) * .3);
+            ash.puff(at, .28 + .42 * phase, i, .32 * (1 - phase * 2), .40 * Math.sin(Math.PI * phase) * arrive * rest);
+        }
+        if (ruin > 0) {
+            double spread = ease(ruin / 12);
+            for (int i = 0; i < 14; i++) {
+                Vec3 at = local((i / 13.0 - .5) * 4.2, .25 + ruin * .035 * (1 + noise(i)), signed(i + 30) * 1.1 * spread);
+                ash.puff(at, .32 + .5 * spread, i + 40, .5 - ruin * .07, .62 * rest * Math.min(1, ruin * .4));
+            }
+        }
+    }
+
+    private void embers(AshFire ash, float age, double life) {
+        for (int i = 0; i < 30; i++) {
+            double span = 20 + i * 7 % 15, elapsed = age - i * .5;
             if (elapsed < 0) { continue; }
-            double progress = elapsed / duration - Math.floor(elapsed / duration);
-            double x = -1.93 + 3.86 * (ember * 11 % 29) / 28.0;
-            double y = .11 + progress * (3.35 + (ember % 5) * .25) * rise;
-            double drift = Math.sin(age * .15 + ember * 3.91);
-            Vec3 point = local(x + progress * drift * .32, y, progress * (.28 * drift + .15));
-            float alpha = life * rise * (float) Math.pow(Math.sin(progress * Math.PI), .62);
-            Vec3 n = camera.subtract(point).normalize();
-            Vec3 u = basis(n), v = n.cross(u);
-            glow.glowDisc(point, u, v, .082 + (ember % 3) * .023, ORANGE, alpha * .68F);
-            glow.line(point.add(0, -.12, 0), point, n, .018, WHITE, alpha * .86F);
+            double progress = Mth.frac(elapsed / span);
+            double sway = Math.sin(age * .13 + i * 3.91);
+            Vec3 at = local(-1.95 + 3.9 * noise(i + 11) + progress * sway * .5, .4 + progress * 3.7, progress * (.6 * signed(i) + .25 * sway));
+            double alpha = life * Math.pow(Math.sin(progress * Math.PI), .6);
+            if (i % 3 == 0) { ash.flake(at, .06 * alpha, i, age * 1.6, .95 - progress * 1.5); }
+            else { ash.ember(at, .030, .92 - .5 * progress, alpha); }
         }
     }
 
-    static void flash(ArcaneMesh mesh, Vec3 point, Vec3 facing, Vec3 camera, float age) {
-        float t = Mth.clamp(age / FLASH_TICKS, 0, 1);
-        float fade = 1 - t;
-        double expansion = ProceduralPlayerPose.outCubic(t);
-        Vec3 across = normal(facing).cross(UP);
-        Vec3 face = camera.subtract(point).normalize();
-        Vec3 u = basis(face), v = face.cross(u);
-        mesh.glowDisc(point, u, v, .37 + .21 * expansion, ORANGE, fade * .93F);
-        mesh.glowDisc(point, u, v, .18 + .12 * expansion, WHITE, fade * fade);
-        ArcaneMesh ring = mesh.twoSided();
-        double radius = .10 + .46 * expansion;
-        ring.ring(point, across, UP, radius, t * 2, 24, .034, GOLD, fade * .88F);
-        for (int spark = 0; spark < 9; spark++) {
-            double a = spark * TURN / 9 + .38 * Math.sin(spark * 3.76);
-            Vec3 ray = ArcaneMesh.radial(point, across, UP, radius * (1.12 + (spark % 3) * .16), a);
-            Vec3 inner = ray.lerp(point, .23 * fade);
-            mesh.line(inner, ray, face, .04, WHITE, fade);
+    /** An arrow burning up against the wall. */
+    static void flash(AshFire ash, Vec3 point, Vec3 facing, float age) {
+        double t = age / FLASH_TICKS, bloom = ease(t * 1.8), fade = 1 - smooth(t * 1.4), rest = 1 - t;
+        Vec3 forward = normal(facing), across = forward.cross(UP);
+        for (int i = 0; i < 3; i++) {
+            ash.puff(point.add(across.scale(signed(i) * .3)).add(0, .1 + age * .03 + i * .1, 0), .12 + .2 * bloom, i, .7 - t, .5 * rest);
         }
+        ash.shock(point, across, UP, .10 + .62 * bloom, .30, .72, fade);
+        for (int i = 0; i < 7; i++) {
+            ash.tongue(point, ArcaneMesh.radial(Vec3.ZERO, across, UP, 1, i * TURN / 7 + .4), .2 + .4 * bloom, .13 * fade + .01, i,
+                    age * 2, 1, fade);
+        }
+        ash.glow(point, .3 + .2 * bloom, .95, fade * fade);
+        for (int i = 0; i < 7; i++) {
+            Vec3 speed = ArcaneMesh.radial(Vec3.ZERO, across, UP, .03 + .05 * noise(i), i * GOLDEN).add(forward.scale(signed(i + 4) * .03));
+            ash.flake(fall(point, speed, age, .005), .055 * rest, i, age * 3, rest);
+        }
+    }
+
+    private static double overshoot(double value) {
+        double t = Mth.clamp(value, 0, 1) - 1;
+        return 1 + 2.4 * t * t * t + 1.4 * t * t;
     }
 
     private Vec3 local(double x, double y, double z) { return base.add(across.scale(x)).add(front.scale(z)).add(0, y, 0); }
@@ -160,6 +173,4 @@ final class EmberWall {
         Vec3 horizontal = direction.multiply(1, 0, 1).normalize();
         return horizontal.lengthSqr() < .5 ? SOUTH : horizontal;
     }
-
-    private static Vec3 basis(Vec3 axis) { return (Math.abs(axis.y) < .9 ? UP : EAST).cross(axis).normalize(); }
 }

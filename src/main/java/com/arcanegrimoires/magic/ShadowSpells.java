@@ -33,7 +33,7 @@ public final class ShadowSpells {
     }
 
     public static void chains(Cast c) {
-        Vec3 center = c.ground(c.aim(23));
+        Vec3 center = c.aimGround(23);
         var targets = c.enemies(center, 6);
         targets.forEach(hit -> MagicRuntime.pin(c.player, hit, 95));
         c.later(95, age -> {
@@ -49,7 +49,7 @@ public final class ShadowSpells {
     }
 
     public static void blackHole(Cast c) {
-        Vec3 center = c.ground(c.aim(27)).add(0, 1.15, 0);
+        Vec3 center = c.aimGround(27).add(0, 1.15, 0);
         c.focusVisual(center);
         c.later(83, age -> {
             if (age % 7 == 0) {
@@ -112,7 +112,7 @@ public final class ShadowSpells {
     }
 
     public static void eclipse(Cast c) {
-        Vec3 center = c.ground(c.aim(20));
+        Vec3 center = c.aimGround(20);
         SpellEffects.mark(c.player, SpellEffects.Mark.ECLIPSE, 240);
         c.later(240, age -> {
             if (age % 10 == 0) {

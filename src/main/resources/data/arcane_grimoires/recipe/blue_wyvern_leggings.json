@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "WSW",
+    "WCW",
+    "S S"
+  ],
+  "key": {
+    "W": {
+      "item": "arcane_grimoires:blue_wyvern_scale"
+    },
+    "S": {
+      "item": "arcane_grimoires:steel_strip"
+    },
+    "C": {
+      "item": "arcane_grimoires:waxed_leggings"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:blue_wyvern_leggings",
+    "count": 1
+  }
+}
