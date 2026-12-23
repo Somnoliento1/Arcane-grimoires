@@ -120,7 +120,8 @@ public final class MeteorShower {
                 .add(portal.up().scale(offset * Math.sin(angle)));
         Vec3 eye = cast.player.getEyePosition();
         BlockHitResult hit = clip(eye, eye.add(portal.normal().scale(AIM_RANGE)));
-        var target = cast.firstContact(eye, hit.getLocation());
+        var enemy = cast.aimedEnemy(eye, hit.getLocation(), .3);
+        var target = java.util.Optional.ofNullable(enemy).map(aimed -> Cast.bodyPoint(aimed, eye, hit.getLocation()));
         if (target.isEmpty() && hit.getType() == HitResult.Type.BLOCK) {
             target = java.util.Optional.of(hit.getLocation());
         }

@@ -107,7 +107,7 @@ public final class GravitySpells {
     }
 
     public static void inversion(Cast c) {
-        Vec3 center = c.ground(c.aim(24));
+        Vec3 center = c.aimGround(24);
         var targets = c.enemies(center, 8.4);
         c.ring(center, 8, 33, 0);
         c.later(26, age -> {
@@ -122,7 +122,7 @@ public final class GravitySpells {
     }
 
     public static void pressure(Cast c) {
-        Vec3 center = c.ground(c.aim(27));
+        Vec3 center = c.aimGround(27);
         c.later(180, age -> {
             if (age % 5 == 0) {
                 c.ring(center, 9, 31, age * 0.17F);
@@ -190,7 +190,7 @@ public final class GravitySpells {
     }
 
     public static void collapse(Cast c) {
-        Vec3 ground = c.ground(c.aim(33));
+        Vec3 ground = c.aimGround(33);
         c.focusVisual(ground);
         Vec3 core = ground.add(0, 8, 0);
         var caught = new java.util.HashSet<Integer>();

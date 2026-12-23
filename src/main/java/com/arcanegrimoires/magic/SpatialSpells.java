@@ -48,7 +48,7 @@ public final class SpatialSpells {
     }
 
     public static void zeroGravity(Cast c) {
-        Vec3 center = c.ground(c.aim(26));
+        Vec3 center = c.aimGround(26);
         for (var enemy : c.enemies(center, 8.7)) {
             Vec3 offset = enemy.position().subtract(center);
             if (Math.abs(offset.x) <= 5 && Math.abs(offset.z) <= 5 && Math.abs(offset.y) <= 5) {
@@ -141,7 +141,7 @@ public final class SpatialSpells {
     }
 
     public static void singularity(Cast c) {
-        Vec3 center = c.ground(c.aim(31)).add(0, 1.2, 0);
+        Vec3 center = c.aimGround(31).add(0, 1.2, 0);
         c.focusVisual(center);
         c.later(115, age -> {
             c.enemies(center, 15).forEach(hit -> {
@@ -154,7 +154,7 @@ public final class SpatialSpells {
     }
 
     public static void bigBang(Cast c) {
-        Vec3 center = c.ground(c.aim(37));
+        Vec3 center = c.aimGround(37);
         ArcaneNetwork.flash(c.player, 15, 0x8886B4);
         c.later(65, age -> {
             if (age % 4 == 0) {

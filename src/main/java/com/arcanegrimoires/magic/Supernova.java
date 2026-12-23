@@ -141,6 +141,8 @@ public final class Supernova {
         Vec3 eye = cast.player.getEyePosition();
         Vec3 look = cast.player.getLookAngle();
         var hit = clip(eye, eye.add(look.scale(AIM)));
+        var enemy = cast.aimedEnemy(eye, hit.getLocation(), .68);
+        if (enemy != null) { return cast.floorBelow(enemy, enemy.getY() - cast.level.getMinBuildHeight() + 1); }
         if (hit.getType() == HitResult.Type.BLOCK && hit.getDirection() == Direction.UP) { return hit; }
         Vec3 target = hit.getLocation();
         if (hit.getType() == HitResult.Type.MISS && look.y > 0) {

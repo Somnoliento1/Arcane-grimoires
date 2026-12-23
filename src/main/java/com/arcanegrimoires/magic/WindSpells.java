@@ -46,7 +46,7 @@ public final class WindSpells {
     }
 
     public static void cyclone(Cast c) {
-        vortex(c, c.ground(c.aim(21)), 5.5, 80, false);
+        vortex(c, c.aimGround(21), 5.5, 80, false);
     }
 
     private static void vortex(Cast c, Vec3 center, double size, int duration, boolean tempest) {
@@ -137,7 +137,7 @@ public final class WindSpells {
     }
 
     public static void tempest(Cast c) {
-        Vec3 center = c.ground(c.aim(30));
+        Vec3 center = c.aimGround(30);
         c.particles(ParticleTypes.LARGE_SMOKE, center.add(0, 13, 0), 120, 7.25, 0.04);
         vortex(c, center, 16, 120, true);
     }

@@ -21,7 +21,7 @@ public final class FireSpells {
         c.later(2 * SPARK_INTERVAL + 1, age -> {
             if (age % SPARK_INTERVAL == 0) {
                 int bolt = age / SPARK_INTERVAL;
-                Vec3 direction = c.look.add(c.right.scale((bolt - 1) * 0.04));
+                Vec3 direction = c.aimFrom(palm, 26).add(c.right.scale((bolt - 1) * 0.04));
                 c.tracedProjectile(palm, direction, 1.85, 26, 0.16, hit -> {
                     c.damage(hit, 5);
                     c.ignite(hit, 4);

@@ -23,7 +23,7 @@ public final class EarthSpells {
             Vec3 rock = start.add(0, 0.19 * age, 0);
             c.particles(SHARDS, rock, 15, 0.25, 0.015);
             if (age == 5) {
-                c.projectile(rock, c.look, 1.32, 24, 0.43, false, hit -> {
+                c.projectile(rock, c.aimFrom(rock, 24), 1.32, 24, 0.43, false, hit -> {
                     c.damage(hit, 10);
                     MagicRuntime.pin(c.player, hit, 15);
                     c.push(hit, c.look.scale(0.63).add(0, 0.27, 0));
@@ -160,7 +160,7 @@ public final class EarthSpells {
     }
 
     public static void hammer(Cast c) {
-        Vec3 center = c.ground(c.aim(29));
+        Vec3 center = c.aimGround(29);
         c.ring(center, 4.5, 39, 0);
         c.later(24, age -> {
             double height = 15 * (1 - (age / 23.0) * (age / 23.0));
