@@ -125,14 +125,7 @@ final class SpellEffectsRenderer {
                 if (phase > .79) { wave(ground, 6, 3); }
             }
             case AURORA -> { skySeals(ground, 13, 9.2); wings(ground.add(0, 12, 0), 9, 8, false); }
-            case DAGGER -> { weapon(travel(.90), forward, 1.3, .23, true); slash(.85, .23, .12); }
-            case SWORD_STEP -> { weapon(end, UP, 1.55, .19, true); bolt(start, end, 9, .08); }
-            case SHIELDS -> { for(int i=0;i<4;i++){ Vec3 p=around(start, 1.17, i*Math.PI/2+time*.12, .10*Mth.sin(i)); m.ring(p, p.subtract(start).cross(UP).normalize(), UP, .51,.78,5,.075,light,alpha); } }
-            case GUILLOTINE -> skySeals(ground, 14, 2.2);
-            case SWORD_RAIN -> skySeals(ground, 11, 5.4);
-            case WEAPON_HALO -> { for(int i=0;i<12;i++){ double a=i*Math.PI/11; weapon(start.add(side.scale(Math.cos(a)*1.85)).add(forward.scale(-.54)).add(0,Math.sin(a)*1.64,0),side.scale(Math.cos(a)).add(0,Math.sin(a),0),.88+i%3*.22,.15,true); } }
-            case EXCALIBUR -> slash(6, .10, .21);
-            case SWORD_FOREST -> { for(int i=0;i<36;i++){ Vec3 p=around(ground, 1+noise(i)*10, i*2.399, 0); weapon(p, UP, initial(18+i%7)*(.6+noise(i+8)*2.1), .09,true); } gear(ground.add(0,9,0),5); }
+            case DAGGER, SWORD_STEP, SHIELDS, GUILLOTINE, SWORD_RAIN, WEAPON_HALO, EXCALIBUR, SWORD_FOREST -> { } // SteelScene draws them from the server's cues.
             case DARK_SLASH -> slash(2.3, -.54, .24);
             case SHADOW_MERGE -> { shadowDisc(feet, 1.40); helix(feet,.83,.35,2.0,3,false); }
             case TENTACLES -> tendrils(feet, 1.75, true);

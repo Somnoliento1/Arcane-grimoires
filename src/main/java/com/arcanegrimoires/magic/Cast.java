@@ -1,6 +1,7 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.mixin.InvulnerabilityWindow;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -193,6 +195,27 @@ public final class Cast {
         if (enemy(enemy)) {
             if (enemy.hurt(level.damageSources().indirectMagic(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }
         }
+    }
+
+    /**
+     * Damage from a type that ignores the invulnerability window. The victim's window is left as it was,
+     * so these hits neither lose damage nor absorb part of the caster's next ordinary attack.
+     */
+    boolean piercingDamage(LivingEntity enemy, float amount, DamageSource source) {
+        if (!enemy(enemy)) { return false; }
+        var window = (InvulnerabilityWindow) enemy;
+        int time = enemy.invulnerableTime;
+        float last = window.arcane$getLastHurt();
+        boolean hurt = enemy.hurt(source, scaledDamage(amount));
+        enemy.invulnerableTime = time;
+        window.arcane$setLastHurt(last);
+        return hurt;
+    }
+
+    boolean spectralDamage(LivingEntity enemy, float amount) {
+        if (!piercingDamage(enemy, amount, SteelDamage.source(level, SteelDamage.SPECTRAL_BLADE, caster))) { return false; }
+        impact(enemy, amount);
+        return true;
     }
 
     private void impact(LivingEntity enemy, float amount) {

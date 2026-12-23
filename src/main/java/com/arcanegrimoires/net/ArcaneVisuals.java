@@ -10,6 +10,7 @@ import com.arcanegrimoires.magic.Foresight;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.SpellEffects;
+import com.arcanegrimoires.magic.SteelSpells;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.ThornBeast;
 import com.arcanegrimoires.magic.ThornWoodSpecies;
@@ -202,7 +203,7 @@ public final class ArcaneVisuals {
         return List.copyOf(links);
     }
 
-    public enum DropForm { SPELLBLADE, EXECUTIONER, METEOR, GLACIER, SKY_BOLT }
+    public enum DropForm { METEOR, GLACIER, SKY_BOLT }
 
     public record AirDrop(String book, DropForm form, Vec3 impact, Vec3 launchOffset, int delay, int flight) implements CustomPacketPayload {
         public static final Type<AirDrop> ID = new Type<>(ArcaneGrimoires.id("sky_drop"));
@@ -620,6 +621,8 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(MeteorFlight.ID, MeteorFlight.CODEC);
         PayloadTypeRegistry.playS2C().register(NovaCue.ID, NovaCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
+        PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, viewer) -> {
             Chronostasis.tracking(entity, viewer);
             if (entity instanceof ServerPlayer player) {
@@ -632,6 +635,7 @@ public final class ArcaneVisuals {
                 if (meteor != null) { send(viewer, meteor); }
                 NovaCue nova = Supernova.snapshot(player);
                 if (nova != null) { send(viewer, nova); }
+                for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
             }
             int stun = SpellEffects.remaining(entity, SpellEffects.Mark.MAGMA_STUN);
             if (stun > 0) { send(viewer, new MagmaStun(entity.getId(), stun)); }
@@ -658,6 +662,11 @@ public final class ArcaneVisuals {
 
     public static void solarState(Cast cast, Vec3 point, int age) {
         sendNear(cast, point, 96, new SolarState(cast.player.getId(), cast.visualSequence, point, age));
+    }
+
+    static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
+    public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {
+        sendNear(cast, blades.getFirst().point(), 90, new SteelCue.Flock(cast.player.getId(), cast.visualSequence, blades));
     }
 
     private static void sendNear(Cast cast, Vec3 point, double radius, CustomPacketPayload cue) {

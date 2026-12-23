@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.arcanegrimoires.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin"],
+  "mixins": ["ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin"],
   "client": [
     "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
     "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",

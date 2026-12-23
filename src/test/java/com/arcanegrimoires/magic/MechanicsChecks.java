@@ -13,6 +13,7 @@ public final class MechanicsChecks {
     private MechanicsChecks() {}
 
     public static void verify() {
+        verifySteel();
         check(BubblePrison.REACH==23&&BubblePrison.LAUNCH==8&&BubblePrison.FIRST_HEAD==78
                         &&BubblePrison.SECOND_HEAD==118&&BubblePrison.END==158,
                 "Bubble prison launch and three exact stage durations");
@@ -142,5 +143,38 @@ public final class MechanicsChecks {
 
     private static void check(boolean valid, String message) {
         if (!valid) { throw new AssertionError(message); }
+    }
+
+    private static void verifySteel() {
+        int shots = 0;
+        for (int tick = 0; tick <= BladeStorm.CHANNEL_TICKS + 20; tick++) { if (BladeStorm.shotAt(tick) >= 0) { shots++; } }
+        check(shots == 40 && BladeStorm.shotAt(5) == 0 && BladeStorm.shotAt(200) == 39 && BladeStorm.shotAt(4) < 0,
+                "One guided sword every five ticks, forty in ten seconds");
+        check(BladeStorm.latches(0) && BladeStorm.latches(5) && !BladeStorm.latches(6), "Only a short tap keeps firing after release");
+        check(BladeStorm.isSpell(com.arcanegrimoires.book.Grimoires.get("phantom_steel"), 4)
+                        && !BladeStorm.isSpell(com.arcanegrimoires.book.Grimoires.get("ash_flame"), 4),
+                "Held keys are told apart by grimoire, not only by slot");
+        Vec3 velocity = new Vec3(0, 0, 1.9);
+        Vec3 turned = BladeStorm.steer(velocity, new Vec3(5, 0, 0), BladeStorm.TURN_DEGREES);
+        check(Math.abs(turned.length() - 1.9) < 1.0E-6 && Math.abs(Math.toDegrees(Math.acos(turned.z / 1.9)) - 12) < 1.0E-4 && turned.x > 0,
+                "A guided sword turns at most twelve degrees per tick and keeps its speed");
+        check(BladeStorm.steer(velocity, new Vec3(0, .1, 5), 12).normalize().distanceTo(new Vec3(0, .1, 5).normalize()) < 1.0E-6,
+                "Small corrections reach the crosshair exactly");
+        check(BladeStorm.steer(velocity, new Vec3(0, 0, -3), 12).equals(velocity), "An aim right behind the sword has no side to turn to");
+        var fan = new java.util.HashSet<Integer>();
+        for (int shot = 0; shot < BladeStorm.FAN; shot++) { fan.add(BladeStorm.fanSlot(shot)); }
+        var crown = new java.util.HashSet<Integer>();
+        for (int thrown = 0; thrown < RoyalArsenal.CROWN; thrown++) { crown.add(RoyalArsenal.crownSlot(thrown)); }
+        check(fan.size() == BladeStorm.FAN && crown.size() == RoyalArsenal.CROWN, "Every place of the fan and the crown takes its turn");
+        check(RoyalArsenal.crownPoint(Vec3.ZERO, 0, 5).z < 0 && RoyalArsenal.crownPoint(Vec3.ZERO, 180, 5).z > 0,
+                "The crown stays behind the current heading");
+        int pulses = 0;
+        for (int age = 0; age <= InfiniteForge.VERDICT; age++) { if (InfiniteForge.marksAt(age)) { pulses++; } }
+        check(pulses == InfiniteForge.PULSES && InfiniteForge.marksAt(40) && InfiniteForge.marksAt(180) && !InfiniteForge.marksAt(20),
+                "Eight pulses after a harmless opening");
+        check(InfiniteForge.PULSES * InfiniteForge.MARK_DAMAGE + InfiniteForge.HEART_DAMAGE == 88, "Eighty-eight damage at most per domain");
+        check(SteelSpells.horizonReach(0) == 0 && SteelSpells.horizonReach(17) == 25 && SteelSpells.horizonReach(40) == 25
+                        && SteelSpells.HORIZON_DAMAGE == 30, "The cut covers twenty-five blocks in eighteen ticks");
+        check(SwordDance.DURATION == 240 && SwordDance.CHARGES == 4 && SwordDance.CONTACT_INTERVAL == 20, "Four swords for twelve seconds");
     }
 }

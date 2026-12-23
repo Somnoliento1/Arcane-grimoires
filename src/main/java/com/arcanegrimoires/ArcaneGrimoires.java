@@ -56,6 +56,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(handler.player);
             com.arcanegrimoires.magic.EdenGarden.cancel(handler.player);
             ThornBeast.clear(handler.player);
+            com.arcanegrimoires.magic.SteelSpells.stop(handler.player);
             SpellEffects.releaseFlight(handler.player);
             SpellEffects.clear(handler.player);
         });
@@ -80,6 +81,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
             com.arcanegrimoires.magic.EdenGarden.cancel(player);
             ThornBeast.clear(player);
+            com.arcanegrimoires.magic.SteelSpells.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);
         });
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);
