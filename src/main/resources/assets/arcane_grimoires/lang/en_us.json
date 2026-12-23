@@ -259,6 +259,8 @@
   "spell.arcane_grimoires.sovereign_gravity.6.short": "Arroja un meteoro de roca",
   "spell.arcane_grimoires.sovereign_gravity.7.short": "Atrae y estrella enemigos",
   "entity.arcane_grimoires.saber": "Saber",
+  "entity.arcane_grimoires.skeleton_gladiator": "Skeleton Gladiator",
+  "item.arcane_grimoires.skeleton_gladiator_spawn_egg": "Skeleton Gladiator Spawn Egg",
   "item.arcane_grimoires.saber_spawn_egg": "Saber Spawn Egg",
   "item.arcane_grimoires.excalibur": "Excalibur",
   "item.arcane_grimoires.excalibur.beam": "Hold right click to charge. Release to fire. Cooldown: 120 s.",

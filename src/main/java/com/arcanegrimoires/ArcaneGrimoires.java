@@ -42,6 +42,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
+        com.arcanegrimoires.mob.ArcaneMobs.register();
         com.arcanegrimoires.storage.DimensionalStorageMenu.register();
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.SHADOW,
                 net.minecraft.world.entity.monster.Zombie.createAttributes());

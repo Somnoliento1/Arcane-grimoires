@@ -4,6 +4,7 @@ import com.arcanegrimoires.ritual.GrimoireRitualEntity;
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.magic.ShadowEcho;
 import com.arcanegrimoires.magic.CarnivorousPlantEntity;
+import com.arcanegrimoires.mob.SkeletonGladiatorEntity;
 import com.arcanegrimoires.worldgen.GoblinEntity;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
 import net.minecraft.core.Registry;
@@ -45,6 +46,11 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("carnivorous_plant"), EntityType.Builder.<CarnivorousPlantEntity>of(CarnivorousPlantEntity::new, MobCategory.MISC)
                     .sized(1.68F, 2).noSave().noSummon().clientTrackingRange(12).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":carnivorous_plant"));
+
+    public static final EntityType<SkeletonGladiatorEntity> SKELETON_GLADIATOR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("skeleton_gladiator"), EntityType.Builder.of(SkeletonGladiatorEntity::new, MobCategory.MONSTER)
+                    .sized(.7F, 2.1F).eyeHeight(1.8F).clientTrackingRange(8)
+                    .build(ArcaneGrimoires.ID + ":skeleton_gladiator"));
 
     private ArcaneEntities() {}
 
