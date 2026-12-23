@@ -23,5 +23,10 @@ public final class ArcaneMobs {
         Item gnomeEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("gnome_engineer_spawn_egg"),
                 new SpawnEggItem(ArcaneEntities.GNOME_ENGINEER, 0x217680, 0xD86F28, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(gnomeEgg));
+
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.HORNED_YETI, HornedYetiEntity.createAttributes());
+        Item yetiEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("horned_yeti_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.HORNED_YETI, 0xDCECF8, 0x1C2030, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(yetiEgg));
     }
 }

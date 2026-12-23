@@ -263,6 +263,8 @@
   "item.arcane_grimoires.skeleton_gladiator_spawn_egg": "Huevo generador de esqueleto gladiador",
   "entity.arcane_grimoires.gnome_engineer": "Gnomo ingeniero",
   "item.arcane_grimoires.gnome_engineer_spawn_egg": "Huevo generador de gnomo ingeniero",
+  "entity.arcane_grimoires.horned_yeti": "Yeti astado",
+  "item.arcane_grimoires.horned_yeti_spawn_egg": "Huevo generador de yeti astado",
   "item.arcane_grimoires.saber_spawn_egg": "Huevo generador de Saber",
   "item.arcane_grimoires.excalibur": "Excalibur",
   "item.arcane_grimoires.excalibur.beam": "Mantené clic derecho para cargar. Soltá para disparar. Recarga: 120 s.",
