@@ -356,6 +356,8 @@ public final class SteelScene {
             float fade = 1 - ProceduralPlayerPose.inOutSine((still - 24) / 16);
             // Trembles for a moment after biting into the surface.
             double shake = Math.exp(-still * .38) * Math.sin(still * 2.6) * .10;
+            axis = bite(axis, normal, Mth.clamp(still / 2, 0, 1));
+            flat = axis.cross(flat).normalize().cross(axis);
             Vec3 lean = axis.add(flat.scale(shake)).normalize();
             SteelArmory.drawAtTip(solid, glow, Model.LONGSWORD, point.add(axis.scale(.26)), lean, flat, 1.15, fade,
                     (float) (.65 + .35 * Math.sin(still * .5)));
@@ -367,6 +369,13 @@ public final class SteelScene {
                 burst(glow, floor, normal.scale(-1), still / 9, 1.1, 11);
             }
         }
+    }
+
+    /** A sword that arrives almost level digs in at a steeper angle, so it stands instead of lying on the surface. */
+    private static Vec3 bite(Vec3 axis, Vec3 normal, float amount) {
+        double depth = -axis.dot(normal);
+        if (depth >= .8) { return axis; }
+        return axis.subtract(normal.scale((.8 - depth) * 1.6 * amount)).normalize();
     }
 
     static void cracks(ArcaneMesh glow, Vec3 floor, Vec3 normal, double growth, float alpha, double seed) {
