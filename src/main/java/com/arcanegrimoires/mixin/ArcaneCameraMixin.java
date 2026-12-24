@@ -4,6 +4,7 @@ import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.client.vfx.ChronostasisClient;
 import com.arcanegrimoires.client.vfx.ChronostasisCamera;
 import com.arcanegrimoires.client.vfx.EdenScene;
+import com.arcanegrimoires.client.vfx.SteelScene;
 import com.arcanegrimoires.experimental.WyvernEntity;
 import com.arcanegrimoires.client.WyvernFlightView;
 import net.minecraft.client.player.LocalPlayer;
@@ -67,6 +68,11 @@ abstract class ArcaneCameraMixin {
             setPosition(shot.position().x,shot.position().y,shot.position().z);
             setRotation(shot.yaw(),shot.pitch());
             return;
+        }
+        var finale = detached ? SteelScene.finaleShot(level, viewer, getPosition(), partial) : null;
+        if (finale != null) {
+            setPosition(finale.position().x, finale.position().y, finale.position().z);
+            this.detached = finale.showBody();
         }
         var shake = ArcaneScene.shake(viewer, partial);
         var thorn = !detached && viewer instanceof LocalPlayer local ? ArcaneScene.thornCamera(local, partial) : null;

@@ -67,7 +67,8 @@ abstract class ArcaneGameRendererMixin {
                 var garden=client.level==null?null:EdenScene.cameraShot(client.level,camera.getEntity(),partial);
                 if(garden!=null){shot=garden.fov();weight=garden.returnWeight();}
             }
-            double normal=cir.getReturnValue()+ArcaneScene.fov(camera.getEntity(),partial);
+            double normal=cir.getReturnValue()+ArcaneScene.fov(camera.getEntity(),partial)
+                    +com.arcanegrimoires.client.vfx.SteelScene.finaleFov(camera.getEntity(),partial);
             cir.setReturnValue(shot>0?net.minecraft.util.Mth.lerp(weight,shot,normal):normal);
         }
     }

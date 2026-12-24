@@ -1258,6 +1258,7 @@ public final class ArcaneScene {
         for (BlackHoleView hole : BLACK_HOLES.values()) { novaShake = novaShake.add(hole.shake(position, tick + partial)); }
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(SteelScene.finaleShake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }

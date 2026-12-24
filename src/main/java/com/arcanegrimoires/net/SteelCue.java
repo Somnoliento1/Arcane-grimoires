@@ -23,10 +23,15 @@ import java.util.List;
  * <li>SLASH: eyes, end of the cut, travel ticks.</li>
  * <li>FORGE: center, caster's heading, age, stage, tick at which the final sword began to fall.</li>
  * <li>FORGE_MARK: marked ground, ticks until it erupts.</li>
+ * <li>TWIN_STATE: center or tip, heading, state, ticks in that state, sword whose turn it is.</li>
+ * <li>TWIN_SWING: wielder, nothing, sword that sweeps, sword that goes next.</li>
+ * <li>TWIN_GUARD: wielder, side of the stopped hit, sword that stopped it.</li>
+ * <li>TWIN_FINALE: tip and heading of the drill, ticks in flight.</li>
  * </ul>
  */
 public record SteelCue(Kind kind, int player, long sequence, Vec3 point, Vec3 other, int a, int b, int c) implements CustomPacketPayload {
-    public enum Kind { DAGGER, STEP, SWORDS, GUILLOTINE, STORM, ARSENAL, THROW, SLASH, FORGE, FORGE_MARK }
+    public enum Kind { DAGGER, STEP, SWORDS, GUILLOTINE, STORM, ARSENAL, THROW, SLASH, FORGE, FORGE_MARK,
+            TWIN_STATE, TWIN_SWING, TWIN_GUARD, TWIN_FINALE }
 
     public static final Type<SteelCue> ID = new Type<>(ArcaneGrimoires.id("steel_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SteelCue> CODEC = StreamCodec.of((buf, cue) -> {

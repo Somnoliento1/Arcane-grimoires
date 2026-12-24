@@ -57,7 +57,7 @@ public final class SpellEffects {
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
         AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
-        PRESSURE_SHIELDS, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
+        PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
     private record Guard(long end, DamageGuard callback) {}
     private record BasicAttack(long end, BiConsumer<LivingEntity, Float> effect) {}
     private record Retaliation(long end, BiConsumer<DamageSource, Float> effect) {}
