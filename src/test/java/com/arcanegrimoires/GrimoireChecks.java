@@ -35,6 +35,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.magic.MechanicsChecks.verify();
         com.arcanegrimoires.experimental.WyvernFlightChecks.verify();
         com.arcanegrimoires.experimental.WyvernNestChecks.verify();
+        com.arcanegrimoires.worldgen.YetiCaveChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();

@@ -1,0 +1,9 @@
+{
+  "type": "arcane_grimoires:yeti_cave",
+  "biomes": "#arcane_grimoires:has_structure/yeti_cave",
+  "step": "top_layer_modification",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {
+    "monster": { "bounding_box": "full", "spawns": [] }
+  }
+}
