@@ -379,6 +379,28 @@ public final class ArcaneVisuals {
         @Override public Type<VortexState> type() { return ID; }
     }
 
+    public record AtomicState(int player, long sequence, Vec3 target, int age) implements CustomPacketPayload {
+        public static final Type<AtomicState> ID = new Type<>(ArcaneGrimoires.id("stellar_atomic"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AtomicState> CODEC = StreamCodec.of((buf, state) -> {
+            buf.writeVarInt(state.player);
+            buf.writeVarLong(state.sequence);
+            writeVec(buf, state.target);
+            buf.writeVarInt(state.age);
+        }, buf -> new AtomicState(buf.readVarInt(), buf.readVarLong(), readVec(buf), buf.readVarInt()));
+        @Override public Type<AtomicState> type() { return ID; }
+    }
+
+    public record BlackHoleState(int player, long sequence, Vec3 center, int age) implements CustomPacketPayload {
+        public static final Type<BlackHoleState> ID = new Type<>(ArcaneGrimoires.id("stellar_black_hole"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, BlackHoleState> CODEC = StreamCodec.of((buf, state) -> {
+            buf.writeVarInt(state.player);
+            buf.writeVarLong(state.sequence);
+            writeVec(buf, state.center);
+            buf.writeVarInt(state.age);
+        }, buf -> new BlackHoleState(buf.readVarInt(), buf.readVarLong(), readVec(buf), buf.readVarInt()));
+        @Override public Type<BlackHoleState> type() { return ID; }
+    }
+
     public record LoopAnchor(long id, int target, int caster, LoopStage stage, int age, Vec3 anchor, Vec3 endpoint)
             implements CustomPacketPayload {
         public static final Type<LoopAnchor> ID = new Type<>(ArcaneGrimoires.id("temporal_loop"));
@@ -610,6 +632,8 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(EdenState.ID, EdenState.CODEC);
         PayloadTypeRegistry.playS2C().register(SurfState.ID,SurfState.CODEC);
         PayloadTypeRegistry.playS2C().register(VortexState.ID, VortexState.CODEC);
+        PayloadTypeRegistry.playS2C().register(BlackHoleState.ID, BlackHoleState.CODEC);
+        PayloadTypeRegistry.playS2C().register(AtomicState.ID, AtomicState.CODEC);
         PayloadTypeRegistry.playS2C().register(Acceleration.ID, Acceleration.CODEC);
         PayloadTypeRegistry.playS2C().register(Paradox.ID, Paradox.CODEC);
         PayloadTypeRegistry.playS2C().register(ForesightOrbit.ID, ForesightOrbit.CODEC);
@@ -721,6 +745,16 @@ public final class ArcaneVisuals {
     public static void surf(Cast cast,int age,float bank) {
         sendNear(cast,cast.caster.position(),80,new SurfState(cast.caster.getId(),cast.visualSequence,age,bank));
     }
+    public static void atomic(Cast cast, Vec3 target, int age) {
+        sendNear(cast, target, com.arcanegrimoires.magic.AtomicCollapse.VISUAL_RANGE,
+                new AtomicState(cast.player.getId(), cast.visualSequence, target, age));
+    }
+
+    public static void blackHole(Cast cast, Vec3 center, int age) {
+        sendNear(cast, center, com.arcanegrimoires.magic.BlackHole.VISUAL_RANGE,
+                new BlackHoleState(cast.player.getId(), cast.visualSequence, center, age));
+    }
+
     public static void vortexState(Cast cast, Vec3 center, int age) {
         sendNear(cast, center, 80, new VortexState(cast.caster.getId(), cast.visualSequence, center, age));
     }

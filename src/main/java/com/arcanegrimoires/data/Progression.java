@@ -31,6 +31,7 @@ public final class Progression {
     public int synchronyCooldown;
     public int oxygenPersonalCooldown, oxygenAllyCooldown;
     public long excaliburReadyAt;
+    public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
 
     public boolean assigned() { return !first.isEmpty(); }
@@ -121,6 +122,7 @@ public final class Progression {
         tag.putInt("oxygen_personal_cooldown", oxygenPersonalCooldown);
         tag.putInt("oxygen_ally_cooldown", oxygenAllyCooldown);
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
+        tag.putBoolean("cooldown_bypass", cooldownBypass);
         return tag;
     }
 
@@ -146,6 +148,7 @@ public final class Progression {
         oxygenPersonalCooldown=Mth.clamp(tag.getInt("oxygen_personal_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
         oxygenAllyCooldown=Mth.clamp(tag.getInt("oxygen_ally_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
         excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
+        cooldownBypass = tag.getBoolean("cooldown_bypass");
         phoenixStartedAt = -1;
         int[] saved = tag.getIntArray("cooldowns");
         for (int i = 0; i < cooldowns.length; i++) {

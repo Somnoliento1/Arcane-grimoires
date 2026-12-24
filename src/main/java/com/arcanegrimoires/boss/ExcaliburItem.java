@@ -83,8 +83,10 @@ public final class ExcaliburItem extends SwordItem {
         int held = USE_TICKS - remaining;
         if (held < MIN_CHARGE || syncCooldown(player)) return;
 
-        GrimoireHolder.of(player).excaliburReadyAt = clock(player) + COOLDOWN_TICKS;
-        player.getCooldowns().addCooldown(this, COOLDOWN_TICKS);
+        if (!GrimoireHolder.of(player).cooldownBypass) {
+            GrimoireHolder.of(player).excaliburReadyAt = clock(player) + COOLDOWN_TICKS;
+            player.getCooldowns().addCooldown(this, COOLDOWN_TICKS);
+        }
         float power = Mth.clamp((held - MIN_CHARGE) / (float) (FULL_CHARGE - MIN_CHARGE), 0, 1);
         float damage = Mth.lerp(power, 12, ExcaliburBeam.FULL_DAMAGE);
         Vec3 from = player.getEyePosition().add(0, -.18, 0);
