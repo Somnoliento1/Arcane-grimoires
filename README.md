@@ -63,6 +63,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios vincular ash_flame` elige Llama Ceniza e inicia su ritual. Pulsá **Tab** después de `vincular` para ver los identificadores.
 - `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
+- `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.
 
