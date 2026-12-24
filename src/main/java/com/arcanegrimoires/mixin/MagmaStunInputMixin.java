@@ -16,7 +16,8 @@ abstract class MagmaStunInputMixin extends Input {
     private void arcane$stopMovementWhileStunned(boolean slowing, float factor, CallbackInfo ci) {
         var player = Minecraft.getInstance().player;
         if (ArcaneScene.magmaStunned(player) || ArcaneScene.stasisSuspended(player)
-                || ArcaneScene.bubbleSuspended(player) || ArcaneScene.supernovaCharging(player) || ChronostasisClient.frozen(player) || ChronostasisClient.cinematicActive() || ArcaneScene.delugeInvocation()) {
+                || ArcaneScene.bubbleSuspended(player) || ArcaneScene.supernovaCharging(player) || ChronostasisClient.frozen(player) || ChronostasisClient.cinematicActive() || ArcaneScene.delugeInvocation()
+                || ArcaneScene.spellInvocation()) {
             forwardImpulse = 0;
             leftImpulse = 0;
             up = down = left = right = jumping = false;

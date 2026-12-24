@@ -6,6 +6,7 @@ import com.arcanegrimoires.magic.EdenGarden;
 import com.arcanegrimoires.magic.MagmaLash;
 import com.arcanegrimoires.magic.LeviathanBite;
 import com.arcanegrimoires.magic.LeviathanDeluge;
+import com.arcanegrimoires.magic.BlackHole;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import com.arcanegrimoires.magic.SolarPillar;
@@ -43,7 +44,7 @@ final class CastChoreography {
         }
     }
 
-    private enum Root { FIXED, PLANTED, HOP, FLIP, SPIN, ROLL, SURF, STAMP, HOVER, MELT, FLIGHT, STEP, LASH, SOLAR, NOVA }
+    private enum Root { FIXED, PLANTED, HOP, FLIP, SPIN, ROLL, SURF, STAMP, HOVER, MELT, FLIGHT, STEP, LASH, SOLAR, NOVA, ATOMIC }
     record Routine(Frame charge, Frame release, Frame finish, Root root) {}
 
     private static final Joint STILL = j(0, 0, 0);
@@ -68,6 +69,23 @@ final class CastChoreography {
             j(-.34,.10,.18), j(.28,-.10,-.17), j(.08,-.06,.07));
     private static final Frame PALMS = new Frame(j(.17,-.04,.04), j(-1.74,-.08,-.49), j(-1.68,.11,.46),
             j(-.51,.14,.17), j(.39,-.12,-.15), j(-.18,.03,.03));
+    private static final Frame RIFT_REACH = new Frame(j(0.12, -0.32, 0.02), j(-1.38, -0.5, -0.18), j(0.12, -0.18, -0.22), j(-0.12, 0.05, 0.06), j(0.14, -0.05, -0.06), j(0.06, -0.42, 0.0));
+    private static final Frame RIFT_DRAW = new Frame(j(0.05, 0.12, 0.0), j(-0.55, 0.28, 0.1), j(0.05, -0.12, -0.28), j(-0.08, 0.04, 0.05), j(0.1, -0.04, -0.05), j(0.02, -0.15, 0.0));
+    private static final Frame BLADE_RAISE = new Frame(j(-0.12, 0.0, 0.0), j(-3.05, 0.05, -0.12), j(-0.25, -0.1, -0.85), j(0.25, 0.05, 0.05), j(-0.35, -0.05, -0.05), j(-0.3, 0.0, 0.0));
+    private static final Frame BLADE_SLASH = new Frame(j(0.35, 0.15, 0.0), j(-0.35, 0.25, 0.35), j(0.1, -0.1, -0.6), j(-0.2, 0.05, 0.05), j(0.15, -0.05, -0.05), j(0.22, 0.05, 0.0));
+    private static final Frame BLADE_POINT = new Frame(j(0.05, 0.2, 0.0), j(-1.6, -0.05, 0.0), j(0.05, -0.2, -0.75), j(0.2, 0.05, 0.05), j(-0.25, -0.05, -0.05), j(-0.05, 0.1, 0.0));
+    private static final Frame TEAR_READY = new Frame(j(-0.08, 0.28, 0.0), j(-2.55, 0.25, -0.32), j(-0.55, -0.15, -0.22), j(0.12, 0.05, 0.05), j(-0.18, -0.05, -0.05), j(-0.05, -0.15, 0.0));
+    private static final Frame TEAR_CUT = new Frame(j(0.3, -0.36, 0.0), j(-0.72, -0.62, 0.0), j(0.42, 0.0, -0.38), j(-0.38, 0.05, 0.06), j(0.34, -0.05, -0.06), j(-0.12, 0.24, 0.0));
+    private static final Frame GATE_JOIN = new Frame(j(0.1, 0.0, 0.0), j(-1.48, -0.36, 0.0), j(-1.48, 0.36, 0.0), j(-0.12, 0.05, 0.05), j(0.14, -0.05, -0.05), j(0.02, 0.0, 0.0));
+    private static final Frame GATE_PART = new Frame(j(-0.1, 0.0, 0.0), j(-1.52, 0.88, 0.0), j(-1.52, -0.88, 0.0), j(-0.22, 0.08, 0.08), j(0.22, -0.08, -0.08), j(-0.06, 0.0, 0.0));
+    private static final Frame LENS_RAISE = new Frame(j(0.12, 0.1, 0.0), j(-1.05, -0.45, 0.0), j(-0.95, 0.45, 0.0), j(-0.15, 0.05, 0.05), j(0.18, -0.05, -0.05), j(0.05, 0.0, 0.0));
+    private static final Frame LENS_HOLD = new Frame(j(0.08, -0.16, 0.0), j(-1.62, -0.08, 0.0), j(-1.02, 0.62, 0.0), j(-0.36, 0.08, 0.06), j(0.32, -0.08, -0.06), j(-0.05, 0.1, 0.0));
+    private static final Frame LIFT_LOW = new Frame(j(0.38, 0.0, 0.0), j(-0.42, 0.1, 0.16), j(-0.42, -0.1, -0.16), j(-0.3, 0.06, 0.08), j(0.1, -0.06, -0.08), j(-0.1, 0.0, 0.0));
+    private static final Frame LIFT_HIGH = new Frame(j(-0.16, 0.0, 0.0), j(-2.45, 0.0, -0.42), j(-2.45, 0.0, 0.42), j(-0.08, 0.05, 0.08), j(0.12, -0.05, -0.08), j(-0.34, 0.0, 0.0));
+    private static final Frame EXILE_POINT = new Frame(j(0.1, -0.26, 0.0), j(-1.6, -0.06, 0.0), j(0.3, 0.0, -0.3), j(-0.3, 0.05, 0.05), j(0.28, -0.05, -0.05), j(-0.05, 0.16, 0.0));
+    private static final Frame EXILE_CLENCH = new Frame(j(-0.06, 0.26, 0.0), j(-1.02, -0.72, 0.0), j(-0.22, 0.0, -0.26), j(-0.1, 0.05, 0.05), j(0.14, -0.05, -0.05), j(0.1, -0.14, 0.0));
+    private static final Frame ETHER_FOLD = new Frame(j(0.16, 0.0, 0.0), j(-0.98, -0.78, 0.0), j(-0.98, 0.78, 0.0), j(0.06, 0.03, 0.03), j(-0.06, -0.03, -0.03), j(0.34, 0.0, 0.0));
+    private static final Frame ETHER_OPEN = new Frame(j(-0.18, 0.0, 0.0), j(-0.25, 0.0, 1.12), j(-0.25, 0.0, -1.12), j(0.16, 0.05, 0.06), j(0.3, -0.05, -0.06), j(-0.34, 0.0, 0.0));
     private static final Frame WHIRL = new Frame(j(.09,-.79,-.15), j(-.94,.44,-1.31), j(.16,-.39,1.23),
             j(-.39,.21,.38), j(.41,-.25,-.32), j(-.08,.44,.10));
     private static final Frame PRAYER = new Frame(j(-.24,.03,0), j(-1.39,-.76,.34), j(-1.39,.76,-.34),
@@ -192,7 +210,14 @@ final class CastChoreography {
             case INVERTED_SEA -> new Routine(DELUGE_RISE, DELUGE_HOLD, DELUGE_RELEASE, Root.FIXED);
             case ABYSSAL_VORTEX -> new Routine(VORTEX_DRAW, VORTEX_RELEASE, NEUTRAL, Root.FIXED);
             case TEMPORAL_LOOP -> new Routine(ANCHOR_READY, ANCHOR_DROP, NEUTRAL, Root.FIXED);
-            case LENS, SINGULARITY -> new Routine(SKY, FLOAT, CROSS, Root.HOVER);
+            case LENS -> new Routine(SKY, FLOAT, CROSS, Root.HOVER);
+            case SINGULARITY -> new Routine(BLADE_RAISE, BLADE_SLASH, BLADE_POINT, Root.ATOMIC);
+            case SPACE_ORB -> new Routine(TEAR_READY, TEAR_CUT, NEUTRAL, Root.PLANTED);
+            case PORTALS -> new Routine(GATE_JOIN, GATE_PART, NEUTRAL, Root.PLANTED);
+            case DEFLECTION -> new Routine(LENS_RAISE, LENS_HOLD, LENS_HOLD, Root.PLANTED);
+            case COORDINATE_CUBE -> new Routine(LIFT_LOW, LIFT_HIGH, LIFT_HIGH, Root.PLANTED);
+            case BANISH -> new Routine(EXILE_POINT, EXILE_CLENCH, NEUTRAL, Root.PLANTED);
+            case CONSTELLATION -> new Routine(ETHER_FOLD, ETHER_OPEN, NEUTRAL, Root.HOVER);
             case ROCKET -> new Routine(TAKEOFF, JET_FLIGHT, NEUTRAL, Root.FLIGHT);
             case FIRE_BOLTS -> new Routine(CINDER_GATHER, CINDER_FLICK, NEUTRAL, Root.PLANTED);
             case METEORS -> new Routine(SLAG_CALL, SLAG_RIGHT, NEUTRAL, Root.FIXED);
@@ -246,6 +271,15 @@ final class CastChoreography {
             }
             return routine.release.blend(routine.finish,
                     ProceduralPlayerPose.inOutSine((time - 5) / (LeviathanBite.GESTURE_TICKS - 5)));
+        }
+        if (cast.visual.shape() == SpellVisual.Shape.SINGULARITY) { return atomicPose(time); }
+        if (cast.visual.shape() == SpellVisual.Shape.BIG_BANG) {
+            float release = BlackHole.IGNITE - 3;
+            if (time < 9) { return NEUTRAL.blend(SKY, ProceduralPlayerPose.inOutSine(time / 9)); }
+            if (time < release) { return SKY.blend(PRAYER, .08F + .08F * Mth.sin(time * .21F)); }
+            if (time < release + 5) { return SKY.blend(PALMS, ProceduralPlayerPose.outCubic((time - release) / 5)); }
+            if (time < release + 16) { return PALMS; }
+            return PALMS.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - release - 16) / 12));
         }
         if (cast.visual.shape() == SpellVisual.Shape.ASTRO_CLOCK) {
             if (time < 8) return NEUTRAL.blend(PRAYER,ProceduralPlayerPose.inOutSine(time/8));
@@ -324,6 +358,30 @@ final class CastChoreography {
         return WALL_PLANT.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - 10) / 11));
     }
 
+    private static Frame atomicPose(float time) {
+        if (time < 7.0F) {
+            return NEUTRAL.blend(RIFT_REACH, ProceduralPlayerPose.inOutSine(time / 7.0F));
+        } else if (time < 12.0F) {
+            return RIFT_REACH;
+        } else if (time < 18.0F) {
+            return RIFT_REACH.blend(RIFT_DRAW, ProceduralPlayerPose.outCubic((time - 12.0F) / 6.0F));
+        } else if (time < 26.0F) {
+            return RIFT_DRAW;
+        } else if (time < 36.0F) {
+            return RIFT_DRAW.blend(BLADE_RAISE, ProceduralPlayerPose.inOutSine((time - 26.0F) / 10.0F));
+        } else if (time < 62.0F) {
+            return BLADE_RAISE.blend(FLOAT, 0.06F + 0.06F * Mth.sin(time * 0.18F));
+        } else if (time < 67.0F) {
+            return BLADE_RAISE.blend(BLADE_SLASH, ProceduralPlayerPose.outCubic((time - 62.0F) / 5.0F));
+        } else if (time < 74.0F) {
+            return BLADE_SLASH;
+        } else if (time < 82.0F) {
+            return BLADE_SLASH.blend(BLADE_POINT, ProceduralPlayerPose.inOutSine((time - 74.0F) / 8.0F));
+        } else {
+            return time < 120.0F ? BLADE_POINT : BLADE_POINT.blend(NEUTRAL, ProceduralPlayerPose.inOutSine((time - 114.0F - 6.0F) / 20.0F));
+        }
+    }
+
     /** One flick of the wrist for each cinder. */
     private static Frame sparkPose(float time) {
         float shots = time - IncendiarySpark.CHARGE_TICKS + 1;
@@ -398,6 +456,7 @@ final class CastChoreography {
     static boolean active(ArcaneScene.CastView cast, float time, float partial) {
         if (cast.visual.shape() == SpellVisual.Shape.SURF_WAVE) { return false; }
         if (cast.visual.shape() == SpellVisual.Shape.ASTRO_CLOCK) { return time < Chronostasis.DEPLOY_TICKS+8; }
+        if (cast.visual.shape() == SpellVisual.Shape.SINGULARITY) { return time < 142; }
         if (cast.visual.shape() == SpellVisual.Shape.ABYSSAL_VORTEX) { return time < 15; }
         if (cast.deluge != null) { return time < LeviathanDeluge.DESCENT_TICKS + 15; }
         if (cast.visual.shape() == SpellVisual.Shape.WATER_DRAGON) { return time < LeviathanBite.GESTURE_TICKS; }
@@ -501,6 +560,7 @@ final class CastChoreography {
         float intake = ProceduralPlayerPose.inOutSine(time / Math.max(1, cast.visual.charge()));
         switch (cast.routine.root) {
             case FIXED -> { }
+            case ATOMIC -> stack.translate(0, AtomicView.lift(time), 0);
             case FLIP -> {
                 stack.translate(0, .85 + .43 * lift, 0);
                 stack.mulPose(Axis.XP.rotationDegrees(360 * turn));

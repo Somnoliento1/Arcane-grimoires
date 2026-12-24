@@ -1,7 +1,6 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.Grimoires;
-import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,6 +48,7 @@ public final class SpatialSpells {
 
     public static void zeroGravity(Cast c) {
         Vec3 center = c.aimGround(26);
+        c.focusVisual(center);
         for (var enemy : c.enemies(center, 8.7)) {
             Vec3 offset = enemy.position().subtract(center);
             if (Math.abs(offset.x) <= 5 && Math.abs(offset.z) <= 5 && Math.abs(offset.y) <= 5) {
@@ -73,6 +73,7 @@ public final class SpatialSpells {
         var hit = c.requireTarget(27);
         if (hit == null) { return; }
         if (SpellEffects.has(hit, SpellEffects.Mark.FROZEN)) { c.fail("El objetivo ya está suspendido."); return; }
+        c.focusVisual(hit.getBoundingBox().getCenter());
         boolean invisible = hit.isInvisible();
         Vec3 at = hit.position();
         hit.setInvisible(true);
@@ -140,35 +141,7 @@ public final class SpatialSpells {
         if (end.distanceToSqr(player.position()) > 1 && c.blink(end)) { c.trace(c.eye, end.add(0, 1.2, 0), 18); }
     }
 
-    public static void singularity(Cast c) {
-        Vec3 center = c.aimGround(31).add(0, 1.2, 0);
-        c.focusVisual(center);
-        c.later(115, age -> {
-            c.enemies(center, 15).forEach(hit -> {
-                Vec3 delta = center.subtract(hit.position().add(0, 0.67, 0));
-                c.move(hit, delta.normalize().scale(Math.min(delta.length() * 0.31, 0.82)));
-                if (age % 20 == 19 && delta.lengthSqr() < 9) { c.magicDamage(hit, Math.min(90, hit.getMaxHealth() * 0.11F)); }
-            });
-            return true;
-        });
-    }
+    public static void singularity(Cast c) { AtomicCollapse.cast(c); }
 
-    public static void bigBang(Cast c) {
-        Vec3 center = c.aimGround(37);
-        ArcaneNetwork.flash(c.player, 15, 0x8886B4);
-        c.later(65, age -> {
-            if (age % 4 == 0) {
-                for (int i = 0; i < 9; i++) {
-                    double phi = i * 2.399963 + age * 0.14;
-                    Vec3 endpoint = center.add(Math.cos(phi) * 25, 5.5 + i * 0.82, Math.sin(phi) * 25);
-                    c.trace(endpoint, center.add(0, 0.8, 0), 15);
-                }
-            }
-            if (age == 21) {
-                c.enemies(center, 25).forEach(hit -> { c.magicDamage(hit, 44); c.fx(hit.getEyePosition(), 20); });
-                c.sound(SoundEvents.END_PORTAL_SPAWN, center, 2, 0.56F);
-            }
-            return true;
-        });
-    }
+    public static void bigBang(Cast c) { BlackHole.cast(c); }
 }

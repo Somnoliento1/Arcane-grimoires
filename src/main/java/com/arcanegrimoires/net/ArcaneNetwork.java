@@ -20,6 +20,7 @@ import com.arcanegrimoires.magic.WaterShell;
 import com.arcanegrimoires.ritual.Rituals;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -243,7 +244,7 @@ public final class ArcaneNetwork {
             if (cast.successful()) {
                 int previousLevel = data.level;
                 data.mana = Math.max(0, data.mana - spell.mana());
-                data.cooldowns[cooldown] = SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
+                data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
                 data.award(7 + slot * 3);
                 data.focusCast(book);
                 ArcaneVisuals.cast(cast, slot);
@@ -281,8 +282,9 @@ public final class ArcaneNetwork {
         if(!MagicRuntime.beginCast(player))return false;
         if(!WaterShell.oxygen(cast,target,ally))return false;
         data.mana=Math.max(0,data.mana-spell.mana());
-        if(ally)data.oxygenAllyCooldown=WaterShell.OXYGEN_COOLDOWN;
-        else data.oxygenPersonalCooldown=WaterShell.OXYGEN_COOLDOWN;
+        int recharge=data.cooldownBypass?0:WaterShell.OXYGEN_COOLDOWN;
+        if(ally)data.oxygenAllyCooldown=recharge;
+        else data.oxygenPersonalCooldown=recharge;
         data.award(7+WaterShell.SLOT*3);
         data.focusCast(book);
         cast.focusVisual(target.getEyePosition());ArcaneVisuals.cast(cast,WaterShell.SLOT);
@@ -310,10 +312,10 @@ public final class ArcaneNetwork {
         if (!TimeSpells.synchronize(cast)) return false;
         // Only after all domain and target checks succeed: use its own fixed cooldown, not slot 1.
         data.mana = Math.max(0, data.mana - spell.mana());
-        data.synchronyCooldown = TimeSpells.SYNCHRONY_COOLDOWN_TICKS;
+        data.synchronyCooldown = data.cooldownBypass ? 0 : TimeSpells.SYNCHRONY_COOLDOWN_TICKS;
         data.award(7 + slot * 3);
         data.focusCast(book);
-        tell(player, "Sincronía Temporal — aliado liberado · recarga 25 s");
+        tell(player, "Sincronía Temporal — aliado liberado · " + (data.cooldownBypass ? "sin recarga" : "recarga 25 s"));
         send(player);
         return true;
     }
@@ -341,6 +343,9 @@ public final class ArcaneNetwork {
         int bladesCooldown = BladeStorm.heldCooldown(player);
         boolean cooldownsChanged = false;
         boolean cooldownEnded = false;
+        if (data.cooldownBypass && zeroCooldowns(data, heldCooldown, supernovaCooldown, bladesCooldown)) {
+            cooldownsChanged = cooldownEnded = true;
+        }
         for (int i = 0; i < data.cooldowns.length; i++) {
             if (data.cooldowns[i] > 0 && i != heldCooldown && i != supernovaCooldown && i != bladesCooldown) {
                 cooldownsChanged = true;
@@ -370,6 +375,28 @@ public final class ArcaneNetwork {
                 Progression.MAX_MANA, data.binding, SpellEffects.movementFlags(player), cooldowns));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player));
         ArcaneVisuals.sync(player);
+    }
+
+    /** Resets every recharge at once, except for abilities still being held. */
+    public static void clearCooldowns(ServerPlayer player) {
+        Progression data = GrimoireHolder.of(player);
+        zeroCooldowns(data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player));
+        data.excaliburReadyAt = 0;
+        player.getCooldowns().removeCooldown(BuiltInRegistries.ITEM.get(ArcaneGrimoires.id("excalibur")));
+        send(player);
+    }
+
+    private static boolean zeroCooldowns(Progression data, int... held) {
+        boolean any = data.synchronyCooldown > 0 || data.oxygenPersonalCooldown > 0 || data.oxygenAllyCooldown > 0;
+        data.synchronyCooldown = data.oxygenPersonalCooldown = data.oxygenAllyCooldown = 0;
+        for (int i = 0; i < data.cooldowns.length; i++) {
+            int slot = i;
+            if (data.cooldowns[i] != 0 && java.util.Arrays.stream(held).noneMatch(kept -> kept == slot)) {
+                data.cooldowns[i] = 0;
+                any = true;
+            }
+        }
+        return any;
     }
 
     private static void sendCooldowns(ServerPlayer player, Progression data, int... held) {

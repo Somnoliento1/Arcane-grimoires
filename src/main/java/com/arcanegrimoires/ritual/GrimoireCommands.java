@@ -15,6 +15,8 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import java.util.Collection;
+import java.util.List;
 
 public final class GrimoireCommands {
     private GrimoireCommands() {}
@@ -46,7 +48,45 @@ public final class GrimoireCommands {
                 .requires(source -> source.hasPermission(2))
                 .then(reroll)
                 .then(bind)
-                .then(experience);
+                .then(experience)
+                .then(Commands.literal("enfriamientos")
+                        .then(cooldownAction("omitir", CooldownAction.OMIT))
+                        .then(cooldownAction("restaurar", CooldownAction.RESTORE))
+                        .then(cooldownAction("reiniciar", CooldownAction.RESET))
+                        .then(cooldownAction("estado", CooldownAction.STATUS)));
+    }
+
+    private enum CooldownAction { OMIT, RESTORE, RESET, STATUS }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> cooldownAction(String name, CooldownAction action) {
+        return Commands.literal(name)
+                .executes(ctx -> cooldowns(ctx.getSource(), List.of(ctx.getSource().getPlayerOrException()), action))
+                .then(Commands.argument("jugadores", EntityArgument.players())
+                        .executes(ctx -> cooldowns(ctx.getSource(), EntityArgument.getPlayers(ctx, "jugadores"), action)));
+    }
+
+    private static int cooldowns(CommandSourceStack source, Collection<ServerPlayer> players, CooldownAction action) {
+        if (action == CooldownAction.STATUS) {
+            for (var player : players) {
+                boolean bypass = GrimoireHolder.of(player).cooldownBypass;
+                source.sendSuccess(() -> Component.literal("Enfriamientos de ").append(player.getDisplayName())
+                        .append(bypass ? ": omitidos." : ": normales."), false);
+            }
+            return players.size();
+        }
+        for (var player : players) {
+            if (action != CooldownAction.RESET) { GrimoireHolder.of(player).cooldownBypass = action == CooldownAction.OMIT; }
+            if (action == CooldownAction.RESTORE) { ArcaneNetwork.send(player); } else { ArcaneNetwork.clearCooldowns(player); }
+        }
+        String verb = switch (action) {
+            case OMIT -> "Enfriamientos omitidos para ";
+            case RESTORE -> "Enfriamientos restaurados para ";
+            default -> "Enfriamientos reiniciados para ";
+        };
+        Component target = players.size() == 1 ? players.iterator().next().getDisplayName()
+                : Component.literal(players.size() + " jugadores");
+        source.sendSuccess(() -> Component.literal(verb).append(target).append("."), true);
+        return players.size();
     }
 
     private static int reroll(CommandSourceStack source, ServerPlayer player) {
