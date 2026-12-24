@@ -61,6 +61,7 @@ public final class AdvancedSpells {
     }
 
     public static void rupture(Cast c) {
+        c.aim(35);
         c.projectile(c.eye, c.look, 1.2, 35, 0.43, false, hit -> c.magicDamage(hit, 13), p -> {
             c.fx(p, 12);
             c.ring(p, 0.52, 13, 0);

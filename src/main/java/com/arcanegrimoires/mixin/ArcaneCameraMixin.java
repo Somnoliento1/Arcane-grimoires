@@ -52,10 +52,13 @@ abstract class ArcaneCameraMixin {
         var shot=ChronostasisClient.cameraShot(level,viewer,partial);
         boolean temporal=shot!=null;
         if(!temporal)shot=ArcaneScene.delugeCameraShot(level,viewer,partial);
+        boolean spell=false;
+        if(shot==null){shot=ArcaneScene.spellCameraShot(level,viewer,partial);spell=shot!=null;}
         boolean eden=shot==null;
         if(eden)shot=EdenScene.cameraShot(level,viewer,partial);
         if(shot!=null){
             var original=temporal?ChronostasisClient.returnCameraType(partial)
+                    :spell?ArcaneScene.spellReturnCameraType(partial)
                     :eden?EdenScene.returnCameraType(partial):ArcaneScene.delugeReturnCameraType(partial);
             if(original!=null&&viewer instanceof LocalPlayer local){
                 shot=ChronostasisCamera.towardVanilla(shot,getPosition(),getYRot(),getXRot(),level,local,partial);

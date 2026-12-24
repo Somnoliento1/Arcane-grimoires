@@ -9,6 +9,8 @@ import com.arcanegrimoires.magic.MagmaLash;
 import com.arcanegrimoires.magic.LeviathanBite;
 import com.arcanegrimoires.magic.LeviathanDeluge;
 import com.arcanegrimoires.magic.AbyssalVortex;
+import com.arcanegrimoires.magic.AtomicCollapse;
+import com.arcanegrimoires.magic.BlackHole;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import com.arcanegrimoires.magic.SolarPillar;
 import com.arcanegrimoires.magic.Supernova;
@@ -57,7 +59,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
             {28,45,84,39,105,100,47,85}, {24,53,97,BubblePrison.END,LeviathanBite.GESTURE_TICKS,105,AbyssalVortex.DURATION,LeviathanDeluge.DURATION},
             {20,22,100,35,63,145,43,98}, {19,31,70,93,100,100,100,EdenGarden.INVOCATION + 8},
             {23,112,95,88,130,110,72,160}, {20,25,60,44,40,60,40,60},
-            {18,65,85,66,60,120,34,170}, {29,300,125,120,85,240,115,65},
+            {18,65,85,66,60,120,34,170}, {40,300,125,120,96,240,AtomicCollapse.DURATION,BlackHole.DURATION},
             {20,32,TimeSpells.ACCELERATION_ANIMATION_TICKS,117,54,240,10,Chronostasis.DEPLOY_TICKS+Chronostasis.DURATION}, {24,260,145,82,134,135,59,103}
     };
 
@@ -82,6 +84,9 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
                     case TEMPORAL_LOOP -> 0;
                     case TIME_CLOCK -> TimeSpells.ACCELERATION_LIFT_TICKS;
                     case ASTRO_CLOCK -> Chronostasis.DEPLOY_TICKS;
+                    case SPACE_ORB -> 2;
+                    case SINGULARITY -> AtomicCollapse.BLAST;
+                    case BIG_BANG -> BlackHole.IGNITE;
                     case WORLD_TREE -> EdenGarden.INVOCATION;
                     default -> slot == 7 ? 8 : slot >= 4 ? 6 : 4;
                 };

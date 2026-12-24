@@ -32,6 +32,7 @@ abstract class ArcaneGameRendererMixin {
         float partial=args.get(4);
         var original=ChronostasisClient.returnCameraType(partial);
         if(original==null)original=ArcaneScene.delugeReturnCameraType(partial);
+        if(original==null)original=ArcaneScene.spellReturnCameraType(partial);
         if(original==null)original=EdenScene.returnCameraType(partial);
         if(original!=null){
             args.set(2,!original.isFirstPerson());
@@ -48,8 +49,10 @@ abstract class ArcaneGameRendererMixin {
             target = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"))
     private void arcane$drawChronostasisGlass(Gui gui, GuiGraphics graphics, DeltaTracker timer, Operation<Void> render) {
         ChronostasisClient.screen(graphics, timer.getGameTimeDeltaPartialTick(true));
-        if(!ChronostasisClient.cinematicActive()&&!ArcaneScene.delugeCameraActive()&&!EdenScene.cameraActive())
+        boolean spell=ArcaneScene.spellCameraActive();
+        if(!ChronostasisClient.cinematicActive()&&!ArcaneScene.delugeCameraActive()&&!EdenScene.cameraActive()&&!spell)
             render.call(gui, graphics, timer);
+        if(spell)ArcaneScene.cinemaScreen(graphics, timer.getGameTimeDeltaPartialTick(true));
     }
 
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
@@ -58,6 +61,7 @@ abstract class ArcaneGameRendererMixin {
                         double shot=ChronostasisClient.cinematicFov(partial);
             float weight=ChronostasisClient.cameraReturnWeight(partial);
             if(shot<=0){shot=ArcaneScene.delugeCameraFov(partial);weight=ArcaneScene.delugeCameraReturnWeight(partial);}
+            if(shot<=0){shot=ArcaneScene.spellCameraFov(partial);weight=ArcaneScene.spellCameraReturnWeight(partial);}
             if(shot<=0){
                 var client=Minecraft.getInstance();
                 var garden=client.level==null?null:EdenScene.cameraShot(client.level,camera.getEntity(),partial);

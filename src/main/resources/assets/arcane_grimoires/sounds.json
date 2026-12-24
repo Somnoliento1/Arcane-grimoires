@@ -87,5 +87,47 @@
         "stream": false
       }
     ]
+  },
+  "colapso_tema": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:colapso_tema",
+        "stream": true
+      }
+    ]
+  },
+  "agujero_negro_tema": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:agujero_negro_tema",
+        "stream": true
+      }
+    ]
+  },
+  "agujero_negro_horizonte": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:agujero_negro_horizonte",
+        "stream": false
+      }
+    ]
+  },
+  "agujero_negro_bang": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:agujero_negro_bang",
+        "stream": false,
+        "attenuation_distance": 128
+      }
+    ]
+  },
+  "colapso_bang": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:colapso_bang",
+        "stream": false,
+        "attenuation_distance": 128
+      }
+    ]
   }
 }

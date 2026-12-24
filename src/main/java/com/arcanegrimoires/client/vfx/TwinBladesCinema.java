@@ -22,7 +22,8 @@ public final class TwinBladesCinema {
 
     static void update(Minecraft client, TwinBladesView view, int tick) {
         // Longer cinematics keep their own idea of the previous camera, so nothing changes under them.
-        if (ChronostasisClient.cinematicActive() || ArcaneScene.delugeCameraActive() || EdenScene.cameraActive()) { return; }
+        if (ChronostasisClient.cinematicActive() || ArcaneScene.delugeCameraActive()
+                || ArcaneScene.spellCameraActive() || EdenScene.cameraActive()) { return; }
         var player = client.player;
         if (view == null || player == null || !player.isAlive() || client.getCameraEntity() != player || view.cinema(tick) <= 0) {
             restore(client);

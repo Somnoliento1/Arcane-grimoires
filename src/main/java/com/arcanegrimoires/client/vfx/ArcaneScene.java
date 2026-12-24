@@ -4,6 +4,8 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.magic.AdvancedSpells;
 import com.arcanegrimoires.magic.AbyssalVortex;
+import com.arcanegrimoires.magic.AtomicCollapse;
+import com.arcanegrimoires.magic.BlackHole;
 import com.arcanegrimoires.magic.BubblePrison;
 import com.arcanegrimoires.magic.FireSpells;
 import com.arcanegrimoires.magic.Foresight;
@@ -31,7 +33,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.core.BlockPos;
@@ -77,6 +78,10 @@ public final class ArcaneScene {
     private static final LinkedHashMap<LeviathanCast, LeviathanBiteView> LEVIATHANS = new LinkedHashMap<>();
     private static final Map<LeviathanCast, LeviathanDelugeView> DELUGES = new HashMap<>();
     private static final Map<VortexCast, AbyssalVortexView> VORTICES = new HashMap<>();
+    private static final Map<VortexCast, BlackHoleView> BLACK_HOLES = new HashMap<>();
+    private static final Map<VortexCast, AtomicView> ATOMICS = new HashMap<>();
+    /** Which stretch of a cinematic counts: until the camera starts back, or until it has arrived. */
+    private static final int AT_RETURN = 0, AT_END = 1;
     private static final Map<Integer,SurfDashView> SURFS = new HashMap<>();
     static SurfDashView surfDash(Player player) { return SURFS.get(player.getId()); }
     public static boolean surfing(Player player) { return surfDash(player)!=null; }
@@ -133,6 +138,8 @@ public final class ArcaneScene {
         int contact;
         boolean lateContact;
         boolean impact;
+        Vec3 hitPoint;
+        float hitAge;
 
         CastView(ArcaneVisuals.SpellCue cue, AbstractGrimoire book) {
             this.cue = cue;
@@ -191,6 +198,7 @@ public final class ArcaneScene {
         ArcaneBookArt.register();
         SteelScene.register();
         GrimoireCarryLayer.register();
+        VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
             selectWorld(context.client().level);
             var book=Grimoires.get(packet.book());
@@ -286,6 +294,26 @@ public final class ArcaneScene {
             }
             VORTICES.computeIfAbsent(key, ignored -> new AbyssalVortexView(packet, tick)).sync(packet.age(), tick);
         });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.BlackHoleState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var key = new VortexCast(packet.player(), packet.sequence());
+            if (world == null || packet.age() < 0 || packet.age() >= BlackHole.DURATION) {
+                var removed = BLACK_HOLES.remove(key);
+                if (removed != null) { removed.close(removed.age(tick) < BlackHole.BANG); }
+                return;
+            }
+            BLACK_HOLES.computeIfAbsent(key, ignored -> new BlackHoleView(packet, tick, world)).sync(packet.age(), tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.AtomicState.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            var key = new VortexCast(packet.player(), packet.sequence());
+            if (world == null || packet.age() < 0 || packet.age() >= AtomicCollapse.DURATION) {
+                var removed = ATOMICS.remove(key);
+                if (removed != null && removed.age(tick) < AtomicCollapse.BLAST) { removed.close(); }
+                return;
+            }
+            ATOMICS.computeIfAbsent(key, ignored -> new AtomicView(packet, tick, world)).sync(packet.age(), tick);
+        });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Appearance.ID, (packet, context) -> {
             selectWorld(context.client().level);
             Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
@@ -306,6 +334,7 @@ public final class ArcaneScene {
                     || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
                     || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
                     || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
+                    || shape == SpellVisual.Shape.BIG_BANG || shape == SpellVisual.Shape.SINGULARITY
                     || shape == SpellVisual.Shape.WATER_PRISON || shape == SpellVisual.Shape.WATER_SHIELD || shape == SpellVisual.Shape.PRESSURE_JET)) { return; }
             if (packet.impact() && !packet.contact() && shape == SpellVisual.Shape.FIRE_WALL) {
                 WALL_FLASHES.add(new WallFlash(packet.target(), packet.facing(), tick));
@@ -317,12 +346,17 @@ public final class ArcaneScene {
             if (packet.impact()) {
                 if (avatar.cast == null || avatar.cast.cue.sequence() != packet.sequence()) { return; }
                 if (packet.heavy()) { avatar.cast.recordHeavyHit(); }
+                if (avatar.cast.hitPoint == null) {
+                    avatar.cast.hitPoint = packet.target();
+                    avatar.cast.hitAge = avatar.cast.age(0);
+                }
                 view.impact = true;
             } else {
                 avatar.cast = view;
                 if (view.solar != null || view.nova != null || view.deluge != null || shape == SpellVisual.Shape.METEORS
                         || shape == SpellVisual.Shape.TEMPORAL_LOOP || shape == SpellVisual.Shape.TIME_CLOCK || shape == SpellVisual.Shape.WATER_DRAGON
                         || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
+                    || shape == SpellVisual.Shape.BIG_BANG || shape == SpellVisual.Shape.SINGULARITY
                         || shape == SpellVisual.Shape.WATER_PRISON || shape == SpellVisual.Shape.WATER_SHIELD || shape == SpellVisual.Shape.MIST
                         || shape == SpellVisual.Shape.PRESSURE_JET || shape == SpellVisual.Shape.WORLD_TREE) { return; }
                 if (view.boost != null) { avatar.thermalCast = view; }
@@ -532,7 +566,7 @@ public final class ArcaneScene {
                     || !SOLAR_PILLARS.isEmpty()
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
-                    || !VORTICES.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
+                    || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
                     || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
@@ -602,6 +636,16 @@ public final class ArcaneScene {
                     var water = mesh.twoSided();
                     for (var vortex : VORTICES.values()) { vortex.render(stack, effectBuffers, water, eye, tick, partial); }
                 }
+                if (!BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty()) {
+                    var glow = mesh.twoSided();
+                    var shadow = dark.twoSided();
+                    for (var hole : BLACK_HOLES.values()) {
+                        hole.render(stack, effectBuffers, glow, shadow, eye, world.getEntity(hole.caster()), tick, partial);
+                    }
+                    for (var strike : ATOMICS.values()) {
+                        strike.render(stack, effectBuffers, glow, shadow, eye, world.getEntity(strike.caster()), tick, partial);
+                    }
+                }
                 if (!TEMPORAL_LOOPS.isEmpty()) {
                     var anchors = mesh.twoSided();
                     for (var loop : TEMPORAL_LOOPS.values()) {
@@ -626,6 +670,8 @@ public final class ArcaneScene {
                             }
                         } else if (effect.lash != null) {
                             effect.lash.render(ash, effect, caster, world, partial, worldFrame);
+                        } else if (!effect.impact && StellarVoidView.handles(effect.visual.shape())) {
+                            StellarVoidView.render(stack, effectBuffers, mesh.twoSided(), dark.twoSided(), effect, eye, caster, world, partial);
                         } else {
                             SpellEffectsRenderer.render(mesh, dark, effect, partial, caster == null ? null : caster.getEyePosition(partial));
                         }
@@ -769,6 +815,17 @@ public final class ArcaneScene {
             vortex.close();
             return true;
         });
+        BLACK_HOLES.values().removeIf(hole -> {
+            hole.update(tick);
+            if (!hole.finished(tick)) { return false; }
+            hole.close(false);
+            return true;
+        });
+        ATOMICS.values().removeIf(strike -> {
+            strike.update(tick);
+            return strike.finished(tick);
+        });
+        updateSpellCamera(client);
         for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
             Entity entity = world.getEntity(entry.getKey());
@@ -828,6 +885,11 @@ public final class ArcaneScene {
         SURFS.values().forEach(SurfDashView::close);
         SURFS.clear();
         VORTICES.clear();
+        BLACK_HOLES.values().forEach(BlackHoleView::close);
+        BLACK_HOLES.clear();
+        ATOMICS.values().forEach(AtomicView::close);
+        ATOMICS.clear();
+        SpellCinema.restore(Minecraft.getInstance());
         ChronostasisClient.clear();
         SteelScene.clear();
     }
@@ -868,6 +930,107 @@ public final class ArcaneScene {
         }
         return result;
     }
+    private static CinemaScript ownCinema(Minecraft client, float partial, int phase) {
+        if (client.player != null && client.getCameraEntity() == client.player) {
+            CinemaScript found = null;
+
+            for (CinemaScript script : BLACK_HOLES.values()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            for (CinemaScript script : ATOMICS.values()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            return found;
+        } else {
+            return null;
+        }
+    }
+
+    private static CinemaScript pick(CinemaScript found, CinemaScript script, int player, float partial, int phase) {
+        if (found == null && script.caster() == player) {
+            float age = script.age(tick + partial);
+            return age >= 0.0F && age < (phase == AT_RETURN ? script.cameraReturn() : script.cameraEnd()) ? script : null;
+        } else {
+            return found;
+        }
+    }
+
+    private static void updateSpellCamera(Minecraft client) {
+        CinemaScript script = !ChronostasisClient.cinematicActive() && !delugeCameraActive() ? ownCinema(client, 0.0F, AT_END) : null;
+        SpellCinema.update(client, script, script == null ? 0.0F : script.age(tick));
+    }
+
+    public static boolean spellCameraActive() {
+        return SpellCinema.running() && ownCinema(Minecraft.getInstance(), 0.0F, AT_END) != null;
+    }
+
+    public static boolean spellInvocation() {
+        return ownCinema(Minecraft.getInstance(), 0.0F, AT_RETURN) != null;
+    }
+
+    public static ChronostasisCamera.Shot spellCameraShot(net.minecraft.world.level.BlockGetter level, Entity entity, float partial) {
+        Minecraft client = Minecraft.getInstance();
+        if (SpellCinema.running() && entity == client.player) {
+            CinemaScript script = ownCinema(client, partial, AT_END);
+            return script == null ? null : SpellCinema.compose(script, client.player, level, partial, script.age(tick + partial));
+        } else {
+            return null;
+        }
+    }
+
+    public static net.minecraft.client.CameraType spellReturnCameraType(float partial) {
+        CinemaScript script = SpellCinema.running() ? ownCinema(Minecraft.getInstance(), partial, AT_END) : null;
+        return script != null && SpellCinema.returning(script, script.age(tick + partial)) ? SpellCinema.previousType() : null;
+    }
+
+    public static float spellCameraReturnWeight(float partial) {
+        CinemaScript script = ownCinema(Minecraft.getInstance(), partial, AT_END);
+        return script == null ? 0.0F : SpellCinema.weight(script, script.age(tick + partial));
+    }
+
+    public static double spellCameraFov(float partial) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level != null && client.player != null) {
+            ChronostasisCamera.Shot shot = spellCameraShot(client.level, client.player, partial);
+            return shot == null ? -1.0 : shot.fov();
+        } else {
+            return -1.0;
+        }
+    }
+
+    public static void cinemaScreen(GuiGraphics graphics, float partial) {
+        Minecraft client = Minecraft.getInstance();
+        if (spellCameraActive() && client.player != null) {
+            spellScreens(graphics, client.player.getEyePosition(partial), partial);
+            CinemaScript script = ownCinema(client, partial, AT_END);
+            if (script != null) {
+                SpellCinema.bars(graphics, script, script.age(tick + partial));
+            }
+        }
+    }
+
+    private static void spellScreens(GuiGraphics graphics, Vec3 eye, float partial) {
+        for (BlackHoleView hole : BLACK_HOLES.values()) {
+            hole.screen(graphics, eye, tick + partial);
+        }
+
+        for (AtomicView strike : ATOMICS.values()) {
+            strike.screen(graphics, eye, tick + partial);
+        }
+    }
+
+    static float[] voidSword(Entity player, float partial) {
+        for (AtomicView strike : ATOMICS.values()) {
+            if (strike.caster() == player.getId()) {
+                return strike.sword(strike.age(tick + partial));
+            }
+        }
+
+        return null;
+    }
+
     private static void updateDelugeCamera(Minecraft client){
         LeviathanCinema.update(client,ChronostasisClient.cinematicActive()?null:ownDeluge(client,0,LeviathanDeluge.CAMERA_END));
     }
@@ -1092,6 +1255,8 @@ public final class ArcaneScene {
         Vec3 novaShake = Vec3.ZERO;
         for (SupernovaView nova : NOVAS.values()) { novaShake = novaShake.add(nova.shake(position, tick + partial)); }
         for (LeviathanDelugeView deluge : DELUGES.values()) { novaShake = novaShake.add(deluge.shake(position, tick + partial)); }
+        for (BlackHoleView hole : BLACK_HOLES.values()) { novaShake = novaShake.add(hole.shake(position, tick + partial)); }
+        for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
@@ -1154,6 +1319,7 @@ public final class ArcaneScene {
 
     public static void screen(GuiGraphics graphics, Entity player, float partial) {
         if (!player.isAlive()) { return; }
+        spellScreens(graphics, player.getEyePosition(partial), partial);
         if(WaterShellView.firstPerson(player)){
             float strength=0;
             for(var shell:WATER_SHELLS.values()){
@@ -1164,58 +1330,5 @@ public final class ArcaneScene {
         }
         double intensity = Minecraft.getInstance().options.screenEffectScale().get();
         if (noticeViewer == player) { ForesightView.notice(graphics, tick - noticeStart + partial, intensity); }
-        Avatar avatar = avatar(player);
-        if (avatar == null || avatar.cast == null) { return; }
-        CastView cast = avatar.cast;
-        float age = cast.age(0);
-        if (age < 0 || intensity <= .01) { return; }
-        if (cast.visual.shape() == SpellVisual.Shape.BIG_BANG && age <= 28) {
-            float expansion = ProceduralPlayerPose.expo(age / 15);
-            int alpha = (int) (160 * intensity * (1 - ProceduralPlayerPose.cubic((age - 17) / 11)));
-            int color = alpha << 24 | 0xD7D0FC;
-            float cx = graphics.guiWidth() * .54F, cy = graphics.guiHeight() * .45F;
-            float span = Math.max(graphics.guiWidth(), graphics.guiHeight());
-            for (int shard = 0; shard < 11; shard++) {
-                double angle = shard * Math.PI * 2 / 11 + Math.sin(shard * 1.9) * .22;
-                float reach = span * (.33F + .22F * Mth.sin(shard * 2.46F + 2)) * expansion;
-                float mx = cx + (float) Math.cos(angle) * reach * .39F;
-                float my = cy + (float) Math.sin(angle) * reach * .39F;
-                crack(graphics, cx, cy, mx, my, color);
-                crack(graphics, mx, my, mx + (float) Math.cos(angle + .20) * reach, my + (float) Math.sin(angle + .20) * reach, color);
-                crack(graphics, mx, my, mx + (float) Math.cos(angle - .53) * reach * .42F,
-                        my + (float) Math.sin(angle - .53) * reach * .42F, color);
-            }
-            int flash = (int) (125 * intensity * Math.max(0, 1 - Math.abs(age - 22) / 5));
-            if (flash > 0) { graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), flash << 24 | 0xF4F1FF); }
-        }
-    }
-
-    private static void crack(GuiGraphics graphics, float x, float y, float endX, float endY, int color) {
-        float dx = endX - x, dy = endY - y;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        graphics.pose().mulPose(Axis.ZP.rotation((float) Math.atan2(dy, dx)));
-        graphics.fill(0, 0, (int) Math.hypot(dx, dy), 1, color);
-        graphics.pose().popPose();
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
