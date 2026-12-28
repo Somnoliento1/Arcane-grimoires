@@ -236,20 +236,21 @@ public final class ArcaneNetwork {
         if (Supernova.isSpell(book, slot) && MeteorShower.heldCooldown(player) >= 0) { return false; }
         if (boardMode && !SurfMagic.isSpell(book, slot)) return false;
         Spell spell = book.spells.get(slot);
+        int mana = com.arcanegrimoires.mob.YetiMantle.manaCost(player, book, spell);
         int cooldown = data.active * 8 + slot;
         if (data.cooldowns[cooldown] != 0 || !MagicRuntime.beginCast(player)) {
             return false;
         }
         if (data.level < Spell.REQUIRED_LEVELS[slot]) {
             tell(player, "Requiere nivel " + Spell.REQUIRED_LEVELS[slot] + ".");
-        } else if (data.mana < spell.mana()) {
+        } else if (data.mana < mana) {
             tell(player, "No tenés suficiente maná.");
         } else {
             Cast cast = new Cast(player, book, slot);
             if (boardMode) SurfMagic.summon(cast); else spell.effect().accept(cast);
             if (cast.successful()) {
                 int previousLevel = data.level;
-                data.mana = Math.max(0, data.mana - spell.mana());
+                data.mana = Math.max(0, data.mana - mana);
                 data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
                 data.award(7 + slot * 3);
                 data.focusCast(book);

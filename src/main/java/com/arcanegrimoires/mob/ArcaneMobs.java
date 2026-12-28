@@ -28,5 +28,6 @@ public final class ArcaneMobs {
         Item yetiEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("horned_yeti_spawn_egg"),
                 new SpawnEggItem(ArcaneEntities.HORNED_YETI, 0xDCECF8, 0x1C2030, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(yetiEgg));
+        YetiLoot.register();
     }
 }

@@ -33,6 +33,15 @@ Las técnicas combinan poses procedurales y geometría 3D con partículas y soni
 
 Los ataques y controles de área incluyen animales, aldeanos, gólems, criaturas neutrales y jugadores válidos. El lanzador y sus invocaciones quedan protegidos de su propia magia. Para golpear a otros jugadores se aplican el PvP del servidor, el fuego amigo de los equipos y las protecciones de Minecraft.
 
+## Yeti astado
+
+Vive en cuevas de hielo ocultas bajo los biomas nevados. Se entra cayendo por un agujero tapado con nieve en polvo. Con trucos, `/locate structure arcane_grimoires:yeti_cave` indica la más cercana.
+
+Al morir suelta un cuerno rúnico, de 4 a 6 pieles, una piedra mágica y esencias de maná y de experiencia.
+
+- **Rompeglaciares.** Mazo hecho con el cuerno, una piedra mágica, acero y pieles. El clic derecho gasta 20 MP, salta hacia adelante y golpea a todo lo que haya a 5 bloques.
+- **Manto del yeti.** Pechera de cuero encerado mejorada con pieles y tiras de acero. Evita el congelamiento, permite caminar sobre la nieve en polvo y abarata un 25 % las técnicas de Invierno Eterno.
+
 ## Estructura
 
 ```text
