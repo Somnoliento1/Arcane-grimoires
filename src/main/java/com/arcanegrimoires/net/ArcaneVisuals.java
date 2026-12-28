@@ -65,6 +65,110 @@ public final class ArcaneVisuals {
 
     public record ChainLink(int entity, Vec3 point) {}
 
+    // A seal stores its fixed center and normal. A flying blade stores one swept segment and roll.
+    public record GaleStroke(Vec3 from, Vec3 to, float roll) {}
+    public record GaleVolley(int owner, long sequence, boolean seals, List<GaleStroke> strokes)
+            implements CustomPacketPayload {
+        public static final Type<GaleVolley> ID = new Type<>(ArcaneGrimoires.id("gale_volley"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,GaleVolley> CODEC = StreamCodec.of((buf,v) -> {
+            buf.writeVarInt(v.owner);
+            buf.writeVarLong(v.sequence);
+            buf.writeBoolean(v.seals);
+            buf.writeByte(v.strokes.size());
+            for (var s : v.strokes) {
+                writeVec(buf,s.from);
+                writeVec(buf,s.to);
+                buf.writeFloat(s.roll);
+            }
+        }, buf -> {
+            int owner = buf.readVarInt();
+            long sequence = buf.readVarLong();
+            boolean seals = buf.readBoolean();
+            int size = buf.readUnsignedByte();
+            if (size > (seals ? 4 : 20)) throw new IllegalArgumentException("Invalid gale volley size");
+            var strokes = new ArrayList<GaleStroke>(size);
+            for (int i=0;i<size;i++) strokes.add(new GaleStroke(readVec(buf),readVec(buf),buf.readFloat()));
+            return new GaleVolley(owner,sequence,seals,strokes);
+        });
+        @Override public Type<GaleVolley> type() { return ID; }
+    }
+
+    public static void galeVolley(Cast cast, boolean seals, List<GaleStroke> strokes) {
+        var packet = new GaleVolley(cast.player.getId(),cast.visualSequence,seals,List.copyOf(strokes));
+        sendNear(cast,cast.eye,96,packet);
+    }
+
+    public static void iceAge(Cast cast, Vec3 center, int age) {
+        Vec3 direction = new Vec3(cast.forward.x, age, cast.forward.z);
+        var cue = new IceCue(cast.player.getId(), IceEffect.ICE_AGE, center, direction);
+        // The domain follows the heightmap, so a mountaintop viewer can be far above the impact.
+        for (ServerPlayer viewer : cast.level.players()) {
+            double dx = viewer.getX()-center.x, dz = viewer.getZ()-center.z;
+            if (dx*dx+dz*dz<=112*112 || viewer==cast.player) send(viewer,cue);
+        }
+    }
+
+    public enum IceEffect { ICICLE, BRIDGE, MIRROR, FLASH, NOVA, FROZEN, BLIZZARD, RIME, ICE_SPARK, SCULPT, CROWN, FROST_SHOT, SARCOPHAGUS, SARCOPHAGUS_ANCHOR, ICE_AGE }
+
+    public record IceCue(int player, IceEffect effect, Vec3 from, Vec3 to) implements CustomPacketPayload {
+        public static final Type<IceCue> ID = new Type<>(ArcaneGrimoires.id("ice_cue"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, IceCue> CODEC = StreamCodec.of((buf, cue) -> {
+            buf.writeVarInt(cue.player);
+            buf.writeEnum(cue.effect);
+            writeVec(buf, cue.from);
+            writeVec(buf, cue.to);
+        }, buf -> new IceCue(buf.readVarInt(), buf.readEnum(IceEffect.class), readVec(buf), readVec(buf)));
+        @Override public Type<IceCue> type() { return ID; }
+    }
+
+    public static void rime(ServerPlayer victim) {
+        send(victim,new IceCue(victim.getId(),IceEffect.RIME,Vec3.ZERO,Vec3.ZERO));
+    }
+
+    public static void iceProjectile(net.minecraft.world.entity.projectile.Projectile shot, Vec3 point, int ticks) {
+        var cue = new IceCue(shot.getId(),IceEffect.FROST_SHOT,point,new Vec3(0,ticks,0));
+        for (ServerPlayer viewer : PlayerLookup.tracking(shot)) send(viewer,cue);
+    }
+
+    public static void sarcophagus(Cast cast, Vec3 center, Vec3 pose) {
+        sendNear(cast,center,80,new IceCue(cast.player.getId(),IceEffect.SARCOPHAGUS,center,pose));
+    }
+
+    public static void sarcophagusAnchor(Cast cast,int target,Vec3 base,double height) {
+        sendNear(cast,base,80,new IceCue(target,IceEffect.SARCOPHAGUS_ANCHOR,base,
+                new Vec3(cast.player.getId(),height,0)));
+    }
+
+    public static void iceShell(Cast cast, int targetId, int ticks) {
+        sendNear(cast,cast.player.position(),64,new IceCue(targetId,IceEffect.FROZEN,Vec3.ZERO,new Vec3(0,ticks,0)));
+    }
+
+    public static void sculpt(ServerPlayer player, int charges, int ticks) {
+        send(player, new IceCue(player.getId(), IceEffect.SCULPT, Vec3.ZERO, new Vec3(charges,ticks,0)));
+    }
+
+    public static void ice(ServerPlayer player, IceEffect effect, Vec3 from, Vec3 to) {
+        broadcast(player, new IceCue(player.getId(), effect, from, to));
+    }
+
+    public enum WindEffect { BLADE, JUMP, REPULSE, DEFLECT, CYCLONE, LANCE, COMPRESS, LANCE_BURST, LANCE_END,
+        TEMPEST, TEMPEST_COLLAPSE, TEMPEST_RELEASE, TEMPEST_END }
+
+    public record WindCue(int player, WindEffect effect, Vec3 from, Vec3 to) implements CustomPacketPayload {
+        public static final Type<WindCue> ID = new Type<>(ArcaneGrimoires.id("wind_cue"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, WindCue> CODEC = StreamCodec.of((buf, cue) -> {
+            buf.writeVarInt(cue.player);
+            buf.writeEnum(cue.effect);
+            writeVec(buf, cue.from);
+            writeVec(buf, cue.to);
+        }, buf -> new WindCue(buf.readVarInt(), buf.readEnum(WindEffect.class), readVec(buf), readVec(buf)));
+        @Override public Type<WindCue> type() { return ID; }
+    }
+
+    public static void wind(ServerPlayer player, WindEffect effect, Vec3 from, Vec3 to) {
+        broadcast(player, new WindCue(player.getId(), effect, from, to));
+    }
+
     public record Dart(int caster, long sequence, int shot, Vec3 from, Vec3 to, boolean impact)
             implements CustomPacketPayload {
         public static final Type<Dart> ID = new Type<>(ArcaneGrimoires.id("thorn_dart"));
@@ -737,6 +841,9 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(DelugeState.ID, DelugeState.CODEC);
         PayloadTypeRegistry.playS2C().register(SporeField.ID, SporeField.CODEC);
         PayloadTypeRegistry.playS2C().register(Hallucination.ID, Hallucination.CODEC);
+        PayloadTypeRegistry.playS2C().register(GaleVolley.ID,GaleVolley.CODEC);
+        PayloadTypeRegistry.playS2C().register(IceCue.ID, IceCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(WindCue.ID, WindCue.CODEC);
         PayloadTypeRegistry.playS2C().register(Dart.ID,Dart.CODEC);
         PayloadTypeRegistry.playS2C().register(Vine.ID,Vine.CODEC);
         PayloadTypeRegistry.playS2C().register(RootGrip.ID, RootGrip.CODEC);
@@ -980,7 +1087,9 @@ public final class ArcaneVisuals {
     }
 
     public static void skyDrop(Cast cast, DropForm form, Vec3 point, Vec3 launchOffset, int delay, int flight) {
-        broadcast(cast.player, new AirDrop(cast.book.id, form, point, launchOffset, delay, flight));
+        var drop = new AirDrop(cast.book.id, form, point, launchOffset, delay, flight);
+        if (form == DropForm.GLACIER) sendNear(cast, point, 100, drop);
+        else broadcast(cast.player, drop);
     }
 
     public static void sparkTrace(Cast cast, int bolt, int step, Vec3 from, Vec3 to, boolean impact) {

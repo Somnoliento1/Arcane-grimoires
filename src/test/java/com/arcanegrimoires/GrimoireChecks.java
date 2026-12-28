@@ -138,6 +138,25 @@ public final class GrimoireChecks {
                 "Incorrect Acero Fantasmal names or cooldowns");
         for (var book : Grimoires.ALL) {
             int[] costs = {8, 12, 19, 24, 32, 43, 55, 80};
+            if (book.id.equals("eternal_winter")) {
+                costs[1]=14; costs[2]=20; costs[3]=26; costs[4]=34;
+                String[] shapes = {"ICE_MIRROR","FREEZE_NOVA","BLIZZARD","ICE_BRIDGE"};
+                int[] cooldowns = {14,16,22,30};
+                for (int i=1;i<=4;i++) {
+                    require(book.spells.get(i).cooldownSeconds()==cooldowns[i-1]
+                            && shapes[i-1].equals(String.valueOf(SpellVisual.get(book,i).shape())), "Winter slot "+i);
+                }
+            }
+            if (book.id.equals("cutting_gale")) {
+                costs[1] = 13;
+                costs[2] = 20;
+                var wave = book.spells.get(1);
+                var step = book.spells.get(2);
+                require(Spell.REQUIRED_LEVELS[1] == 10 && wave.name().equals("Torbellino Repulsor")
+                        && wave.cooldownSeconds() == 14 && "REPULSION".equals(String.valueOf(SpellVisual.get(book, 1).shape())), "Repulsion in C");
+                require(Spell.REQUIRED_LEVELS[2] == 20 && step.name().equals("Paso Ligero")
+                        && step.cooldownSeconds() == 18 && "SOMERSAULT".equals(String.valueOf(SpellVisual.get(book, 2).shape())), "Light Step in V");
+            }
             if (book.id.equals("thornwood")) {
                 costs[1] = 11;
                 require(book.spells.get(1).cooldownSeconds() == 8, "Grapple cooldown");

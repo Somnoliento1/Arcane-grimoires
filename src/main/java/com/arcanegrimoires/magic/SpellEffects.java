@@ -55,9 +55,9 @@ public final class SpellEffects {
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
-        PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
+        PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST, TEMPEST }
     private record Guard(long end, DamageGuard callback) {}
     private record BasicAttack(long end, BiConsumer<LivingEntity, Float> effect) {}
     private record Retaliation(long end, BiConsumer<DamageSource, Float> effect) {}

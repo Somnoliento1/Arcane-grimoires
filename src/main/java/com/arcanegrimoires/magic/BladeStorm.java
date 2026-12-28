@@ -185,6 +185,12 @@ public final class BladeStorm {
         Vec3 end = block.getLocation();
         var route = blade.age >= blade.redirectDelay ? SpatialPortals.route(cast.level, from, end, blade.velocity) : null;
         if (route != null) { end = route.crossing(); }
+        Vec3 frost = IceCrown.intercept(cast.level,from,end);
+        if (frost!=null) {
+            blade.point = frost;
+            blade.struck = true;
+            return;
+        }
         var contacts = cast.projectileContacts(from, end, WIDTH);
         if (!contacts.isEmpty()) {
             var contact = contacts.getFirst();

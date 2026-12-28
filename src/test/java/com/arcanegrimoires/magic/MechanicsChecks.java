@@ -1,6 +1,16 @@
 package com.arcanegrimoires.magic;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.TagKey;
+import net.minecraft.tags.TagLoader;
+import net.minecraft.world.level.block.Block;
+import java.util.HashMap;
+import java.util.List;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -12,8 +22,203 @@ import net.minecraft.world.phys.Vec3;
 public final class MechanicsChecks {
     private MechanicsChecks() {}
 
+    private static void verifyIceAge() {
+        // The standalone bootstrap has blocks, but doesn't load their vanilla data-pack tags.
+        var blocks = BuiltInRegistries.BLOCK;
+        var previous = new HashMap<TagKey<Block>,List<Holder<Block>>>();
+        blocks.getTags().forEach(t -> previous.put(t.getFirst(),t.getSecond().stream().toList()));
+        try (var data = new MultiPackResourceManager(PackType.SERVER_DATA,List.of(ServerPacksSource.createVanillaPackSource()))) {
+            var tags = new HashMap<TagKey<Block>,List<Holder<Block>>>();
+            new TagLoader<Holder<Block>>(blocks::getHolder,"tags/block").loadAndBuild(data)
+                    .forEach((id,values) -> tags.put(TagKey.create(Registries.BLOCK,id),List.copyOf(values)));
+            blocks.bindTags(tags);
+            checkIceAge();
+        } finally {
+            blocks.resetTags();
+            blocks.getTagNames().forEach(tag -> previous.putIfAbsent(tag,List.of()));
+            blocks.bindTags(previous);
+        }
+    }
+
+    private static void checkIceAge() {
+        check(IceAge.CHANNEL==80 && IceAge.DURATION-IceAge.CHANNEL==360, "Ice Age timing");
+        check(IceAge.radius(0)==0 && IceAge.radius(80)==82 && IceAge.radius(440)==82, "Ice Age extent");
+        for (int x=-82;x<=82;x++) for (int z=-82;z<=82;z++) {
+            double distance = Math.hypot(x,z);
+            if (distance>82) continue;
+            int tick = GlacierField.ring(distance);
+            check(tick>=0 && tick<IceAge.CHANNEL && IceAge.radius(tick+1)+1e-8>=distance
+                    && (tick==0 || IceAge.radius(tick)<distance), "Ice Age wavefront");
+        }
+        check(GlacierField.ring(82)==79, "Outermost ring must freeze before control returns");
+        int min = Integer.MAX_VALUE, max = 0, widths = 0;
+        for (int i=0;i<GlacierField.SPIRES;i++) {
+            int h = GlacierField.spireHeight(i), w = GlacierField.spireWidth(i);
+            min = Math.min(min,h);
+            max = Math.max(max,h);
+            check(w>=4 && w<=6 && GlacierField.layerWidth(w,0)==w, "Glacial footing");
+            widths |= 1<<w;
+            int last = w;
+            for (int y=1;y<h;y++) {
+                int layer = GlacierField.layerWidth(w,y/(double)(h-1));
+                check(layer>0 && layer<=last, "Glacial taper");
+                last = layer;
+            }
+            check(last==1, "Sharp glacial tip");
+        }
+        check(min==8 && max==26 && widths==((1<<4)|(1<<5)|(1<<6)), "Glacial spire range");
+        check(GlacierField.DEPTH==5 && GlacierGuard.COUNT==6, "Ice Age depth and guard count");
+        for (var block : new Block[]{Blocks.WATER,Blocks.STONE,Blocks.SAND,
+                Blocks.DIRT,Blocks.TERRACOTTA,Blocks.RED_TERRACOTTA,Blocks.SEAGRASS,Blocks.BUBBLE_COLUMN}) {
+            check(GlacierField.natural(block.defaultBlockState()),"Glacial terrain "+block);
+        }
+        check(GlacierField.natural(Blocks.WATER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL,4)), "Flowing water freezes");
+        check(!GlacierField.natural(Blocks.BEDROCK.defaultBlockState())
+                && !GlacierField.natural(Blocks.CHEST.defaultBlockState()),"Protected terrain");
+        check(IceAge.DROPS==14, "Glacier count");
+        int previous = IceAge.CHANNEL-1;
+        for (int i=0;i<IceAge.DROPS;i++) {
+            int launch = IceAge.launch(i);
+            check(launch>previous && launch+IceAge.FLIGHT<IceAge.DURATION, "Glacier impact before thaw");
+            previous = launch;
+        }
+    }
+
+    private static void verifyTempest() {
+        Vec3 heading = new Vec3(1,0,0);
+        check(VoidTempest.CENTERED==60 && VoidTempest.ORBIT==100
+                && VoidTempest.orbitOffset(heading,60).lengthSqr()==0, "Eye centered for three seconds");
+        for (int i=70;i<=160;i++) {
+            check(Math.abs(VoidTempest.orbitOffset(heading,i).length()-10)<1e-6, "Orbit radius");
+        }
+        check(VoidTempest.orbitOffset(heading,85).distanceTo(new Vec3(0,0,10))<1e-6
+                && VoidTempest.orbitOffset(heading,110).distanceTo(new Vec3(-10,0,0))<1e-6
+                && VoidTempest.orbitOffset(heading,135).distanceTo(new Vec3(0,0,-10))<1e-6
+                && VoidTempest.orbitOffset(heading,160).distanceTo(new Vec3(10,0,0))<1e-6, "Full tempest sweep");
+        check(VoidTempest.DURATION == 160 && VoidTempest.RADIUS == 16 && VoidTempest.LIMIT == 30, "Tempest bounds");
+        Vec3 drift = Vec3.ZERO;
+        for (int i=0;i<40;i++) drift = VoidTempest.steer(drift,new Vec3(1,0,0));
+        check(drift.x > .169 && drift.x <= .17 && drift.y == 0, "Tempest speed cap");
+        for (int i=0;i<30;i++) drift = VoidTempest.steer(drift,new Vec3(0,.6,-.8));
+        check(drift.x < .001 && drift.z < -.13 && drift.y == 0, "Eye follows heading over terrain");
+        var box = new net.minecraft.world.phys.AABB(-.8,0,-.8,.8,2,.8);
+        check(VoidTempest.crossing(box,new Vec3(-1,1,0),new Vec3(1,1,0))
+                && !VoidTempest.crossing(box,new Vec3(-1,3,0),new Vec3(1,3,0)), "Swept debris contact");
+        var contacts = new java.util.HashSet<Integer>();
+        Vec3 outside = new Vec3(2,1,0), inside = new Vec3(0,1,0);
+        check(VoidTempest.impact(contacts,1,box,outside,inside)
+                && !VoidTempest.impact(contacts,1,box,inside,inside)
+                && VoidTempest.impact(contacts,2,box,outside,inside)
+                && !VoidTempest.impact(contacts,1,box,inside,outside)
+                && VoidTempest.impact(contacts,1,box,outside,inside), "Only distinct debris impacts deal damage");
+        for (var block : java.util.List.of(Blocks.BEDROCK,Blocks.OBSIDIAN,Blocks.CRYING_OBSIDIAN,Blocks.END_PORTAL_FRAME,
+                Blocks.END_PORTAL,Blocks.NETHER_PORTAL,Blocks.END_GATEWAY,Blocks.CHEST,Blocks.BARREL,Blocks.FURNACE,Blocks.WATER))
+            check(VoidTempest.protectedBlock(block.defaultBlockState()), "Protected from tempest: "+block);
+        check(!VoidTempest.protectedBlock(Blocks.GRASS_BLOCK.defaultBlockState()), "Grass can orbit");
+    }
+
     public static void verify() {
         verifySteel();
+        verifyBarrage();
+        verifyTempest();
+        verifyIceAge();
+        check(GlacialSarcophagus.RANGE==25 && GlacialSarcophagus.RADIUS==6.5
+                && GlacialSarcophagus.BLAST==5.5 && GlacialSarcophagus.DAMAGE==18
+                && GlacialSarcophagus.SLOW==70,"Glacial Sarcophagus balance");
+        check(GlacialSarcophagus.closure(0)==0 && GlacialSarcophagus.closure(24)==1
+                && GlacialSarcophagus.elevation(24,7)==0 && GlacialSarcophagus.elevation(64,7)==7
+                && GlacialSarcophagus.elevation(70,7)==0,"Claw closure, peak and ground impact");
+        Vec3 capture = new Vec3(.7,0,-.4);
+        for (double bodyHeight : new double[]{.52,1.8,2.8}) {
+            check(GlacialSarcophagus.anchor(capture,Vec3.ZERO,bodyHeight,24,7).equals(capture)
+                    && GlacialSarcophagus.anchor(capture,Vec3.ZERO,bodyHeight,70,7).equals(capture),
+                    "Sarcophagus grips and releases at ground height");
+            for (int age=29;age<=68;age++) {
+                Vec3 feet = GlacialSarcophagus.anchor(capture,Vec3.ZERO,bodyHeight,age,7);
+                double coreY = GlacialSarcophagus.elevation(age,7)+1.55;
+                check(feet.add(0,bodyHeight*.5,0).distanceToSqr(new Vec3(0,coreY,0))<1e-9,
+                        "Sarcophagus keeps small and tall targets centered");
+            }
+        }
+        for (int t=1;t<=70;t++) {
+            double height=GlacialSarcophagus.elevation(t,3.5);
+            double previous=GlacialSarcophagus.elevation(t-1,3.5);
+            check(height>=0 && height<=3.5 && (t<=64 ? height>=previous : height<previous),
+                    "Glacial lift under a ceiling");
+        }
+        check(IceCrown.TICKS==360 && IceCrown.zone(0)==2 && IceCrown.zone(42.25)==2
+                && IceCrown.zone(42.26)==1 && IceCrown.zone(110.25)==1 && IceCrown.zone(110.26)==0,
+                "Ice Crown radii and duration");
+        for (int age=0;age<IceCrown.TICKS;age++)
+            check(IceCrown.coldPulse(age)==((age+1)%16==0),"Cold magic every 0.8 seconds");
+        for (int x=-30;x<=30;x+=3) for (int z=-30;z<=30;z+=3) {
+            int patches=0;
+            for (int i=0;i<9;i++) if (IceCrown.snowPatch(x+i%3,z+i/3)) patches++;
+            check(patches==2,"Stable 2/9 snow cover across positive and negative coordinates");
+        }
+        Vec3 outside = new Vec3(10,0,0);
+        check(IceCrown.entry(outside,outside.scale(-1),Vec3.ZERO)==.25
+                && IceCrown.entry(Vec3.ZERO,outside,Vec3.ZERO)==0
+                && IceCrown.entry(outside,outside.add(1,0,0),Vec3.ZERO)==Double.POSITIVE_INFINITY
+                && IceCrown.entry(outside,outside.scale(-1),new Vec3(0,5.01,0))==Double.POSITIVE_INFINITY,
+                "Swept crown entry, start inside, outgoing shot and near miss");
+        check(FrostSculpture.ACTIVE_TICKS==300 && FrostSculpture.COVER_TICKS==300
+                && FrostSculpture.CHARGES==2 && FrostSculpture.REACH==20,"Frost sculpture limits");
+        for (int age=0;age<FrostSculpture.ACTIVE_TICKS;age++) {
+            check(age+FrostSculpture.lifetime(age)==600,"Bridge lasts another 15 seconds");
+            check(age+FrostSculpture.wallLifetime(age)==800,"Ridge lasts another 25 seconds");
+        }
+        int depths=0, heights=0;
+        for (int section=-20;section<=20;section++) {
+            int peak=FrostSculpture.ridgeHeight(section,0);
+            int width=0;
+            for (int d=0;d<=3;d++) {
+                int h=FrostSculpture.ridgeHeight(section,d);
+                if (h==0) break;
+                check(h>=2 && h<=peak && peak<=4,"Stepped ice ridge");
+                width++;
+            }
+            depths |= 1<<width;
+            heights |= 1<<peak;
+        }
+        check(depths==0b1110 && heights==0b11100,"Ridge thickness and peak variation");
+        check(FrostSculpture.slope(-35)==1 && FrostSculpture.slope(0)==0
+                && FrostSculpture.slope(35)==-1,"Frost ramp follows pitch");
+        var pillars = new FrostSculpture.Pillars();
+        check(!pillars.use(0,()->false) && pillars.use(1,()->true) && !pillars.use(1,()->true)
+                && pillars.use(5,()->true) && !pillars.use(6,()->true),"Two independent hits, no charge spent on misses");
+        var latePillars = new FrostSculpture.Pillars();
+        check(latePillars.use(299,()->true) && !latePillars.use(300,()->true),"No pillar after sculpture expires");
+        check(IceSpells.FREEZE_TICKS==80 && IceSpells.THAW_TICKS==100, "Separate nova timers");
+        check(IceSpells.waveTick(0)==0 && IceSpells.waveTick(9)==IceSpells.WAVE_TICKS-1
+                && IceSpells.waveTick(9.01)==-1, "Absolute Zero wave bounds");
+        for(int i=1;i<=90;i++) check(IceSpells.waveTick(i*.1)>=IceSpells.waveTick((i-1)*.1),
+                "Ice spreads from the center outward");
+        Vec3 facing = new Vec3(0,0,1);
+        check(HurricaneLance.FLIGHT == 70 && HurricaneLance.COMPRESSION == 6, "Lance phase timing");
+        check(HurricaneLance.inFront(facing.scale(3.5), facing)
+                && !HurricaneLance.inFront(facing.scale(3.51), facing)
+                && !HurricaneLance.inFront(facing.scale(-1), facing)
+                && HurricaneLance.inFront(new Vec3(0,3,0), new Vec3(0,1,0)), "Lance frontal radius and steering");
+        Vec3 left = HurricaneLance.fan(facing,0,3), right = HurricaneLance.fan(facing,2,3);
+        check(left.x * right.x < 0 && left.z > 0 && right.z > 0
+                && HurricaneLance.fan(facing,0,1).equals(HurricaneLance.fan(facing,1,3)), "Lance spread and single foe");
+        Vec3 dash = WindSpells.jumpVelocity(90);
+        check(dash.x < -.85 && Math.abs(dash.z) < .001 && dash.y == .53, "Horizontal wind dash");
+        Vec3 sprint = new Vec3(0, -.12, 0);
+        for (int i=0; i<40; i++) sprint = WindSpells.accelerate(sprint,0,1,1);
+        check(sprint.x > 0 && sprint.z > 0 && sprint.y == -.12 && sprint.horizontalDistance() <= .931,
+                "Aerial sprint steers horizontally with a speed cap");
+        var steps = new WindSpells.Steps(100);
+        check(steps.spend(100) && !steps.spend(100) && steps.spend(105) && steps.spend(110)
+                && !steps.spend(119) && steps.spend(120) && !steps.spend(121), "Wind jump recharge");
+        check(steps.spend(200) && steps.spend(201) && steps.spend(202) && !steps.spend(203)
+                && steps.spend(339) && !steps.spend(340), "Wind jump cap and expiry");
+        for (int age=0; age<80; age++) {
+            check(!WindSpells.collision(age,1) && WindSpells.collision(age,2)==(age%20==19)
+                    && WindSpells.collision(age,6)==WindSpells.collision(age,2), "Cyclone collision cadence");
+        }
         check(HallucinogenicSpores.DURATION == 120 && HallucinogenicSpores.MOB_INTERVAL == 10
                         && HallucinogenicSpores.PLAYER_TICKS == 80,
                 "Spore field duration, mob refresh interval and player exposure");
@@ -155,10 +360,65 @@ public final class MechanicsChecks {
         TerrainLeases restored = TerrainLeases.load(saved, registries);
         check(restored.contains(pos, state), "Reloading must remember the conjured block");
         check(restored.save(new CompoundTag(), registries).equals(saved), "Reloading must preserve the prior block and expiry");
+        entry.putBoolean("glacier",true);
+        entry.put("original", NbtUtils.writeBlockState(Blocks.GRASS_BLOCK.defaultBlockState()));
+        entry.put("spell", NbtUtils.writeBlockState(Blocks.POWDER_SNOW.defaultBlockState()));
+        TerrainLeases frozen = TerrainLeases.load(saved,registries);
+        check(frozen.contains(pos,Blocks.POWDER_SNOW.defaultBlockState())
+                && frozen.save(new CompoundTag(),registries).equals(saved), "Ice Age snapshot survives world reload");
+
+        list.clear();
+        var originals = new HashMap<Long,CompoundTag>();
+        for (int y : new int[]{-57, 63, 310}) {
+            for (int depth=0;depth<=GlacierField.DEPTH;depth++) {
+                long key = new BlockPos(82,y-depth,0).asLong();
+                CompoundTag layer = entry.copy();
+                layer.putLong("pos",key);
+                layer.put("original",NbtUtils.writeBlockState((y==63 ? Blocks.WATER : Blocks.TERRACOTTA).defaultBlockState()));
+                layer.put("spell",NbtUtils.writeBlockState(state));
+                list.add(layer);
+                originals.put(key,layer);
+            }
+        }
+        var snapshot = TerrainLeases.load(saved,registries).save(new CompoundTag(),registries);
+        for (var row : snapshot.getList("leases",net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            check(row.equals(originals.remove(((CompoundTag)row).getLong("pos"))),"Unchanged Ice Age column state");
+        }
+        check(originals.isEmpty(),"Ice Age snapshots must keep all five underground layers and the surface");
     }
 
     private static void check(boolean valid, String message) {
         if (!valid) { throw new AssertionError(message); }
+    }
+
+    private static void verifyBarrage() {
+        for (int mask=0;mask<16;mask++) {
+            var charges = new WindBarrage.Charges();
+            int fired = 0;
+            for (int i=0;i<4;i++) {
+                if ((mask & (1<<i)) != 0) check(charges.plant(), "Available charge plants one seal");
+                else {
+                    fired += charges.planted;
+                    check(charges.fire(), "Free charge adds a direct fan");
+                    fired++;
+                }
+                check(fired + charges.free + charges.planted == 4, "Charge conservation");
+            }
+            check(!charges.plant(), "No fifth seal");
+            if (!charges.done()) {
+                fired += charges.planted;
+                check(!charges.fire(), "No direct fan after four charges");
+            }
+            check(charges.done() && fired*WindBarrage.BLADES == 20, "Twenty blades in every sequence");
+        }
+        Vec3 axis = new Vec3(0,0,1);
+        Vec3 diagonal = new Vec3(1,1,1).normalize();
+        Vec3 result = WindBarrage.steer(axis,diagonal);
+        check(Math.abs(Math.toDegrees(Math.acos(result.dot(axis)))-4.5)<1e-6
+                && Math.abs(result.length()-1)<1e-6, "Limited wind blade turn");
+        Vec3 near = new Vec3(.01,0,1).normalize();
+        check(WindBarrage.steer(axis,near).equals(near)
+                && WindBarrage.steer(axis,axis.scale(-1)).equals(axis), "No overshoot or U-turn");
     }
 
     private static void verifySteel() {

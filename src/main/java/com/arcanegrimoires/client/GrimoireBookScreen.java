@@ -202,30 +202,36 @@ final class GrimoireBookScreen extends Screen {
         print(g, book.technique(slot).getString(), x, top + 30, span, INK);
         g.fill(x, top + 44, x + span, top + 45, 0x947C5132);
         int lineY = top + 53;
-        if (com.arcanegrimoires.magic.WaterShell.isSpell(book, slot)
-                || ("thornwood".equals(book.id) && slot == com.arcanegrimoires.magic.ThornBeast.SLOT)) {
-            var description=GrimoireHudOverlay.description(book.id,slot);
-            float scale=1;
-            var lines=font.split(description,span);
-            int available=Math.max(20,panelHeight-114);
-            while(lines.size()*11*scale>available&&scale>.56F){
-                scale-=.035F;lines=font.split(description,(int)(span/scale));
+        int costY = top + panelHeight - 42;
+        int available = costY - lineY - 4;
+        if (available > 0 && span > 0) {
+            var description = GrimoireHudOverlay.description(book.id, slot);
+            var lines = font.split(description, span);
+            float scale = 1F;
+            if (lines.size() > 9 || lines.size() * 11 > available) {
+                scale = .85F;
+                lines = font.split(description, (int) (span / scale));
+                while (lines.size() * 11 * scale > available && scale > .55F) {
+                    scale -= .025F;
+                    lines = font.split(description, (int) (span / scale));
+                }
+                scale = Math.min(scale, available / (11F * Math.max(1, lines.size())));
             }
-            g.pose().pushPose();g.pose().translate(x,lineY,0);g.pose().scale(scale,scale,1);
-            int row=0;for(var line:lines){g.drawString(font,line,0,row,INK,false);row+=11;}
+            g.pose().pushPose();
+            g.pose().translate(x, lineY, 0);
+            g.pose().scale(scale, scale, 1);
+            int row = 0;
+            for (var line : lines) {
+                g.drawString(font, line, 0, row, INK, false);
+                row += 11;
+            }
             g.pose().popPose();
-        }else{
-            for (var line : font.split(GrimoireHudOverlay.description(book.id, slot), span)) {
-                if (lineY >= top + panelHeight - 61) { break; }
-                g.drawString(font, line, x, lineY, INK, false);
-                lineY += 11;
-            }
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",spell.mana(),spell.cooldownSeconds()),
-                x, top + panelHeight - 56, span, FADED_INK);
+                x, costY, span, FADED_INK);
         if (capturing >= 0) {
             String prompt = keyError.isEmpty() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.prompt") : keyError;
-            print(g, prompt, x, top + panelHeight - 39, span, INK);
+            print(g, prompt, x, costY + 10, span, INK);
         }
     }
 

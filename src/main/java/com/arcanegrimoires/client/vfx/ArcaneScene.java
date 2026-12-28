@@ -199,6 +199,19 @@ public final class ArcaneScene {
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         IronwoodLayer.register();
+        GaleLayer.register();
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.GaleVolley.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) GaleView.volley(cue,tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.WindCue.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) GaleView.receive(cue, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.IceCue.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) WinterView.receive(cue, tick);
+        });
         ArcaneBookArt.register();
         SteelScene.register();
         GrimoireCarryLayer.register();
@@ -334,6 +347,11 @@ public final class ArcaneScene {
             AbstractGrimoire book = Grimoires.get(packet.book());
             if (book == null || packet.slot() < 0 || packet.slot() >= 8) { return; }
             var shape = SpellVisual.get(book, packet.slot()).shape();
+            if (shape == SpellVisual.Shape.ICICLE || shape == SpellVisual.Shape.ICE_BRIDGE
+                    || shape == SpellVisual.Shape.ICE_MIRROR || shape == SpellVisual.Shape.FREEZE_NOVA
+                    || shape == SpellVisual.Shape.BLIZZARD || shape == SpellVisual.Shape.ICE_CROWN
+                    || shape == SpellVisual.Shape.ICE_PRISM || shape == SpellVisual.Shape.AURORA) return;
+            if (shape == SpellVisual.Shape.DRILL || shape == SpellVisual.Shape.HURRICANE) return; // WindCue controls the variable flight duration.
             if (packet.impact() && (shape == SpellVisual.Shape.FIRE_BOLTS || shape == SpellVisual.Shape.SUN_BEAM || shape == SpellVisual.Shape.STASIS
                     || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
                     || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
@@ -357,6 +375,12 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                if (shape == SpellVisual.Shape.TORNADO || shape == SpellVisual.Shape.WIND_BLADES) return;
+                if (shape == SpellVisual.Shape.SOMERSAULT || shape == SpellVisual.Shape.PRESSURE_RINGS
+                        || shape == SpellVisual.Shape.WIND_SLASH || shape == SpellVisual.Shape.REPULSION) {
+                    GaleLayer.cast(packet.player(), shape, tick);
+                    return;
+                }
                 if (view.solar != null || view.nova != null || view.deluge != null || shape == SpellVisual.Shape.METEORS
                         || shape == SpellVisual.Shape.TEMPORAL_LOOP || shape == SpellVisual.Shape.TIME_CLOCK || shape == SpellVisual.Shape.WATER_DRAGON
                         || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
@@ -588,7 +612,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -774,6 +798,9 @@ public final class ArcaneScene {
                     }
                 }
 
+                IceAgeView.render(dark,saberMesh,world,eye,tick,partial);
+                WinterView.render(stack,effectBuffers,saberMesh,world,eye,tick,partial);
+                GaleView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
                 GrappleView.render(stack, effectBuffers, saberMesh, eye, partial);
                 StranglingRootsView.render(stack, effectBuffers, saberMesh, eye, partial);
                 effectBuffers.endBatch();
@@ -793,6 +820,10 @@ public final class ArcaneScene {
         selectWorld(client.level);
         if (world == null || client.isPaused()) { return; }
         tick++;
+        GaleLayer.update(tick, world);
+        GaleLayer.sprint(client);
+        WinterView.update(world,tick);
+        GaleView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
@@ -887,6 +918,9 @@ public final class ArcaneScene {
         AVATARS.clear();
         STORAGE_RIFTS.clear();
         EFFECTS.clear();
+        GaleLayer.clear();
+        WinterView.clear();
+        GaleView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
         THORN_LASHES.clear();
@@ -965,6 +999,10 @@ public final class ArcaneScene {
     private static CinemaScript ownCinema(Minecraft client, float partial, int phase) {
         if (client.player != null && client.getCameraEntity() == client.player) {
             CinemaScript found = null;
+
+            for (CinemaScript script : IceAgeView.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
 
             for (CinemaScript script : BLACK_HOLES.values()) {
                 found = pick(found, script, client.player.getId(), partial, phase);

@@ -57,9 +57,16 @@ public final class AdvancedSpells {
     public static void icicle(Cast c) {
         c.projectile(c.eye, c.look, 1.65, 31, 0.48, true, hit -> {
             c.damage(hit, 8);
+            ArcaneVisuals.ice(c.player,ArcaneVisuals.IceEffect.ICE_SPARK,hit.getBoundingBox().getCenter(),Vec3.ZERO);
+            c.particles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,
+                    net.minecraft.world.level.block.Blocks.BLUE_ICE.defaultBlockState()),hit.getBoundingBox().getCenter(),20,.65,.34);
             hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 95, 2));
             hit.setTicksFrozen(Math.max(hit.getTicksFrozen(), 130));
-        }, p -> { c.fx(p, 8); c.particles(ParticleTypes.ITEM_SNOWBALL, p, 2, 0.15, 0.02); });
+        }, p -> { c.fx(p, 8); c.particles(ParticleTypes.ITEM_SNOWBALL, p, 2, 0.15, 0.02); },
+                (step, from, to, impact) -> {
+                    ArcaneVisuals.ice(c.player, ArcaneVisuals.IceEffect.ICICLE, from, to);
+                    if (impact) ArcaneVisuals.ice(c.player,ArcaneVisuals.IceEffect.ICE_SPARK,to,Vec3.ZERO);
+                });
         c.sound(SoundEvents.GLASS_BREAK, c.eye, 0.8F, 1.45F);
     }
 

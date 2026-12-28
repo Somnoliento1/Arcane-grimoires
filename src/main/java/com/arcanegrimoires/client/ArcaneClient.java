@@ -271,12 +271,16 @@ public final class ArcaneClient implements ClientModInitializer {
 
     private static void sendSpell(Minecraft client, int slot) {
         var book = activeBook();
+        if (com.arcanegrimoires.magic.WindBarrage.isSpell(book,slot)) {
+            send(ArcaneNetwork.WIND_VOLLEY, client.options.keyShift.isDown() ? 1 : 0);
+            return;
+        }
         boolean synchrony = slot == TimeSpells.REWIND_SLOT && book != null && "eternal_clock".equals(book.id)
                 && client.player != null && (client.player.isShiftKeyDown() || client.options.keyShift.isDown());
         send(synchrony ? ArcaneNetwork.SYNC_REWIND : ArcaneNetwork.CAST, slot);
     }
 
-    static AbstractGrimoire activeBook() {
+    public static AbstractGrimoire activeBook() {
         return state == null ? null : Grimoires.get(state.active() == 1 ? state.second() : state.first());
     }
 
