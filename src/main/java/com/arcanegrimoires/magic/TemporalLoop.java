@@ -76,7 +76,7 @@ public final class TemporalLoop {
                         .thenComparingInt(LivingEntity::getId))
                 .limit(MAX_TARGETS).forEach(target -> anchors.add(new TemporalLoop(cast, target)));
         if (anchors.isEmpty()) {
-            cast.fail("No hay objetivos para anclar dentro de 10 bloques.");
+            cast.fail("message.arcane_grimoires.chains.target");
             return;
         }
         cast.sound(SoundEvents.CHAIN_PLACE, cast.player.position(), .72F, 1.18F);

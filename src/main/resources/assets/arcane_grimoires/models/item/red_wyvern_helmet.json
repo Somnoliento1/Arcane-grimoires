@@ -2,5 +2,13 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "arcane_grimoires:item/red_wyvern_helmet"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "arcane_grimoires:dragon_infused": 1
+      },
+      "model": "arcane_grimoires:item/red_wyvern_helmet_tempered"
+    }
+  ]
 }

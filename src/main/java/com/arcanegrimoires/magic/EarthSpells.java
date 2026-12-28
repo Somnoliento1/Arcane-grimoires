@@ -35,7 +35,7 @@ public final class EarthSpells {
 
     public static void leap(Cast c) {
         if (!c.player.onGround()) {
-            c.fail("Necesitás pisar terreno firme.");
+            c.fail("message.arcane_grimoires.ground");
             return;
         }
         c.move(c.player, c.forward.scale(0.27).add(0, 0.92, 0));
@@ -97,7 +97,7 @@ public final class EarthSpells {
     public static void prison(Cast c) {
         var target = c.target(22);
         if (target == null) {
-            c.fail("Apuntá a un enemigo para encerrarlo.");
+            c.fail("message.arcane_grimoires.prison.target");
             return;
         }
         BlockPos center = target.blockPosition();
@@ -132,17 +132,17 @@ public final class EarthSpells {
         Vec3 at = c.ground(c.player.position().add(c.forward.scale(3.2)));
         var golem = EntityType.IRON_GOLEM.create(c.level);
         if (golem == null) {
-            c.fail("No se pudo formar el coloso.");
+            c.fail("message.arcane_grimoires.colossus.failed");
             return;
         }
         golem.moveTo(at);
         SpellEffects.ownSummon(c.player, golem);
         if (!c.level.noCollision(golem) || !c.level.addFreshEntity(golem)) {
-            c.fail("Buscá un lugar más amplio para el coloso.");
+            c.fail("message.arcane_grimoires.colossus.space");
             return;
         }
         golem.setPlayerCreated(true);
-        golem.setCustomName(net.minecraft.network.chat.Component.literal("Coloso de Terracota"));
+        golem.setCustomName(net.minecraft.network.chat.Component.translatable("message.arcane_grimoires.colossus.name"));
         c.particles(SHARDS, at.add(0, 0.9, 0), 85, 0.65, 0.17);
         c.sound(SoundEvents.IRON_GOLEM_REPAIR, at, 1, 0.71F);
         MagicRuntime.schedule(c.player, 600, age -> {

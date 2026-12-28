@@ -24,6 +24,7 @@ public final class GrimoireChecks {
     public static void main(String[] args) throws IOException {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        com.arcanegrimoires.metallurgy.TemperingChecks.verify();
         verifyCatalogue();
         verifyVisuals();
         verifyRitualOrder();
@@ -136,7 +137,20 @@ public final class GrimoireChecks {
                 && steel.get(6).name().equals("Veredicto del Horizonte") && steel.get(6).cooldownSeconds() == 38,
                 "Incorrect Acero Fantasmal names or cooldowns");
         for (var book : Grimoires.ALL) {
-            require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), new int[]{8, 12, 19, 24, 32, 43, 55, 80}),
+            int[] costs = {8, 12, 19, 24, 32, 43, 55, 80};
+            if (book.id.equals("thornwood")) {
+                costs[1] = 11;
+                require(book.spells.get(1).cooldownSeconds() == 8, "Grapple cooldown");
+                costs[3] = 30;
+                costs[5] = 42;
+                var armor = book.spells.get(3);
+                var roots = book.spells.get(5);
+                require(armor.name().equals("Armadura de Madera Férrea") && armor.cooldownSeconds() == 32
+                        && "BARK_ROSES".equals(String.valueOf(SpellVisual.get(book, 3).shape())), "Ironwood in B");
+                require(roots.name().equals("Raíces Estranguladoras") && roots.cooldownSeconds() == 22
+                        && "ROOTS".equals(String.valueOf(SpellVisual.get(book, 5).shape())), "Roots in F");
+            }
+            require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), costs),
                     "Incorrect rank costs for the fixed mana pool: " + book.id);
         }
         for (var rarity : Rarity.values()) {

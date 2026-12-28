@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "OGO",
+    "OSO"
+  ],
+  "key": {
+    "S": {
+      "item": "arcane_grimoires:steel_ingot"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "G": {
+      "item": "arcane_grimoires:high_magic_stone"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:draconic_crucible"
+  }
+}

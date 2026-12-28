@@ -60,6 +60,7 @@ final class SpellEffectsRenderer {
 
     private void draw(ArcaneScene.CastView view, float age, float partial) {
         if (alpha <= .005F) { return; }
+        if (view.visual.shape() == SpellVisual.Shape.SPORES) return;
         if (time < 0) {
             float charge = ProceduralPlayerPose.outCubic(age / view.visual.charge());
             Vec3 hand = start.add(forward.scale(.56)).add(side.scale(.27)).add(0, -.14, 0);
@@ -105,12 +106,12 @@ final class SpellEffectsRenderer {
             case THUNDER_BODY -> column(feet, 5, 1.15, 5, true);
             case ORBITAL_BOLT -> skySeals(ground, 14, 2.65);
             case PLASMA -> { sphere(start, 3 + initial(18), 2); for (int i=0;i<8;i++) { int n = i + (int)(time/3)*8; bolt(start, around(start, 5 + noise(n)*4, n*2.4, noise(n+9)*6-2),6,.34); } }
-            case THORNS -> spearFan(start, 8, false);
-            case VINE -> whip(start, end, .78, .14, 9);
-            case PETALS -> { flower(feet, 2.0, 9); sphere(start, 1.20, 1); }
-            case ROOTS -> { sigil(ground, 3); tendrils(ground, 3.5, false); }
-            case SPORES -> { vortex(ground, 4.1, 2.4, true, 5); flower(ground, 2.6, 11); }
-            case BARK_ROSES -> { plates(start, 7, .69, .46, true); flower(start.add(0, .5, 0), .95, 7); }
+            case THORNS -> { } // ThornDartView uses actual projectile segments.
+            case VINE -> { /* GrappleView follows the moving endpoints. */ }
+            case PETALS -> { } // CocoonView renders the shell.
+            case ROOTS -> sigil(ground, 1.25); // Individual strands follow server-selected targets.
+            case SPORES -> { } // SporeFieldView follows the server-selected sites.
+            case BARK_ROSES -> { /* IronwoodLayer follows the synchronized armor modifier. */ }
             case BRANCH_WOLF -> construct(ground.add(side.scale(.8)), 1.05, true);
             case WORLD_TREE -> { } // EdenScene renders the synchronized domain.
             case ICICLE -> { Vec3 p=travel(.9); weapon(p, forward, 1.8, .26, false); slash(.9, .09, .11); }
@@ -424,12 +425,6 @@ final class SpellEffectsRenderer {
                 crystal(p,.12+noise(i+14)*.29,.39+noise(i+15)*.55,5,true);
                 m.cross(p,p.add(0,1.2+noise(i+5)*1.7,0),.10,light,alpha*.47F);
             }
-        }
-    }
-    private void flower(Vec3 origin,double radius,int count){
-        for(int i=0;i<count;i++){
-            double a=i*Mth.TWO_PI/count+time*.048;
-            arc(t -> around(origin,radius*Math.sin(t*Math.PI),a+.34*Math.sin(t*5),t*.95+.37*Math.sin(t*4)),.09+radius*.035);
         }
     }
     private void construct(Vec3 p,double size,boolean wolf){

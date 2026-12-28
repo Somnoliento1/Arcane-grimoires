@@ -62,7 +62,7 @@ public final class MeteorShower {
 
     static void start(Cast cast) {
         if (ACTIVE.containsKey(cast.player)) {
-            cast.fail("Ya estás canalizando Lluvia de Escoria.");
+            cast.fail("message.arcane_grimoires.rain.active");
             return;
         }
         var channel = new MeteorShower(cast);

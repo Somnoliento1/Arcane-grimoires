@@ -33,10 +33,10 @@ public final class TimeSpells {
 
     public static void rewind(Cast c) {
         var snapshot = SpellEffects.rewindSnapshot(c.player);
-        if (snapshot == null) { c.fail("Todavía no hay cinco segundos de historia en esta dimensión."); return; }
-        if (!c.canPlace(c.player, snapshot.position())) { c.fail("Ese punto del pasado está bloqueado."); return; }
+        if (snapshot == null) { c.fail("message.arcane_grimoires.rewind.history"); return; }
+        if (!c.canPlace(c.player, snapshot.position())) { c.fail("message.arcane_grimoires.rewind.blocked"); return; }
         if (!SpellEffects.collectRewindDrops(c.player, snapshot)) {
-            c.fail("No se puede rebobinar: un objeto que soltaste ya no está disponible en el suelo.");
+            c.fail("message.arcane_grimoires.rewind.item");
             return;
         }
         Vec3 origin = c.player.position();
@@ -56,7 +56,7 @@ public final class TimeSpells {
     public static boolean synchronize(Cast c) {
         Chronostasis field = Chronostasis.activeOwnedBy(c.player);
         if (field == null) {
-            c.fail("Sincronía Temporal requiere tu Cronostasis Absoluta activa.");
+            c.fail("message.arcane_grimoires.sync.active");
             return false;
         }
         ServerPlayer ally = c.aimedAlly(SYNCHRONY_RANGE);
@@ -147,11 +147,11 @@ public final class TimeSpells {
         var target = c.requireTarget(STASIS_RANGE);
         if (target == null) { return; }
         if (target.getBoundingBox().distanceToSqr(c.eye) > STASIS_RANGE * STASIS_RANGE) {
-            c.fail("Apuntá a un objetivo a 12 bloques o menos.");
+            c.fail("message.arcane_grimoires.stasis.range");
             return;
         }
         if (SpellEffects.has(target, SpellEffects.Mark.FROZEN) || SpellEffects.wardRegistered(target, SpellEffects.Ward.STASIS)) {
-            c.fail("El objetivo ya está suspendido.");
+            c.fail("message.arcane_grimoires.stasis.active");
             return;
         }
         float[] stored = {0};

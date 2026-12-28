@@ -83,7 +83,7 @@ public final class EdenGarden {
     public static void cast(Cast cast) {
         Vec3 center = cast.ground(cast.aimGround(27));
         if (!supported(cast, center)) {
-            cast.fail("Apuntá a un suelo firme para invocar el Jardín del Edén Perdido.");
+            cast.fail("message.arcane_grimoires.garden.ground");
             return;
         }
         cast.focusVisual(center, cast.forward);

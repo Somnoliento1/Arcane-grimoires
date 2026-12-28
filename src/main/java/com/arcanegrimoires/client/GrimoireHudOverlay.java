@@ -49,13 +49,13 @@ final class GrimoireHudOverlay {
         drawBar(g, book, x, y, mana);
 
         var font = client.font;
-        int titleWidth = 12 + font.width(book.name);
+        int titleWidth = 12 + font.width(book.title().getString());
         float titleScale = Math.min(.8F, (WIDTH - 2F) / titleWidth);
         g.pose().pushPose();
         g.pose().translate(x + (WIDTH - titleWidth * titleScale) / 2, y - 10, 0);
         g.pose().scale(titleScale, titleScale, 1);
         drawIcon(g, book, 0, 0);
-        g.drawString(font, book.name, 12, 1, LABEL_COLOR, true);
+        g.drawString(font, book.title().getString(), 12, 1, LABEL_COLOR, true);
         g.pose().popPose();
 
         String value = mana + " / " + Progression.MAX_MANA + " MP";
@@ -79,8 +79,8 @@ final class GrimoireHudOverlay {
         updateBook(second, ticks, SLOTS);
         var water=Grimoires.get("abyssal_tides");
         if(first==water||second==water){
-            updateExtra(water,SLOTS,"Oxígeno personal",oxygenPersonal);
-            updateExtra(water,SLOTS+1,"Oxígeno aliado",oxygenAlly);
+            updateExtra(water,SLOTS,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.self"),oxygenPersonal);
+            updateExtra(water,SLOTS+1,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.ally"),oxygenAlly);
         }
     }
 
@@ -104,7 +104,7 @@ final class GrimoireHudOverlay {
             }
             int tenths = (remaining + 1) / 2;
             String time = (tenths / 10) + "." + (tenths % 10) + "s";
-            COOLDOWNS.put(key, new CooldownLine(book.spells.get(slot).name() + " — " + time, color));
+            COOLDOWNS.put(key, new CooldownLine(book.technique(slot).getString() + " — " + time, color));
         }
     }
 

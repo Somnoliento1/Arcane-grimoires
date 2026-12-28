@@ -89,7 +89,7 @@ public final class InfiniteForge {
         var forge = ACTIVE.get(player);
         if (forge == null || forge.fallStart >= 0) { return false; }
         if (forge.age < VERDICT_READY) {
-            ArcaneNetwork.tell(player, "La Sentencia todavía se está forjando.");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.judgment.forging");
             return false;
         }
         forge.beginFall();
@@ -104,7 +104,7 @@ public final class InfiniteForge {
         if (ACTIVE.get(cast.player) != this) { return false; }
         age = scheduledAge;
         if (cast.player.isSpectator() || cast.player.position().distanceToSqr(center) > LEASH * LEASH) {
-            ArcaneNetwork.tell(cast.player, "Te alejaste demasiado: el dominio se deshace.");
+            ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.judgment.distance");
             close(BROKEN);
             return false;
         }
@@ -112,7 +112,7 @@ public final class InfiniteForge {
         if (fallStart < 0 && age == VERDICT - VERDICT_FALL) { beginFall(); }
         if (fallStart < 0 && marksAt(age)) { mark(); }
         if (age == VERDICT_READY && fallStart < 0) {
-            ArcaneNetwork.tell(cast.player, "Sentencia lista: repetí la tecla para adelantarla.");
+            ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.judgment.ready");
         }
         marks.removeIf(mark -> {
             if (mark.eruption > age) { return false; }

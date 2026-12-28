@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "arcane_grimoires:industrial_blast_furnace"
+    "arcane_grimoires:industrial_blast_furnace",
+    "arcane_grimoires:draconic_crucible"
   ]
 }

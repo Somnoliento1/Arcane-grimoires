@@ -349,7 +349,7 @@ public final class Cast {
 
     public LivingEntity requireTarget(double reach) {
         LivingEntity target = target(reach);
-        if (target == null) { fail("Apuntá a un enemigo al alcance."); }
+        if (target == null) { fail("message.arcane_grimoires.target_required"); }
         return target;
     }
 

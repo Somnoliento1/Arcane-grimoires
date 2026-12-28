@@ -34,17 +34,30 @@ final class ThornBeastView {
         return tick - start >= DURATION;
     }
 
-    record Gait(boolean grounded, float phase, float weight, float lean, float sway, float bob) {}
+    record Leap(int start, int landing) {
+        boolean expired(int tick) {
+            return landing >= 0 ? tick - landing >= 11 : tick - start > ThornBeast.DURATION + 200;
+        }
+
+        float raised(float time) {
+            float lift = smooth(time, start, start + 5);
+            return landing < 0 ? lift : lift * (1 - smooth(time, landing, landing + 2.5F));
+        }
+
+        float contact(float time) {
+            return landing < 0 ? 0 : smooth(time, landing, landing + 2.5F)
+                    * (1 - smooth(time, landing + 4, landing + 11));
+        }
+    }
+
+    record Gait(boolean grounded, float phase, float weight) {}
 
     static Gait gait(AbstractClientPlayer player, float partial) {
         boolean ground = !player.isPassenger() && !player.isVisuallySwimming() && !player.isFallFlying()
                 && !player.isSleeping() && (player.onGround() || player.walkAnimation.speed(partial) > .02F);
         float phase = player.walkAnimation.position(partial) * .56F;
         float weight = ground ? Mth.clamp(player.walkAnimation.speed(partial) * 1.45F, 0, 1) : 0;
-        float lean = ground ? .245F + weight * (player.isSprinting() ? .145F : .07F) : 0;
-        float sway = .105F * weight * Mth.sin(phase);
-        float bob = .58F * weight * Mth.cos(phase * 2);
-        return new Gait(ground, phase, weight, lean, sway, bob);
+        return new Gait(ground, phase, weight);
     }
 
     void pose(ThornBeastArmorModel<?> model, float tick, float bodyYaw) {
@@ -54,12 +67,25 @@ final class ThornBeastView {
         float snap = swing(age);
         ModelPart torso = model.torso();
         if (plantedLegs()) model.braceLegs(weight);
-        torso.zRot += side * .13F * weight * (1 - 2 * snap);
+        float drive = side * weight * (1 - 2 * snap);
+        torso.yRot += (plantedLegs() ? .22F : .32F) * drive;
+        torso.zRot += .18F * drive;
+        model.alignShoulders();
         ModelPart leading = model.arm(side);
         ModelPart trailing = model.arm(-side);
         poseArm(leading, side, age, bodyYaw, false);
-        trailing.xRot += .23F * weight;
-        trailing.zRot += side * .14F * weight;
+        flexStrike(model, side, age);
+        trailing.xRot += weight * (-.43F + .99F * snap);
+        trailing.zRot += side * .35F * weight;
+        trailing.yRot -= .36F * drive;
+    }
+
+    private void flexStrike(ThornBeastArmorModel<?> model, float side, float age) {
+        float weight = envelope(age);
+        float unfold = smooth(age, WINDUP, ThornBeast.IMPACT);
+        float recoil = smooth(age, ThornBeast.IMPACT, 11);
+        model.bendElbow(side, -.91F + .86F * unfold - .47F * recoil, weight);
+        model.bendElbow(-side, -.24F - .44F * unfold, weight);
     }
 
     boolean plantedLegs() {
@@ -97,6 +123,7 @@ final class ThornBeastView {
             arm.xRot = -.38F;
             if (side == activeSide()) poseArm(arm, side, tick - start, viewYaw, true);
         }
+        flexStrike(armor, activeSide(), tick - start);
     }
 
     void poseWhips(ThornBeastArmorModel<?> armor, float tick, float clock, float yaw, float drag, boolean firstPerson) {

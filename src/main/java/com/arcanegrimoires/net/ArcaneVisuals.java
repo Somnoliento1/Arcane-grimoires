@@ -65,6 +65,58 @@ public final class ArcaneVisuals {
 
     public record ChainLink(int entity, Vec3 point) {}
 
+    public record Dart(int caster, long sequence, int shot, Vec3 from, Vec3 to, boolean impact)
+            implements CustomPacketPayload {
+        public static final Type<Dart> ID = new Type<>(ArcaneGrimoires.id("thorn_dart"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Dart> CODEC = StreamCodec.of((buf,d) -> {
+            buf.writeVarInt(d.caster);
+            buf.writeLong(d.sequence);
+            buf.writeByte(d.shot);
+            writeVec(buf,d.from);
+            writeVec(buf,d.to);
+            buf.writeBoolean(d.impact);
+        }, buf -> new Dart(buf.readVarInt(),buf.readLong(),buf.readByte(),readVec(buf),readVec(buf),buf.readBoolean()));
+        @Override public Type<Dart> type() { return ID; }
+    }
+
+    public static void dart(Cast c, int shot, Vec3 from, Vec3 to, boolean impact) {
+        sendNear(c,to,48,new Dart(c.caster.getId(),c.visualSequence,shot,from,to,impact));
+    }
+
+    public record Vine(int player, int target, Vec3 point, int age, ThornWoodSpecies wood) implements CustomPacketPayload {
+        public static final Type<Vine> ID = new Type<>(ArcaneGrimoires.id("vine"));
+        public static final StreamCodec<RegistryFriendlyByteBuf,Vine> CODEC = StreamCodec.of((buf,v)->{
+            buf.writeVarInt(v.player);
+            buf.writeVarInt(v.target);
+            writeVec(buf,v.point);
+            buf.writeVarInt(v.age);
+            buf.writeEnum(v.wood);
+        },buf->new Vine(buf.readVarInt(),buf.readVarInt(),readVec(buf),buf.readVarInt(),buf.readEnum(ThornWoodSpecies.class)));
+        @Override public Type<Vine> type(){return ID;}
+    }
+
+    public static void vine(Cast c, Vine vine) { sendNear(c,vine.point(),64,vine); }
+
+    public record RootGrip(int caster, int target, long sequence, Vec3 origin, ThornWoodSpecies wood,
+                           int age, boolean drained) implements CustomPacketPayload {
+        public static final Type<RootGrip> ID = new Type<>(ArcaneGrimoires.id("root_grip"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RootGrip> CODEC = StreamCodec.of((buf, cue) -> {
+            buf.writeVarInt(cue.caster);
+            buf.writeVarInt(cue.target);
+            buf.writeLong(cue.sequence);
+            writeVec(buf, cue.origin);
+            buf.writeEnum(cue.wood);
+            buf.writeVarInt(cue.age);
+            buf.writeBoolean(cue.drained);
+        }, buf -> new RootGrip(buf.readVarInt(), buf.readVarInt(), buf.readLong(), readVec(buf),
+                buf.readEnum(ThornWoodSpecies.class), buf.readVarInt(), buf.readBoolean()));
+        @Override public Type<RootGrip> type() { return ID; }
+    }
+
+    public static void rootGrip(Cast cast, int target, Vec3 origin, ThornWoodSpecies wood, int age, boolean drained) {
+        sendNear(cast, origin, 64, new RootGrip(cast.caster.getId(), target, cast.visualSequence, origin, wood, age, drained));
+    }
+
     public record EdenState(int player, long sequence, Vec3 seedOrigin, Vec3 center, Vec3 facing, int age,
                             ThornWoodSpecies.Blend palette, List<EdenFlora.Site> sites,
                             List<EdenFlora.Roots> roots) implements CustomPacketPayload {
@@ -134,6 +186,21 @@ public final class ArcaneVisuals {
     }
 
     public enum SaberEffect { SLASH, CHARGE, BEAM, DODGE, DRAW, SHEATHE, PLAYER_BEAM, DEFEAT }
+
+    public record ThornLeap(int player, Phase phase) implements CustomPacketPayload {
+        public enum Phase { RISE, SLAM, CANCEL }
+        public static final Type<ThornLeap> ID = new Type<>(ArcaneGrimoires.id("thorn_leap"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, ThornLeap> CODEC = StreamCodec.of((buf, cue) -> {
+            buf.writeVarInt(cue.player);
+            buf.writeEnum(cue.phase);
+        }, buf -> new ThornLeap(buf.readVarInt(), buf.readEnum(Phase.class)));
+
+        @Override public Type<ThornLeap> type() { return ID; }
+    }
+
+    public static void thornLeap(ServerPlayer player, ThornLeap.Phase phase) {
+        broadcast(player, new ThornLeap(player.getId(), phase));
+    }
 
     public record ThornLash(int player, ThornBeast.Strike strike, Vec3 origin, Vec3 forward) implements CustomPacketPayload {
         public static final Type<ThornLash> ID = new Type<>(ArcaneGrimoires.id("thorn_lash"));
@@ -318,6 +385,44 @@ public final class ArcaneVisuals {
             buf.writeByte(cue.mode);buf.writeVarInt(cue.age);writeVec(buf,cue.origin);writeVec(buf,cue.center);
         },buf->new ShellCue(buf.readVarLong(),buf.readVarInt(),buf.readVarInt(),buf.readUnsignedByte(),buf.readVarInt(),readVec(buf),readVec(buf)));
         @Override public Type<ShellCue> type(){return ID;}
+    }
+
+    public record SporeField(int caster, long sequence, Vec3 center, List<Vec3> sites, int age)
+            implements CustomPacketPayload {
+        public static final Type<SporeField> ID = new Type<>(ArcaneGrimoires.id("spore_field"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SporeField> CODEC = StreamCodec.of((buf, p) -> {
+            buf.writeVarInt(p.caster);
+            buf.writeLong(p.sequence);
+            writeVec(buf, p.center);
+            buf.writeVarInt(p.sites.size());
+            p.sites.forEach(site -> writeVec(buf, site));
+            buf.writeVarInt(p.age);
+        }, buf -> {
+            int caster = buf.readVarInt();
+            long sequence = buf.readLong();
+            Vec3 center = readVec(buf);
+            int count = buf.readVarInt();
+            if (count < 0 || count > 8) throw new IllegalArgumentException("Invalid mushroom count");
+            var sites = new ArrayList<Vec3>(count);
+            for (int i = 0; i < count; i++) sites.add(readVec(buf));
+            return new SporeField(caster, sequence, center, List.copyOf(sites), buf.readVarInt());
+        });
+        @Override public Type<SporeField> type() { return ID; }
+    }
+
+    public record Hallucination(int player) implements CustomPacketPayload {
+        public static final Type<Hallucination> ID = new Type<>(ArcaneGrimoires.id("hallucination"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Hallucination> CODEC =
+                StreamCodec.of((buf,p) -> buf.writeVarInt(p.player), buf -> new Hallucination(buf.readVarInt()));
+        @Override public Type<Hallucination> type() { return ID; }
+    }
+
+    public static void spores(Cast cast, Vec3 center, List<Vec3> sites, int age) {
+        sendNear(cast, center, 64, new SporeField(cast.caster.getId(), cast.visualSequence, center, sites, age));
+    }
+
+    public static void hallucinate(ServerPlayer victim) {
+        send(victim, new Hallucination(victim.getId()));
     }
 
     public record MistZone(long id,Vec3 center,int age,boolean rival,boolean owner) implements CustomPacketPayload {
@@ -614,6 +719,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(StorageRift.ID,StorageRift.CODEC);
         PayloadTypeRegistry.playS2C().register(SpellCue.ID, SpellCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SaberCue.ID, SaberCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(ThornLeap.ID, ThornLeap.CODEC);
         PayloadTypeRegistry.playS2C().register(ThornLash.ID, ThornLash.CODEC);
         PayloadTypeRegistry.playS2C().register(AirDrop.ID, AirDrop.CODEC);
         PayloadTypeRegistry.playS2C().register(SparkTrace.ID, SparkTrace.CODEC);
@@ -629,6 +735,11 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(MistZone.ID,MistZone.CODEC);
         PayloadTypeRegistry.playS2C().register(LeviathanCue.ID, LeviathanCue.CODEC);
         PayloadTypeRegistry.playS2C().register(DelugeState.ID, DelugeState.CODEC);
+        PayloadTypeRegistry.playS2C().register(SporeField.ID, SporeField.CODEC);
+        PayloadTypeRegistry.playS2C().register(Hallucination.ID, Hallucination.CODEC);
+        PayloadTypeRegistry.playS2C().register(Dart.ID,Dart.CODEC);
+        PayloadTypeRegistry.playS2C().register(Vine.ID,Vine.CODEC);
+        PayloadTypeRegistry.playS2C().register(RootGrip.ID, RootGrip.CODEC);
         PayloadTypeRegistry.playS2C().register(EdenState.ID, EdenState.CODEC);
         PayloadTypeRegistry.playS2C().register(SurfState.ID,SurfState.CODEC);
         PayloadTypeRegistry.playS2C().register(VortexState.ID, VortexState.CODEC);
@@ -651,6 +762,7 @@ public final class ArcaneVisuals {
             Chronostasis.tracking(entity, viewer);
             if (entity instanceof ServerPlayer player) {
                 send(viewer, appearance(player));
+                if (ThornBeast.leaping(player)) send(viewer, new ThornLeap(player.getId(), ThornLeap.Phase.RISE));
                 int foresight = SpellEffects.foresightCharges(player);
                 if (foresight > 0) { send(viewer, foresightCue(player, foresight, null)); }
                 sendPhoenix(player, viewer);

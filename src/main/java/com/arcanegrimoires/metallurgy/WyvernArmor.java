@@ -29,6 +29,7 @@ import java.util.function.Supplier;
 public final class WyvernArmor extends ArmorItem implements GeoItem {
     private static final TagKey<Item> SCALES = TagKey.create(Registries.ITEM, ArcaneGrimoires.id("wyvern_scales"));
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private static final List<WyvernArmor> PIECES = new ArrayList<>();
     public final String color;
     private static Supplier<LivingEntity> tooltipPlayer = () -> null;
     private static final String KEY = "tooltip.arcane_grimoires.wyvern_armor.";
@@ -44,21 +45,38 @@ public final class WyvernArmor extends ArmorItem implements GeoItem {
                 new ArmorMaterial(Map.of(Type.HELMET, 4, Type.CHESTPLATE, 10, Type.LEGGINGS, 7, Type.BOOTS, 3),
                         15, SoundEvents.ARMOR_EQUIP_NETHERITE, () -> Ingredient.of(SCALES),
                         List.of(new ArmorMaterial.Layer(id)), 4.0F, .1F));
-        List<Item> pieces = new ArrayList<>(), scales = new ArrayList<>();
+        List<Item> scales = new ArrayList<>();
         for (String color : List.of("brown", "red", "green", "blue")) {
             scales.add(Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(color + "_wyvern_scale"),
                     new Item(new Item.Properties().rarity(Rarity.UNCOMMON))));
             // Keep existing worlds' equipment IDs for the brown set.
             String prefix = color.equals("brown") ? "wyvern_" : color + "_wyvern_";
             for (Type type : List.of(Type.HELMET, Type.CHESTPLATE, Type.LEGGINGS, Type.BOOTS)) {
-                pieces.add(Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(prefix + type.getName()),
+                PIECES.add(Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(prefix + type.getName()),
                         new WyvernArmor(material, type, color)));
             }
         }
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS)
                 .register(entries -> scales.forEach(item -> entries.accept(item)));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT)
-                .register(entries -> pieces.forEach(item -> entries.accept(item)));
+                .register(entries -> PIECES.forEach(item -> entries.accept(item)));
+
+        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, ArcaneGrimoires.id("equipment"),
+                net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup.builder()
+                        .title(Component.translatable("itemGroup.arcane_grimoires.equipment"))
+                        .icon(() -> PIECES.getFirst().temperedStack())
+                        .displayItems((parameters, output) -> PIECES.forEach(piece -> output.accept(piece.temperedStack())))
+                        .build());
+    }
+
+    public static List<WyvernArmor> pieces() { return List.copyOf(PIECES); }
+
+    public ItemStack temperedStack() { return InfusionRecipe.infuse(getDefaultInstance()); }
+
+    @Override public Component getName(ItemStack stack) {
+        if (!infused(stack)) return super.getName(stack);
+        return Component.translatable("item.arcane_grimoires.draconic_steel_" + getType().getName(),
+                Component.translatable("variant.arcane_grimoires.draconic." + color));
     }
 
     @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return cache; }
@@ -76,15 +94,29 @@ public final class WyvernArmor extends ArmorItem implements GeoItem {
                 && wearing(wearer, EquipmentSlot.LEGS) && wearing(wearer, EquipmentSlot.FEET);
     }
 
+    public static boolean infused(ItemStack stack) { return stack.getOrDefault(Draconic.INFUSED, false); }
+
+    public static boolean tempered(LivingEntity wearer) {
+        return complete(wearer) && infused(wearer.getItemBySlot(EquipmentSlot.HEAD))
+                && infused(wearer.getItemBySlot(EquipmentSlot.CHEST)) && infused(wearer.getItemBySlot(EquipmentSlot.LEGS))
+                && infused(wearer.getItemBySlot(EquipmentSlot.FEET));
+    }
+
     public static void setTooltipPlayer(Supplier<LivingEntity> player) { tooltipPlayer = player; }
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, lines, flag);
-        boolean active = complete(tooltipPlayer.get());
+        boolean dragon = infused(stack);
+        boolean active = dragon ? tempered(tooltipPlayer.get()) : complete(tooltipPlayer.get()) && !tempered(tooltipPlayer.get());
+        if (dragon) lines.add(Component.translatable(KEY + "tempered").withStyle(ChatFormatting.LIGHT_PURPLE));
         var color = active ? ChatFormatting.GOLD : ChatFormatting.GRAY;
         if (active) lines.add(Component.translatable(KEY + "active").withStyle(ChatFormatting.GREEN));
-        lines.add(Component.literal("+20% ").append(Component.translatable(KEY + "fire")).withStyle(color));
-        lines.add(Component.literal("+20% ").append(Component.translatable(KEY + "projectile")).withStyle(color));
-        lines.add(Component.literal("+16% ").append(Component.translatable(KEY + "magic")).withStyle(color));
+        lines.add(Component.literal(dragon ? "+35% " : "+20% ").append(Component.translatable(KEY + "fire")).withStyle(color));
+        lines.add(Component.literal(dragon ? "+30% " : "+20% ").append(Component.translatable(KEY + "projectile")).withStyle(color));
+        lines.add(Component.literal(dragon ? "+40% " : "+16% ").append(Component.translatable(KEY + "magic")).withStyle(color));
+        if (dragon) {
+            lines.add(Component.translatable(KEY + "immune").withStyle(color));
+            lines.add(Component.translatable(KEY + "cooldown").withStyle(color));
+        }
     }
 }

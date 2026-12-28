@@ -31,7 +31,7 @@ final class GrimoireBookScreen extends Screen {
     private String keyError = "";
 
     GrimoireBookScreen() {
-        super(Component.literal("Códice arcano"));
+        super(Component.translatable("gui.arcane_grimoires.book"));
     }
 
     @Override
@@ -51,7 +51,7 @@ final class GrimoireBookScreen extends Screen {
             int labelWidth = Math.min(30, columnWidth / 2);
             var tab = new PaperButton(x, y, labelWidth, 14, Component.literal("" + Spell.REQUIRED_LEVELS[slot]),
                     () -> ArcaneClient.selected = index, () -> ArcaneClient.selected == index);
-            tab.setTooltip(Tooltip.create(Component.literal("Nivel " + Spell.REQUIRED_LEVELS[slot])));
+            tab.setTooltip(Tooltip.create(Component.translatable("gui.arcane_grimoires.level", Spell.REQUIRED_LEVELS[slot])));
             addRenderableWidget(tab);
             keys[slot] = new PaperButton(x + labelWidth + 2, y, columnWidth - labelWidth - 5, 14,
                     ArcaneClient.SPELL_KEYS[slot].getTranslatedKeyMessage(), () -> {
@@ -59,15 +59,15 @@ final class GrimoireBookScreen extends Screen {
                         capturing = index;
                         keyError = "";
                     }, () -> capturing == index);
-            keys[slot].setTooltip(Tooltip.create(Component.literal("Reasignar tecla")));
+            keys[slot].setTooltip(Tooltip.create(Component.translatable("gui.arcane_grimoires.bind")));
             addRenderableWidget(keys[slot]);
         }
         int bottom = top + panelHeight - 21;
-        var controls = new PaperButton(left + panelWidth - 68, bottom, 58, 13, Component.literal("Controles"),
+        var controls = new PaperButton(left + panelWidth - 68, bottom, 58, 13, Component.translatable("gui.arcane_grimoires.controls"),
                 () -> minecraft.setScreen(new KeyBindsScreen(this, minecraft.options)), () -> false);
         addRenderableWidget(controls);
         if (ArcaneClient.state != null && !ArcaneClient.state.second().isEmpty()) {
-            var swap = new PaperButton(left + half + 11, bottom, Math.min(71, half - 82), 13, Component.literal("Alternar"),
+            var swap = new PaperButton(left + half + 11, bottom, Math.min(71, half - 82), 13, Component.translatable("gui.arcane_grimoires.switch"),
                     () -> ArcaneClient.send(ArcaneNetwork.SWAP, 0), () -> false);
             if (swap.getWidth() >= 38) { addRenderableWidget(swap); }
         }
@@ -127,13 +127,13 @@ final class GrimoireBookScreen extends Screen {
         if (!key.equals(InputConstants.UNKNOWN)) {
             for (KeyMapping other : ArcaneClient.SPELL_KEYS) {
                 if (other != chosen && key.equals(KeyBindingHelper.getBoundKeyOf(other))) {
-                    keyError = "Esa tecla ya lanza otra técnica.";
+                    keyError = net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.taken");
                     return;
                 }
             }
             for (KeyMapping control : new KeyMapping[]{ArcaneClient.codex, ArcaneClient.manifest, ArcaneClient.swap, ArcaneClient.shadowStep}) {
                 if (key.equals(KeyBindingHelper.getBoundKeyOf(control))) {
-                    keyError = "Esa tecla ya tiene una acción arcana.";
+                    keyError = net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.used");
                     return;
                 }
             }
@@ -182,15 +182,15 @@ final class GrimoireBookScreen extends Screen {
     private void leftPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state, float partial) {
         int x = left + 11;
         GrimoireHudOverlay.drawIcon(g, book, x, top + 10);
-        print(g, book.name, x + 13, top + 11, half - 33, INK);
-        String status = state.level() >= 100 ? "Nivel 100" : "Nivel " + state.level() + "  ·  XP " + state.xp() + "/" + Progression.nextLevelXp(state.level());
-        print(g, book.rarity.label + "  ·  " + status, x, top + 25, half - 21, FADED_INK);
+        print(g, book.title().getString(), x + 13, top + 11, half - 33, INK);
+        String status = state.level() >= 100 ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level",100) : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level", state.level()) + "  ·  XP " + state.xp() + "/" + Progression.nextLevelXp(state.level());
+        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.rarity." + book.rarity.name().toLowerCase(java.util.Locale.ROOT)) + "  ·  " + status, x, top + 25, half - 21, FADED_INK);
         int space = panelHeight - 128;
         if (space >= 21) {
             float age = minecraft.level == null ? 0 : (minecraft.level.getGameTime() % 2000L) + partial;
             ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + space / 2, Math.min(48, space * .64F), age);
         }
-        print(g, "Nivel / tecla", x, top + panelHeight - 94, half - 22, FADED_INK);
+        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.key"), x, top + panelHeight - 94, half - 22, FADED_INK);
     }
 
     private void rightPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state) {
@@ -198,8 +198,8 @@ final class GrimoireBookScreen extends Screen {
         int slot = ArcaneClient.selected;
         int level = Spell.REQUIRED_LEVELS[slot];
         var spell = book.spells.get(slot);
-        print(g, state.level() >= level ? "Técnica de nivel " + level : "Bloqueada hasta nivel " + level, x, top + 14, span, FADED_INK);
-        print(g, spell.name(), x, top + 30, span, INK);
+        print(g, net.minecraft.client.resources.language.I18n.get(state.level() >= level ? "gui.arcane_grimoires.technique" : "gui.arcane_grimoires.locked",level), x, top + 14, span, FADED_INK);
+        print(g, book.technique(slot).getString(), x, top + 30, span, INK);
         g.fill(x, top + 44, x + span, top + 45, 0x947C5132);
         int lineY = top + 53;
         if (com.arcanegrimoires.magic.WaterShell.isSpell(book, slot)
@@ -221,10 +221,10 @@ final class GrimoireBookScreen extends Screen {
                 lineY += 11;
             }
         }
-        print(g, spell.mana() + " maná  ·  " + spell.cooldownSeconds() + " s de recarga",
+        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",spell.mana(),spell.cooldownSeconds()),
                 x, top + panelHeight - 56, span, FADED_INK);
         if (capturing >= 0) {
-            String prompt = keyError.isEmpty() ? "Pulsá una tecla · Esc cancela" : keyError;
+            String prompt = keyError.isEmpty() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.prompt") : keyError;
             print(g, prompt, x, top + panelHeight - 39, span, INK);
         }
     }

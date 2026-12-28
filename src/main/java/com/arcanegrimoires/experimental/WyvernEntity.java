@@ -1324,8 +1324,12 @@ public final class WyvernEntity extends Monster implements GeoEntity, PlayerRide
 
     private void breath(ServerLevel world, Vec3 start, Vec3 heading, int age,
                         java.util.function.Predicate<LivingEntity> targets) {
-        Vec3 end = world.clip(new ClipContext(start, start.add(heading.scale(BREATH_RANGE)),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getLocation();
+        var impact = world.clip(new ClipContext(start, start.add(heading.scale(BREATH_RANGE)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        if (isTamed() && impact.getType() == HitResult.Type.BLOCK
+                && world.getBlockEntity(impact.getBlockPos()) instanceof com.arcanegrimoires.metallurgy.CrucibleEntity crucible)
+            crucible.overheat();
+        Vec3 end = impact.getLocation();
         entityData.set(BREATH_END, end.subtract(position()).toVector3f());
         entityData.set(BREATH_FRAME, age);
         double length = start.distanceTo(end);

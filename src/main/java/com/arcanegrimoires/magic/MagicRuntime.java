@@ -245,7 +245,7 @@ public final class MagicRuntime {
 
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player))
-                || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
+                || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity);
     }
 
@@ -264,7 +264,8 @@ public final class MagicRuntime {
                 || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker)) {
             return false;
         }
-        return !(source.is(DamageTypeTags.IS_FALL) && (SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
+        return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)
+                        || SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.FORESIGHT_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.DELUGE_FALL)))
                 && !(source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile

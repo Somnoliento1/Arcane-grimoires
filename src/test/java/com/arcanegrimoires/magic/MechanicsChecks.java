@@ -14,6 +14,22 @@ public final class MechanicsChecks {
 
     public static void verify() {
         verifySteel();
+        check(HallucinogenicSpores.DURATION == 120 && HallucinogenicSpores.MOB_INTERVAL == 10
+                        && HallucinogenicSpores.PLAYER_TICKS == 80,
+                "Spore field duration, mob refresh interval and player exposure");
+        check(HallucinogenicSpores.inside(Vec3.ZERO, new Vec3(8,0,0))
+                        && !HallucinogenicSpores.inside(Vec3.ZERO, new Vec3(8,.1,0))
+                        && !HallucinogenicSpores.inside(Vec3.ZERO, new Vec3(0,0,8.01)),
+                "Eight-block spore radius includes the boundary but excludes box corners");
+        int[] rootPulses = java.util.stream.IntStream.rangeClosed(0, 120)
+                .filter(StranglingRoots::drainPulse).toArray();
+        check(java.util.Arrays.equals(rootPulses, new int[]{15,30,45,60,75,90,105})
+                        && StranglingRoots.DURATION == 105 && StranglingRoots.WEAKNESS_TICKS == 60,
+                "Seven root pulses, then three seconds of weakness");
+        check(StranglingRoots.RANGE == 9 && StranglingRoots.arrival(9) + 6 < rootPulses[0]
+                        && StranglingRoots.DAMAGE == 3 && StranglingRoots.healing(3) == 2.25F
+                        && StranglingRoots.healing(1) == .75F && StranglingRoots.healing(0) == 0,
+                "Roots finish wrapping before damage and only heal for health actually drained");
         check(BubblePrison.REACH==23&&BubblePrison.LAUNCH==8&&BubblePrison.FIRST_HEAD==78
                         &&BubblePrison.SECOND_HEAD==118&&BubblePrison.END==158,
                 "Bubble prison launch and three exact stage durations");

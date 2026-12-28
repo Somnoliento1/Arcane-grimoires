@@ -12,6 +12,7 @@ import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.SurfMagic;
 import com.arcanegrimoires.magic.WaterShell;
+import com.arcanegrimoires.magic.ThornBeast;
 import net.minecraft.client.gui.screens.Screen;
 import com.arcanegrimoires.magic.SurfBoardEntity;
 import com.arcanegrimoires.experimental.WyvernEntity;
@@ -71,8 +72,10 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.spell_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        WyvernArmorRenderer.registerIcons();
         com.arcanegrimoires.metallurgy.WyvernArmor.setTooltipPlayer(() -> net.minecraft.client.Minecraft.getInstance().player);
         net.minecraft.client.gui.screens.MenuScreens.register(Metallurgy.MENU, IndustrialFurnaceScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.metallurgy.Draconic.MENU, CrucibleScreen::new);
         ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFFABC1D4, Metallurgy.STEEL, Metallurgy.STRIP);
         ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFF98ABD1, Metallurgy.COKE);
         ColorProviderRegistry.ITEM.register((stack, layer) -> 0xFFFFC278, Metallurgy.WAXED);
@@ -164,10 +167,12 @@ public final class ArcaneClient implements ClientModInitializer {
             boolean jumping = client.options.keyJump.isDown();
             airborneTicks = client.player.onGround() ? 0 : Math.min(3, airborneTicks + 1);
             boolean ridingWyvern = client.player.getVehicle() instanceof WyvernEntity;
-            if (!ridingWyvern && jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
+            if (!ridingWyvern && !ThornBeast.active(client.player) && jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
                     && activeBook().id.equals("cutting_gale")) {
                 send(ArcaneNetwork.JUMP, 0);
             }
+            if (jumping && !jumpWasDown && channelKey!=null && channelKey.slot==1 && "thornwood".equals(channelKey.book))
+                send(ArcaneNetwork.VINE_RELEASE,1);
             jumpWasDown = jumping;
             while (shadowStep.consumeClick()) {
                 if (client.screen == null && (state.movementFlags() & 4) != 0) { send(ArcaneNetwork.SHADOW_STEP, 0); }
@@ -254,6 +259,10 @@ public final class ArcaneClient implements ClientModInitializer {
         return KeyBindingHelper.registerKeyBinding(new KeyMapping(name, InputConstants.Type.KEYSYM, key, CATEGORY));
     }
 
+    public static net.minecraft.network.chat.Component spellKey(int slot) {
+        return SPELL_KEYS[slot].getTranslatedKeyMessage();
+    }
+
     static void send(int action, int slot) {
         if (ClientPlayNetworking.canSend(ArcaneNetwork.Action.ID)) {
             ClientPlayNetworking.send(new ArcaneNetwork.Action(action, slot));
@@ -310,6 +319,12 @@ public final class ArcaneClient implements ClientModInitializer {
         if (action == GLFW.GLFW_RELEASE || client.screen != null || client.getOverlay() != null || client.player == null
                 || state == null || state.binding() || !client.mouseHandler.isMouseGrabbed()) { return false; }
         boolean pressed = action == GLFW.GLFW_PRESS;
+        // Check the state at the actual key edge, before vanilla can turn a ground jump into an airborne one.
+        if (pressed && matches(client.options.keyJump, key, scan, mouse) && ThornBeast.active(client.player)
+                && !client.player.onGround() && !ThornBeast.interrupted(client.player)) {
+            send(ArcaneNetwork.THORN_LEAP, ThornBeast.SLOT);
+            return true;
+        }
         if (matches(manifest, key, scan, mouse)) {
             if(pressed && manifestKey==null && client.player.isAlive()){
                 boolean bound=activeBook()!=null;
@@ -334,7 +349,7 @@ public final class ArcaneClient implements ClientModInitializer {
             if (hasChannelBinding(slot) && matches(SPELL_KEYS[slot], key, scan, mouse)) {
                 if (pressed && channelKey == null) {
                     channelKey = new ChannelKey(activeBook().id, slot, key, scan, mouse);
-                    send(slot==SurfMagic.SLOT ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
+                    send(SurfMagic.isSpell(activeBook(),slot) ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
                 }
                 return true;
             }
@@ -378,7 +393,7 @@ public final class ArcaneClient implements ClientModInitializer {
     }
 
     private static boolean holdSpell(AbstractGrimoire book, int slot) {
-        return MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot)
+        return (slot==1 && "thornwood".equals(book.id)) || MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot)
                 || BladeStorm.isSpell(book, slot);
     }
 
@@ -387,7 +402,8 @@ public final class ArcaneClient implements ClientModInitializer {
         int slot = held.slot;
         channelKey = null;
         if (client.player == null) { return; }
-        if (slot==SurfMagic.SLOT) { send(released ? ArcaneNetwork.RELEASE_SURF : ArcaneNetwork.CANCEL_SURF,0); }
+        if (slot==1 && "thornwood".equals(held.book)) send(ArcaneNetwork.VINE_RELEASE, released ? 0 : 2);
+        else if (slot==SurfMagic.SLOT) { send(released ? ArcaneNetwork.RELEASE_SURF : ArcaneNetwork.CANCEL_SURF,0); }
         else if (BladeStorm.isSpell(Grimoires.get(held.book), slot)) {
             send(released ? ArcaneNetwork.RELEASE_BLADES : ArcaneNetwork.CANCEL_BLADES, 0);
         } else if (slot == MeteorShower.SLOT) {

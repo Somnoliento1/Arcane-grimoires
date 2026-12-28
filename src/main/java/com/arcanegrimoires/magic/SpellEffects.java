@@ -55,7 +55,7 @@ public final class SpellEffects {
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
         PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
     private record Guard(long end, DamageGuard callback) {}
@@ -233,6 +233,8 @@ public final class SpellEffects {
     }
 
     public static int cooldown(ServerPlayer player, int ticks) {
+        if (ticks > 0 && com.arcanegrimoires.metallurgy.WyvernArmor.tempered(player))
+            ticks = Math.max(1, Math.round(ticks * .85F));
         return has(player, Mark.HASTE) ? Math.max(1, (ticks + 1) / 2) : ticks;
     }
 
