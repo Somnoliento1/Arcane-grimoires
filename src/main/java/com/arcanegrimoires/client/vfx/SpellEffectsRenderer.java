@@ -79,13 +79,11 @@ final class SpellEffectsRenderer {
             case WIND_BLADES -> { } // GaleView draws the five-blade fans.
             case DRILL -> helix(start, .92, 6, 3.8, 3, true);
             case HURRICANE -> { } // TempestView follows the moving eye.
-            case ROCK_THROW -> crystal(travel(.78), .54, .48, 5, true);
+            case STALAGMITES, ROCK_THROW, HAMMER -> { } // StoneView follows the server cues.
             case SEISMIC -> { wave(feet, 7, 3); fissure(feet, 6, 5, .39); }
             case GRANITE -> plates(start, 6, .62, .42, true);
-            case STALAGMITES -> stoneSpikes();
             case STONE_PRISON -> cage(ground.add(0, 1.1, 0), 1.65 - .58 * initial(12), 1.22, true);
             case GOLEM -> construct(ground, 1.25, false);
-            case HAMMER -> fallingWeapon(ground, 13, true);
             case FISSURE -> { fissure(feet, 30, 19, .44); wave(ground, 7, 3); }
             case PRESSURE_JET -> { } // Individual server-synchronized jets are rendered by PressureBurstView.
             case SURF_WAVE -> waterWall(feet.add(forward.scale(initial(18) * 3)), 3.7, 1.45, 3);
@@ -299,21 +297,6 @@ final class SpellEffectsRenderer {
         }
     }
 
-    private void stoneSpikes() {
-        Vec3 previous = feet;
-        for (int i = 0; i < 7; i++) {
-            double growth = Mth.clamp((time - 2.45 * i) / 7, 0, 1);
-            if (growth <= 0) { break; }
-            Vec3 base = feet.add(forward.scale(2.15 + i * 1.52)).add(side.scale((noise(i + 20) - .5) * .94));
-            Vec3 tip = base.add(forward.scale((.21 + noise(i + 3) * .68) * growth))
-                    .add(side.scale((noise(i + 5) - .5) * .57)).add(0, growth * (1.16 + noise(i + 8) * .87), 0);
-            VolumeMesh.crystal(dark, m, base.add(0, -.20, 0), tip, (.27 + noise(i) * .34) * growth,
-                    5, i * 1.16, color, light, alpha);
-            m.line(previous.add(0, .09, 0), base.add(0, .09, 0), UP, .055, color, alpha * .73F);
-            previous = base;
-        }
-    }
-
     private void tendrils(Vec3 base, double radius, boolean shadow) {
         for (int i = 0; i < 6; i++) {
             double grow = Mth.clamp((time - i * .9) / 13, 0, 1);
@@ -399,14 +382,6 @@ final class SpellEffectsRenderer {
             weapon(spot,forward.add(side.scale(a*.36)),electric?1.72:.94,electric?.21:.12,false);
             if(electric){ bolt(spot.subtract(forward.scale(1.1)),spot,4,.17); }
         }
-    }
-    private void fallingWeapon(Vec3 p,double height,boolean hammer){
-        Vec3 strike=p.add(0,height*(1-initial(27)),0);
-        if(hammer){
-            m.cross(strike.add(0,3.4,0),strike,.32,color,alpha);
-            for(int i=-1;i<=1;i++){ crystal(strike.add(side.scale(i*.76)),.51,1.31,4,true); }
-        }else{weapon(strike.add(0,5,0),UP.scale(-1),5,.49,true);}
-        if(time>22){ wave(p,5.3,3); }
     }
     private void rain(Vec3 center,int count,double radius,double height,boolean blades){
         for(int i=0;i<count;i++){

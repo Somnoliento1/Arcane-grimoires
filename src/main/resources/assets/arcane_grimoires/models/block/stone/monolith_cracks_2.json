@@ -1,0 +1,83 @@
+{
+ "credit": "Arcane Grimoires. Editable in Blockbench (Java Block/Item).",
+ "ambientocclusion": false,
+ "texture_size": [
+  16,
+  16
+ ],
+ "textures": {
+  "r": "arcane_grimoires:block/stone/monolith_cracks_2",
+  "particle": "arcane_grimoires:block/stone/monolith_cracks_2"
+ },
+ "elements": [
+  {
+   "name": "cracks",
+   "from": [
+    -0.2,
+    -0.2,
+    -0.2
+   ],
+   "to": [
+    16.2,
+    16.2,
+    16.2
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    }
+   }
+  }
+ ]
+}

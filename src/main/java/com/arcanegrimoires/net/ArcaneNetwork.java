@@ -9,6 +9,7 @@ import com.arcanegrimoires.magic.Cast;
 import com.arcanegrimoires.magic.InfiniteForge;
 import com.arcanegrimoires.magic.MagicRuntime;
 import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.SurfMagic;
 import com.arcanegrimoires.magic.PhoenixMantle;
@@ -34,7 +35,7 @@ public final class ArcaneNetwork {
             MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
     public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
     public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25,
-            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32;
+            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32, RELEASE_HAMMER = 33;
 
     private ArcaneNetwork() {}
 
@@ -144,6 +145,7 @@ public final class ArcaneNetwork {
             BladeStorm.release(player, action.action == RELEASE_BLADES);
             return;
         }
+        if (action.action == RELEASE_HAMMER) { StoneHammer.release(player); return; }
         if (action.action == RELEASE_SUPERNOVA || action.action == CANCEL_SUPERNOVA) {
             Supernova.release(player, action.action == RELEASE_SUPERNOVA);
             return;
@@ -177,6 +179,7 @@ public final class ArcaneNetwork {
             MeteorShower.release(player);
             Supernova.release(player, false);
             BladeStorm.stop(player);
+            StoneHammer.release(player);
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
             SurfMagic.release(player, false);
             data.active = 1 - data.active;

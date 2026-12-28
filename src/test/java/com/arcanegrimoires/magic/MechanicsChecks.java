@@ -118,7 +118,22 @@ public final class MechanicsChecks {
         check(!VoidTempest.protectedBlock(Blocks.GRASS_BLOCK.defaultBlockState()), "Grass can orbit");
     }
 
+    private static void verifyStone() {
+        check(StoneHammer.power(0) == 0 && StoneHammer.power(StoneHammer.MIN) == 0 && StoneHammer.power(StoneHammer.FULL) == 1
+                && StoneHammer.damage(0) == 18 && StoneHammer.damage(1) == 32
+                && StoneHammer.radius(0) == 4 && StoneHammer.radius(1) == 6, "Hammer charge");
+        check(StoneHammer.ECHO_TICKS > 10, "Echoes must outlast the invulnerability window");
+        check(Monoliths.LIMIT == 3 && Monoliths.LIFE == 240, "Monolith limits");
+        check(Monoliths.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
+                && Monoliths.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)
+                && Monoliths.rockOf(Blocks.DIAMOND_BLOCK.defaultBlockState()) == null
+                && Monoliths.rockOf(Blocks.DIAMOND_ORE.defaultBlockState()) == null, "Monoliths never copy valuable blocks");
+        double reach = 1.8 + (EarthSpells.SPIKES - 1) * EarthSpells.SPIKE_STRIDE;
+        check(reach > 11 && reach < 11.5, "Spike line reach");
+    }
+
     public static void verify() {
+        verifyStone();
         verifySteel();
         verifyBarrage();
         verifyTempest();

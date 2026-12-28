@@ -177,6 +177,7 @@ public final class ArcaneScene {
         }
         float poseAge(float partial) {
             float age = age(partial);
+            if (visual.shape() == SpellVisual.Shape.HAMMER) { return StoneView.hammerPose(cue, age, tick + partial); }
             if (contact < 0) { return age; }
             int contactAge = contact - start;
             int pause = cue.slot() >= 5 ? 3 : 2;
@@ -214,6 +215,7 @@ public final class ArcaneScene {
         });
         ArcaneBookArt.register();
         SteelScene.register();
+        StoneView.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -612,7 +614,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -801,6 +803,7 @@ public final class ArcaneScene {
                 IceAgeView.render(dark,saberMesh,world,eye,tick,partial);
                 WinterView.render(stack,effectBuffers,saberMesh,world,eye,tick,partial);
                 GaleView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
+                StoneView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
                 GrappleView.render(stack, effectBuffers, saberMesh, eye, partial);
                 StranglingRootsView.render(stack, effectBuffers, saberMesh, eye, partial);
                 effectBuffers.endBatch();
@@ -824,6 +827,7 @@ public final class ArcaneScene {
         GaleLayer.sprint(client);
         WinterView.update(world,tick);
         GaleView.update(world, tick);
+        StoneView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
@@ -921,6 +925,7 @@ public final class ArcaneScene {
         GaleLayer.clear();
         WinterView.clear();
         GaleView.clear();
+        StoneView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
         THORN_LASHES.clear();

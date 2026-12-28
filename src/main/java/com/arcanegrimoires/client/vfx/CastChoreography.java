@@ -462,6 +462,7 @@ final class CastChoreography {
         if (cast.visual.shape() == SpellVisual.Shape.WATER_DRAGON) { return time < LeviathanBite.GESTURE_TICKS; }
         if (cast.visual.shape() == SpellVisual.Shape.TEMPORAL_LOOP) { return time < cast.visual.duration(); }
         if (cast.visual.shape() == SpellVisual.Shape.TIME_CLOCK) { return time < TimeSpells.ACCELERATION_ANIMATION_TICKS; }
+        if (cast.visual.shape() == SpellVisual.Shape.HAMMER) { return time < cast.visual.charge() + 23; }
         if (cast.lash != null) { return time < cast.visual.duration(); }
         if (cast.visual.shape() == SpellVisual.Shape.PHOENIX) { return time < PHOENIX_POSE_TICKS; }
         if (cast.visual.shape() == SpellVisual.Shape.METEORS) {

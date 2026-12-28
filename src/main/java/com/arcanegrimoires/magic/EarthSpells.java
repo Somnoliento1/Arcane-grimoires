@@ -1,35 +1,57 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.net.StoneCue;
+import com.arcanegrimoires.net.StoneCue.Kind;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.HashSet;
 
 public final class EarthSpells {
     private static final BlockParticleOption SHARDS = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.TUFF.defaultBlockState());
 
     private EarthSpells() {}
 
+    static final int LIFT_TICKS = 6;
+    static final double SHALE_SPEED = 1.32;
+    static final float SHARD_DAMAGE = 9;
+    static final double SHARD_RADIUS = 4;
+
     public static void shale(Cast c) {
         Vec3 start = c.player.position().add(c.forward.scale(0.85));
-        c.particles(SHARDS, start, 26, 0.36, 0.105);
+        BlockState stone = Monoliths.rock(c.level, BlockPos.containing(c.ground(start)).below());
+        long id = c.visualSequence;
+        c.particles(new BlockParticleOption(ParticleTypes.BLOCK, stone), start, 26, 0.36, 0.105);
         c.sound(SoundEvents.DEEPSLATE_BREAK, start, 1, 0.8F);
-        c.later(6, age -> {
-            Vec3 rock = start.add(0, 0.19 * age, 0);
-            c.particles(SHARDS, rock, 15, 0.25, 0.015);
-            if (age == 5) {
-                c.projectile(rock, c.aimFrom(rock, 24), 1.32, 24, 0.43, false, hit -> {
-                    c.damage(hit, 10);
-                    MagicRuntime.pin(c.player, hit, 15);
-                    c.push(hit, c.look.scale(0.63).add(0, 0.27, 0));
-                }, pos -> c.particles(SHARDS, pos, 12, 0.29, 0.037));
-            }
-            return true;
+        Vec3 raised = start.add(0, 0.95, 0);
+        StoneCue.send(c, Kind.ROCK, id, start, raised, stone, -1, 0);
+        c.later(LIFT_TICKS, age -> {
+            if (age < LIFT_TICKS - 1) { return true; }
+            Vec3 heading = c.aimFrom(raised, 24);
+            c.projectile(raised, heading, SHALE_SPEED, 24, 0.43, false, hit -> {
+                c.damage(hit, 10);
+                MagicRuntime.pin(c.player, hit, 15);
+                c.push(hit, c.look.scale(0.63).add(0, 0.27, 0));
+            }, pos -> c.particles(new BlockParticleOption(ParticleTypes.BLOCK, stone), pos, 6, 0.2, 0.02), (step, from, to, impact) -> {
+                StoneCue.send(c, Kind.ROCK, id, from, to, stone, step, impact ? 1 : 0);
+                if (!impact) { return; }
+                Monoliths.dust(c.level, stone, to, 24, .3);
+                c.sound(SoundEvents.DEEPSLATE_BREAK, to, 1, 1);
+                var monolith = Monoliths.struck(c.player, to, heading);
+                if (monolith != null) { Monoliths.detonate(c, monolith, SHARD_DAMAGE, SHARD_RADIUS); }
+            });
+            return false;
         });
     }
 
@@ -76,19 +98,94 @@ public final class EarthSpells {
         });
     }
 
+    static final int SPIKES = 8, SPIKE_INTERVAL = 3, WALL_TICKS = 120;
+    static final float SPIKE_DAMAGE = 8;
+    static final double SPIKE_STRIDE = 1.35;
+    static final int[] WALL_HEIGHTS = {2, 3, 3, 3, 2};
+
+    /** Sneaking raises a wall in front of the caster instead of the line of spikes. */
     public static void spikes(Cast c) {
-        Vec3 feet = c.player.position();
-        c.later(36, age -> {
-            if (age % 3 == 0) {
-                Vec3 center = c.ground(feet.add(c.forward.scale(1.8 + age * 0.45)));
-                for (int dy = 0; dy < 7; dy++) {
-                    c.particles(SHARDS, center.add(0, dy * 0.33, 0), 7 - dy, 0.27, 0.084);
-                }
+        if (c.player.isShiftKeyDown()) {
+            wall(c);
+            return;
+        }
+        Vec3 first = footing(c, c.player.position(), 1.8);
+        if (first == null) {
+            c.fail("message.arcane_grimoires.stone.ground");
+            return;
+        }
+        Vec3[] tip = {first};
+        var impaled = new HashSet<Integer>();
+        c.later(SPIKES * SPIKE_INTERVAL, age -> {
+            if (age % SPIKE_INTERVAL != 0) { return true; }
+            int index = age / SPIKE_INTERVAL;
+            Vec3 center = index == 0 ? first : footing(c, tip[0], SPIKE_STRIDE);
+            if (center != null) {
+                tip[0] = center;
+                BlockState stone = Monoliths.rock(c.level, BlockPos.containing(center).below());
+                StoneCue.send(c, Kind.SPIKE, c.visualSequence, center, c.forward, stone, index, 0);
+                Monoliths.dust(c.level, stone, center.add(0, .3, 0), 14, .32);
                 c.sound(SoundEvents.POINTED_DRIPSTONE_LAND, center, 0.7F, 0.75F);
                 c.enemies(center.add(0, 0.75, 0), 1.7).forEach(hit -> {
-                    c.damage(hit, 11);
+                    if (!impaled.add(hit.getId())) { return; }
+                    c.damage(hit, SPIKE_DAMAGE);
                     c.push(hit, new Vec3(0, 0.44, 0));
                 });
+            }
+            // A wall or a cliff ends the line early. The monolith crowns its last spike either way.
+            if (center != null && index < SPIKES - 1) { return true; }
+            BlockPos base = BlockPos.containing(tip[0]);
+            Monoliths.raise(c, base, Monoliths.rock(c.level, base.below()));
+            return false;
+        });
+    }
+
+    /** Next step of a line that runs along the ground, or null at a wall or a cliff. */
+    private static Vec3 footing(Cast c, Vec3 from, double stride) {
+        Vec3 ahead = from.add(c.forward.scale(stride)).add(0, 1.3, 0);
+        if (c.clip(from.add(0, 1.3, 0), ahead).distanceToSqr(ahead) > 1.0E-4) { return null; }
+        var floor = c.level.clip(new ClipContext(ahead, ahead.add(0, -4.3, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
+        return floor.getType() == HitResult.Type.MISS ? null : floor.getLocation().add(0, 0.05, 0);
+    }
+
+    private static void wall(Cast c) {
+        Direction front = c.player.getDirection(), side = front.getClockWise();
+        BlockPos middle = c.player.blockPosition().relative(front, 3);
+        var feet = new BlockPos[WALL_HEIGHTS.length];
+        boolean any = false;
+        for (int lane = 0; lane < feet.length && c.player.mayBuild(); lane++) {
+            BlockPos column = middle.relative(side, lane - 2);
+            for (int dy = 1; dy >= -2 && feet[lane] == null; dy--) {
+                BlockPos foot = column.above(dy);
+                if (Monoliths.vacant(c, foot) && c.level.getBlockState(foot.below()).isCollisionShapeFullBlock(c.level, foot.below())) {
+                    feet[lane] = foot;
+                    any = true;
+                }
+            }
+        }
+        if (!any) {
+            c.fail("message.arcane_grimoires.stone.space");
+            return;
+        }
+        c.sound(SoundEvents.DEEPSLATE_BREAK, Vec3.atCenterOf(middle), 1.4F, 0.55F);
+        var blocked = new boolean[feet.length];
+        c.later(WALL_HEIGHTS.length + 3, age -> {
+            for (int lane = 0; lane < feet.length; lane++) {
+                // The middle comes up first and the edges follow.
+                int layer = age - Math.abs(lane - 2);
+                if (feet[lane] == null || blocked[lane] || layer < 0 || layer >= WALL_HEIGHTS[lane]) { continue; }
+                BlockPos pos = feet[lane].above(layer);
+                BlockState stone = Monoliths.rock(c.level, feet[lane].below());
+                boolean occupied = !c.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                        new net.minecraft.world.phys.AABB(pos), e -> !e.isSpectator()).isEmpty();
+                if (occupied || !Monoliths.vacant(c, pos)) {
+                    blocked[lane] = true;
+                    continue;
+                }
+                MagicRuntime.temporaryBlock(c.level, pos, stone, WALL_TICKS - age);
+                Monoliths.dust(c.level, stone, Vec3.atCenterOf(pos), 10, .42);
+                if (lane == 2) { c.sound(SoundEvents.STONE_PLACE, Vec3.atCenterOf(pos), 1, 0.6F); }
             }
             return true;
         });
@@ -160,28 +257,7 @@ public final class EarthSpells {
     }
 
     public static void hammer(Cast c) {
-        Vec3 center = c.aimGround(29);
-        c.ring(center, 4.5, 39, 0);
-        c.later(24, age -> {
-            double height = 15 * (1 - (age / 23.0) * (age / 23.0));
-            Vec3 head = center.add(0, height, 0);
-            for (int i = -4; i <= 4; i++) {
-                c.particles(SHARDS, head.add(c.right.scale(i * 0.48)), 10, 0.28, 0.02);
-            }
-            for (int y = 1; y <= 8; y++) {
-                c.particles(SHARDS, head.add(0, y * 0.39, 0), 5, 0.12, 0.01);
-            }
-            if (age == 23) {
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.5F, 0.56F);
-                c.particles(SHARDS, center, 100, 1.7, 0.18);
-                c.ring(center, 5, 48, 0);
-                c.enemies(center, 5).forEach(hit -> {
-                    c.damage(hit, 25);
-                    c.push(hit, new Vec3(0, 0.5, 0));
-                });
-            }
-            return true;
-        });
+        StoneHammer.start(c);
     }
 
     public static void fault(Cast c) {
