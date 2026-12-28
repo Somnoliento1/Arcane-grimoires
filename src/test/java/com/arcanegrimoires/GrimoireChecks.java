@@ -24,6 +24,7 @@ public final class GrimoireChecks {
     public static void main(String[] args) throws IOException {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        com.arcanegrimoires.metallurgy.TemperingChecks.verify();
         verifyCatalogue();
         verifyVisuals();
         verifyRitualOrder();
@@ -136,7 +137,39 @@ public final class GrimoireChecks {
                 && steel.get(6).name().equals("Veredicto del Horizonte") && steel.get(6).cooldownSeconds() == 38,
                 "Incorrect Acero Fantasmal names or cooldowns");
         for (var book : Grimoires.ALL) {
-            require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), new int[]{8, 12, 19, 24, 32, 43, 55, 80}),
+            int[] costs = {8, 12, 19, 24, 32, 43, 55, 80};
+            if (book.id.equals("eternal_winter")) {
+                costs[1]=14; costs[2]=20; costs[3]=26; costs[4]=34;
+                String[] shapes = {"ICE_MIRROR","FREEZE_NOVA","BLIZZARD","ICE_BRIDGE"};
+                int[] cooldowns = {14,16,22,30};
+                for (int i=1;i<=4;i++) {
+                    require(book.spells.get(i).cooldownSeconds()==cooldowns[i-1]
+                            && shapes[i-1].equals(String.valueOf(SpellVisual.get(book,i).shape())), "Winter slot "+i);
+                }
+            }
+            if (book.id.equals("cutting_gale")) {
+                costs[1] = 13;
+                costs[2] = 20;
+                var wave = book.spells.get(1);
+                var step = book.spells.get(2);
+                require(Spell.REQUIRED_LEVELS[1] == 10 && wave.name().equals("Torbellino Repulsor")
+                        && wave.cooldownSeconds() == 14 && "REPULSION".equals(String.valueOf(SpellVisual.get(book, 1).shape())), "Repulsion in C");
+                require(Spell.REQUIRED_LEVELS[2] == 20 && step.name().equals("Paso Ligero")
+                        && step.cooldownSeconds() == 18 && "SOMERSAULT".equals(String.valueOf(SpellVisual.get(book, 2).shape())), "Light Step in V");
+            }
+            if (book.id.equals("thornwood")) {
+                costs[1] = 11;
+                require(book.spells.get(1).cooldownSeconds() == 8, "Grapple cooldown");
+                costs[3] = 30;
+                costs[5] = 42;
+                var armor = book.spells.get(3);
+                var roots = book.spells.get(5);
+                require(armor.name().equals("Armadura de Madera Férrea") && armor.cooldownSeconds() == 32
+                        && "BARK_ROSES".equals(String.valueOf(SpellVisual.get(book, 3).shape())), "Ironwood in B");
+                require(roots.name().equals("Raíces Estranguladoras") && roots.cooldownSeconds() == 22
+                        && "ROOTS".equals(String.valueOf(SpellVisual.get(book, 5).shape())), "Roots in F");
+            }
+            require(Arrays.equals(book.spells.stream().mapToInt(Spell::mana).toArray(), costs),
                     "Incorrect rank costs for the fixed mana pool: " + book.id);
         }
         for (var rarity : Rarity.values()) {

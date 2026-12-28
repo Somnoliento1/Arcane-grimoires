@@ -18,7 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class FrozenEntityMixin {
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void arcane$skipFrozenEntity(Entity entity, CallbackInfo ci) {
-        if (entity instanceof Projectile projectile) { Chronostasis.launched(projectile); }
+        if (entity instanceof Projectile projectile) {
+            if (com.arcanegrimoires.magic.IceCrown.stop(projectile)) { ci.cancel(); return; }
+            Chronostasis.launched(projectile);
+        }
         if (SpellEffects.frozenBeforeAction(entity) && !(entity instanceof ServerPlayer)) {
             if (entity.invulnerableTime > 0) { entity.invulnerableTime--; }
             ci.cancel();

@@ -94,7 +94,7 @@ public final class WaterShell {
     }
 
     public static boolean oxygen(Cast c,ServerPlayer target,boolean ally){
-        if(OXYGEN.containsKey(target)){c.fail("Ese jugador ya tiene una burbuja de oxígeno.");return false;}
+        if(OXYGEN.containsKey(target)){c.fail("message.arcane_grimoires.oxygen.active");return false;}
         var ward=new Ward(c,target,ally?ALLY:PERSONAL);
         OXYGEN.put(target,ward);
         target.setAirSupply(target.getMaxAirSupply());ward.vision();

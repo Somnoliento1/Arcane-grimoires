@@ -31,7 +31,8 @@ abstract class RitualMovementMixin {
 
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void arcane$allowSupernovaAscent(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
-        if (player.serverLevel().getServer().isSameThread() && (Supernova.charging(player) || com.arcanegrimoires.magic.BubblePrison.suspended(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player))) {
+        if (player.serverLevel().getServer().isSameThread() && (Supernova.charging(player) || com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player)>=0 || com.arcanegrimoires.magic.SpellEffects.has(player, com.arcanegrimoires.magic.SpellEffects.Mark.ROOT_GRIP)
+                || com.arcanegrimoires.magic.BubblePrison.suspended(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player))) {
             clientIsFloating = false;
             aboveGroundTickCount = 0;
         }

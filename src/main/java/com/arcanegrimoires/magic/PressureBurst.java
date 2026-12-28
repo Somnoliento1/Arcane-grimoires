@@ -70,6 +70,7 @@ public final class PressureBurst {
             Vec3 to=block.getLocation();
             var route=step>=redirectDelay?SpatialPortals.route(cast.level,from,to,direction):null;
             if(route!=null)to=route.crossing();
+            if (IceCrown.intercept(cast.level,from,to)!=null) return false;
             var impacts=new ArrayList<Vec3>();
             for(var contact:cast.projectileContacts(from,to,WIDTH)){
                 var target=contact.entity();if(!struck.add(target.getUUID()))continue;

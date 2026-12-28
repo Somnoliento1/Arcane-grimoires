@@ -19,7 +19,7 @@ public final class LightningSpells {
             if (c.canPlace(c.player, point)) { destination = point; break; }
         }
         if (destination == null || !c.blink(destination)) {
-            c.fail("No hay espacio libre para el destello.");
+            c.fail("message.arcane_grimoires.blink.space");
             return;
         }
         Vec3 end = destination;

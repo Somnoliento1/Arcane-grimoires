@@ -55,6 +55,7 @@ public final class ArcaneScene {
     private static final List<CastView> EFFECTS = new ArrayList<>();
     private static final PressureBurstView PRESSURE_BURSTS=new PressureBurstView();
     private static final List<SaberCombatView> SABER_EFFECTS = new ArrayList<>();
+    private static final Map<Integer, ThornBeastView.Leap> THORN_LEAPS = new HashMap<>();
     private static final Map<Integer, ThornBeastView> THORN_LASHES = new HashMap<>();
     private static final Map<Integer, SaberBladeView> SABER_BLADES = new HashMap<>();
     private static final List<FallingMagic> DROPS = new ArrayList<>();
@@ -126,6 +127,7 @@ public final class ArcaneScene {
         final AbstractGrimoire book;
         final SpellVisual visual;
         final CastChoreography.Routine routine;
+        final CocoonView cocoon;
         final IncendiarySpark spark;
         final ThermalBoost boost;
         final EmberWall wall;
@@ -146,6 +148,7 @@ public final class ArcaneScene {
             this.book = book;
             visual = SpellVisual.get(book, cue.slot());
             routine = CastChoreography.routine(visual);
+            cocoon = visual.shape() == SpellVisual.Shape.PETALS ? new CocoonView() : null;
             spark = visual.shape() == SpellVisual.Shape.FIRE_BOLTS && !cue.impact() ? new IncendiarySpark(cue) : null;
             boost = visual.shape() == SpellVisual.Shape.ROCKET && !cue.impact() ? new ThermalBoost(cue) : null;
             wall = visual.shape() == SpellVisual.Shape.FIRE_WALL && !cue.impact() ? new EmberWall(cue) : null;
@@ -195,6 +198,20 @@ public final class ArcaneScene {
         MistCurtainClient.register();
         PlayerFootLayer.register();
         ThornBeastLayer.register();
+        IronwoodLayer.register();
+        GaleLayer.register();
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.GaleVolley.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) GaleView.volley(cue,tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.WindCue.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) GaleView.receive(cue, tick);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.IceCue.ID, (cue, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) WinterView.receive(cue, tick);
+        });
         ArcaneBookArt.register();
         SteelScene.register();
         GrimoireCarryLayer.register();
@@ -330,6 +347,11 @@ public final class ArcaneScene {
             AbstractGrimoire book = Grimoires.get(packet.book());
             if (book == null || packet.slot() < 0 || packet.slot() >= 8) { return; }
             var shape = SpellVisual.get(book, packet.slot()).shape();
+            if (shape == SpellVisual.Shape.ICICLE || shape == SpellVisual.Shape.ICE_BRIDGE
+                    || shape == SpellVisual.Shape.ICE_MIRROR || shape == SpellVisual.Shape.FREEZE_NOVA
+                    || shape == SpellVisual.Shape.BLIZZARD || shape == SpellVisual.Shape.ICE_CROWN
+                    || shape == SpellVisual.Shape.ICE_PRISM || shape == SpellVisual.Shape.AURORA) return;
+            if (shape == SpellVisual.Shape.DRILL || shape == SpellVisual.Shape.HURRICANE) return; // WindCue controls the variable flight duration.
             if (packet.impact() && (shape == SpellVisual.Shape.FIRE_BOLTS || shape == SpellVisual.Shape.SUN_BEAM || shape == SpellVisual.Shape.STASIS
                     || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
                     || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
@@ -353,6 +375,12 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                if (shape == SpellVisual.Shape.TORNADO || shape == SpellVisual.Shape.WIND_BLADES) return;
+                if (shape == SpellVisual.Shape.SOMERSAULT || shape == SpellVisual.Shape.PRESSURE_RINGS
+                        || shape == SpellVisual.Shape.WIND_SLASH || shape == SpellVisual.Shape.REPULSION) {
+                    GaleLayer.cast(packet.player(), shape, tick);
+                    return;
+                }
                 if (view.solar != null || view.nova != null || view.deluge != null || shape == SpellVisual.Shape.METEORS
                         || shape == SpellVisual.Shape.TEMPORAL_LOOP || shape == SpellVisual.Shape.TIME_CLOCK || shape == SpellVisual.Shape.WATER_DRAGON
                         || shape == SpellVisual.Shape.ABYSSAL_VORTEX || shape == SpellVisual.Shape.SURF_WAVE
@@ -375,6 +403,19 @@ public final class ArcaneScene {
                     || !Double.isFinite(packet.axis().lengthSqr()) || packet.axis().lengthSqr() < .5) return;
             SABER_EFFECTS.add(new SaberCombatView(packet, tick));
             if (SABER_EFFECTS.size() > 64) SABER_EFFECTS.removeFirst();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLeap.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world == null) return;
+            int id = packet.player();
+            switch (packet.phase()) {
+                case RISE -> THORN_LEAPS.put(id, new ThornBeastView.Leap(tick, -1));
+                case SLAM -> {
+                    var flight = THORN_LEAPS.get(id);
+                    THORN_LEAPS.put(id, new ThornBeastView.Leap(flight == null ? tick - 6 : flight.start(), tick));
+                }
+                case CANCEL -> THORN_LEAPS.remove(id);
+            }
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLash.ID, (packet, context) -> {
             selectWorld(context.client().level);
@@ -542,6 +583,10 @@ public final class ArcaneScene {
         });
         ClientTickEvents.END_CLIENT_TICK.register(ArcaneScene::update);
         EdenScene.register();
+        StranglingRootsView.register();
+        GrappleView.register();
+        ThornDartView.register();
+        SporeFieldView.register();
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
             worldFrame++;
             WATER_SHELL_HEADS.clear();
@@ -567,13 +612,14 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
                     materials.put(AshFire.PIGMENT, new ByteBufferBuilder(65536));
                     materials.put(RenderType.lightning(), new ByteBufferBuilder(65536));
                     materials.put(AshFire.LIGHT, new ByteBufferBuilder(65536));
+
                     effectBuffers = MultiBufferSource.immediateWithBuffers(materials, new ByteBufferBuilder(256));
                 }
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
@@ -581,6 +627,7 @@ public final class ArcaneScene {
                 var ash = new AshFire(stack, effectBuffers, eye);
                 PRESSURE_BURSTS.render(mesh,eye,tick,partial);
                 var saberMesh = mesh.twoSided();
+                ThornDartView.render(dark, saberMesh, eye, partial);
                 EdenScene.render(stack, context.projectionMatrix(), saberMesh, dark, eye, partial);
                 THORN_LASHES.forEach((id, lash) -> {
                     if (world.getEntity(id) instanceof AbstractClientPlayer player && !player.isInvisible()
@@ -657,7 +704,10 @@ public final class ArcaneScene {
                     var caster = world.getEntity(effect.cue.player());
                     if (effect.cue.origin().distanceToSqr(eye) < 80 * 80
                             || caster != null && caster.distanceToSqr(eye) < 48 * 48) {
-                        if (effect.spark != null) {
+                        if (effect.cocoon != null) {
+                            if (caster != null && caster.isAlive())
+                                effect.cocoon.render(stack, effectBuffers, caster, effect.age(partial), partial);
+                        } else if (effect.spark != null) {
                             effect.spark.render(ash, effect.age(partial));
                         } else if (effect.boost != null) {
                             var player = caster instanceof AbstractClientPlayer clientPlayer ? clientPlayer : null;
@@ -747,6 +797,12 @@ public final class ArcaneScene {
                         }
                     }
                 }
+
+                IceAgeView.render(dark,saberMesh,world,eye,tick,partial);
+                WinterView.render(stack,effectBuffers,saberMesh,world,eye,tick,partial);
+                GaleView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
+                GrappleView.render(stack, effectBuffers, saberMesh, eye, partial);
+                StranglingRootsView.render(stack, effectBuffers, saberMesh, eye, partial);
                 effectBuffers.endBatch();
             }
             stack.popPose();
@@ -764,9 +820,15 @@ public final class ArcaneScene {
         selectWorld(client.level);
         if (world == null || client.isPaused()) { return; }
         tick++;
+        GaleLayer.update(tick, world);
+        GaleLayer.sprint(client);
+        WinterView.update(world,tick);
+        GaleView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
+        THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
+                || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
         THORN_LASHES.values().removeIf(lash -> lash.expired(tick));
         SABER_BLADES.entrySet().removeIf(entry -> entry.getValue().stale(tick)
                 || world.getEntity(entry.getKey()) == null);
@@ -856,9 +918,13 @@ public final class ArcaneScene {
         AVATARS.clear();
         STORAGE_RIFTS.clear();
         EFFECTS.clear();
+        GaleLayer.clear();
+        WinterView.clear();
+        GaleView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
         THORN_LASHES.clear();
+        THORN_LEAPS.clear();
         SABER_BLADES.clear();
         DROPS.clear();
         WALL_FLASHES.clear();
@@ -933,6 +999,10 @@ public final class ArcaneScene {
     private static CinemaScript ownCinema(Minecraft client, float partial, int phase) {
         if (client.player != null && client.getCameraEntity() == client.player) {
             CinemaScript found = null;
+
+            for (CinemaScript script : IceAgeView.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
 
             for (CinemaScript script : BLACK_HOLES.values()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
@@ -1176,6 +1246,21 @@ public final class ArcaneScene {
                 ? THORN_LASHES.get(player.getId()) : null;
     }
 
+    static ThornBeastView.Leap thornLeap(Player player) {
+        return player.isAlive() && com.arcanegrimoires.magic.ThornBeast.active(player)
+                ? THORN_LEAPS.get(player.getId()) : null;
+    }
+
+    static float ironwoodAge(int player, float partial) {
+        for (int i = EFFECTS.size() - 1; i >= 0; i--) {
+            var effect = EFFECTS.get(i);
+            if (effect.cue.player() == player && !effect.impact
+                    && effect.visual.shape() == SpellVisual.Shape.BARK_ROSES) return effect.age(partial);
+        }
+        // Players already wearing the spell when they enter tracking range.
+        return Float.POSITIVE_INFINITY;
+    }
+
     static float thornTime(float partial) {
         return tick + partial;
     }
@@ -1194,7 +1279,9 @@ public final class ArcaneScene {
     public static boolean renderThornHands(AbstractClientPlayer player, PoseStack stack, MultiBufferSource buffers,
                                             int light, float partial) {
         var lash = thornLash(player);
-        return lash != null && ThornBeastLayer.renderHands(lash, player, stack, buffers, light, thornTime(partial), partial);
+        var leap = thornLeap(player);
+        return (lash != null || leap != null)
+                && ThornBeastLayer.renderHands(lash, leap, player, stack, buffers, light, thornTime(partial), partial);
     }
 
     static void renderWaterShellHead(AbstractClientPlayer player,PoseStack stack,ModelPart head,MultiBufferSource buffers,float partial){

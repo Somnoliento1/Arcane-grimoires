@@ -87,7 +87,7 @@ public final class TwinBlades {
         stop(cast.player);
         var blades = new TwinBlades(cast, center, cooldownSlot);
         ACTIVE.put(cast.player, blades);
-        ArcaneNetwork.tell(cast.player, "Dos espadas quedaron clavadas: repetí la tecla para vincularlas.");
+        ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.twin.bind");
         blades.sync();
         int total = 2;
         for (State state : State.values()) { total += state.ticks; }
@@ -123,13 +123,13 @@ public final class TwinBlades {
         var blades = ACTIVE.get(player);
         if (blades == null) { return false; }
         if (blades.state == State.ORBIT) {
-            ArcaneNetwork.tell(player, String.format(java.util.Locale.ROOT, "Espadas gemelas: %.1f s",
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.twin.time", String.format(java.util.Locale.ROOT, "%.1f",
                     (State.ORBIT.ticks - blades.age()) / 20.0));
             return false;
         }
         if (blades.state != State.PLANTED || blades.age() < KEY_GRACE) { return false; }
         if (player.position().distanceToSqr(blades.center) > BIND_RANGE * BIND_RANGE) {
-            ArcaneNetwork.tell(player, "Las espadas están demasiado lejos.");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.twin.distance");
             return false;
         }
         RoyalArsenal.stop(player);
@@ -157,7 +157,7 @@ public final class TwinBlades {
         clock++;
         if (swingPending && clock >= swingStart + SWING_HIT) { sweep(); }
         if (state == State.ORBIT && age() == WARNING) {
-            ArcaneNetwork.tell(player, "Las espadas gemelas están por salir.");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.twin.launch");
             cast.sound(SoundEvents.BELL_BLOCK, player.position(), 1.2F, 1.4F);
         }
         if (state == State.LAUNCH && !fly()) {

@@ -2,6 +2,7 @@ package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.magic.ThornBeast;
+import com.arcanegrimoires.client.vfx.IronwoodLayer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -11,6 +12,7 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.CapeLayer;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.client.renderer.entity.layers.ElytraLayer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
@@ -46,12 +48,14 @@ abstract class ThornBeastPilotMixin {
     private void arcane$pilotEquipment(RenderLayer<?, ?> layer, PoseStack stack, MultiBufferSource buffers, int light,
                                        Entity entity, float walk, float weight, float partial, float age, float yaw,
                                        float pitch, Operation<Void> render) {
+        if ((layer instanceof CapeLayer || layer instanceof HumanoidArmorLayer<?, ?, ?>)
+                && entity instanceof AbstractClientPlayer wearer && IronwoodLayer.active(wearer)) return;
         if (!(entity instanceof AbstractClientPlayer player) || !(layer.getParentModel() instanceof PlayerModel<?> parent)
                 || !ThornBeast.active(player)) {
             render.call(layer, stack, buffers, light, entity, walk, weight, partial, age, yaw, pitch);
             return;
         }
-        if (layer instanceof ElytraLayer<?, ?> || layer instanceof ItemInHandLayer<?, ?>) return;
+        if (layer instanceof CapeLayer || layer instanceof ElytraLayer<?, ?> || layer instanceof ItemInHandLayer<?, ?>) return;
         if (!(layer instanceof HumanoidArmorLayer<?, ?, ?> || layer instanceof CustomHeadLayer<?, ?>)) {
             render.call(layer, stack, buffers, light, entity, walk, weight, partial, age, yaw, pitch);
             return;

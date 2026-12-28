@@ -31,4 +31,12 @@ public abstract class AbstractGrimoire {
     protected static Spell spell(String name, int mana, int cooldown, java.util.function.Consumer<com.arcanegrimoires.magic.Cast> cast) {
         return new Spell(name, mana, cooldown, cast);
     }
+
+    public net.minecraft.network.chat.Component title() {
+        return net.minecraft.network.chat.Component.translatable("book.arcane_grimoires." + id);
+    }
+
+    public net.minecraft.network.chat.Component technique(int slot) {
+        return net.minecraft.network.chat.Component.translatable("spell.arcane_grimoires." + id + "." + slot + ".name");
+    }
 }

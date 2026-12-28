@@ -7,17 +7,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 public final class GrimoireSelectionScreen extends Screen {
-    private static final String MESSAGE = "Selecciona el Grimorio y uno aleatorio te elegirá";
+    private static final Component MESSAGE = Component.translatable("gui.arcane_grimoires.selection");
     private static final String[] RUNES = {"◇", "✦", "◊", "§", "△", "✧"};
     private int ticks;
 
     public GrimoireSelectionScreen() {
-        super(Component.literal(MESSAGE));
+        super(MESSAGE);
     }
 
     @Override
     protected void init() {
-        addRenderableWidget(Button.builder(Component.literal("Aceptar mi Destino"), button -> {
+        addRenderableWidget(Button.builder(Component.translatable("gui.arcane_grimoires.accept"), button -> {
             button.active = false;
             ArcaneClient.send(ArcaneNetwork.ACCEPT, 0);
         }).bounds(width / 2 - 76, height / 2 + 20, 152, 22).build());
@@ -47,8 +47,8 @@ public final class GrimoireSelectionScreen extends Screen {
         if (font.width(MESSAGE) <= panelWidth - 18) {
             graphics.drawCenteredString(font, MESSAGE, width / 2, height / 2 - 11, 0xFFFAE8CB);
         } else {
-            graphics.drawCenteredString(font, "Selecciona el Grimorio y uno", width / 2, height / 2 - 15, 0xFFFAE8CB);
-            graphics.drawCenteredString(font, "aleatorio te elegirá", width / 2, height / 2 - 3, 0xFFFAE8CB);
+            graphics.drawCenteredString(font, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.choose"), width / 2, height / 2 - 15, 0xFFFAE8CB);
+            graphics.drawCenteredString(font, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.random"), width / 2, height / 2 - 3, 0xFFFAE8CB);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
     }

@@ -2,6 +2,8 @@ package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.net.ArcaneVisuals;
+import com.arcanegrimoires.net.ArcaneVisuals.ThornLeap.Phase;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.Holder;
@@ -38,6 +40,10 @@ public final class ThornBeast {
     private static final int GROW_TICKS = 10;
     private static final ResourceLocation FORM = ArcaneGrimoires.id("thorn_beast");
     private static final Map<ServerPlayer, Form> FORMS = new IdentityHashMap<>();
+    private static final int LEAP_COOLDOWN = 140;
+    private static final double SLAM_RADIUS = 4.5;
+    private static final float SLAM_DAMAGE = 14F;
+    private static final Map<ServerPlayer, Form> LEAPS = new IdentityHashMap<>();
     private static boolean reflecting;
 
     public enum Strike {
@@ -71,6 +77,7 @@ public final class ThornBeast {
     private static final class Form {
         private final long end;
         private long nextLash;
+        private long nextLeap;
         private long comboUntil;
         private Strike nextStrike = Strike.THRUST;
         private MobEffectInstance speed;
@@ -110,7 +117,7 @@ public final class ThornBeast {
         var fullSize = player.getDimensions(Pose.STANDING).scale(WIDTH_SCALE, HEIGHT_SCALE)
                 .makeBoundingBox(player.position());
         if (!cast.level.noBlockCollision(player, fullSize)) {
-            cast.fail("Necesitás más espacio para transformarte.");
+            cast.fail("message.arcane_grimoires.beast.space");
             return;
         }
         Form form = new Form(cast.level.getGameTime() + DURATION);
@@ -136,8 +143,8 @@ public final class ThornBeast {
             if (player.isAlive() && !player.hasDisconnected() && player.serverLevel() == cast.level
                     && cast.level.getGameTime() >= form.end) {
                 dissolve(player);
-            }
-            clear(player);
+                removeForm(player);
+            } else clear(player);
         }, false);
     }
 
@@ -178,6 +185,11 @@ public final class ThornBeast {
     }
 
     public static void clear(ServerPlayer player) {
+        LEAPS.remove(player);
+        removeForm(player);
+    }
+
+    private static void removeForm(ServerPlayer player) {
         Form form = FORMS.remove(player);
         if (form == null) return;
         player.getAttribute(Attributes.SCALE).removeModifier(FORM);
@@ -197,6 +209,82 @@ public final class ThornBeast {
         if (applied != null && player.getEffect(applied.getEffect()) == applied && applied.getAmplifier() == 0
                 && applied.getDuration() <= Math.max(0, end - player.serverLevel().getGameTime()) + 1) {
             player.removeEffect(applied.getEffect());
+        }
+    }
+
+    public static boolean leaping(LivingEntity entity) {
+        return entity instanceof ServerPlayer player && LEAPS.containsKey(player);
+    }
+
+    public static boolean interrupted(Player player) {
+        return !player.isAlive() || player.isSpectator() || player.isPassenger() || player.isSleeping()
+                || player.isFallFlying() || player.getAbilities().flying || player.isInWaterOrBubble()
+                || player.isInLava() || player.onClimbable();
+    }
+
+    public static void leap(ServerPlayer player) {
+        var level = player.serverLevel();
+        long now = level.getGameTime();
+        var form = FORMS.get(player);
+        if (form == null || now >= form.end || now < form.nextLeap || leaping(player)
+                || player.onGround() || interrupted(player) || player.isChangingDimension()
+                || player.containerMenu != player.inventoryMenu || !SpellEffects.canAttack(player)) return;
+
+        // The client requests a jump only. Direction, velocity, cooldown and contact are authoritative here.
+        form.nextLeap = now + LEAP_COOLDOWN;
+        LEAPS.put(player, form);
+        Vec3 facing = Vec3.directionFromRotation(0, player.getYRot());
+        player.setDeltaMovement(facing.scale(.98).add(0, 1.14, 0));
+        player.hurtMarked = true;
+        player.resetFallDistance();
+        ArcaneVisuals.thornLeap(player, Phase.RISE);
+        player.playSound(SoundEvents.WARDEN_STEP, 1F, .8F);
+        level.sendParticles(ParticleTypes.COMPOSTER, player.getX(), player.getY(), player.getZ(), 18, .6, .18, .6, .05);
+
+        // A jump started just before the form expires still gets a safe landing.
+        MagicRuntime.schedule(player, DURATION + 200, age -> {
+            if (LEAPS.get(player) != form || interrupted(player) || player.isChangingDimension()) return false;
+            player.resetFallDistance();
+            if (!player.onGround()) return true;
+            // Don't accept an airborne ground flag as an impact.
+            if (level.noBlockCollision(player, player.getBoundingBox().move(0, -.08, 0))
+                    || !SpellEffects.canAttack(player)) return false;
+            LEAPS.remove(player);
+            ArcaneVisuals.thornLeap(player, Phase.SLAM);
+            slam(player, facing);
+            return false;
+        }, () -> {
+            if (LEAPS.remove(player, form) && !player.hasDisconnected() && player.serverLevel() == level) {
+                ArcaneVisuals.thornLeap(player, Phase.CANCEL);
+            }
+        }, false);
+    }
+
+    private static void slam(ServerPlayer player, Vec3 facing) {
+        var level = player.serverLevel();
+        Vec3 feet = player.position();
+        var source = player.damageSources().playerAttack(player);
+        AABB area = new AABB(feet, feet).inflate(SLAM_RADIUS, 2.2, SLAM_RADIUS);
+        for (var target : level.getEntitiesOfClass(LivingEntity.class, area,
+                e -> SpellEffects.validTarget(player, e) && !player.isAlliedTo(e))) {
+            var delta = target.position().subtract(feet).multiply(1, 0, 1);
+            if (delta.lengthSqr() > SLAM_RADIUS * SLAM_RADIUS || !player.hasLineOfSight(target)
+                    || !target.hurt(source, SLAM_DAMAGE)) continue;
+            Vec3 away = delta.lengthSqr() < 1e-6 ? facing : delta.normalize();
+            target.push(away.x * .54, .38, away.z * .54);
+            target.hurtMarked = true;
+        }
+        level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.PLAYERS, 1.6F, .63F);
+        level.playSound(null, feet.x, feet.y, feet.z, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.PLAYERS, 1.4F, .68F);
+        var earth = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ROOTED_DIRT.defaultBlockState());
+        var roots = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.MOSS_BLOCK.defaultBlockState());
+        level.sendParticles(earth, feet.x, feet.y + .15, feet.z, 40, 1.2, .15, 1.2, .21);
+        for (int i = 0; i < 24; i++) {
+            double angle = Math.TAU * i / 24;
+            double radius = SLAM_RADIUS * (i % 2 == 0 ? .55 : .93);
+            double x = feet.x + Math.cos(angle) * radius, z = feet.z + Math.sin(angle) * radius;
+            level.sendParticles(roots, x, feet.y + .18, z, 4, .29, .12, .29, .15);
+            level.sendParticles(ParticleTypes.COMPOSTER, x, feet.y + .24, z, 2, .2, .13, .2, .06);
         }
     }
 

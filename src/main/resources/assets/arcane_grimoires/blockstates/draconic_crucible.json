@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "arcane_grimoires:block/draconic_crucible"
+    },
+    "lit=true": {
+      "model": "arcane_grimoires:block/draconic_crucible_lit"
+    }
+  }
+}

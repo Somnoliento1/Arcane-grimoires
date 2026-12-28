@@ -51,8 +51,8 @@ public final class BubblePrison {
                 .filter(e->!c.caster.isAlliedTo(e)&&!e.isAlliedTo(c.caster)
                         &&e.getBoundingBox().distanceToSqr(c.eye)<=REACH*REACH)
                 .findFirst().orElse(null);
-        if(target==null){c.fail("Apuntá a un enemigo a 23 bloques o menos.");return;}
-        if(ACTIVE.containsKey(target)){c.fail("El objetivo ya está atrapado en una prisión de agua.");return;}
+        if(target==null){c.fail("message.arcane_grimoires.bubble.range");return;}
+        if(ACTIVE.containsKey(target)){c.fail("message.arcane_grimoires.bubble.trapped");return;}
         var bubble=new BubblePrison(c,target);
         ACTIVE.put(target,bubble);
         c.focusVisual(target.getBoundingBox().getCenter());

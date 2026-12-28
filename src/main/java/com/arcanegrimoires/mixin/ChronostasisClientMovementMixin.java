@@ -12,7 +12,12 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 abstract class ChronostasisClientMovementMixin {
     @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
     private Vec3 arcane$holdLocalPlayer(Vec3 motion) {
-        return (Object) this instanceof LocalPlayer player && (ChronostasisClient.frozen(player)
+        if (!((Object)this instanceof LocalPlayer player)) return motion;
+        if (com.arcanegrimoires.client.vfx.StranglingRootsView.held(player)) {
+            player.setDeltaMovement(Vec3.ZERO);
+            return Vec3.ZERO;
+        }
+        return (ChronostasisClient.frozen(player)
                 || com.arcanegrimoires.client.vfx.ArcaneScene.bubbleSuspended(player) || com.arcanegrimoires.client.vfx.ArcaneScene.delugeInvocation()) ? Vec3.ZERO : motion;
     }
 }

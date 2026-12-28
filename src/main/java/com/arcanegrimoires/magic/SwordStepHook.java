@@ -27,6 +27,6 @@ public interface SwordStepHook {
         if (nearbyEnemy == null) { return; }
         SpellEffects.mark(cast.player, SpellEffects.Mark.DUELIST_EDGE, DUELIST_TICKS);
         cast.sound(SoundEvents.AMETHYST_BLOCK_CHIME, cast.player.position(), .9F, 1.7F);
-        com.arcanegrimoires.net.ArcaneNetwork.tell(cast.player, "Filo del Duelista: tu próximo ataque hace +5 de daño.");
+        com.arcanegrimoires.net.ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.blade.bonus");
     }
 }

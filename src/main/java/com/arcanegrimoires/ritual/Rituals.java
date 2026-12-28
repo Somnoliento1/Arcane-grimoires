@@ -95,7 +95,7 @@ public final class Rituals {
             data.manifested = true;
             data.manifestFocus = 0;
             ArcaneNetwork.send(player);
-            ArcaneNetwork.tell(player, data.dual() ? "Dos grimorios te eligieron." : "Tu grimorio te eligió.");
+            ArcaneNetwork.tell(player, data.dual() ? "message.arcane_grimoires.ritual.dual" : "message.arcane_grimoires.ritual.single");
             return;
         }
 

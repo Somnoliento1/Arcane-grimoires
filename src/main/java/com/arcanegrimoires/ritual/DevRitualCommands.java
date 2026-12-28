@@ -46,7 +46,7 @@ public final class DevRitualCommands {
         var first = Grimoires.get(StringArgumentType.getString(ctx, "primero"));
         var second = Grimoires.get(secondId);
         if (first == null || (!secondId.isEmpty() && (second == null || second == first))) {
-            ctx.getSource().sendFailure(Component.literal("Elegí uno o dos grimorios distintos del catálogo."));
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.ritual.choose"));
             return 0;
         }
         Rituals.leave(player);

@@ -103,17 +103,17 @@ public final class Chronostasis {
 
     /** Validate without modifying health, mana, cooldowns, marks, or inventory. */
     String synchronyFailure(ServerPlayer ally) {
-        if (!active()) return "Sincronía Temporal requiere tu Cronostasis Absoluta activa.";
+        if (!active()) return "message.arcane_grimoires.sync.active";
         expireSynchronies();
         if (ally == null || !validPlayer(ally) || !allied(cast.player, ally) || !inside(ally))
-            return "Apuntá a un aliado de tu equipo dentro del dominio (18 bloques).";
-        if (immune(ally)) return "Ese aliado ya puede moverse dentro de tu Cronostasis.";
+            return "message.arcane_grimoires.sync.target";
+        if (immune(ally)) return "message.arcane_grimoires.sync.free";
         if (SpellEffects.ownMarkRemaining(ally, SpellEffects.Mark.FROZEN) > 0)
-            return "Ese aliado está congelado por otro efecto temporal.";
+            return "message.arcane_grimoires.sync.frozen";
         var fields = WORLDS.get(cast.level);
         if (fields != null && fields.stream().anyMatch(field -> field != this && field.active()
                 && (field.frozen.contains(ally) || field.eligible(ally))))
-            return "Ese aliado está atrapado en otro dominio.";
+            return "message.arcane_grimoires.sync.domain";
         return null;
     }
 

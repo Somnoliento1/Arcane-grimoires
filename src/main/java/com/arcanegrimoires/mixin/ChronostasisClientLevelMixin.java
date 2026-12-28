@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ChronostasisClientLevelMixin {
     @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void arcane$holdEntity(Entity entity, CallbackInfo ci) {
-        if (!(entity instanceof LocalPlayer) && ChronostasisClient.frozen(entity)) { ci.cancel(); }
+        if (com.arcanegrimoires.client.vfx.WinterView.holdShot(entity)
+                || !(entity instanceof LocalPlayer) && ChronostasisClient.frozen(entity)) { ci.cancel(); }
     }
 
     @Inject(method = "tickPassenger", at = @At("HEAD"), cancellable = true)

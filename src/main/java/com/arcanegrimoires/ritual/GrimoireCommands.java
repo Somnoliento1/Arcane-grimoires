@@ -69,8 +69,7 @@ public final class GrimoireCommands {
         if (action == CooldownAction.STATUS) {
             for (var player : players) {
                 boolean bypass = GrimoireHolder.of(player).cooldownBypass;
-                source.sendSuccess(() -> Component.literal("Enfriamientos de ").append(player.getDisplayName())
-                        .append(bypass ? ": omitidos." : ": normales."), false);
+                source.sendSuccess(() -> Component.translatable(bypass ? "message.arcane_grimoires.cooldown.status" : "message.arcane_grimoires.cooldown.normal", player.getDisplayName()), false);
             }
             return players.size();
         }
@@ -79,13 +78,13 @@ public final class GrimoireCommands {
             if (action == CooldownAction.RESTORE) { ArcaneNetwork.send(player); } else { ArcaneNetwork.clearCooldowns(player); }
         }
         String verb = switch (action) {
-            case OMIT -> "Enfriamientos omitidos para ";
-            case RESTORE -> "Enfriamientos restaurados para ";
-            default -> "Enfriamientos reiniciados para ";
+            case OMIT -> "message.arcane_grimoires.cooldown.disable";
+            case RESTORE -> "message.arcane_grimoires.cooldown.restore";
+            default -> "message.arcane_grimoires.cooldown.reset";
         };
         Component target = players.size() == 1 ? players.iterator().next().getDisplayName()
-                : Component.literal(players.size() + " jugadores");
-        source.sendSuccess(() -> Component.literal(verb).append(target).append("."), true);
+                : Component.translatable("message.arcane_grimoires.players", players.size());
+        source.sendSuccess(() -> Component.translatable(verb, target), true);
         return players.size();
     }
 
@@ -98,7 +97,7 @@ public final class GrimoireCommands {
         var second = Grimoires.get(secondId);
         var source = ctx.getSource();
         if (first == null || (!secondId.isEmpty() && (second == null || first == second))) {
-            source.sendFailure(Component.literal("Elegí uno o dos grimorios distintos del catálogo. Usá Tab para ver sus identificadores."));
+            source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.help"));
             return 0;
         }
         return start(source, source.getPlayerOrException(), new Grimoires.Selection(first, second));
@@ -106,14 +105,14 @@ public final class GrimoireCommands {
 
     private static int start(CommandSourceStack source, ServerPlayer player, Grimoires.Selection selection) {
         if (GrimoireHolder.of(player).binding) {
-            source.sendFailure(Component.literal("Esperá a que termine el ritual actual."));
+            source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.wait"));
             return 0;
         }
         if (!Rituals.rebind(player, selection)) {
-            source.sendFailure(Component.literal("El jugador debe estar vivo, fuera del modo espectador y sin montar para iniciar el ritual."));
+            source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.invalid"));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Ritual iniciado para ").append(player.getDisplayName()).append("."), false);
+        source.sendSuccess(() -> Component.translatable("message.arcane_grimoires.ritual.started", player.getDisplayName()), false);
         return 1;
     }
 
@@ -121,7 +120,7 @@ public final class GrimoireCommands {
         var player = EntityArgument.getPlayer(ctx, "jugador");
         GrimoireHolder.of(player).award(IntegerArgumentType.getInteger(ctx, "cantidad"));
         ArcaneNetwork.send(player);
-        ctx.getSource().sendSuccess(() -> Component.literal("Experiencia de grimorio aplicada."), false);
+        ctx.getSource().sendSuccess(() -> Component.translatable("message.arcane_grimoires.xp.granted"), false);
         return 1;
     }
 }
