@@ -878,6 +878,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ComboCue.ID, ComboCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(ForbiddenCue.ID, ForbiddenCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, viewer) -> {
             Chronostasis.tracking(entity, viewer);
@@ -922,6 +923,9 @@ public final class ArcaneVisuals {
     }
 
     public static void combo(Cast cast, ComboCue cue) { sendNear(cast, cue.points().getFirst(), 80, cue); }
+    public static void forbidden(net.minecraft.server.level.ServerLevel level, ForbiddenCue cue) {
+        for (ServerPlayer viewer : PlayerLookup.around(level, cue.at(), 80)) { send(viewer, cue); }
+    }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
     public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {
         sendNear(cast, blades.getFirst().point(), 90, new SteelCue.Flock(cast.player.getId(), cast.visualSequence, blades));

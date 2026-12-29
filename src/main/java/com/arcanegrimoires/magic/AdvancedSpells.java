@@ -34,22 +34,25 @@ public final class AdvancedSpells {
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, c.eye, 0.66F, 1.55F);
     }
 
-    public static void thorns(Cast c) {
-        shootThorn(c, 0);
+    public static void thorns(Cast c) { thorns(c, hit -> {}); }
+
+    static void thorns(Cast c, java.util.function.Consumer<LivingEntity> pierced) {
+        shootThorn(c, 0, pierced);
         c.later(4, age -> {
             if (!c.validCaster()) return false;
-            if (age == 1) shootThorn(c, -1);
-            if (age == 3) shootThorn(c, 1);
+            if (age == 1) shootThorn(c, -1, pierced);
+            if (age == 3) shootThorn(c, 1, pierced);
             return true;
         });
     }
 
-    private static void shootThorn(Cast c, int shot) {
+    private static void shootThorn(Cast c, int shot, java.util.function.Consumer<LivingEntity> pierced) {
         Vec3 origin = c.caster.getEyePosition();
         Vec3 direction = c.look.add(c.right.scale(shot * .047));
         c.tracedProjectile(origin, direction, 1.55, 24, .24, hit -> {
             c.damage(hit, 4);
             hit.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
+            pierced.accept(hit);
         }, (step, from, to, impact) -> ArcaneVisuals.dart(c, shot, from, to, impact));
         c.sound(SoundEvents.BAMBOO_BREAK, origin, .48F, 1.32F + shot * .09F);
     }
@@ -104,13 +107,13 @@ public final class AdvancedSpells {
         ageRayEffects(hit);
         var magic = c.level.damageSources().indirectMagic(c.player, c.player);
         for (var target : secondary) {
-            target.hurt(magic, c.scaledDamage(2));
+            c.strike(target, magic, 2);
             ageRayEffects(target);
         }
         c.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, c.eye, 0.7F, 1.02F);
     }
 
-    private static void ageRayEffects(LivingEntity target) {
+    static void ageRayEffects(LivingEntity target) {
         if (!target.isAlive()) { return; }
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, AGE_RAY_TICKS, 4));
         target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, AGE_RAY_TICKS, 2));

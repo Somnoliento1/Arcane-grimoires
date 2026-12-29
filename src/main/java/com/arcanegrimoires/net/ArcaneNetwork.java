@@ -6,6 +6,7 @@ import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.data.Progression;
 import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.Cast;
+import com.arcanegrimoires.magic.ForbiddenForms;
 import com.arcanegrimoires.magic.InfiniteForge;
 import com.arcanegrimoires.magic.MagicRuntime;
 import com.arcanegrimoires.magic.MeteorShower;
@@ -20,6 +21,9 @@ import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.TwinBlades;
 import com.arcanegrimoires.magic.WaterShell;
 import com.arcanegrimoires.magic.WindBarrage;
+import com.arcanegrimoires.page.ForbiddenPage;
+import com.arcanegrimoires.page.ForbiddenPages;
+import com.arcanegrimoires.page.PageLedger;
 import com.arcanegrimoires.ritual.Rituals;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -35,7 +39,7 @@ public final class ArcaneNetwork {
             MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
     public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
     public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25,
-            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32, SECRET = 33;
+            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32, SECRET = 33, PAGE = 34;
 
     private ArcaneNetwork() {}
 
@@ -50,7 +54,8 @@ public final class ArcaneNetwork {
     }
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
-                        boolean binding, int movementFlags, int[] cooldowns, boolean secret, int charms) implements CustomPacketPayload {
+                        boolean binding, int movementFlags, int[] cooldowns, boolean secret, int charms,
+                        PageLedger.Stage page, int feats) implements CustomPacketPayload {
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeUtf(value.first, 40);
@@ -67,6 +72,8 @@ public final class ArcaneNetwork {
             }
             buf.writeBoolean(value.secret);
             buf.writeVarInt(value.charms);
+            buf.writeEnum(value.page);
+            buf.writeVarInt(value.feats);
         }, buf -> {
             String first = buf.readUtf(40), second = buf.readUtf(40);
             int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
@@ -77,7 +84,8 @@ public final class ArcaneNetwork {
             for (int i = 0; i < cooldowns.length; i++) {
                 cooldowns[i] = buf.readVarInt();
             }
-            return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, buf.readBoolean(), buf.readVarInt());
+            return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, buf.readBoolean(), buf.readVarInt(),
+                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt());
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -174,6 +182,8 @@ public final class ArcaneNetwork {
             TwinBlades.swing(player);
         } else if (action.action == SECRET) {
             castSecret(player);
+        } else if (action.action == PAGE) {
+            ForbiddenPages.toggle(player);
         } else if (action.action == MANIFEST) {
             data.toggleManifest();
             send(player);
@@ -273,8 +283,15 @@ public final class ArcaneNetwork {
         } else if (data.mana < mana) {
             tell(player, "message.arcane_grimoires.mana");
         } else {
+            // Holding Shift for the wave or the volley picks another technique, which no page rewrites.
+            var page = boardMode || volley && plant ? null : ForbiddenPages.wielded(player, book, slot);
+            if (page != null && !ForbiddenPages.affordable(player, page)) {
+                tell(player, "message.arcane_grimoires.page.life", page.title());
+                return false;
+            }
             Cast cast = new Cast(player, book, slot);
-            if (boardMode) SurfMagic.summon(cast);
+            if (page != null) ForbiddenForms.cast(cast, page);
+            else if (boardMode) SurfMagic.summon(cast);
             else if (volley && plant) WindBarrage.start(cast,true);
             else spell.effect().accept(cast);
             if (cast.successful()) {
@@ -284,6 +301,7 @@ public final class ArcaneNetwork {
                 data.award(7 + slot * 3);
                 data.focusCast(book);
                 ArcaneVisuals.cast(cast, slot);
+                if (page != null) ForbiddenPages.pay(player, page, book.color);
                 if (data.level > previousLevel) {
                     tell(player, "message.arcane_grimoires.level_up", data.level);
                 }
@@ -446,9 +464,10 @@ public final class ArcaneNetwork {
         System.arraycopy(data.cooldowns, data.active * 8, cooldowns, 0, cooldowns.length);
         int volley = WindBarrage.heldCooldown(player);
         if (volley == data.active*8+WindBarrage.SLOT) cooldowns[WindBarrage.SLOT] = 0;
+        var page = ForbiddenPage.of(data.binding ? null : data.activeBook());
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
                 data.maxMana(), data.binding, SpellEffects.movementFlags(player), cooldowns,
-                data.realityRift, data.charms()));
+                data.realityRift, data.charms(), data.pages.stage(page), data.pages.feats(page)));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);

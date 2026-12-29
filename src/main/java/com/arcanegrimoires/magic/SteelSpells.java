@@ -107,7 +107,7 @@ public final class SteelSpells {
         });
     }
 
-    private static void behead(Cast c, Vec3 center) {
+    static void behead(Cast c, Vec3 center) {
         c.sound(SoundEvents.TRIDENT_HIT_GROUND, center, .8F, .7F);
         c.sound(SoundEvents.ANVIL_LAND, center, .45F, .8F);
         c.particles(ParticleTypes.CRIT, center, 17, .56, .1);

@@ -48,6 +48,10 @@
           "name": "arcane_grimoires:aegis_amulet"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [{ "type": "minecraft:item", "name": "arcane_grimoires:sealed_page" }]
     }
   ]
 }

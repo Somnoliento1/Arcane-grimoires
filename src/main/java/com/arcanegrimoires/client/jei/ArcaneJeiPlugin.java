@@ -208,6 +208,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                         case "reaper_ring", "resonance_ring", "reserve_amulet" -> path;
                         case "impetus_amulet", "aegis_amulet" -> "amulet";
                         case "arcane_page" -> "page";
+                        case "sealed_page" -> path;
                         case "excalibur" -> "duel_help";
                         case "coal_coke", "industrial_blast_furnace" -> "furnace";
                         default -> null;

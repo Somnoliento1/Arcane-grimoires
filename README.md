@@ -135,6 +135,31 @@ Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con 
 
 El Coloso suelta siempre uno de los tres amuletos al azar. Ninguna técnica pasa de 100 MP por culpa del Ímpetu. Sincronía y las burbujas de oxígeno tienen recarga fija, así que Presteza no las cambia. Los números están en `charm/Charm.java`. `scripts/charm_assets.py` dibuja los íconos y escribe las recetas.
 
+## Páginas prohibidas
+
+Una **Página sellada** reescribe una técnica del grimorio activo. Solo se abre con el portador en nivel 100, con clic derecho. Hay una por grimorio y no se pierde al morir ni al volver a sortear.
+
+Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los monstruos, no los animales ni los jugadores, y un jefe vale por cinco. Leer otra página durante la prueba suma diez. Al terminarla, el Códice (**K**) muestra un botón para alternar entre la forma original y la prohibida. La forma prohibida gasta el mismo maná y la misma recarga, y además cobra vida (2 puntos son un corazón). El precio nunca mata: si no alcanza la vida, la técnica no sale.
+
+| Grimorio | Técnica | Forma prohibida | Enemigos | Vida |
+| --- | --- | --- | ---: | ---: |
+| Llama Ceniza | Chispa Incendiaria | **Chispa Voraz:** cada chispa estalla a su alrededor | 40 | 2 |
+| Vendaval Cortante | Filo de Aire | **Filo de Ida y Vuelta:** atraviesa a todos y vuelve más fuerte | 40 | 2 |
+| Roca Primordial | Martillo de Montaña | **Martillo del Derrumbe:** dos temblores más, cada uno más ancho, para quien siga en el suelo | 20 | 6 |
+| Mareas Abisales | Ráfaga Abisal | **Torrente Abisal:** ocho chorros seguidos | 40 | 2 |
+| Relámpago Carmesí | Juicio Celestial | **Sentencia Múltiple:** hasta cinco rayos más sobre los enemigos cercanos | 20 | 6 |
+| Bosque Espinado | Dardos de Espina | **Semilla Voraz:** la semilla brota un segundo después, envenena y te cura | 40 | 2 |
+| Invierno Eterno | Estaca Glacial | **Estaca Astillada:** al clavarse se parte en seis astillas | 40 | 2 |
+| Acero Fantasmal | Guillotina Espectral | **Guillotina Insaciable:** remata a quien tenga 30 % de vida o menos y busca hasta cuatro víctimas más. No remata jefes ni jugadores | 25 | 4 |
+| Eclipse Sombrío | Dimensión Cortante | **Herida Abierta:** el corte queda abierto 5 segundos, arrastra y lastima | 20 | 6 |
+| Vacío Estelar | Destierro Breve | **Destierro Colectivo:** se lleva hasta ocho enemigos juntos | 25 | 4 |
+| Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
+| Gravedad Soberana | Lanzamiento Planetario | **Planeta Moribundo:** al caer atrae a todos y vuelve a estallar | 20 | 6 |
+
+La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
+
+La técnica de cada página, los enemigos que pide y la vida que cobra están en `page/ForbiddenPage.java`. Lo que hace cada forma está en `magic/ForbiddenForms.java`. `scripts/page_assets.py` dibuja el ícono.
+
 ## Estructura
 
 ```text
@@ -144,6 +169,7 @@ src/main/java/com/arcanegrimoires/
   net/       intenciones del cliente y estado validado por el servidor
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
+  page/      páginas prohibidas, su prueba y su guardado
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -165,6 +191,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios vincular ash_flame` elige Llama Ceniza e inicia su ritual. Pulsá **Tab** después de `vincular` para ver los identificadores.
 - `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
+- `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.

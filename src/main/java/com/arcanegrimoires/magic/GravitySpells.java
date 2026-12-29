@@ -163,7 +163,9 @@ public final class GravitySpells {
         });
     }
 
-    public static void planet(Cast c) {
+    public static void planet(Cast c) { planet(c, at -> {}); }
+
+    static void planet(Cast c, java.util.function.Consumer<Vec3> crashed) {
         Vec3[] current = {c.eye.add(c.look.scale(0.7))};
         c.later(45, age -> {
             Vec3 from = current[0];
@@ -183,6 +185,7 @@ public final class GravitySpells {
                     c.push(hit, hit.position().subtract(at).normalize().scale(1.35));
                 });
                 c.fx(at, 39);
+                crashed.accept(at);
                 return false;
             }
             return true;

@@ -199,6 +199,7 @@ public final class ArcaneScene {
     public static void register() {
         MistCurtainClient.register();
         ComboView.register();
+        ForbiddenView.register();
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         IronwoodLayer.register();

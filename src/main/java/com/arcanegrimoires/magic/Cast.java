@@ -46,6 +46,8 @@ public final class Cast {
     private final DustParticleOptions dust;
     private final int visualSlot;
     private final float damageScale;
+    /** The technique behind the blow being dealt right now, so that a death can be credited to it. */
+    private static Cast striking;
     private Vec3 visualImpact;
     private Vec3 visualFocus;
     private Vec3 visualFacing;
@@ -230,8 +232,22 @@ public final class Cast {
                 .toList();
     }
 
+    boolean strike(LivingEntity enemy, DamageSource source, float amount) {
+        Cast outer = striking;
+        striking = this;
+        try { return enemy.hurt(source, scaledDamage(amount)); }
+        finally { striking = outer; }
+    }
+
+    /** Credits the technique that felled this enemy, if it was one of the caster's. */
+    static void felled(ServerPlayer killer, LivingEntity fallen) {
+        if (striking != null && striking.player == killer) {
+            com.arcanegrimoires.page.ForbiddenPages.felled(killer, striking.book, striking.visualSlot, fallen);
+        }
+    }
+
     public boolean damage(LivingEntity enemy, float amount) {
-        if (!enemy(enemy) || !enemy.hurt(level.damageSources().mobAttack(caster), scaledDamage(amount))) { return false; }
+        if (!enemy(enemy) || !strike(enemy, level.damageSources().mobAttack(caster), amount)) { return false; }
         impact(enemy, amount);
         ElementalCombos.touch(this, enemy);
         return true;
@@ -239,7 +255,7 @@ public final class Cast {
 
     public void magicDamage(LivingEntity enemy, float amount) {
         if (enemy(enemy)) {
-            if (enemy.hurt(level.damageSources().indirectMagic(caster, caster), scaledDamage(amount))) {
+            if (strike(enemy, level.damageSources().indirectMagic(caster, caster), amount)) {
                 impact(enemy, amount);
                 ElementalCombos.touch(this, enemy);
             }
@@ -255,7 +271,7 @@ public final class Cast {
         var window = (InvulnerabilityWindow) enemy;
         int time = enemy.invulnerableTime;
         float last = window.arcane$getLastHurt();
-        boolean hurt = enemy.hurt(source, scaledDamage(amount));
+        boolean hurt = strike(enemy, source, amount);
         enemy.invulnerableTime = time;
         window.arcane$setLastHurt(last);
         return hurt;

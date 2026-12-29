@@ -3,6 +3,7 @@ package com.arcanegrimoires.ritual;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
+import com.arcanegrimoires.page.ForbiddenPage;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -49,6 +50,9 @@ public final class GrimoireCommands {
                 .then(reroll)
                 .then(bind)
                 .then(experience)
+                .then(Commands.literal("pagina")
+                        .then(Commands.literal("dominar").executes(ctx -> page(ctx, true)))
+                        .then(Commands.literal("olvidar").executes(ctx -> page(ctx, false))))
                 .then(Commands.literal("enfriamientos")
                         .then(cooldownAction("omitir", CooldownAction.OMIT))
                         .then(cooldownAction("restaurar", CooldownAction.RESTORE))
@@ -113,6 +117,26 @@ public final class GrimoireCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("message.arcane_grimoires.ritual.started", player.getDisplayName()), false);
+        return 1;
+    }
+
+    /** For testing: masters or forgets the forbidden page of the active grimoire. */
+    private static int page(CommandContext<CommandSourceStack> ctx, boolean master) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var data = GrimoireHolder.of(player);
+        var page = ForbiddenPage.of(data.activeBook());
+        if (page == null || data.binding) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.page.unbound"));
+            return 0;
+        }
+        data.pages.forget(page);
+        if (master) {
+            data.pages.open(page);
+            data.pages.advance(page, page.feats);
+        }
+        ArcaneNetwork.send(player);
+        ctx.getSource().sendSuccess(() -> Component.translatable(master ? "message.arcane_grimoires.page.mastered"
+                : "message.arcane_grimoires.page.forgotten", page.title()), false);
         return 1;
     }
 
