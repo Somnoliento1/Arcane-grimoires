@@ -2,6 +2,7 @@ package com.arcanegrimoires.data;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.charm.Charm;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -16,6 +17,9 @@ public final class Progression {
     public int level = 1;
     public int xp;
     public int mana = MAX_MANA;
+    /** Mask of the rings and amulets worn, kept by {@link com.arcanegrimoires.charm.CharmSlots}. */
+    private int charms;
+    private float spareMana;
     public boolean binding;
     public boolean manifested;
     /** Reserved for the Phantasmal Steel affinity progression. */
@@ -111,7 +115,24 @@ public final class Progression {
     }
 
     public void restoreMana(int amount) {
-        mana += Mth.clamp(amount, 0, MAX_MANA - mana);
+        mana += Mth.clamp(amount, 0, Math.max(0, maxMana() - mana));
+    }
+
+    public int charms() { return charms; }
+    public int maxMana() { return Charm.maxMana(charms); }
+
+    /** Taking off an amulet loses the mana that no longer fits. */
+    public void wear(int mask) {
+        charms = mask;
+        mana = Math.min(mana, maxMana());
+    }
+
+    /** The natural pulse. Fractions wait for the next one. */
+    public void regenerate(int amount) {
+        spareMana += amount * Charm.regeneration(charms);
+        int whole = (int) spareMana;
+        spareMana -= whole;
+        restoreMana(whole);
     }
 
     public CompoundTag save() {
@@ -126,7 +147,7 @@ public final class Progression {
         tag.putInt("grimoire_level", level);
         tag.putInt("grimoire_xp", xp);
         tag.putInt("mana_current", mana);
-        tag.putInt("mana_max", MAX_MANA);
+        tag.putInt("mana_max", maxMana());
         tag.putBoolean("binding_pending", binding);
         tag.putBoolean("manifested", manifested);
         tag.putBoolean("phantom_steel_max_affinity", phantomSteelMaxAffinity);
@@ -160,7 +181,7 @@ public final class Progression {
         xp = level < MAX_LEVEL ? Mth.clamp(tag.getInt("grimoire_xp"), 0, nextLevelXp(level) - 1) : 0;
         int savedMax = Mth.clamp(tag.getInt("mana_max"), MAX_MANA, 397);
         int savedMana = tag.contains("mana_current") ? Mth.clamp(tag.getInt("mana_current"), 0, savedMax) : savedMax;
-        mana = (savedMana * MAX_MANA + savedMax / 2) / savedMax;
+        mana = (savedMana * maxMana() + savedMax / 2) / savedMax;
         binding = assigned() && tag.getBoolean("binding_pending");
         manifested = assigned() && tag.getBoolean("manifested");
         phantomSteelMaxAffinity = tag.getBoolean("phantom_steel_max_affinity");

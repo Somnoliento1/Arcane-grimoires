@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " M ",
+    "GHG",
+    " G "
+  ],
+  "key": {
+    "M": {
+      "tag": "arcane_grimoires:magic_stones"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "H": {
+      "item": "minecraft:lapis_block"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:thrift_ring",
+    "count": 1
+  }
+}

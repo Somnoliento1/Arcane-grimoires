@@ -74,7 +74,7 @@ public final class SteelSpells {
             Vec3 feet = landing(c, end);
             if (feet == null || !c.blink(feet)) {
                 ArcaneNetwork.tell(c.player, "message.arcane_grimoires.blade.refund");
-                SpellEffects.refundMana(c.player, c.book.spells.get(1).mana());
+                SpellEffects.refundMana(c.player, com.arcanegrimoires.mob.YetiMantle.manaCost(c.player, c.book, c.book.spells.get(1)));
                 return false;
             }
             c.fx(feet.add(0, .65, 0), 30);

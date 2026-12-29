@@ -2,6 +2,8 @@ package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.charm.Charm;
+import com.arcanegrimoires.charm.Charms;
 import com.arcanegrimoires.coliseum.ColossusPartEntity;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.ArcaneVisuals;
@@ -123,7 +125,7 @@ public final class ElementalCombos {
             else { steam(cast, target); }
             announce(cast, element.combo(), other);
         } else {
-            aura.until[element.ordinal()] = now + MARK_TICKS;
+            aura.until[element.ordinal()] = now + MARK_TICKS + (resonant(cast) ? Charm.RESONANCE_TICKS : 0);
             aura.owner[element.ordinal()] = cast.player.getUUID();
         }
     }
@@ -190,6 +192,9 @@ public final class ElementalCombos {
         cast.sound(SoundEvents.GENERIC_EXPLODE.value(), heart, .7F, 1.55F);
     }
 
+    /** The ring counts for whoever leaves the element, and for whoever sets off the combo. */
+    private static boolean resonant(Cast cast) { return Charm.RESONANCE.in(Charms.worn(cast.player)); }
+
     /** The combo uses up both elements. */
     private static void spend(ServerLevel level, LivingEntity target, Combo combo, long now) {
         Aura aura = aura(level, target);
@@ -199,6 +204,7 @@ public final class ElementalCombos {
 
     private static void strike(Cast cast, LivingEntity target, float amount, Combo combo) {
         var type = cast.level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(combo.damage);
+        if (resonant(cast)) { amount *= 1 + Charm.RESONANCE_POWER; }
         cast.piercingDamage(target, amount, new DamageSource(type, cast.caster, cast.caster));
     }
 

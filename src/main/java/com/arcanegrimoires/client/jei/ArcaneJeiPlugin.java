@@ -3,6 +3,7 @@ package com.arcanegrimoires.client.jei;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.client.DimensionalStorageScreen;
 import com.arcanegrimoires.client.IndustrialFurnaceScreen;
 import com.arcanegrimoires.experimental.WyvernVariant;
 import com.arcanegrimoires.metallurgy.Metallurgy;
@@ -16,6 +17,7 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
@@ -24,6 +26,7 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -201,6 +204,9 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                         case "gladiator_net" -> "net";
                         case "gear_grenade", "steam_grapple", "pocket_turret", "mana_condenser" -> path;
                         case "coliseum_altar" -> "altar";
+                        case "spring_ring", "haste_ring", "thrift_ring" -> "ring";
+                        case "reaper_ring", "resonance_ring", "reserve_amulet" -> path;
+                        case "impetus_amulet", "aegis_amulet" -> "amulet";
                         case "arcane_page" -> "page";
                         case "excalibur" -> "duel_help";
                         case "coal_coke", "industrial_blast_furnace" -> "furnace";
@@ -218,6 +224,9 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGuiContainerHandler(DimensionalStorageScreen.class, new IGuiContainerHandler<DimensionalStorageScreen>() {
+            @Override public List<Rect2i> getGuiExtraAreas(DimensionalStorageScreen screen) { return List.of(screen.charmPanel()); }
+        });
         registration.addRecipeClickArea(com.arcanegrimoires.client.CrucibleScreen.class, 79, 34, 24, 16, FUSION);
         registration.addRecipeClickArea(IndustrialFurnaceScreen.class, 79, 34, 24, 16, STEEL);
     }

@@ -46,6 +46,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.coliseum.TrialChecks.verify();
         com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
         com.arcanegrimoires.workshop.WorkshopChecks.verify();
+        com.arcanegrimoires.charm.CharmChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();

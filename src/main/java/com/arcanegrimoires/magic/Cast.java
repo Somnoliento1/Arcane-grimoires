@@ -103,7 +103,7 @@ public final class Cast {
     }
 
     public boolean successful() { return successful; }
-    public float scaledDamage(float amount) { return amount * damageScale; }
+    public float scaledDamage(float amount) { return amount * damageScale * com.arcanegrimoires.charm.Charms.power(caster); }
     public boolean validCaster() {
         return caster.isAlive() && !caster.isRemoved() && caster.level() == level && (player == null || !player.hasDisconnected());
     }

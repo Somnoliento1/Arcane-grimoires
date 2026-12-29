@@ -104,7 +104,7 @@ public final class AdvancedSpells {
         ageRayEffects(hit);
         var magic = c.level.damageSources().indirectMagic(c.player, c.player);
         for (var target : secondary) {
-            target.hurt(magic, 2);
+            target.hurt(magic, c.scaledDamage(2));
             ageRayEffects(target);
         }
         c.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, c.eye, 0.7F, 1.02F);

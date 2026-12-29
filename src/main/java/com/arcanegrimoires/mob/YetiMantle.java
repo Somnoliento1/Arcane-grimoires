@@ -2,6 +2,8 @@ package com.arcanegrimoires.mob;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.charm.Charm;
+import com.arcanegrimoires.charm.Charms;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -27,8 +29,13 @@ public final class YetiMantle extends ArmorItem {
         return wearer.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof YetiMantle;
     }
 
-    public static int manaCost(LivingEntity caster, AbstractGrimoire book, Spell spell) {
+    public static int baseCost(LivingEntity caster, AbstractGrimoire book, Spell spell) {
         return worn(caster) && "eternal_winter".equals(book.id) ? spell.mana() - spell.mana() / 4 : spell.mana();
+    }
+
+    /** What a technique really costs, with the mantle, rings and amulet of the caster. */
+    public static int manaCost(LivingEntity caster, AbstractGrimoire book, Spell spell) {
+        return Charm.cost(Charms.worn(caster), baseCost(caster, book, spell));
     }
 
     @Override
