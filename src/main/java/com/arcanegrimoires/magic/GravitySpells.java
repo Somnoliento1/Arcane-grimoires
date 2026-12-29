@@ -18,14 +18,14 @@ import net.minecraft.world.phys.Vec3;
 public final class GravitySpells {
     private GravitySpells() {}
 
+    /** How long the blocks carry the caster, in ticks. */
+    public static final int FLIGHT = 260;
+
+    /** Two blocks tear out under the caster's feet. Taking off is up to the caster's own client, see LiftView. */
     public static void flight(Cast c) {
-        SpellEffects.mark(c.player, SpellEffects.Mark.GRAVITY, 260);
+        SpellEffects.mark(c.player, SpellEffects.Mark.GRAVITY, FLIGHT);
         SpellEffects.grantFlight(c.player);
         ArcaneNetwork.tell(c.player, "message.arcane_grimoires.gravity.controls");
-        c.later(260, age -> {
-            if (age % 4 == 0) { c.ring(c.player.position().add(0, 0.06, 0), 0.72, 16, age * 0.21F); }
-            return true;
-        });
     }
 
     public static void surface(ServerPlayer player, int input) {

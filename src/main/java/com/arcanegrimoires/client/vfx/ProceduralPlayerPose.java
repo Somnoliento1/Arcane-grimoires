@@ -137,15 +137,10 @@ public final class ProceduralPlayerPose {
         var avatar = ArcaneScene.avatar(player);
         if (avatar == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
         Vec3 surface = avatar.oldSurface.lerp(avatar.surface, partial);
-        if (surface.lengthSqr() > .005) {
-            Vec3 local = surface.yRot(yaw * Mth.DEG_TO_RAD);
-            stack.translate(0, .72, 0);
-            if (surface.y > .05) { stack.mulPose(Axis.ZP.rotationDegrees((float) (surface.y * 180))); }
-            else {
-                stack.mulPose(Axis.XP.rotationDegrees((float) (local.z * 88)));
-                stack.mulPose(Axis.ZP.rotationDegrees((float) (-local.x * 88)));
-            }
-            stack.translate(0, -.72, 0);
+        cling(stack, surface, yaw);
+        if (avatar.lift != null) {
+            avatar.lift.lean(stack, yaw, partial);
+            stack.translate(0, -avatar.lift.crouch(partial), 0);
         }
         if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
             stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
@@ -156,6 +151,27 @@ public final class ProceduralPlayerPose {
         if (CastChoreography.active(cast, age, partial)) { CastChoreography.root(stack, cast, age, yaw, partial); }
     }
 
+    /** Turns the feet towards the wall or ceiling they walk on. */
+    static void cling(PoseStack stack, Vec3 surface, float yaw) {
+        if (surface.lengthSqr() <= .005) { return; }
+        Vec3 local = surface.yRot(yaw * Mth.DEG_TO_RAD);
+        stack.translate(0, .72, 0);
+        if (surface.y > .05) { stack.mulPose(Axis.ZP.rotationDegrees((float) (surface.y * 180))); }
+        else {
+            stack.mulPose(Axis.XP.rotationDegrees((float) (local.z * 88)));
+            stack.mulPose(Axis.ZP.rotationDegrees((float) (-local.x * 88)));
+        }
+        // The body stands upright in the world, so a wall is nearer than the soles would reach.
+        stack.translate(0, -.72 + .42 * surface.horizontalDistance(), 0);
+    }
+
+    /** The feet stay on the lifting blocks whatever the rest of the body is doing. */
+    public static void stand(HumanoidModel<?> model, Player player, float partial) {
+        var avatar = ArcaneScene.avatar(player);
+        if (avatar == null || avatar.lift == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
+        avatar.lift.stand(model, player.isUsingItem(), ArcaneScene.now(), partial);
+    }
+
     static Vec3 surface(Player player, int flags) {
         if ((flags & 2) == 0 || player.onGround() || player.isSpectator()) { return Vec3.ZERO; }
         var level = player.level();
@@ -164,7 +180,7 @@ public final class ProceduralPlayerPose {
                 new Vec3(0,0,.32), new Vec3(0,0,-.32)}) {
             if (!level.noBlockCollision(player, box.move(normal))) { return normal.normalize(); }
         }
-        return player.getAbilities().flying ? new Vec3(0, 0, .19) : Vec3.ZERO;
+        return Vec3.ZERO;
     }
 
     static float bookGesture(ArcaneScene.CastView cast, float partial) {

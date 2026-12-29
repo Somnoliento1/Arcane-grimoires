@@ -190,7 +190,8 @@ final class CastChoreography {
         return switch (visual.shape()) {
             case SOMERSAULT, SEISMIC -> new Routine(LAND, TUCK, LAND, Root.FLIP);
             case ELECTRIC_BLINK, SWORD_STEP, REWIND -> new Routine(DUEL, RUN, TUCK, Root.HOP);
-            case SURF_WAVE, ICE_BRIDGE, GRAVITY_FLIGHT -> new Routine(LAND, SURFER, FLOAT, Root.SURF);
+            case SURF_WAVE, ICE_BRIDGE -> new Routine(LAND, SURFER, FLOAT, Root.SURF);
+            case GRAVITY_FLIGHT -> new Routine(LIFT_LOW, LIFT_HIGH, FLOAT, Root.FIXED);
             case FIRE_WALL -> new Routine(WALL_WINDUP, WALL_LIFT, WALL_PLANT, Root.STEP);
             case EXCALIBUR -> new Routine(HORIZON_DRAW, HORIZON_CUT, HORIZON_REST, Root.PLANTED);
             case MAGMA_WHIP -> new Routine(LASH_WINDUP, LASH_CRACK, LASH_FOLLOW, Root.LASH);
