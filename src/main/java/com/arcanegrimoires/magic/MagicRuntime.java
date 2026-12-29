@@ -261,6 +261,8 @@ public final class MagicRuntime {
             }
             Vec3 delta = target.getDeltaMovement();
             target.setDeltaMovement(0, Math.min(0, delta.y), 0);
+            // A mob that was walking keeps its last step while its goals are stopped, and would creep on.
+            target.xxa = target.zza = 0;
             return true;
         });
     }

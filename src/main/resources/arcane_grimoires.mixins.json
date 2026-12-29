@@ -7,7 +7,8 @@
   "client": [
     "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
     "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "TwinBladesAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
-    "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin"
+    "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin",
+    "BentLimbMixin", "QuadrupedParts", "WeightPoseMixin", "WeightLayerMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }

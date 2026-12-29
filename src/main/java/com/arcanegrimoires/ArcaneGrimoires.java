@@ -34,6 +34,7 @@ public final class ArcaneGrimoires implements ModInitializer {
     @Override
     public void onInitialize() {
         Registry.register(BuiltInRegistries.SOUND_EVENT, CHRONOSTASIS_TICK.getLocation(), CHRONOSTASIS_TICK);
+        com.arcanegrimoires.magic.Weight.register();
         ArcaneEntities.register();
         com.arcanegrimoires.worldgen.GoblinCampWorldgen.register();
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();

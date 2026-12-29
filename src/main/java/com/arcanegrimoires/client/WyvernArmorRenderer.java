@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.BentLimb;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.*;
@@ -8,7 +9,9 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import com.arcanegrimoires.metallurgy.WyvernArmor;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +67,22 @@ public final class WyvernArmorRenderer extends GeoArmorRenderer<WyvernArmor> {
                             partial, LightTexture.FULL_BRIGHT, overlay, 0xFFFFFFFF);
             }
         });
+    }
+
+    /** The boots follow the shins when Pulso de Peso folds the knees. */
+    @Override protected void applyBaseTransformations(HumanoidModel<?> base) {
+        super.applyBaseTransformations(base);
+        fold(base.rightLeg, rightBoot);
+        fold(base.leftLeg, leftBoot);
+    }
+
+    private static void fold(ModelPart leg, GeoBone boot) {
+        var limb = BentLimb.of(leg);
+        if (boot == null || limb.arcane$angle() == 0) return;
+        float thigh = leg.xRot, shin = thigh + limb.arcane$angle(), knee = limb.arcane$knee();
+        boot.setRotX(-shin);
+        boot.setPosY(boot.getPosY() - knee * (Mth.cos(thigh) - Mth.cos(shin)));
+        boot.setPosZ(boot.getPosZ() + knee * (Mth.sin(thigh) - Mth.sin(shin)));
     }
 
     @Override public GeoBone getHeadBone(GeoModel<WyvernArmor> m) { return m.getBone("bipedHead").orElseThrow(); }

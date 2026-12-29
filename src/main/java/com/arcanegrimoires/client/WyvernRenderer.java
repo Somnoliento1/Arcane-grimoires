@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.experimental.WyvernEntity;
 import com.arcanegrimoires.experimental.WyvernRiding;
 import com.arcanegrimoires.client.vfx.ArcaneMesh;
@@ -370,6 +371,10 @@ final class WyvernRenderer extends GeoEntityRenderer<WyvernEntity> {
     }
 
     private static final class Model extends GeoModel<WyvernEntity> {
+        private static final WeightRig WEIGHT = WeightRig.of("body").hips(.6F)
+                .leg("leg_r_thigh", "leg_r_shin", "leg_r_foot").leg("leg_l_thigh", "leg_l_shin", "leg_l_foot")
+                .droop("chest_flex", .1F, .16F).droop("neck_base", .3F, .35F).droop("neck_1", .1F, .2F).droop("head", -.2F, -.45F)
+                .droop("tail_1", -.1F, -.1F);
         private static final ResourceLocation GEOMETRY = ArcaneGrimoires.id("geo/wyvern.geo.json");
         private static final ResourceLocation BABY = ArcaneGrimoires.id("geo/wyvern_baby.geo.json");
         private static final ResourceLocation TEEN = ArcaneGrimoires.id("geo/wyvern_juvenile.geo.json");
@@ -394,6 +399,7 @@ final class WyvernRenderer extends GeoEntityRenderer<WyvernEntity> {
 
         @Override public void setCustomAnimations(WyvernEntity wyvern, long id, AnimationState<WyvernEntity> state) {
             super.setCustomAnimations(wyvern, id, state);
+            WEIGHT.apply(wyvern, this, state.getPartialTick());
             getBone("wing_l_vortex").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("wing_r_vortex").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("saddle").ifPresent(bone -> {

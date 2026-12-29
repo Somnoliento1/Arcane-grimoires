@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.mob.HornedYetiEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,9 @@ final class HornedYetiRenderer extends GeoEntityRenderer<HornedYetiEntity> {
     }
 
     private static final class Model extends GeoModel<HornedYetiEntity> {
+        private static final WeightRig WEIGHT = WeightRig.of("cadera").hips(.62F).torso("torso", .12F, .3F).head("cabeza", .35F)
+                .leg("pierna_der", "canilla_der", "pie_der").leg("pierna_izq", "canilla_izq", "pie_izq")
+                .arm("brazo_der", "antebrazo_der", 30, false).arm("brazo_izq", "antebrazo_izq", 30, false);
         private static final ResourceLocation GEO = ArcaneGrimoires.id("geo/horned_yeti.geo.json");
         private static final ResourceLocation TEXTURE = ArcaneGrimoires.id("textures/entity/horned_yeti.png");
         private static final ResourceLocation ANIMATIONS = ArcaneGrimoires.id("animations/horned_yeti.animation.json");
@@ -46,6 +50,7 @@ final class HornedYetiRenderer extends GeoEntityRenderer<HornedYetiEntity> {
             boolean alive = !yeti.isDeadOrDying();
             neck.setRotX(alive ? Mth.clamp(look.headPitch(), -20, 20) * Mth.DEG_TO_RAD : 0);
             neck.setRotY(alive ? Mth.clamp(look.netHeadYaw(), -35, 35) * Mth.DEG_TO_RAD : 0);
+            WEIGHT.apply(yeti, this, state.getPartialTick());
         }
     }
 }
