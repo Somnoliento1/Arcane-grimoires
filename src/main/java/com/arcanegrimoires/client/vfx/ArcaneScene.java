@@ -121,6 +121,8 @@ public final class ArcaneScene {
         CastView cast;
         CastView thermalCast;
         PhoenixMantleView phoenix;
+        LiftView lift;
+        int liftedAt = Integer.MIN_VALUE;
 
         AbstractGrimoire book() { return active == 1 && second != null ? second : first; }
     }
@@ -223,6 +225,7 @@ public final class ArcaneScene {
         ArcaneBookArt.register();
         SteelScene.register();
         StoneView.register();
+        OrbitView.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -394,6 +397,7 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                if (shape == SpellVisual.Shape.GRAVITY_FLIGHT) { avatar.liftedAt = tick; }
                 if (shape == SpellVisual.Shape.TORNADO || shape == SpellVisual.Shape.WIND_BLADES) return;
                 if (shape == SpellVisual.Shape.SOMERSAULT || shape == SpellVisual.Shape.PRESSURE_RINGS
                         || shape == SpellVisual.Shape.WIND_SLASH || shape == SpellVisual.Shape.REPULSION) {
@@ -633,6 +637,7 @@ public final class ArcaneScene {
             stack.pushPose();
             stack.translate(-eye.x, -eye.y, -eye.z);
             boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
+            boolean lifted = AVATARS.values().stream().anyMatch(avatar -> avatar.lift != null);
             boolean swordCharge = world.players().stream().anyMatch(com.arcanegrimoires.boss.ExcaliburItem::isCharging);
             if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || !SABER_BLADES.isEmpty() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
                     || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
@@ -641,7 +646,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !REALITY_RIFTS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || WeightView.visible() || OrbitView.visible() || lifted || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -838,6 +843,16 @@ public final class ArcaneScene {
                 StoneView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
                 GrappleView.render(stack, effectBuffers, saberMesh, eye, partial);
                 StranglingRootsView.render(stack, effectBuffers, saberMesh, eye, partial);
+                if (lifted) {
+                    for (var entry : AVATARS.entrySet()) {
+                        var avatar = entry.getValue();
+                        if (avatar.lift != null && world.getEntity(entry.getKey()) instanceof AbstractClientPlayer player) {
+                            avatar.lift.render(stack, effectBuffers, dark.twoSided(), player, avatar.oldSurface.lerp(avatar.surface, partial), eye, tick, partial);
+                        }
+                    }
+                }
+                OrbitView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                WeightView.render(saberMesh, dark.twoSided(), world, context.camera().isDetached() ? null : context.camera().getEntity(), eye, partial);
                 effectBuffers.endBatch();
             }
             stack.popPose();
@@ -929,6 +944,7 @@ public final class ArcaneScene {
             return rift.finished(tick);
         });
         updateSpellCamera(client);
+        OrbitView.tick(world, tick);
         for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
             Entity entity = world.getEntity(entry.getKey());
@@ -944,6 +960,7 @@ public final class ArcaneScene {
                 GrimoireCarryLayer.tick(avatar,player);
                 avatar.oldSurface = avatar.surface;
                 avatar.surface = avatar.surface.lerp(ProceduralPlayerPose.surface(player, avatar.movement), .28);
+                avatar.lift = LiftView.update(avatar.lift, player, avatar.movement, avatar.liftedAt == tick - 1, world, tick);
             } else if (tick - avatar.seen > 30) {
                 iterator.remove();
             }
@@ -1006,6 +1023,7 @@ public final class ArcaneScene {
         SpellCinema.restore(Minecraft.getInstance());
         ChronostasisClient.clear();
         SteelScene.clear();
+        OrbitView.clear();
     }
 
     public static void clearPlayerScreenEffects(int player) {
@@ -1261,6 +1279,7 @@ public final class ArcaneScene {
         }
         return target.getPosition(partial).add(0, target.getBbHeight() * .53, 0);
     }
+    static int now() { return tick; }
     static Avatar avatar(Entity player) { return AVATARS.get(player.getId()); }
     public static boolean grimoireStored(Entity player,AbstractGrimoire book){
         var avatar=avatar(player);

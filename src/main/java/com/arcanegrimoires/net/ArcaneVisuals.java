@@ -880,6 +880,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(ComboCue.ID, ComboCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ForbiddenCue.ID, ForbiddenCue.CODEC);
         PayloadTypeRegistry.playS2C().register(StoneCue.ID, StoneCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(OrbitCue.ID, OrbitCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, viewer) -> {
             Chronostasis.tracking(entity, viewer);
@@ -895,6 +896,8 @@ public final class ArcaneVisuals {
                 NovaCue nova = Supernova.snapshot(player);
                 if (nova != null) { send(viewer, nova); }
                 for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
+                OrbitCue orbit = com.arcanegrimoires.magic.StoneOrbit.snapshot(player);
+                if (orbit != null) { send(viewer, orbit); }
             }
             int stun = SpellEffects.remaining(entity, SpellEffects.Mark.MAGMA_STUN);
             if (stun > 0) { send(viewer, new MagmaStun(entity.getId(), stun)); }
@@ -927,6 +930,7 @@ public final class ArcaneVisuals {
     public static void forbidden(net.minecraft.server.level.ServerLevel level, ForbiddenCue cue) {
         for (ServerPlayer viewer : PlayerLookup.around(level, cue.at(), 80)) { send(viewer, cue); }
     }
+    public static void orbit(Cast cast, OrbitCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
     static void stone(Cast cast, Vec3 point, StoneCue cue) { sendNear(cast, point, 80, cue); }
     public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {

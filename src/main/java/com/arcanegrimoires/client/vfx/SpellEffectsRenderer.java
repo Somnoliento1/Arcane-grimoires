@@ -139,9 +139,9 @@ final class SpellEffectsRenderer {
             }
             case REWIND -> { arc(t -> end.lerp(start,t).add(side.scale(.52*Math.sin(t*6))).add(0,.4,0), .16); silhouettes(feet,4,1.9); }
             case TEMPORAL_LOOP, ASTRO_CLOCK -> { }
-            case WEIGHT_PALM -> { for(int i=0;i<4;i++){ orbit(ground.add(0, (4-i)*.65*(1-initial(19)),0), 1.15-i*.12,1,time*.11,36); } }
-            case GRAVITY_FLIGHT -> { helix(feet,.66,.8,1.7,2,false); orbit(feet,.88,1,.28,32); }
-            case ORBITAL_ROCKS -> { for(int i=0;i<6;i++){ Vec3 p=around(start,1.35,i*Math.PI/3+time*.17,Math.sin(i+time*.14)*.27); crystal(p,.23,.32,5,true); } }
+            case WEIGHT_PALM -> { } // WeightView follows the victim.
+            case GRAVITY_FLIGHT -> { } // LiftView draws the blocks that carry the caster.
+            case ORBITAL_ROCKS -> { } // OrbitView draws the stones.
             case INVERSION -> { for(int i=0;i<8;i++){ Vec3 p=around(ground,3.4,i*.785,initial(25)*5); weapon(p,UP,1.02,.18,false); } }
             case GRAVITY_DOME -> { wave(ground,9,4); for(int i=0;i<5;i++){ orbit(ground.add(0, .15+i*.34, 0), 8-i*.94,1,i,52); } }
             case ITEM_ORBIT -> { vortex(feet,2.6,1.7,false,3); for(int i=0;i<10;i++){ crystal(around(start,1.8,i*.628-time*.19,.14*i-.6),.075,.12,4,true); } }

@@ -35,6 +35,7 @@ public final class ArcaneGrimoires implements ModInitializer {
     public void onInitialize() {
         Registry.register(BuiltInRegistries.SOUND_EVENT, CHRONOSTASIS_TICK.getLocation(), CHRONOSTASIS_TICK);
         ArcaneSounds.register();
+        com.arcanegrimoires.magic.Weight.register();
         ArcaneEntities.register();
         com.arcanegrimoires.worldgen.GoblinCampWorldgen.register();
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();
@@ -76,6 +77,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.RealityRift.clear(handler.player);
             ThornBeast.clear(handler.player);
             com.arcanegrimoires.magic.SteelSpells.stop(handler.player);
+            com.arcanegrimoires.magic.StoneOrbit.stop(handler.player);
             SpellEffects.releaseFlight(handler.player);
             SpellEffects.clear(handler.player);
         });
@@ -103,6 +105,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.RealityRift.clear(player);
             ThornBeast.clear(player);
             com.arcanegrimoires.magic.SteelSpells.stop(player);
+            com.arcanegrimoires.magic.StoneOrbit.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);
         });
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);

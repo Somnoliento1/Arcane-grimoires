@@ -304,6 +304,7 @@ public final class ArcaneNetwork {
         if (!synchrony && !boardMode && InfiniteForge.isSpell(book, slot) && TwinBlades.active(player)) {
             return TwinBlades.press(player);
         }
+        if (!synchrony && !boardMode && com.arcanegrimoires.magic.StoneOrbit.press(player, book, slot)) { return false; }
         if (synchrony) {
             if (boardMode || slot != TimeSpells.REWIND_SLOT || !"eternal_clock".equals(book.id)) return false;
             return castSynchrony(player, data);
@@ -472,9 +473,12 @@ public final class ArcaneNetwork {
         if(data.oxygenPersonalCooldown>0)oxygenEnded|=--data.oxygenPersonalCooldown==0;
         if(data.oxygenAllyCooldown>0)oxygenEnded|=--data.oxygenAllyCooldown==0;
         if (data.realityRiftCooldown > 0) { oxygenEnded |= --data.realityRiftCooldown == 0; }
+        boolean landing = GravitySpells.land(player);
         if (data.flightLease && (SpellEffects.movementFlags(player) & 3) == 0) {
             SpellEffects.releaseFlight(player);
         }
+        // The caster's client has to hold back the fall from the very first moment.
+        if (landing) { send(player); }
         if (!data.assigned() || data.binding) {
             UltimateChannel.tick(player);
             WaterShell.cancelPress(player);return;

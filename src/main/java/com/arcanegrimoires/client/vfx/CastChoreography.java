@@ -190,14 +190,15 @@ final class CastChoreography {
         return switch (visual.shape()) {
             case SOMERSAULT, SEISMIC -> new Routine(LAND, TUCK, LAND, Root.FLIP);
             case ELECTRIC_BLINK, SWORD_STEP, REWIND -> new Routine(DUEL, RUN, TUCK, Root.HOP);
-            case SURF_WAVE, ICE_BRIDGE, GRAVITY_FLIGHT -> new Routine(LAND, SURFER, FLOAT, Root.SURF);
+            case SURF_WAVE, ICE_BRIDGE -> new Routine(LAND, SURFER, FLOAT, Root.SURF);
+            case GRAVITY_FLIGHT -> new Routine(LIFT_LOW, LIFT_HIGH, FLOAT, Root.FIXED);
             case FIRE_WALL -> new Routine(WALL_WINDUP, WALL_LIFT, WALL_PLANT, Root.STEP);
             case EXCALIBUR -> new Routine(HORIZON_DRAW, HORIZON_CUT, HORIZON_REST, Root.PLANTED);
             case MAGMA_WHIP -> new Routine(LASH_WINDUP, LASH_CRACK, LASH_FOLLOW, Root.LASH);
             case STALAGMITES, ROOTS -> new Routine(STAMP, SLAM, PALMS, Root.STAMP);
             case ICE_MIRROR -> new Routine(DUEL, CROSS, PALMS, Root.PLANTED);
             case ELECTRIC_CAGE -> new Routine(WHIRL, CROSS, FLOAT, Root.SPIN);
-            case ORBITAL_ROCKS -> new Routine(PRAYER, WHIRL, CROSS, Root.HOVER);
+            case ORBITAL_ROCKS -> new Routine(NEUTRAL, NEUTRAL, NEUTRAL, Root.FIXED); // OrbitView has its own animation.
             case ORBITAL_BOLT -> new Routine(SKY, SLAM, THRUST, Root.STAMP);
             case SUN_BEAM -> new Routine(SOLAR_GATHER, SOLAR_RELEASE, NEUTRAL, Root.SOLAR);
             case SUPERNOVA -> new Routine(NOVA_LIFT, NOVA_THROW, NEUTRAL, Root.NOVA);
@@ -454,7 +455,7 @@ final class CastChoreography {
     private static int tail(ArcaneScene.CastView cast) { return cast.routine.root == Root.HOVER ? 31 : 23; }
 
     static boolean active(ArcaneScene.CastView cast, float time, float partial) {
-        if (cast.visual.shape() == SpellVisual.Shape.SURF_WAVE) { return false; }
+        if (cast.visual.shape() == SpellVisual.Shape.SURF_WAVE || cast.visual.shape() == SpellVisual.Shape.ORBITAL_ROCKS) { return false; }
         if (cast.visual.shape() == SpellVisual.Shape.ASTRO_CLOCK) { return time < Chronostasis.DEPLOY_TICKS+8; }
         if (cast.visual.shape() == SpellVisual.Shape.SINGULARITY) { return time < 142; }
         if (cast.visual.shape() == SpellVisual.Shape.ABYSSAL_VORTEX) { return time < 15; }

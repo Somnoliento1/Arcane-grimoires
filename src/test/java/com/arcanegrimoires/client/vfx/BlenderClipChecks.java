@@ -1,0 +1,130 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.arcanegrimoires.magic.Weight;
+import com.arcanegrimoires.magic.StoneOrbit;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+
+/** The animations exported from Blender, so that a bad export fails here and not in the middle of a game. */
+public final class BlenderClipChecks {
+    /** Pixels or radians that nobody notices when an animation starts again. */
+    private static final float SMALL = .03F;
+    /** Each one with a renderer that asks for it by name. */
+    private static final List<String> OWN = List.of("goblin", "mago_corrupto", "saber", "saber_desarmada", "gnome_engineer", "skeleton_gladiator", "horned_yeti", "wyvern");
+
+    private BlenderClipChecks() {}
+
+    public static void verify() {
+        require(Weight.COLLAPSE > 5 && Weight.COLLAPSE < Weight.KNEEL && Weight.KNEEL < Weight.HEAVY, "first it gives in, then it is held, then it gets up but heavy");
+        var index = read("weight/index");
+        require(index.size() > 80, "every model of the game has its fall");
+        var clips = new HashMap<String, BlenderClip>();
+        index.asMap().forEach((model, name) -> clips.computeIfAbsent(name.getAsString(), key -> new BlenderClip(read("weight/" + key))));
+        OWN.forEach(name -> clips.computeIfAbsent(name, key -> new BlenderClip(read("weight/" + key))));
+        clips.forEach((name, clip) -> {
+            require(clip.mark("cae") == 0 && clip.mark("cae") < clip.mark("aguanta") && clip.mark("aguanta") < clip.mark("se levanta")
+                    && clip.mark("se levanta") < clip.mark("fin"), name + " has its marks in order");
+            same(name, clip, 0, clip.mark("fin"));
+            same(name, clip, clip.mark("aguanta"), clip.mark("se levanta"));
+            float most = 0;
+            for (var track : clip.parts().values()) {
+                for (int i = 0; i < BlenderClip.CHANNELS; i++) { most = Math.max(most, Math.abs(track.at(i, clip.mark("aguanta")) - track.at(i, 0))); }
+            }
+            require(most > .2F, name + " shows the weight");
+        });
+
+        OWN.forEach(name -> attached(name, clips.get(name)));
+
+        var flight = new BlenderClip(read("flight/vuelo"));
+        for (var name : List.of("root", "hips", "right_block", "left_block", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm")) {
+            require(flight.part(name) != null, "the flight moves " + name);
+        }
+        for (var loop : List.of("quieto", "avanza", "retrocede", "costado", "sube", "baja", "tiembla", "cae", "desciende")) {
+            require(flight.mark(loop + " fin") > flight.mark(loop), loop + " lasts");
+            same(loop, flight, flight.mark(loop), flight.mark(loop + " fin"));
+        }
+        for (var leg : List.of("right_leg", "left_leg")) { require(flight.part(leg).knee() > 0, leg + " has a knee"); }
+
+        var orbit = new BlenderClip(read("orbit/orbita"));
+        for (var name : List.of("hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "ring")) { require(orbit.part(name) != null, "the orbit moves " + name); }
+        for (int i = 0; i < StoneOrbit.STONES; i++) {
+            var stone = orbit.part("stone_" + i);
+            require(stone != null && stone.at(BlenderClip.Y, 0) / 16 < -StoneOrbit.HEIGHT - .15F, "stone " + i + " starts under the ground");
+            for (var loop : List.of("gira", "tiembla")) {
+                float[] first = new float[BlenderClip.CHANNELS], last = new float[BlenderClip.CHANNELS];
+                stone.sample(orbit.mark(loop), first);
+                stone.sample(orbit.mark(loop + " fin"), last);
+                BlenderClip.nearest(last, first[BlenderClip.RX], first[BlenderClip.RY], first[BlenderClip.RZ]);
+                for (int k = 0; k < BlenderClip.CHANNELS; k++) { require(Math.abs(first[k] - last[k]) < .1F, "stone " + i + " jumps when " + loop + " repeats"); }
+            }
+        }
+        require(orbit.mark("arranca fin") - orbit.mark("arranca") == StoneOrbit.RISE, "the stones take as long to rise as the game expects");
+        require(Math.abs(-orbit.part("ring").at(BlenderClip.RY, orbit.mark("arranca fin")) - StoneOrbit.turned(StoneOrbit.RISE)) < .02, "the ring has turned as much as the game expects");
+        for (var leg : List.of("right_leg", "left_leg")) { require(orbit.part(leg).knee() > 0, leg + " has a knee"); }
+
+        var places = StoneOrbit.places();
+        int left = (1 << StoneOrbit.STONES) - 1;
+        for (int gone : new int[]{2, 5, 0, 3}) {
+            left &= ~(1 << gone);
+            StoneOrbit.spread(places, left);
+            int count = Integer.bitCount(left);
+            for (int i = 0; i < StoneOrbit.STONES; i++) {
+                if ((left >> i & 1) == 0) { continue; }
+                double closest = Math.TAU;
+                for (int k = 0; k < StoneOrbit.STONES; k++) {
+                    if (k != i && (left >> k & 1) != 0) { closest = Math.min(closest, Math.abs(Math.IEEEremainder(places[i] - places[k], Math.TAU))); }
+                }
+                require(Math.abs(closest - Math.TAU / count) < 1E-6, count + " stones share out the ring");
+            }
+        }
+    }
+
+    /** Bones turn around their joints. Only what hangs straight from the root may move away, like a skirt that stays on the ground. */
+    private static void attached(String name, BlenderClip clip) {
+        var parents = new HashMap<String, String>();
+        read("geo/" + name.replace("_desarmada", "") + ".geo").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> {
+            var parent = bone.getAsJsonObject().get("parent");
+            if (parent != null) { parents.put(bone.getAsJsonObject().get("name").getAsString(), parent.getAsString()); }
+        });
+        clip.parts().forEach((part, track) -> {
+            if (!parents.containsKey(parents.get(part))) { return; }
+            for (int frame = 0; frame <= clip.mark("fin"); frame++) {
+                for (int i = BlenderClip.X; i <= BlenderClip.Z; i++) {
+                    float gap = Math.abs(track.at(i, frame));
+                    require(gap < .5F, name + ": " + part + " comes off " + parents.get(part) + " by " + gap + " on frame " + frame);
+                }
+            }
+        });
+    }
+
+    private static void same(String name, BlenderClip clip, int first, int second) {
+        clip.parts().forEach((part, track) -> {
+            var start = new float[BlenderClip.CHANNELS];
+            var end = new float[BlenderClip.CHANNELS];
+            track.sample(first, start);
+            track.sample(second, end);
+            BlenderClip.nearest(end, start[BlenderClip.RX], start[BlenderClip.RY], start[BlenderClip.RZ]);
+            for (int i = 0; i < BlenderClip.CHANNELS; i++) {
+                float jump = Math.abs(start[i] - end[i]);
+                require(jump < (i < BlenderClip.RX ? 4 : 1) * SMALL, name + ": " + part + " jumps " + jump + " on channel " + i + " between " + first + " and " + second);
+            }
+        });
+    }
+
+    private static JsonObject read(String path) {
+        try (var file = BlenderClipChecks.class.getResourceAsStream("/assets/arcane_grimoires/" + path + ".json")) {
+            require(file != null, path + " is missing");
+            return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException broken) {
+            throw new AssertionError(path, broken);
+        }
+    }
+
+    private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
+}

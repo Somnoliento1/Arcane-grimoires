@@ -1,5 +1,6 @@
 package com.arcanegrimoires.mixin;
 
+import com.arcanegrimoires.client.vfx.BentLimb;
 import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
 import com.arcanegrimoires.client.vfx.ExcaliburPose;
 import net.minecraft.client.model.HumanoidModel;
@@ -24,6 +25,10 @@ abstract class HumanoidModelMixin {
             model.leftArm.resetPose();
             model.rightLeg.resetPose();
             model.leftLeg.resetPose();
+            BentLimb.of(model.rightLeg).arcane$bend(0, 0);
+            BentLimb.of(model.leftLeg).arcane$bend(0, 0);
+            BentLimb.of(model.rightArm).arcane$bend(0, 0);
+            BentLimb.of(model.leftArm).arcane$bend(0, 0);
         }
     }
 
@@ -34,6 +39,8 @@ abstract class HumanoidModelMixin {
             float partial = Mth.clamp(age - entity.tickCount, 0, 1);
             if (!ExcaliburPose.thirdPerson(model, player, partial)) {
                 ProceduralPlayerPose.apply(model, player, walk, strength, partial);
+                com.arcanegrimoires.client.vfx.OrbitView.pose(model, player, partial);
+                ProceduralPlayerPose.stand(model, player, partial);
                 com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
             }
             model.hat.copyFrom(model.head);

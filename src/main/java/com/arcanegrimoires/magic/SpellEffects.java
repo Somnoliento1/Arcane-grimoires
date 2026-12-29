@@ -62,7 +62,7 @@ public final class SpellEffects {
     }
 
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP, NETTED, NET_GRACE }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP, NETTED, NET_GRACE, GRAVITY_FALL }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
         PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST, TEMPEST }
     private record Guard(long end, DamageGuard callback) {}
@@ -280,7 +280,7 @@ public final class SpellEffects {
 
     public static int movementFlags(ServerPlayer player) {
         return (has(player, Mark.ETHEREAL) ? 1 : 0) | (has(player, Mark.GRAVITY) ? 2 : 0)
-                | (has(player, Mark.ECLIPSE) ? 4 : 0);
+                | (has(player, Mark.ECLIPSE) ? 4 : 0) | (has(player, Mark.GRAVITY_FALL) ? 8 : 0);
     }
 
     public static void invalidateRewindInventory(ServerPlayer player) {

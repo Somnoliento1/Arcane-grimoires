@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -116,6 +117,7 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
                 }
                 bone.setHidden(!saber.isArmed() || bone.getScaleX() < .005F);
             });
+            WeightRig.apply(saber.isArmed() ? "saber" : "saber_desarmada", saber, this, state.getPartialTick());
         }
     }
 }

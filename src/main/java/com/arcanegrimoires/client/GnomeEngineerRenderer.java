@@ -1,9 +1,11 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.mob.GnomeEngineerEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -25,5 +27,10 @@ final class GnomeEngineerRenderer extends GeoEntityRenderer<GnomeEngineerEntity>
         @Override public ResourceLocation getModelResource(GnomeEngineerEntity gnome) { return GEO; }
         @Override public ResourceLocation getTextureResource(GnomeEngineerEntity gnome) { return TEXTURE; }
         @Override public ResourceLocation getAnimationResource(GnomeEngineerEntity gnome) { return ANIMATIONS; }
+
+        @Override
+        public void setCustomAnimations(GnomeEngineerEntity entity, long id, AnimationState<GnomeEngineerEntity> state) {
+            WeightRig.apply("gnome_engineer", entity, this, state.getPartialTick());
+        }
     }
 }

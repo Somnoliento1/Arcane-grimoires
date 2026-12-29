@@ -1,9 +1,11 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.worldgen.GoblinEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -40,5 +42,10 @@ public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRende
         @Override public ResourceLocation getModelResource(T goblin) { return geo; }
         @Override public ResourceLocation getTextureResource(T goblin) { return skin; }
         @Override public ResourceLocation getAnimationResource(T goblin) { return animations; }
+
+        @Override
+        public void setCustomAnimations(T entity, long id, AnimationState<T> state) {
+            WeightRig.apply("goblin", entity, this, state.getPartialTick());
+        }
     }
 }

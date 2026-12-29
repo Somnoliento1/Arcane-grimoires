@@ -200,16 +200,11 @@ public final class ProceduralPlayerPose {
         var avatar = ArcaneScene.avatar(player);
         if (avatar == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
         Vec3 surface = avatar.oldSurface.lerp(avatar.surface, partial);
-        if (surface.lengthSqr() > .005) {
-            Vec3 local = surface.yRot(yaw * Mth.DEG_TO_RAD);
-            stack.translate(0, .72, 0);
-            if (surface.y > .05) { stack.mulPose(Axis.ZP.rotationDegrees((float) (surface.y * 180))); }
-            else {
-                stack.mulPose(Axis.XP.rotationDegrees((float) (local.z * 88)));
-                stack.mulPose(Axis.ZP.rotationDegrees((float) (-local.x * 88)));
-            }
-            stack.translate(0, -.72, 0);
+        cling(stack, surface, yaw);
+        if (avatar.lift != null) {
+            avatar.lift.root(stack, yaw, ArcaneScene.now(), partial);
         }
+        OrbitView.root(player, stack, partial);
         if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
             stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
         }
@@ -217,6 +212,32 @@ public final class ProceduralPlayerPose {
         if (cast == null) { return; }
         float age = cast.poseAge(partial);
         if (CastChoreography.active(cast, age, partial)) { CastChoreography.root(stack, cast, age, yaw, partial); }
+    }
+
+    /** Turns the feet towards the wall or ceiling they walk on. */
+    static void cling(PoseStack stack, Vec3 surface, float yaw) {
+        if (surface.lengthSqr() <= .005) { return; }
+        Vec3 local = surface.yRot(yaw * Mth.DEG_TO_RAD);
+        stack.translate(0, .72, 0);
+        if (surface.y > .05) { stack.mulPose(Axis.ZP.rotationDegrees((float) (surface.y * 180))); }
+        else {
+            stack.mulPose(Axis.XP.rotationDegrees((float) (local.z * 88)));
+            stack.mulPose(Axis.ZP.rotationDegrees((float) (-local.x * 88)));
+        }
+        // The body stands upright in the world, so a wall is nearer than the soles would reach.
+        stack.translate(0, -.72 + .42 * surface.horizontalDistance(), 0);
+    }
+
+    /** The feet stay on the lifting blocks whatever the rest of the body is doing. Arms with something to do are left alone. */
+    public static void stand(HumanoidModel<?> model, Player player, float partial) {
+        var avatar = ArcaneScene.avatar(player);
+        if (avatar == null || avatar.lift == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
+        var cast = avatar.cast;
+        float free = Math.min(cast == null ? 1 : 1 - bookGesture(cast, partial), 1 - OrbitView.gesture(player, partial)), swing = 1 - inOutSine(2 * (1 - Math.abs(2 * model.attackTime - 1)));
+        boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, using = player.isUsingItem();
+        float rightArm = using || GrimoireCarryLayer.hasShield(player, true) ? 0 : right ? free * swing : free;
+        float leftArm = using || GrimoireCarryLayer.hasShield(player, false) ? 0 : right ? free : free * swing;
+        avatar.lift.pose(model, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot), free, rightArm, leftArm, ArcaneScene.now(), partial);
     }
 
     static Vec3 surface(Player player, int flags) {
@@ -227,7 +248,7 @@ public final class ProceduralPlayerPose {
                 new Vec3(0,0,.32), new Vec3(0,0,-.32)}) {
             if (!level.noBlockCollision(player, box.move(normal))) { return normal.normalize(); }
         }
-        return player.getAbilities().flying ? new Vec3(0, 0, .19) : Vec3.ZERO;
+        return Vec3.ZERO;
     }
 
     static float bookGesture(ArcaneScene.CastView cast, float partial) {

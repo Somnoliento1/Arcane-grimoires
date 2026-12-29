@@ -1,13 +1,14 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -18,15 +19,51 @@ import net.minecraft.world.phys.Vec3;
 public final class GravitySpells {
     private GravitySpells() {}
 
+    /** How long the blocks carry the caster, in ticks. */
+    public static final int FLIGHT = 260;
+    /** The longest that they may take to let the caster down, in ticks. */
+    private static final int DESCENT = 1200;
+
+    /** Two blocks tear out under the caster's feet. Taking off is up to the caster's own client, see LiftView. */
     public static void flight(Cast c) {
-        SpellEffects.mark(c.player, SpellEffects.Mark.GRAVITY, 260);
+        SpellEffects.unmark(c.player, SpellEffects.Mark.GRAVITY_FALL);
+        SpellEffects.mark(c.player, SpellEffects.Mark.GRAVITY, FLIGHT);
+        GrimoireHolder.of(c.player).lifted = true;
         SpellEffects.grantFlight(c.player);
         ArcaneNetwork.tell(c.player, "message.arcane_grimoires.gravity.controls");
-        c.later(260, age -> {
-            if (age % 4 == 0) { c.ring(c.player.position().add(0, 0.06, 0), 0.72, 16, age * 0.21F); }
-            return true;
-        });
     }
+
+    /** When the time is up the blocks stop flying, but they come down slowly with the caster on top. The caster's own client moves them, see LiftView.
+     *  @return whether the way down has just started or ended */
+    public static boolean land(ServerPlayer player) {
+        var data = GrimoireHolder.of(player);
+        var abilities = player.getAbilities();
+        boolean aloft = player.isAlive() && !player.isSpectator() && !player.onGround() && !player.isInWater() && !player.isInLava()
+                && !player.isPassenger() && !player.isFallFlying() && !SpellEffects.has(player, SpellEffects.Mark.ETHEREAL);
+        boolean ended = data.lifted && !SpellEffects.has(player, SpellEffects.Mark.GRAVITY);
+        if (ended) {
+            data.lifted = false;
+            if (aloft) {
+                SpellEffects.mark(player, SpellEffects.Mark.GRAVITY_FALL, DESCENT);
+                if (abilities.flying) {
+                    abilities.flying = false;
+                    player.onUpdateAbilities();
+                }
+            }
+        }
+        if (!SpellEffects.has(player, SpellEffects.Mark.GRAVITY_FALL)) { return ended; }
+        if (aloft && !abilities.flying) {
+            player.resetFallDistance();
+            // The server also lets the player fall by itself between two packets. At full speed it would find the ground long before the caster does.
+            player.setDeltaMovement(0, -player.getGravity(), 0);
+            return ended;
+        }
+        SpellEffects.unmark(player, SpellEffects.Mark.GRAVITY_FALL);
+        return true;
+    }
+
+    /** Blocks per tick at which the caster comes down, gentler the closer the ground is. */
+    public static double descent(double height) { return Mth.clamp(.1 + .02 * height, .1, .42); }
 
     public static void surface(ServerPlayer player, int input) {
         if ((input & 0x3F) == 0 || !SpellEffects.has(player, SpellEffects.Mark.GRAVITY)
@@ -63,47 +100,6 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void orbit(Cast c) {
-        Vec3 start = c.player.position();
-        var rocks = new java.util.ArrayList<BlockParticleOption>();
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI / 3;
-            Vec3 at = c.ground(start.add(Math.cos(a) * 2.9, 0, Math.sin(a) * 2.9));
-            var pos = BlockPos.containing(at).below();
-            var original = c.level.getBlockState(pos);
-            MagicRuntime.slice(c.level, pos, 240);
-            if (!original.isAir() && c.level.getBlockState(pos).isAir()) {
-                rocks.add(new BlockParticleOption(ParticleTypes.BLOCK, original));
-            }
-        }
-        while (rocks.size() < 6) { rocks.add(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState())); }
-        int[] left = {6};
-        SpellEffects.ward(c.player, SpellEffects.Ward.PRESSURE_SHIELDS, 240, (source, amount) -> {
-            if (source.getEntity() == null || left[0] < 1) { return true; }
-            left[0]--;
-            c.particles(rocks.get(left[0]), c.player.getEyePosition(), 24, 0.46, 0.12);
-            return false;
-        });
-        c.later(240, age -> {
-            if (left[0] <= 0) { return false; }
-            Vec3 center = c.player.position().add(0, 1.0, 0);
-            if (age % 3 == 0) {
-                for (int i = 0; i < left[0]; i++) {
-                    double a = i * Math.PI / 3 + age * 0.31;
-                    Vec3 at = center.add(Math.cos(a) * 1.47, Math.sin(a * 2) * 0.35, Math.sin(a) * 1.47);
-                    c.particles(rocks.get(i), at, 7, 0.13, 0.02);
-                }
-            }
-            for (var projectile : c.projectiles(center, 2.05)) {
-                if (left[0] == 0) { break; }
-                left[0]--;
-                c.particles(rocks.get(left[0]), projectile.position(), 22, 0.28, 0.075);
-                projectile.discard();
-            }
-            return true;
-        });
     }
 
     public static void inversion(Cast c) {

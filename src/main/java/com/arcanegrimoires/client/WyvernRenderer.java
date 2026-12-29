@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.experimental.WyvernEntity;
 import com.arcanegrimoires.experimental.WyvernRiding;
 import com.arcanegrimoires.client.vfx.ArcaneMesh;
@@ -394,6 +395,7 @@ final class WyvernRenderer extends GeoEntityRenderer<WyvernEntity> {
 
         @Override public void setCustomAnimations(WyvernEntity wyvern, long id, AnimationState<WyvernEntity> state) {
             super.setCustomAnimations(wyvern, id, state);
+            WeightRig.apply("wyvern", wyvern, this, state.getPartialTick());
             getBone("wing_l_vortex").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("wing_r_vortex").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("saddle").ifPresent(bone -> {
