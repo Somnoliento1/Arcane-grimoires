@@ -8,6 +8,7 @@ import com.arcanegrimoires.mob.GnomeEngineerEntity;
 import com.arcanegrimoires.mob.HornedYetiEntity;
 import com.arcanegrimoires.mob.SkeletonGladiatorEntity;
 import com.arcanegrimoires.worldgen.GoblinEntity;
+import com.arcanegrimoires.worldgen.GoblinShamanEntity;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +24,10 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("goblin"), EntityType.Builder.of(GoblinEntity::new, MobCategory.MONSTER)
                     .sized(.55F, 1.15F).clientTrackingRange(8).updateInterval(2)
                     .build(ArcaneGrimoires.ID + ":goblin"));
+    public static final EntityType<GoblinShamanEntity> GOBLIN_SHAMAN = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("goblin_shaman"), EntityType.Builder.of(GoblinShamanEntity::new, MobCategory.MONSTER)
+                    .sized(.6F, 1.35F).eyeHeight(.95F).clientTrackingRange(8).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":goblin_shaman"));
     public static final EntityType<SaberBossEntity> SABER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("saber"), EntityType.Builder.of(SaberBossEntity::new, MobCategory.MONSTER)
                     .sized(.6F, 1.85F).clientTrackingRange(10).updateInterval(2)
@@ -93,6 +98,22 @@ public final class ArcaneEntities {
                     .sized(.7F, 1.1F).eyeHeight(.84F).noSave().noSummon().clientTrackingRange(6).updateInterval(2)
                     .build(ArcaneGrimoires.ID + ":pocket_turret"));
 
+    /** A guardian belongs to its duel: it is not saved, and without a challenger it leaves. */
+    public static final EntityType<com.arcanegrimoires.duel.GuardianEntity> GUARDIAN = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("guardian"), EntityType.Builder.<com.arcanegrimoires.duel.GuardianEntity>of(com.arcanegrimoires.duel.GuardianEntity::new, MobCategory.MONSTER)
+                    .sized(.8F, 2.3F).eyeHeight(2).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":guardian"));
+
+    public static final EntityType<com.arcanegrimoires.duel.HeraldEntity> RUPTURE_HERALD = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("rupture_herald"), EntityType.Builder.of(com.arcanegrimoires.duel.HeraldEntity::new, MobCategory.MONSTER)
+                    .sized(1.7F, 4.8F).eyeHeight(4.1F).fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":rupture_herald"));
+
+    public static final EntityType<com.arcanegrimoires.duel.DuelBoltEntity> DUEL_BOLT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("duel_bolt"), EntityType.Builder.<com.arcanegrimoires.duel.DuelBoltEntity>of(com.arcanegrimoires.duel.DuelBoltEntity::new, MobCategory.MISC)
+                    .sized(.4F, .4F).noSave().noSummon().fireImmune().clientTrackingRange(8).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":duel_bolt"));
+
     public static final EntityType<com.arcanegrimoires.coliseum.ColossusEntity> COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("colossus"), EntityType.Builder.of(com.arcanegrimoires.coliseum.ColossusEntity::new, MobCategory.MONSTER)
                     .sized(3.8F, 7).eyeHeight(5).fireImmune().clientTrackingRange(10).updateInterval(1)
@@ -109,6 +130,11 @@ public final class ArcaneEntities {
             EntityType.Builder.<com.arcanegrimoires.coliseum.ColossusBoulderEntity>of(com.arcanegrimoires.coliseum.ColossusBoulderEntity::new, MobCategory.MISC)
                     .sized(1.7F, 1.7F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":colossus_boulder"));
+
+    public static final EntityType<com.arcanegrimoires.mob.GrimoireMimicEntity> GRIMOIRE_MIMIC = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("grimoire_mimic"), EntityType.Builder.of(com.arcanegrimoires.mob.GrimoireMimicEntity::new, MobCategory.MONSTER)
+                    .sized(.95F, .9F).eyeHeight(.6F).clientTrackingRange(8)
+                    .build(ArcaneGrimoires.ID + ":grimoire_mimic"));
 
     private ArcaneEntities() {}
 

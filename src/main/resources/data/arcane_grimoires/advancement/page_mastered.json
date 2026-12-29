@@ -1,0 +1,26 @@
+{
+  "parent": "arcane_grimoires:page_opened",
+  "display": {
+    "icon": {
+      "id": "minecraft:wither_rose"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.page_mastered.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.page_mastered.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "pages_mastered": 1
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

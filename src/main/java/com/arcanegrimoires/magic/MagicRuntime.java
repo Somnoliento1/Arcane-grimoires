@@ -63,7 +63,7 @@ public final class MagicRuntime {
         scheduleWorld(level, ticks, job, () -> {});
     }
 
-    static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
+    public static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
         world(level).jobs.add(new Job(null, level.getGameTime() + 1, ticks, job, finish, false));
     }
 
@@ -333,6 +333,8 @@ public final class MagicRuntime {
         var progression = GrimoireHolder.of(player);
         if (progression.assigned() && !progression.binding) {
             progression.award(4);
+            com.arcanegrimoires.charm.Charms.reap(player, entity);
+            Cast.felled(player, entity);
             ArcaneNetwork.send(player);
         }
     }

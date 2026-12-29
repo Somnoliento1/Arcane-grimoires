@@ -28,8 +28,8 @@ public final class ManaCondenserItem extends Item {
     static int stored(ItemStack stack) { return stack.getOrDefault(Workshop.STORED_MANA, 0); }
 
     /** How much moves: out of the bearer when storing, into the bearer otherwise. */
-    static int transfer(boolean storing, int stored, int mana) {
-        return storing ? Math.min(mana, Progression.MAX_MANA - stored) : Math.min(stored, Progression.MAX_MANA - mana);
+    static int transfer(boolean storing, int stored, int mana, int maxMana) {
+        return storing ? Math.min(mana, Progression.MAX_MANA - stored) : Math.min(stored, maxMana - mana);
     }
 
     @Override
@@ -38,7 +38,7 @@ public final class ManaCondenserItem extends Item {
         if (!(player instanceof ServerPlayer bearer)) return InteractionResultHolder.success(stack);
         var data = GrimoireHolder.of(bearer);
         boolean storing = player.isSecondaryUseActive();
-        int amount = !data.assigned() || data.binding ? 0 : transfer(storing, stored(stack), data.mana);
+        int amount = !data.assigned() || data.binding ? 0 : transfer(storing, stored(stack), data.mana, data.maxMana());
         if (amount <= 0) {
             bearer.displayClientMessage(Component.translatable("message.arcane_grimoires.mana_condenser." + (!data.assigned() || data.binding ? "unbound"
                     : storing ? "full" : stored(stack) == 0 ? "empty" : "rested")), true);

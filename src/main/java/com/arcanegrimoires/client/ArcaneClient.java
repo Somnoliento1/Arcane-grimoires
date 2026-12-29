@@ -110,12 +110,17 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GRAPPLE_HOOK, GrappleHookRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GEAR_GRENADE, net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.HORNED_YETI, HornedYetiRenderer::new);
-        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::guard);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinRenderer::shaman);
         EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GUARDIAN, GuardianRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.RUPTURE_HERALD, HeraldRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.DUEL_BOLT, net.minecraft.client.renderer.entity.NoopRenderer::new);   // DuelView draws them.
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
             if (state != null && (!state.first().isEmpty() || state.binding())
                     && packet.first().isEmpty() && !packet.binding()) {

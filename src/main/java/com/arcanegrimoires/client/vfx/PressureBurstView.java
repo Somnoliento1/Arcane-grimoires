@@ -40,7 +40,7 @@ final class PressureBurstView {
     }
 
     void accept(PressureTrace trace,int tick){
-        if(trace.shot()<0||trace.shot()>=PressureBurst.SHOTS||trace.step()<0||trace.step()>=PressureBurst.FLIGHT_STEPS
+        if(trace.shot()<0||trace.shot()>=PressureBurst.FORBIDDEN_SHOTS||trace.step()<0||trace.step()>=PressureBurst.FLIGHT_STEPS
                 ||!finite(trace.from())||!finite(trace.to())||!finite(trace.direction())||trace.direction().lengthSqr()<.95
                 ||trace.direction().lengthSqr()>1.05||trace.from().distanceTo(trace.to())>PressureBurst.SPEED+.01)return;
         Key key=new Key(trace.player(),trace.sequence(),trace.shot());

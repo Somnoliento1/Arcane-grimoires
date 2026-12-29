@@ -2,6 +2,7 @@ package com.arcanegrimoires.data;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.charm.Charm;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -16,6 +17,9 @@ public final class Progression {
     public int level = 1;
     public int xp;
     public int mana = MAX_MANA;
+    /** Mask of the rings and amulets worn, kept by {@link com.arcanegrimoires.charm.CharmSlots}. */
+    private int charms;
+    private float spareMana;
     public boolean binding;
     public boolean manifested;
     /** Reserved for the Phantasmal Steel affinity progression. */
@@ -33,6 +37,9 @@ public final class Progression {
     /** Learned once from its relic and kept through any later ritual. */
     public boolean realityRift;
     public int realityRiftCooldown;
+    public final com.arcanegrimoires.page.PageLedger pages = new com.arcanegrimoires.page.PageLedger();
+    /** Grimoires whose guardian, or Saber, this bearer has defeated. */
+    public final java.util.Set<String> duelsWon = new java.util.TreeSet<>();
     public long excaliburReadyAt;
     public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
@@ -111,7 +118,24 @@ public final class Progression {
     }
 
     public void restoreMana(int amount) {
-        mana += Mth.clamp(amount, 0, MAX_MANA - mana);
+        mana += Mth.clamp(amount, 0, Math.max(0, maxMana() - mana));
+    }
+
+    public int charms() { return charms; }
+    public int maxMana() { return Charm.maxMana(charms); }
+
+    /** Taking off an amulet loses the mana that no longer fits. */
+    public void wear(int mask) {
+        charms = mask;
+        mana = Math.min(mana, maxMana());
+    }
+
+    /** The natural pulse. Fractions wait for the next one. */
+    public void regenerate(int amount) {
+        spareMana += amount * Charm.regeneration(charms);
+        int whole = (int) spareMana;
+        spareMana -= whole;
+        restoreMana(whole);
     }
 
     public CompoundTag save() {
@@ -126,7 +150,7 @@ public final class Progression {
         tag.putInt("grimoire_level", level);
         tag.putInt("grimoire_xp", xp);
         tag.putInt("mana_current", mana);
-        tag.putInt("mana_max", MAX_MANA);
+        tag.putInt("mana_max", maxMana());
         tag.putBoolean("binding_pending", binding);
         tag.putBoolean("manifested", manifested);
         tag.putBoolean("phantom_steel_max_affinity", phantomSteelMaxAffinity);
@@ -139,6 +163,8 @@ public final class Progression {
         tag.putInt("oxygen_ally_cooldown", oxygenAllyCooldown);
         tag.putBoolean("reality_rift", realityRift);
         tag.putInt("reality_rift_cooldown", realityRiftCooldown);
+        tag.put("forbidden_pages", pages.save());
+        tag.putString("duels_won", String.join(",", duelsWon));
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
         tag.putBoolean("cooldown_bypass", cooldownBypass);
         return tag;
@@ -160,9 +186,11 @@ public final class Progression {
         xp = level < MAX_LEVEL ? Mth.clamp(tag.getInt("grimoire_xp"), 0, nextLevelXp(level) - 1) : 0;
         int savedMax = Mth.clamp(tag.getInt("mana_max"), MAX_MANA, 397);
         int savedMana = tag.contains("mana_current") ? Mth.clamp(tag.getInt("mana_current"), 0, savedMax) : savedMax;
-        mana = (savedMana * MAX_MANA + savedMax / 2) / savedMax;
+        mana = (savedMana * maxMana() + savedMax / 2) / savedMax;
         binding = assigned() && tag.getBoolean("binding_pending");
         manifested = assigned() && tag.getBoolean("manifested");
+        duelsWon.clear();
+        for (String book : tag.getString("duels_won").split(",")) { if (Grimoires.get(book) != null) { duelsWon.add(book); } }
         phantomSteelMaxAffinity = tag.getBoolean("phantom_steel_max_affinity");
         manifestFocus = manifested && dual() && !binding ? Mth.clamp(tag.getInt("manifest_focus"), 0, 2) : 0;
         flightLease = tag.getBoolean("spell_flight");
@@ -173,6 +201,7 @@ public final class Progression {
         oxygenAllyCooldown=Mth.clamp(tag.getInt("oxygen_ally_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
         realityRift = tag.getBoolean("reality_rift");
         realityRiftCooldown = Mth.clamp(tag.getInt("reality_rift_cooldown"), 0, com.arcanegrimoires.magic.RealityRift.COOLDOWN);
+        pages.load(tag.getCompound("forbidden_pages"));
         excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
         cooldownBypass = tag.getBoolean("cooldown_bypass");
         phoenixStartedAt = -1;

@@ -2,13 +2,19 @@ package com.arcanegrimoires.mob;
 
 import com.arcanegrimoires.ArcaneEntities;
 import com.arcanegrimoires.ArcaneGrimoires;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class ArcaneMobs {
     private ArcaneMobs() {}
@@ -41,5 +47,15 @@ public final class ArcaneMobs {
                 new SpawnEggItem(ArcaneEntities.HORNED_YETI, 0xDCECF8, 0x1C2030, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(yetiEgg));
         YetiLoot.register();
+
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicEntity.createAttributes());
+        Item mimicEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("grimoire_mimic_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.GRIMOIRE_MIMIC, 0x2B1B3A, 0xC23A68, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(mimicEgg));
+        SpawnPlacements.register(ArcaneEntities.GRIMOIRE_MIMIC, SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, GrimoireMimicEntity::canSpawn);
+        BiomeModifications.addSpawn(BiomeSelectors.foundInOverworld().and(biome -> !biome.getBiome().getMobSettings()
+                .getMobs(MobCategory.MONSTER).isEmpty()), MobCategory.MONSTER, ArcaneEntities.GRIMOIRE_MIMIC, 5, 1, 1);
+        MimicLibraries.register();
     }
 }

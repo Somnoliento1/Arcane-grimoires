@@ -1,0 +1,26 @@
+{
+  "parent": "arcane_grimoires:level_100",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:relic_ignar"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.duel.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.duel.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "duels": 1
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

@@ -46,6 +46,13 @@ public final class GrimoireChecks {
         com.arcanegrimoires.coliseum.TrialChecks.verify();
         com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
         com.arcanegrimoires.workshop.WorkshopChecks.verify();
+        com.arcanegrimoires.charm.CharmChecks.verify();
+        com.arcanegrimoires.mob.MimicChecks.verify();
+        com.arcanegrimoires.page.PageChecks.verify();
+        com.arcanegrimoires.duel.DuelChecks.verify();
+        com.arcanegrimoires.duel.HeraldChecks.verify();
+        com.arcanegrimoires.advancement.AdvancementChecks.verify();
+        com.arcanegrimoires.worldgen.GoblinShamanChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();

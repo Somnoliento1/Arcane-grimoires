@@ -6,24 +6,39 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
+import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
-public final class GoblinRenderer extends GeoEntityRenderer<GoblinEntity> {
-    public GoblinRenderer(EntityRendererProvider.Context context) {
-        super(context, new Model());
-        // The Blockbench export measures about nine pixels from boots to ear tips.
-        withScale(2F);
-        shadowRadius = .28F;
+public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRenderer<T> {
+    private GoblinRenderer(EntityRendererProvider.Context context, String name, float scale) {
+        super(context, new Model<>(name));
+        withScale(scale);
+        shadowRadius = .14F * scale;
     }
 
-    @Override protected float getDeathMaxRotation(GoblinEntity goblin) { return 0; }
+    /** The Blockbench export measures about nine pixels from boots to ear tips. */
+    static GoblinRenderer<GoblinEntity> guard(EntityRendererProvider.Context context) {
+        return new GoblinRenderer<>(context, "goblin", 2);
+    }
 
-    private static final class Model extends GeoModel<GoblinEntity> {
-        private static final ResourceLocation GEO = ArcaneGrimoires.id("geo/goblin.geo.json");
-        private static final ResourceLocation SKIN = ArcaneGrimoires.id("textures/entity/goblin.png");
-        private static final ResourceLocation ANIM = ArcaneGrimoires.id("animations/goblin.animation.json");
+    static <T extends GoblinEntity> GoblinRenderer<T> shaman(EntityRendererProvider.Context context) {
+        var renderer = new GoblinRenderer<T>(context, "goblin_shaman", 2.15F);
+        renderer.addRenderLayer(new AutoGlowingGeoLayer<>(renderer));
+        return renderer;
+    }
 
-        @Override public ResourceLocation getModelResource(GoblinEntity goblin) { return GEO; }
-        @Override public ResourceLocation getTextureResource(GoblinEntity goblin) { return SKIN; }
-        @Override public ResourceLocation getAnimationResource(GoblinEntity goblin) { return ANIM; }
+    @Override protected float getDeathMaxRotation(T goblin) { return 0; }
+
+    private static final class Model<T extends GoblinEntity> extends GeoModel<T> {
+        private final ResourceLocation geo, skin, animations;
+
+        Model(String name) {
+            geo = ArcaneGrimoires.id("geo/" + name + ".geo.json");
+            skin = ArcaneGrimoires.id("textures/entity/" + name + ".png");
+            animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
+        }
+
+        @Override public ResourceLocation getModelResource(T goblin) { return geo; }
+        @Override public ResourceLocation getTextureResource(T goblin) { return skin; }
+        @Override public ResourceLocation getAnimationResource(T goblin) { return animations; }
     }
 }

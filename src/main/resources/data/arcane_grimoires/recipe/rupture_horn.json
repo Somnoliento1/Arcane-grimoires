@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CEC",
+    "RHN",
+    "CSC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:crying_obsidian"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
+    },
+    "R": {
+      "tag": "arcane_grimoires:duel_relics"
+    },
+    "H": {
+      "item": "arcane_grimoires:runic_horn"
+    },
+    "N": {
+      "item": "arcane_grimoires:gladiator_net"
+    },
+    "S": {
+      "item": "arcane_grimoires:high_magic_stone"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:rupture_horn",
+    "count": 1
+  }
+}

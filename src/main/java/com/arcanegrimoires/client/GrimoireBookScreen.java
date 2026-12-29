@@ -3,12 +3,16 @@ package com.arcanegrimoires.client;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.charm.Charm;
 import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.data.Progression;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.magic.ElementalCombos;
 import com.arcanegrimoires.magic.RealityRift;
+import com.arcanegrimoires.mob.YetiMantle;
 import com.arcanegrimoires.net.ArcaneNetwork;
+import com.arcanegrimoires.page.ForbiddenPage;
+import com.arcanegrimoires.page.PageLedger;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -28,6 +32,8 @@ final class GrimoireBookScreen extends Screen {
 
     private final PaperButton[] slots = new PaperButton[8];
     private final PaperButton[] levels = new PaperButton[8];
+    private static final int CRIMSON = 0xFF7A1022;
+    private PaperButton form;
     private int left, top, panelWidth, panelHeight, half;
     private PaperButton channelToggle;
     private ArcaneNetwork.State lastState;
@@ -84,7 +90,26 @@ final class GrimoireBookScreen extends Screen {
                     () -> ArcaneClient.send(ArcaneNetwork.SWAP, 0), () -> false);
             if (swap.getWidth() >= 38) { addRenderableWidget(swap); }
         }
+        form = new PaperButton(left + panelWidth - 13 - 76, top + 11, 76, 13, Component.empty(),
+                () -> ArcaneClient.send(ArcaneNetwork.PAGE, 0), () -> stage() == PageLedger.Stage.FORBIDDEN);
+        form.setTooltip(Tooltip.create(Component.translatable("gui.arcane_grimoires.page.toggle")));
+        addRenderableWidget(form);
+        refreshForm();
         refreshKeys();
+    }
+
+    /** Where the bearer stands with the page of the technique on display. */
+    private static PageLedger.Stage stage() {
+        return page() == null ? PageLedger.Stage.NONE : ArcaneClient.state.page();
+    }
+
+    private static ForbiddenPage page() {
+        return ArcaneClient.state == null ? null : ForbiddenPage.of(ArcaneClient.activeBook(), ArcaneClient.selected);
+    }
+
+    private void refreshForm() {
+        form.visible = stage() == PageLedger.Stage.ORIGINAL || stage() == PageLedger.Stage.FORBIDDEN;
+        form.setMessage(Component.translatable("gui.arcane_grimoires.page." + (stage() == PageLedger.Stage.FORBIDDEN ? "forbidden" : "original")));
     }
 
     @Override public boolean isPauseScreen() { return false; }
@@ -150,11 +175,19 @@ final class GrimoireBookScreen extends Screen {
         bookPages(g);
         var state = ArcaneClient.state;
         AbstractGrimoire book = ArcaneClient.activeBook();
+        refreshForm();
         if (state != null && book != null) {
             leftPage(g, book, state, partial);
             rightPage(g, book, state);
         }
         super.render(g, mouseX, mouseY, partial);
+        ForbiddenPage page = ForbiddenPage.of(book);
+        if (page != null && state.page() != PageLedger.Stage.NONE) {
+            // A drop of blood on the tab of the technique that the page rewrites.
+            int x = levels[page.slot].getX() + levels[page.slot].getWidth() / 2 - 1, y = levels[page.slot].getY() + 15;
+            g.fill(x + 1, y, x + 2, y + 5, 0xFFC3122E);
+            g.fill(x, y + 2, x + 3, y + 4, 0xFFC3122E);
+        }
     }
 
     private void bookPages(GuiGraphics g) {
@@ -177,14 +210,37 @@ final class GrimoireBookScreen extends Screen {
         int x = left + 11;
         GrimoireHudOverlay.drawIcon(g, book, x, top + 10);
         print(g, book.title().getString(), x + 13, top + 11, half - 33, INK);
-        String status = state.level() >= 100 ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level",100) : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level", state.level()) + "  ·  XP " + state.xp() + "/" + Progression.nextLevelXp(state.level());
+        String status = state.level() >= 100 ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level",100) + "  ·  " + goal(book, state) : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level", state.level()) + "  ·  XP " + state.xp() + "/" + Progression.nextLevelXp(state.level());
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.rarity." + book.rarity.name().toLowerCase(java.util.Locale.ROOT)) + "  ·  " + status, x, top + 25, half - 21, FADED_INK);
-        int space = panelHeight - 133;
+        int space = panelHeight - 133, used = 0;
+        if (state.level() >= Progression.MAX_LEVEL && space >= 21) {
+            print(g, duel(book, state), x, top + 37, half - 22, state.duelWon() ? 0xFF8A5A12 : INK);
+            used = 10;
+        }
+        space -= used;
         if (space >= 21) {
             float age = minecraft.level == null ? 0 : (minecraft.level.getGameTime() % 2000L) + partial;
-            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + space / 2, Math.min(48, space * .64F), age);
+            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + used + space / 2, Math.min(48, space * .64F), age);
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.set_help"), x, top + panelHeight - 99, half - 22, FADED_INK);
+    }
+
+    /** Once there is no more experience to earn, the page is what is left to hunt. */
+    private static String goal(AbstractGrimoire book, ArcaneNetwork.State state) {
+        return switch (state.page()) {
+            case NONE -> net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.missing");
+            case TRIAL -> net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.trial", state.feats(), ForbiddenPage.of(book).feats);
+            default -> net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.done");
+        };
+    }
+
+    /** Where its guardian waits, or that it was already defeated. Phantom Steel has Saber. */
+    private static String duel(AbstractGrimoire book, ArcaneNetwork.State state) {
+        var guardian = com.arcanegrimoires.duel.Guardian.of(book);
+        var altar = guardian == null ? net.minecraft.world.level.block.Blocks.SMITHING_TABLE : guardian.altar;
+        return state.duelWon() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.won",
+                (guardian == null ? com.arcanegrimoires.ArcaneEntities.SABER.getDescription() : guardian.shortName()).getString())
+                : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.call", altar.getName().getString());
     }
 
     private void rightPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state) {
@@ -192,14 +248,16 @@ final class GrimoireBookScreen extends Screen {
         int slot = ArcaneClient.selected;
         int level = Spell.REQUIRED_LEVELS[slot];
         var spell = book.spells.get(slot);
-        print(g, net.minecraft.client.resources.language.I18n.get(state.level() >= level ? "gui.arcane_grimoires.technique" : "gui.arcane_grimoires.locked",level), x, top + 14, span, FADED_INK);
-        print(g, book.technique(slot).getString(), x, top + 30, span, INK);
+        print(g, net.minecraft.client.resources.language.I18n.get(state.level() >= level ? "gui.arcane_grimoires.technique" : "gui.arcane_grimoires.locked",level), x, top + 14, form.visible ? span - 80 : span, FADED_INK);
+        ForbiddenPage page = page();
+        boolean forbidden = stage() == PageLedger.Stage.FORBIDDEN;
+        print(g, (forbidden ? page.title() : book.technique(slot)).getString(), x, top + 30, span, forbidden ? CRIMSON : INK);
         g.fill(x, top + 44, x + span, top + 45, 0x947C5132);
         int lineY = top + 53;
         int costY = top + panelHeight - 42;
         int available = costY - lineY - 4;
         if (available > 0 && span > 0) {
-            var description = GrimoireHudOverlay.description(book.id, slot);
+            var description = forbidden ? page.description() : GrimoireHudOverlay.description(book.id, slot);
             var lines = font.split(description, span);
             float scale = 1F;
             if (lines.size() > 9 || lines.size() * 11 > available) {
@@ -221,9 +279,13 @@ final class GrimoireBookScreen extends Screen {
             }
             g.pose().popPose();
         }
-        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",spell.mana(),spell.cooldownSeconds()),
+        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",cost(book, spell),recharge(spell))
+                        + (forbidden ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.price", page.life / 2) : ""),
                 x, costY, span, FADED_INK);
-        if (ElementalCombos.Element.of(book) != null) {
+        if (stage() == PageLedger.Stage.TRIAL) {
+            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.feats", state.feats(), page.feats),
+                    x, costY + 10, span, CRIMSON);
+        } else if (ElementalCombos.Element.of(book) != null) {
             var element = ElementalCombos.Element.of(book);
             print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.combo", Grimoires.get(element.partner().book()).title().getString(),
                     element.combo().title().getString()),
@@ -232,6 +294,16 @@ final class GrimoireBookScreen extends Screen {
             print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", RealityRift.NAME.getString(),
                     ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 10, span, 0xFF5B2C86);
         }
+    }
+
+    /** What the bearer really pays and waits, with the rings and amulet worn. */
+    private int cost(AbstractGrimoire book, Spell spell) {
+        return Charm.cost(ArcaneClient.state.charms(), YetiMantle.baseCost(minecraft.player, book, spell));
+    }
+
+    private static String recharge(Spell spell) {
+        int ticks = Charm.cooldown(ArcaneClient.state.charms(), spell.cooldownSeconds() * 20);
+        return ticks % 20 == 0 ? String.valueOf(ticks / 20) : String.format(java.util.Locale.ROOT, "%.1f", ticks / 20F);
     }
 
     private void print(GuiGraphics g, String value, int x, int y, int span, int color) {

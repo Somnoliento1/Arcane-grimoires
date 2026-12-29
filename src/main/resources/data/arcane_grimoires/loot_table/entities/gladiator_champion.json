@@ -32,6 +32,26 @@
         { "type": "minecraft:item", "name": "arcane_grimoires:medium_magic_stone", "weight": 3 },
         { "type": "minecraft:item", "name": "arcane_grimoires:high_magic_stone" }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.2
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "arcane_grimoires:reaper_ring"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:random_chance", "chance": 0.15 }],
+      "entries": [{ "type": "minecraft:item", "name": "arcane_grimoires:sealed_page" }]
     }
   ]
 }
