@@ -106,7 +106,8 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GEAR_GRENADE, net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.HORNED_YETI, HornedYetiRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicRenderer::new);
-        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::guard);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinRenderer::shaman);
         EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);

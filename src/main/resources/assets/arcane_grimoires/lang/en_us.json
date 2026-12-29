@@ -309,6 +309,8 @@
   "item.arcane_grimoires.reward.xp": "Use to gain %s grimoire XP.",
   "entity.arcane_grimoires.goblin": "Goblin",
   "item.arcane_grimoires.goblin_spawn_egg": "Goblin Spawn Egg",
+  "entity.arcane_grimoires.goblin_shaman": "Goblin Shaman",
+  "item.arcane_grimoires.goblin_shaman_spawn_egg": "Goblin Shaman Spawn Egg",
   "entity.arcane_grimoires.corrupted_mage": "Corrupted Mage",
   "item.arcane_grimoires.corrupted_mage_spawn_egg": "Corrupted Mage Spawn Egg",
   "entity.arcane_grimoires.grimoire_mimic": "Grimoire Mimic",
