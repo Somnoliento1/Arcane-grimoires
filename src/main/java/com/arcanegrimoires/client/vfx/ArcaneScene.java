@@ -217,6 +217,7 @@ public final class ArcaneScene {
         ArcaneBookArt.register();
         SteelScene.register();
         OrbitView.register();
+        RiseView.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -617,7 +618,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || WeightView.visible() || OrbitView.visible() || lifted || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || WeightView.visible() || OrbitView.visible() || RiseView.visible() || lifted || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -817,6 +818,7 @@ public final class ArcaneScene {
                     }
                 }
                 OrbitView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                RiseView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 WeightView.render(saberMesh, dark.twoSided(), world, context.camera().isDetached() ? null : context.camera().getEntity(), eye, partial);
                 effectBuffers.endBatch();
             }
@@ -903,7 +905,9 @@ public final class ArcaneScene {
             return strike.finished(tick);
         });
         updateSpellCamera(client);
+        CasterGesture.tick(tick);
         OrbitView.tick(world, tick);
+        RiseView.tick(world, tick);
         for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
             Entity entity = world.getEntity(entry.getKey());
@@ -975,7 +979,9 @@ public final class ArcaneScene {
         SpellCinema.restore(Minecraft.getInstance());
         ChronostasisClient.clear();
         SteelScene.clear();
+        CasterGesture.clear();
         OrbitView.clear();
+        RiseView.clear();
     }
 
     public static void clearPlayerScreenEffects(int player) {
@@ -1364,6 +1370,7 @@ public final class ArcaneScene {
         for (BlackHoleView hole : BLACK_HOLES.values()) { novaShake = novaShake.add(hole.shake(position, tick + partial)); }
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(RiseView.shake(position, tick + partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));

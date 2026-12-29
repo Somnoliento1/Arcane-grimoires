@@ -102,21 +102,6 @@ public final class GravitySpells {
         }
     }
 
-    public static void inversion(Cast c) {
-        Vec3 center = c.aimGround(24);
-        var targets = c.enemies(center, 8.4);
-        c.ring(center, 8, 33, 0);
-        c.later(26, age -> {
-            for (var target : targets) {
-                if (target.level() != c.level || !c.enemy(target)) { continue; }
-                if (age == 0) { c.move(target, new Vec3(0, 1.0, 0)); }
-                if (age > 0 && age <= 17 && !target.verticalCollision) { c.move(target, new Vec3(0, 0.51, 0)); }
-                if (age % 4 == 0) { c.trace(target.position(), target.getEyePosition(), 8); }
-            }
-            return true;
-        });
-    }
-
     public static void pressure(Cast c) {
         Vec3 center = c.aimGround(27);
         c.later(180, age -> {

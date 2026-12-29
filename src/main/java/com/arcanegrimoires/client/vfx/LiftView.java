@@ -439,13 +439,17 @@ final class LiftView {
 
     /** @param source where it was torn out: grass keeps the shade it had there */
     static void block(PoseStack stack, MultiBufferSource buffers, ClientLevel world, BlockState state, BlockPos source, Vec3 at, Quaternionf turn, float size, int light) {
+        block(stack, buffers, world, state, source, at, turn, new Vector3f(size), light);
+    }
+
+    static void block(PoseStack stack, MultiBufferSource buffers, ClientLevel world, BlockState state, BlockPos source, Vec3 at, Quaternionf turn, Vector3f size, int light) {
         var minecraft = Minecraft.getInstance();
         var renderer = minecraft.getBlockRenderer();
         int tint = minecraft.getBlockColors().getColor(state, world, source, 0);
         stack.pushPose();
         stack.translate(at.x, at.y, at.z);
         stack.mulPose(turn);
-        stack.scale(size, size, size);
+        stack.scale(size.x, size.y, size.z);
         stack.translate(-.5, -.5, -.5);
         renderer.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(ItemBlockRenderTypes.getRenderType(state, false)), state,
                 renderer.getBlockModel(state), (tint >> 16 & 255) / 255F, (tint >> 8 & 255) / 255F, (tint & 255) / 255F, light, OverlayTexture.NO_OVERLAY);

@@ -5,7 +5,6 @@ import com.arcanegrimoires.net.OrbitCue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -13,7 +12,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -128,7 +126,6 @@ public final class OrbitView {
     }
 
     static void tick(ClientLevel level, int tick) {
-        GESTURES.values().removeIf(gesture -> gesture.done(tick));
         if (level != world) { return; }
         ORBITS.entrySet().removeIf(entry -> !(level.getEntity(entry.getKey()) instanceof AbstractClientPlayer player)
                 || !entry.getValue().update(player, tick));
@@ -258,90 +255,8 @@ public final class OrbitView {
         RUBBLE.add(new Rubble(looks[stone], at, turn(stone, tick, 0), new Vec3(speed.x, Math.min(speed.y, 0), speed.z), SIZES[stone], tick, true));
     }
 
-    // --- The caster ---
-
-    private static final Map<Integer, Gesture> GESTURES = new HashMap<>();
-
-    /** @param before what it was doing, to go from one to the other */
-    private record Gesture(String name, boolean mirrored, int start, Gesture before) {
-        int length() {
-            var clip = clip();
-            return clip == null ? 0 : clip.mark(name + " fin") - clip.mark(name);
-        }
-        boolean done(int tick) { return tick - start > length(); }
-        float weight(float age) { return ProceduralPlayerPose.inOutSine(age / 2.5F) * (1 - ProceduralPlayerPose.inOutSine((age - length() + 4) / 4)); }
-        float[] at(String part, float age) {
-            var clip = clip();
-            var out = new float[BlenderClip.CHANNELS];
-            clip.part(mirrored ? BlenderClip.opposite(part) : part).sample(clip.mark(name) + Mth.clamp(age, 0, length()), out);
-            if (mirrored) { for (int i : new int[]{BlenderClip.X, BlenderClip.RY, BlenderClip.RZ}) { out[i] = -out[i]; } }
-            return out;
-        }
-    }
-
     private static void gesture(AbstractClientPlayer player, String name, boolean mirrored, int tick) {
-        var before = GESTURES.get(player.getId());
-        GESTURES.put(player.getId(), new Gesture(name, mirrored, tick, before == null || before.done(tick) ? null : new Gesture(before.name, before.mirrored, before.start, null)));
-    }
-
-    private static Gesture gesture(Player player) {
-        return player.isSpectator() || player.isSleeping() || player.isPassenger() || player.isFallFlying() || player.isSwimming() || clip() == null ? null : GESTURES.get(player.getId());
-    }
-
-    /** How busy the caster's upper body is with the stones. */
-    static float gesture(Player player, float partial) {
-        var gesture = gesture(player);
-        return gesture == null ? 0 : weight(gesture, partial);
-    }
-
-    private static float weight(Gesture gesture, float partial) {
-        float now = ArcaneScene.now() + partial, weight = Mth.clamp(gesture.weight(now - gesture.start), 0, 1);
-        return gesture.before == null ? weight : Math.max(weight, Mth.clamp(gesture.before.weight(now - gesture.before.start), 0, 1) * (1 - ProceduralPlayerPose.inOutSine((now - gesture.start) / 2.5F)));
-    }
-
-    private static float[] sample(Gesture gesture, String part, float now) {
-        var out = gesture.at(part, now - gesture.start);
-        if (gesture.before == null) { return out; }
-        float mix = ProceduralPlayerPose.inOutSine((now - gesture.start) / 2.5F);
-        if (mix < 1) {
-            var old = gesture.before.at(part, now - gesture.before.start);
-            BlenderClip.nearest(old, out[BlenderClip.RX], out[BlenderClip.RY], out[BlenderClip.RZ]);
-            for (int i = 0; i < out.length; i++) { out[i] = Mth.lerp(mix, old[i], out[i]); }
-        }
-        return out;
-    }
-
-    /** The legs only take part when they have nothing better to do. */
-    private static float planted(Player player, float partial) {
-        return player.onGround() && !player.isCrouching() ? 1 - Mth.clamp(player.walkAnimation.speed(partial) * 2.4F, 0, 1) : 0;
-    }
-
-    static void root(Player player, PoseStack stack, float partial) {
-        var gesture = gesture(player);
-        if (gesture == null) { return; }
-        var hips = sample(gesture, "hips", ArcaneScene.now() + partial);
-        stack.translate(0, hips[BlenderClip.Y] / 16 * weight(gesture, partial) * planted(player, partial), 0);
-    }
-
-    public static void pose(HumanoidModel<?> model, Player player, float partial) {
-        var gesture = gesture(player);
-        if (gesture == null) { return; }
-        var clip = clip();
-        float now = ArcaneScene.now() + partial, weight = weight(gesture, partial), legs = weight * planted(player, partial);
-        // The hips move back and forth too, but the model turns around the feet, so the torso takes it.
-        LiftView.limb(model.rightLeg, sample(gesture, "right_leg", now), clip.part("right_leg"), legs);
-        LiftView.limb(model.leftLeg, sample(gesture, "left_leg", now), clip.part("left_leg"), legs);
-        LiftView.limb(model.body, sample(gesture, "body", now), clip.part("body"), weight);
-        if (!GrimoireCarryLayer.hasShield(player, true)) { LiftView.limb(model.rightArm, sample(gesture, "right_arm", now), clip.part("right_arm"), weight); }
-        if (!GrimoireCarryLayer.hasShield(player, false)) { LiftView.limb(model.leftArm, sample(gesture, "left_arm", now), clip.part("left_arm"), weight); }
-        var head = sample(gesture, "head", now);
-        var rest = model.head.getInitialPose();
-        model.head.x += (head[BlenderClip.X] - rest.x) * weight;
-        model.head.y += (head[BlenderClip.Y] - rest.y) * weight;
-        model.head.z += (head[BlenderClip.Z] - rest.z) * weight;
-        model.head.xRot += head[BlenderClip.RX] * weight * .6F;
-        model.head.yRot += head[BlenderClip.RY] * weight * .6F;
-        model.head.zRot += head[BlenderClip.RZ] * weight * .6F;
+        if (clip() != null) { CasterGesture.play(player, new CasterGesture.Strip(clip(), name, mirrored), tick); }
     }
 
     // --- Stones on their own ---

@@ -97,8 +97,15 @@ public final class WeightPose {
         return sag == null ? 0 : sag.grip;
     }
 
-    static Sag sample(LivingEntity entity, float partial) {
+    /** The ground that Inversión de Gravedad throws around bends a body in the same way. */
+    private static Weight.Load load(LivingEntity entity) {
         var load = Weight.load(entity);
+        var strain = RiseView.strain(entity);
+        return strain.compareTo(load) > 0 ? strain : load;
+    }
+
+    static Sag sample(LivingEntity entity, float partial) {
+        var load = load(entity);
         var burden = BURDENS.get(entity);
         // An entity's own clock stops with it, so Cronostasis also freezes the trembling.
         double now = entity.tickCount + partial;

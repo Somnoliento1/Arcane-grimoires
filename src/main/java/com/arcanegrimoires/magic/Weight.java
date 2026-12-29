@@ -89,7 +89,7 @@ public final class Weight {
     }
 
     /** Cracks drawn over the blocks under the victim. The blocks themselves are never touched. */
-    private static final class CrackedGround {
+    static final class CrackedGround {
         private static int nextId = Integer.MIN_VALUE / 2;
         private final Cast c;
         private final int reach;

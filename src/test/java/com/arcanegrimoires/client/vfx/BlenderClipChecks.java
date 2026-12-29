@@ -1,5 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.magic.RaisedGround;
 import com.arcanegrimoires.magic.Weight;
 import com.arcanegrimoires.magic.StoneOrbit;
 import com.google.gson.JsonObject;
@@ -67,6 +68,28 @@ public final class BlenderClipChecks {
         require(orbit.mark("arranca fin") - orbit.mark("arranca") == StoneOrbit.RISE, "the stones take as long to rise as the game expects");
         require(Math.abs(-orbit.part("ring").at(BlenderClip.RY, orbit.mark("arranca fin")) - StoneOrbit.turned(StoneOrbit.RISE)) < .02, "the ring has turned as much as the game expects");
         for (var leg : List.of("right_leg", "left_leg")) { require(orbit.part(leg).knee() > 0, leg + " has a knee"); }
+
+        var rise = new BlenderClip(read("inversion/inversion"));
+        for (var name : List.of("hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "island")) { require(rise.part(name) != null, "the raised ground moves " + name); }
+        for (var name : RiseView.TRACKS) { require(rise.part(name) != null, "the raised ground has " + name); }
+        for (int i = 0; i < RiseView.KINDS; i++) { require(rise.part("shard_" + i) != null, "there is a splinter " + i); }
+        require(rise.mark("levanta fin") - rise.mark("levanta") == RaisedGround.RAISED && rise.mark("sostiene fin") - rise.mark("sostiene") == 20
+                && RaisedGround.HELD % 20 == 0 && rise.mark("tira fin") - rise.mark("tira") == RaisedGround.STILL, "the ground takes as long as the game expects");
+        same("sostiene", rise, rise.mark("sostiene"), rise.mark("sostiene fin"));
+        same("sostiene", rise, rise.mark("levanta fin"), rise.mark("sostiene"));
+        same("tira", rise, rise.mark("sostiene fin"), rise.mark("tira"));
+        for (int age = 0; age <= RaisedGround.FALL + RaisedGround.STILL; age++) {
+            double drawn = rise.part("island").at(BlenderClip.Y, RiseView.frame(rise, age, RaisedGround.FALL)) / 16 / RaisedGround.LIFT;
+            require(Math.abs(drawn - RaisedGround.height(age, RaisedGround.FALL)) < .01, "on tick " + age + " the ground is where the game expects, not at " + drawn);
+        }
+        // The real ground is seen before and after, so nothing can be out of its place.
+        for (var name : RiseView.TRACKS) {
+            for (int frame : new int[]{rise.mark("levanta"), rise.mark("tira fin")}) {
+                for (int i = 0; i <= BlenderClip.RZ; i++) { require(Math.abs(rise.part(name).at(i, frame)) < SMALL, name + " starts and ends where it was"); }
+            }
+        }
+        require(RaisedGround.height(3, 1000) == 0 && RaisedGround.height(RaisedGround.UP, 1000) == 1 && RaisedGround.height(12 + RaisedGround.IMPACT, 12) == 0
+                && Math.abs(RaisedGround.height(12, 12) - RaisedGround.height(12, 1000)) < 1E-9, "it can be told to come down at any moment");
 
         var places = StoneOrbit.places();
         int left = (1 << StoneOrbit.STONES) - 1;
