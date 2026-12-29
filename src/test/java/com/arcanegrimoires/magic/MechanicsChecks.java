@@ -119,6 +119,7 @@ public final class MechanicsChecks {
     }
 
     public static void verify() {
+        ChannelTrialChecks.verify();
         verifySteel();
         for (var element : ElementalCombos.Element.values()) {
             check(element.partner() != element && element.partner().partner() == element && element.partner().combo() == element.combo()

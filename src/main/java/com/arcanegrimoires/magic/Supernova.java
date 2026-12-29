@@ -42,10 +42,16 @@ public final class Supernova {
     private final Vec3 origin;
     private final int cooldown;
     private final boolean priorGravityOff;
+    private static final int AUTO_RISE = 16;
+    private final int initialCharge;
     private int age;
 
     private Supernova(Cast cast) {
         this.cast = cast;
+        // Nodes decide the tier. Play only the last part of the charge during the ascent.
+        initialCharge = cast.channelResult() == null ? 0
+                : (cast.channelResult() == ChannelTrial.Result.PERFECT ? CHARGE : COLOSSAL_AT / 2) - AUTO_RISE;
+        age = initialCharge;
         origin = cast.player.position();
         cooldown = GrimoireHolder.of(cast.player).active * 8 + SLOT;
         priorGravityOff = cast.player.isNoGravity();
@@ -68,7 +74,7 @@ public final class Supernova {
 
     public static void release(ServerPlayer player, boolean launch) {
         var charge = ACTIVE.get(player);
-        if (charge != null) { charge.finish(launch); }
+        if (charge != null && (!launch || charge.cast.channelResult() == null)) charge.finish(launch);
     }
 
     static void start(Cast cast) {
@@ -92,8 +98,10 @@ public final class Supernova {
         var data = GrimoireHolder.of(cast.player);
         if (cast.player.isSpectator() || !data.assigned() || data.binding || !isSpell(data.activeBook(), SLOT)
                 || cast.player.isPassenger() || !SpellEffects.canAttack(cast.player)) { return false; }
-        age = scheduledAge + 1;
-        float rise = .5F - .5F * (float) Math.cos(Math.PI * Math.min(1, age / (float) RISE));
+        int elapsed = scheduledAge + 1;
+        boolean automatic = cast.channelResult() != null;
+        age = initialCharge + elapsed;
+        float rise = .5F - .5F * (float) Math.cos(Math.PI * Math.min(1, elapsed / (float) (automatic ? AUTO_RISE : RISE)));
         var player = cast.player;
         double delta = Math.max(0, origin.y + LIFT * rise - player.getY());
         double allowed = Entity.collideBoundingBox(player, new Vec3(0, delta, 0), player.getBoundingBox(), cast.level, List.of()).y;
@@ -103,9 +111,12 @@ public final class Supernova {
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
-        if (age == COLOSSAL_AT) { cast.sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, player.position(), 1, .69F); }
-        if (age == CHARGE) { finish(true); }
-        return age < CHARGE;
+        if (age == COLOSSAL_AT || (automatic && elapsed == 1 && colossal(age))) { cast.sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, player.position(), 1, .69F); }
+        if (elapsed >= (automatic ? AUTO_RISE : CHARGE)) {
+            finish(true);
+            return false;
+        }
+        return true;
     }
 
     private void finish(boolean launch) {

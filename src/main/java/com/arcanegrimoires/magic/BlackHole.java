@@ -264,18 +264,18 @@ public final class BlackHole {
             strength = 1.6;
         }
 
-        AABB box = new AABB(this.center, this.center).inflate(PULL_RADIUS);
+        AABB box = new AABB(this.center, this.center).inflate(cast.radius(PULL_RADIUS));
 
         for (LivingEntity target : this.level.getEntitiesOfClass(LivingEntity.class, box, this.cast::enemy)) {
             Vec3 toward = this.center.subtract(target.getBoundingBox().getCenter());
             double distance = toward.length();
-            if (!(distance > PULL_RADIUS) && !(distance < 0.001)) {
+            if (!(distance > cast.radius(PULL_RADIUS)) && !(distance < 0.001)) {
                 Vec3 inward = toward.scale(1.0 / distance);
                 Vec3 tangent = inward.cross(new Vec3(0.0, 1.0, 0.0));
                 double pull = strength * Math.min(0.24, 0.95 / (distance + 1.5));
                 this.cast.push(target, inward.scale(pull).add(tangent.scale(pull * 0.35)).add(0.0, 0.035 * strength, 0.0));
                 target.resetFallDistance();
-                if (age % 10 == 0 && distance < horizon + 2.0) {
+                if (age % 10 == 0 && distance < cast.radius(horizon + 2.0)) {
                     this.cast.magicDamage(target, Math.min(60.0F, Math.max(10.0F, target.getMaxHealth() * 0.12F)));
                 }
             }
@@ -284,7 +284,7 @@ public final class BlackHole {
         for (Entity loose : this.level.getEntities((Entity)null, box, BlackHole::loose)) {
             Vec3 toward = this.center.subtract(loose.position());
             double distance = toward.length();
-            if (!(distance > PULL_RADIUS)) {
+            if (!(distance > cast.radius(PULL_RADIUS))) {
                 if (distance < horizon + 1.0) {
                     loose.discard();
                 } else {
@@ -308,7 +308,7 @@ public final class BlackHole {
             this.cast.push(target, outward.scale(2.2).add(0.0, 0.8, 0.0));
         }
 
-        for (Entity loose : this.level.getEntities((Entity)null, new AABB(this.center, this.center).inflate(PULL_RADIUS), BlackHole::loose)) {
+        for (Entity loose : this.level.getEntities((Entity)null, new AABB(this.center, this.center).inflate(cast.radius(PULL_RADIUS)), BlackHole::loose)) {
             loose.setNoGravity(false);
         }
 

@@ -67,7 +67,7 @@ public final class Chronostasis {
         this.center = center;
         invocationOrigin = cast.player.position();
         start = cast.level.getGameTime() + DEPLOY_TICKS;
-        bounds = new AABB(center, center).inflate(RADIUS);
+        bounds = new AABB(center, center).inflate(cast.radius(RADIUS));
     }
 
     static void cast(Cast cast) {
@@ -81,7 +81,7 @@ public final class Chronostasis {
 
     private int age() { return (int) (cast.level.getGameTime() - start); }
     private boolean active() { return !released && age() >= 0 && age() < DURATION; }
-    private boolean inside(Entity entity) { return entity.position().distanceToSqr(center) <= RADIUS * RADIUS; }
+    private boolean inside(Entity entity) { return entity.position().distanceToSqr(center) <= cast.radiusSquared(RADIUS); }
 
     private boolean immune(ServerPlayer player) {
         return player == cast.player || TimeSpells.hasEternalClock(player) || synchronies.containsKey(player);
@@ -434,7 +434,7 @@ public final class Chronostasis {
             Vec3 velocity = target.getDeltaMovement();
             if (debt.damage > 0) {
                 target.invulnerableTime = 0;
-                target.hurt(debt.source, debt.damage);
+                target.hurt(debt.source, cast.scaledDamage(debt.damage));
             }
             if (debt.push.lengthSqr() > 0 && target.isAlive()) {
                 target.setDeltaMovement(velocity.add(debt.push));

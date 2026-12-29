@@ -357,13 +357,13 @@ public final class TwinBlades {
         tunnel.carve(tip, next);
         Vec3 right = heading.cross(new Vec3(0, 1, 0)).normalize().scale(FINALE_SIDE);
         var near = cast.level.getEntitiesOfClass(LivingEntity.class,
-                new AABB(tip, next).inflate(FINALE_RADIUS + FINALE_SIDE), cast::enemy);
+                new AABB(tip, next).inflate(cast.radius(FINALE_RADIUS) + FINALE_SIDE), cast::enemy);
         for (int blade = 0; blade < 2; blade++) {
             Vec3 offset = right.scale(blade == 0 ? -1 : 1), at = next.add(offset);
             for (var target : near) {
                 var box = target.getBoundingBox();
                 Vec3 close = new Vec3(Math.clamp(at.x, box.minX, box.maxX), Math.clamp(at.y, box.minY, box.maxY), Math.clamp(at.z, box.minZ, box.maxZ));
-                if (close.distanceToSqr(at) <= FINALE_RADIUS * FINALE_RADIUS && pierced.get(blade).add(target.getId())) {
+                if (close.distanceToSqr(at) <= cast.radiusSquared(FINALE_RADIUS) && pierced.get(blade).add(target.getId())) {
                     cast.spectralDamage(target, FINALE_DAMAGE);
                 }
             }
