@@ -242,6 +242,7 @@ public final class SpellEffects {
     public static int cooldown(ServerPlayer player, int ticks) {
         if (ticks > 0 && com.arcanegrimoires.metallurgy.WyvernArmor.tempered(player))
             ticks = Math.max(1, Math.round(ticks * .85F));
+        ticks = com.arcanegrimoires.charm.Charm.cooldown(GrimoireHolder.of(player).charms(), ticks);
         return has(player, Mark.HASTE) ? Math.max(1, (ticks + 1) / 2) : ticks;
     }
 

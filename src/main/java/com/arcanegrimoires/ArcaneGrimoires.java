@@ -49,6 +49,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.mob.ArcaneMobs.register();
         com.arcanegrimoires.coliseum.Coliseum.register();
         com.arcanegrimoires.workshop.Workshop.register();
+        com.arcanegrimoires.charm.Charms.register();
         com.arcanegrimoires.magic.RiftHeartItem.register();
         com.arcanegrimoires.storage.DimensionalStorageMenu.register();
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.SHADOW,
@@ -75,6 +76,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         });
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
             var data = GrimoireHolder.of(newPlayer);
+            GrimoireHolder.charms(newPlayer).copyFrom(GrimoireHolder.charms(oldPlayer));
             data.load(GrimoireHolder.of(oldPlayer).save());
             GrimoireHolder.storage(newPlayer).copyFrom(GrimoireHolder.storage(oldPlayer));
             com.arcanegrimoires.storage.DimensionalAccess.cancel(oldPlayer);

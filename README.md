@@ -10,7 +10,7 @@ Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 seg
 
 Lanzá las técnicas directamente con **Z, C, V, B, R, F, Y y H**, en el orden de desbloqueo. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. Mientras se ve el grimorio, **F** tiene prioridad para lanzar la sexta técnica. Podés reasignar la técnica para dejar libre el intercambio de mano de Minecraft.
 
-El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
+El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles (140 con el Amuleto de la Reserva) y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
 
 ## Los 12 grimorios
 
@@ -94,6 +94,24 @@ Una casita con techo de cobre y chimenea humeante que aparece en bosques, taigas
 | 3 piedras medias | 1 piedra alta | 2 |
 
 Pide las escamas del color que más lleve el jugador. Repone todo 24 000 ticks después de la primera venta. Los precios están en `workshop/GnomeTrades.java`, la casa en `worldgen/GnomeWorkshopShape.java` y los modelos e íconos salen de `scripts/workshop_assets.py`.
+
+## Anillos y amuletos
+
+Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con clic derecho o en el panel a la izquierda del Almacén Dimensional (mantener **G**), que también sirve para sacarlos. Se conservan al morir. El Códice muestra el coste y la recarga con lo que se lleva puesto.
+
+| Objeto | Efecto | Cómo se consigue |
+| --- | --- | --- |
+| Anillo del Manantial | El maná se regenera un 25 % más rápido | Mesa de trabajo: piedra mágica, 3 lingotes de oro y esencia de maná |
+| Anillo de Presteza | Las técnicas recargan un 12 % antes | Igual, con un reloj en el centro |
+| Anillo de Mesura | Las técnicas cuestan un 10 % menos | Igual, con un bloque de lapislázuli en el centro |
+| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y mago corrupto (5 %) |
+| Anillo de Resonancia | Los combos hacen un 50 % más de daño y los elementos duran 4 s más | Cofres del Coliseo (15 %) y de los campamentos goblin (5 %) |
+| Amuleto de la Reserva | +40 de maná máximo | Coloso o yeti astado (20 %) |
+| Amuleto del Ímpetu | Las técnicas hacen un 20 % más de daño y cuestan un 15 % más | Coloso |
+| Amuleto de la Égida | Absorbe un 25 % del daño recibido, a 2 MP por punto | Coloso |
+
+El Coloso suelta siempre uno de los tres amuletos al azar. Ninguna técnica pasa de 100 MP por culpa del Ímpetu. Sincronía y las burbujas de oxígeno tienen recarga fija, así que Presteza no las cambia. Los números están en `charm/Charm.java`. `scripts/charm_assets.py` dibuja los íconos y escribe las recetas.
+
 ## Estructura
 
 ```text

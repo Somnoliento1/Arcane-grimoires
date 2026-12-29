@@ -269,7 +269,7 @@ public final class ThornBeast {
                 e -> SpellEffects.validTarget(player, e) && !player.isAlliedTo(e))) {
             var delta = target.position().subtract(feet).multiply(1, 0, 1);
             if (delta.lengthSqr() > SLAM_RADIUS * SLAM_RADIUS || !player.hasLineOfSight(target)
-                    || !target.hurt(source, SLAM_DAMAGE)) continue;
+                    || !target.hurt(source, SLAM_DAMAGE * com.arcanegrimoires.charm.Charms.power(player))) continue;
             Vec3 away = delta.lengthSqr() < 1e-6 ? facing : delta.normalize();
             target.push(away.x * .54, .38, away.z * .54);
             target.hurtMarked = true;
@@ -339,7 +339,7 @@ public final class ThornBeast {
                 case SWEEP -> along >= delta.horizontalDistance() * .48 && delta.horizontalDistanceSqr() <= REACH * REACH;
                 case SPIN -> delta.horizontalDistanceSqr() <= REACH * REACH;
             };
-            if (!hit || Math.abs(delta.y) > 2.8 || !player.hasLineOfSight(target) || !target.hurt(source, strike.damage)) continue;
+            if (!hit || Math.abs(delta.y) > 2.8 || !player.hasLineOfSight(target) || !target.hurt(source, strike.damage * com.arcanegrimoires.charm.Charms.power(player))) continue;
             if (strike != Strike.THRUST) {
                 Vec3 outward = delta.multiply(1, 0, 1).normalize();
                 if (outward.lengthSqr() == 0) outward = forward;

@@ -3,11 +3,13 @@ package com.arcanegrimoires.client;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Spell;
+import com.arcanegrimoires.charm.Charm;
 import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.data.Progression;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.magic.ElementalCombos;
 import com.arcanegrimoires.magic.RealityRift;
+import com.arcanegrimoires.mob.YetiMantle;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -231,7 +233,7 @@ final class GrimoireBookScreen extends Screen {
             }
             g.pose().popPose();
         }
-        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",spell.mana(),spell.cooldownSeconds()),
+        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",cost(book, spell),recharge(spell)),
                 x, costY, span, FADED_INK);
         if (capturing >= 0) {
             String prompt = keyError.isEmpty() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.prompt") : keyError;
@@ -245,6 +247,16 @@ final class GrimoireBookScreen extends Screen {
             print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", RealityRift.NAME.getString(),
                     ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 10, span, 0xFF5B2C86);
         }
+    }
+
+    /** What the bearer really pays and waits, with the rings and amulet worn. */
+    private int cost(AbstractGrimoire book, Spell spell) {
+        return Charm.cost(ArcaneClient.state.charms(), YetiMantle.baseCost(minecraft.player, book, spell));
+    }
+
+    private static String recharge(Spell spell) {
+        int ticks = Charm.cooldown(ArcaneClient.state.charms(), spell.cooldownSeconds() * 20);
+        return ticks % 20 == 0 ? String.valueOf(ticks / 20) : String.format(java.util.Locale.ROOT, "%.1f", ticks / 20F);
     }
 
     private void print(GuiGraphics g, String value, int x, int y, int span, int color) {

@@ -331,6 +331,7 @@ public final class MagicRuntime {
         var progression = GrimoireHolder.of(player);
         if (progression.assigned() && !progression.binding) {
             progression.award(4);
+            com.arcanegrimoires.charm.Charms.reap(player, entity);
             ArcaneNetwork.send(player);
         }
     }
