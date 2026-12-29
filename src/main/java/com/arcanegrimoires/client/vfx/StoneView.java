@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
@@ -135,7 +136,8 @@ final class StoneView {
             hammer.born = hammer.changed = tick;
             hammer.center = cue.point();
             hammer.power = power;
-            hammer.yaw = (float) Math.atan2(-cue.other().x, -cue.other().z);
+            // Swung from the side, so the haft never covers the target in first person.
+            hammer.yaw = (float) Math.atan2(-cue.other().x, -cue.other().z) + .75F;
             HAMMERS.put(cue.player(), hammer);
         }
         hammer.previous = hammer.center;
@@ -222,9 +224,18 @@ final class StoneView {
         return 1 + 2.4 * t * t * t + 1.4 * t * t;
     }
 
+    /** The brightest light around a point: the pillars are solid blocks, and it is always dark inside them. */
     private static int lightAt(Vec3 point) {
         var level = Minecraft.getInstance().level;
-        return level == null ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(level, BlockPos.containing(point));
+        if (level == null) { return LightTexture.FULL_BRIGHT; }
+        BlockPos pos = BlockPos.containing(point);
+        int light = LevelRenderer.getLightColor(level, pos), block = LightTexture.block(light), sky = LightTexture.sky(light);
+        for (Direction side : Direction.values()) {
+            light = LevelRenderer.getLightColor(level, pos.relative(side));
+            block = Math.max(block, LightTexture.block(light));
+            sky = Math.max(sky, LightTexture.sky(light));
+        }
+        return LightTexture.pack(block, sky);
     }
 
     /** A piece of local rock centered on the current origin. */
@@ -312,7 +323,7 @@ final class StoneView {
             if (lit <= 0) { continue; }
             stack.pushPose();
             stack.translate(0, layer, 0);
-            model(stack, buffers, RUNES[layer % RUNES.length], pulse * (float) lit, LightTexture.FULL_BRIGHT);
+            model(stack, buffers, RUNES[layer % RUNES.length], pulse * (float) lit * (1 - .22F * (crack + 1)), LightTexture.FULL_BRIGHT);
             if (crack >= 0) { model(stack, buffers, CRACKS[crack], pulse, LightTexture.FULL_BRIGHT); }
             stack.popPose();
         }
