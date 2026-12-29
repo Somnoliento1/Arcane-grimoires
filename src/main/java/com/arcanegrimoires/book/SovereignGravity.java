@@ -7,7 +7,7 @@ import net.minecraft.core.particles.ParticleTypes;
 final class SovereignGravity extends AbstractGrimoire {
     SovereignGravity() {
         super("sovereign_gravity", "Gravedad Soberana", Rarity.LEGENDARY, 0xAE78ED, ParticleTypes.REVERSE_PORTAL,
-                spell("Pulso de Peso", 8, 2, Weight::pulse),
+                spell("Pulso de Peso", 8, 8, Weight::pulse),
                 spell("Vuelo Gravitacional", 12, 8, GravitySpells::flight),
                 spell("Órbita Defensiva", 19, 18, GravitySpells::orbit),
                 spell("Inversión de Gravedad", 24, 16, GravitySpells::inversion),
