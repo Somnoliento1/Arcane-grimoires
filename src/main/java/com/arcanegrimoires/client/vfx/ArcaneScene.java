@@ -620,7 +620,7 @@ public final class ArcaneScene {
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
             worldFrame++;
             RiftShaders.settle(worldFrame);
-            BangShaders.settle();
+            BangShaders.settle(context);
             WATER_SHELL_HEADS.clear();
             bootCamera = context.world() == world ? context.camera().getPosition() : null;
         });
