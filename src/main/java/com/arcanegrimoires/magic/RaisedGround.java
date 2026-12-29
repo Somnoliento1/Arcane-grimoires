@@ -111,7 +111,7 @@ public final class RaisedGround {
 
     private static boolean liftable(LivingEntity enemy) {
         return !(enemy instanceof ArmorStand) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker)
-                && !carries(enemy) && !BubblePrison.active(enemy);
+                && !carries(enemy) && !Plunge.carries(enemy) && !BubblePrison.active(enemy);
     }
 
     private static boolean adjoins(Rider a, Rider b) {

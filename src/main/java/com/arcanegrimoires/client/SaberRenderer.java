@@ -4,6 +4,7 @@ import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.PlungeView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -65,7 +66,7 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
     public void renderRecursively(PoseStack stack, SaberBossEntity saber, GeoBone bone, RenderType type,
                                   MultiBufferSource buffers, VertexConsumer vertices, boolean reRender,
                                   float partial, int light, int overlay, int color) {
-        if (BLADE.equals(bone.getName()) && !reRender && saber.isAlive() && saber.isArmed() && !saber.isInvisible()) {
+        if (BLADE.equals(bone.getName()) && !reRender && saber.isAlive() && saber.isArmed() && !saber.isInvisible() && !PlungeView.turned(saber)) {
             switch (saber.action()) {
                 case DRAW, SHEATHE, SLASH, ULTIMATE -> sampleBlade(stack, saber, bone, partial);
                 case DEFEAT -> {

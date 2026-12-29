@@ -10,6 +10,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.LightLayer;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Blocks that a technique has torn out: they are still in the world, where nothing changes, but the terrain is drawn as if they were
  * air, so that what is seen there is a real pit. The threads that build the terrain ask for this at any moment.
@@ -17,6 +20,7 @@ import net.minecraft.world.level.LightLayer;
 public final class Hollow {
     /** Levels of light that each block of depth takes away. */
     private static final int SHADE = 3;
+    private static final Map<Class<?>, LongSet> PITS = new HashMap<>();
     /** Never changed once it is here, only replaced. */
     private static volatile LongSet torn = LongSets.EMPTY_SET;
     private static volatile boolean seen;
@@ -49,11 +53,14 @@ public final class Hollow {
         return depth;
     }
 
-    /** @param level where they are, or null if there is nothing left to draw */
-    static void tear(ClientLevel level, LongSet blocks) {
+    /** @param owner the technique that did it @param level where they are, or null if there is nothing left to draw */
+    static void tear(Class<?> owner, ClientLevel level, LongSet mine) {
+        if (mine.isEmpty()) { PITS.remove(owner); } else { PITS.put(owner, mine); }
+        var blocks = new LongOpenHashSet();
+        PITS.values().forEach(blocks::addAll);
         var before = torn;
         if (before.equals(blocks)) { return; }
-        torn = blocks.isEmpty() ? LongSets.EMPTY_SET : new LongOpenHashSet(blocks);
+        torn = blocks.isEmpty() ? LongSets.EMPTY_SET : blocks;
         var minecraft = Minecraft.getInstance();
         if (level == null || minecraft.level != level) { return; }
         before.forEach(block -> { if (!blocks.contains(block)) { redraw(minecraft.levelRenderer, block); } });

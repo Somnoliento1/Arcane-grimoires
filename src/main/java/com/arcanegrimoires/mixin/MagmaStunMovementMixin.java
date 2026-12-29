@@ -13,7 +13,7 @@ abstract class MagmaStunMovementMixin {
     @ModifyVariable(method = "move", at = @At("HEAD"), argsOnly = true)
     private Vec3 arcane$stopMagmaStunnedMovement(Vec3 motion) {
         Entity entity = (Entity) (Object) this;
-        if (com.arcanegrimoires.magic.BubblePrison.suspended(entity) || com.arcanegrimoires.magic.RaisedGround.holds(entity) || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP)) {
+        if (com.arcanegrimoires.magic.BubblePrison.suspended(entity) || com.arcanegrimoires.magic.RaisedGround.holds(entity) || com.arcanegrimoires.magic.Plunge.holds(entity) || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP)) {
             entity.setDeltaMovement(Vec3.ZERO);
             return Vec3.ZERO;
         }

@@ -29,9 +29,17 @@ public final class WeightPose {
     /** The frame of every clip where the first blow bends the body without bringing it down. */
     private static final float HUNCH = 4, HUNCHED = .34F;
 
-    /** Where in the clip someone is: still under the weight, or getting up since some ticks ago. */
-    record Beat(boolean rising, float age) {
-        float frame(BlenderClip clip) {
+    /** Where in a clip someone is. */
+    interface Moment {
+        float frame(BlenderClip clip);
+        /** From 0 to 1, how flat a body without a clip is. */
+        float press();
+    }
+
+    /** Still under the weight, or getting up since some ticks ago. */
+    record Beat(boolean rising, float age) implements Moment {
+        @Override public float press() { return ease(rising ? 1 - age / 16 : age / 6); }
+        @Override public float frame(BlenderClip clip) {
             int hold = clip.mark("aguanta"), rise = clip.mark("se levanta");
             return rising ? Math.min(rise + age, clip.mark("fin")) : age < hold ? age : hold + (age - hold) % (rise - hold);
         }
@@ -39,8 +47,9 @@ public final class WeightPose {
 
     /** @param before the pose that was cut short, and how much of it is left in `rest`
      *  @param grip how far the game's own animation has given way
-     *  @param slump 0 to 1 while the victim is heavy */
-    record Sag(Beat now, Beat before, float rest, float grip, float slump, boolean mirrored) {
+     *  @param slump 0 to 1 while the victim is heavy
+     *  @param folder where the clips of every body are */
+    record Sag(Moment now, Moment before, float rest, float grip, float slump, boolean mirrored, String folder) {
         void sample(BlenderClip clip, BlenderClip.Track track, float[] into) {
             track.sample(now.frame(clip), into);
             if (rest > 0) {
@@ -82,7 +91,7 @@ public final class WeightPose {
     /** How far the eyes of a crushed player come down, in blocks. */
     public static float eyeDrop(Entity viewer, float partial) {
         var sag = viewer instanceof LivingEntity living ? sample(living, partial) : null;
-        var clip = sag == null || !upright(viewer) ? null : BlenderClip.of(FOLDER, "player");
+        var clip = sag == null || !sag.folder.equals(FOLDER) || !upright(viewer) ? null : BlenderClip.of(FOLDER, "player");
         var head = clip == null ? null : clip.part("head");
         if (head == null) { return 0; }
         sag.sample(clip, head, TARGET);
@@ -105,6 +114,8 @@ public final class WeightPose {
     }
 
     static Sag sample(LivingEntity entity, float partial) {
+        var fall = PlungeView.sag(entity, partial);
+        if (fall != null) { return fall; }
         var load = load(entity);
         var burden = BURDENS.get(entity);
         // An entity's own clock stops with it, so Cronostasis also freezes the trembling.
@@ -141,7 +152,7 @@ public final class WeightPose {
             return null;
         }
         float life = Mth.clamp(1 - entity.deathTime / 8F, 0, 1);
-        return new Sag(burden.now, burden.before, rest, burden.grip * life, burden.slump * life, (entity.getId() & 1) == 0);
+        return new Sag(burden.now, burden.before, rest, burden.grip * life, burden.slump * life, (entity.getId() & 1) == 0, FOLDER);
     }
 
     static float ease(float t) { t = Mth.clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -166,10 +177,10 @@ public final class WeightPose {
             return;
         }
         if (!upright(entity)) { return; }
-        var fit = skeleton == null ? null : fit(skeleton);
+        var fit = skeleton == null ? null : fit(skeleton, sag.folder);
         if (fit == null || fit.clip == null) {
             // Bodies that no clip knows are pressed flat against the ground.
-            float press = .3F * sag.grip * ease(sag.now.rising ? 1 - sag.now.age / 16 : sag.now.age / 6) + sag.slump * .05F;
+            float press = .3F * sag.grip * sag.now.press() + sag.slump * .05F;
             stack.translate(0, 1.501F, 0);
             stack.scale(1 + press * .45F, 1 - press, 1 + press * .45F);
             stack.translate(0, -1.501F, 0);
@@ -184,37 +195,42 @@ public final class WeightPose {
     /** Wool, saddles and other layers are models of their own that move again before they are drawn. */
     public static void dress(Skeleton skeleton) {
         if (current == null || skeleton == null || POSED.contains(skeleton) || skeleton.origin.getLayer().endsWith("_armor")) { return; }
-        var fit = fit(skeleton);
+        var fit = fit(skeleton, current.folder);
         if (fit.clip == body.clip) { pose(skeleton, fit); } else { POSED.add(skeleton); }
     }
 
-    private static Fit fit(Skeleton skeleton) {
-        if (skeleton.fit != null) { return skeleton.fit; }
+    private static Fit fit(Skeleton skeleton, String folder) {
+        var known = skeleton.fits.get(folder);
+        if (known == null) { skeleton.fits.put(folder, known = measure(skeleton, folder)); }
+        return known;
+    }
+
+    private static Fit measure(Skeleton skeleton, String folder) {
         var id = skeleton.origin.getModel();
-        var name = BlenderClip.shared(FOLDER, id.getPath());
-        var clip = name == null || !id.getNamespace().equals("minecraft") ? null : BlenderClip.of(FOLDER, name);
+        var name = BlenderClip.shared(folder, id.getPath());
+        var clip = name == null || !id.getNamespace().equals("minecraft") ? null : BlenderClip.of(folder, name);
         if (clip != null) {
-            boolean exact = BlenderClip.of(FOLDER, id.getPath()) == clip || skeleton.parts.entrySet().stream().allMatch(entry -> {
+            boolean exact = BlenderClip.of(folder, id.getPath()) == clip || skeleton.parts.entrySet().stream().allMatch(entry -> {
                 var track = clip.part(entry.getKey());
                 var rest = entry.getValue().getInitialPose();
                 return track == null || Math.abs(track.at(BlenderClip.Y, 0) - rest.y) + Math.abs(track.at(BlenderClip.Z, 0) - rest.z) < .1;
             });
-            return skeleton.fit = new Fit(clip, exact, 1);
+            return new Fit(clip, exact, 1);
         }
         // Creatures of other mods with a known body.
         var parts = skeleton.parts;
         if (parts.containsKey("head") && parts.containsKey("body") && parts.containsKey("right_leg") && parts.containsKey("right_arm")) {
-            return skeleton.fit = fit("zombie", parts.get("right_leg"), "right_leg");
+            return fit(folder, "zombie", parts.get("right_leg"), "right_leg");
         }
         if (parts.containsKey("head") && parts.containsKey("body") && parts.containsKey("right_hind_leg") && parts.containsKey("left_front_leg")
                 && !parts.containsKey("right_middle_hind_leg")) {
-            return skeleton.fit = fit("cow", parts.get("right_hind_leg"), "right_hind_leg");
+            return fit(folder, "cow", parts.get("right_hind_leg"), "right_hind_leg");
         }
-        return skeleton.fit = new Fit(null, false, 1);
+        return new Fit(null, false, 1);
     }
 
-    private static Fit fit(String name, ModelPart leg, String path) {
-        var clip = BlenderClip.of(FOLDER, name);
+    private static Fit fit(String folder, String name, ModelPart leg, String path) {
+        var clip = BlenderClip.of(folder, name);
         float mine = 24 - leg.getInitialPose().y, length = clip == null ? 0 : 24 - clip.part(path).at(BlenderClip.Y, 0);
         return new Fit(mine < 1 ? null : clip, false, clip == null ? 1 : mine / length);
     }

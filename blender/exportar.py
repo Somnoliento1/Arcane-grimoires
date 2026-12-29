@@ -154,8 +154,9 @@ def main(folder):
                 entry['pivot'] = round(pivots[part], 2)     # to fit the young ones
             parts[part] = entry
         lines = ',\n'.join(f'  {json.dumps(p)}: {json.dumps(e, separators=(",", ":"))}' for p, e in parts.items())
+        mine = {mark: frame for mark, frame in marks.items() if not info.get('sin') or not mark.startswith(info['sin'])}
         with open(os.path.join(folder, name + '.json'), 'w', newline='\n') as file:
-            file.write(f'{{"marks": {json.dumps(marks)}, "parts": {{\n{lines}\n}}}}\n')
+            file.write(f'{{"marks": {json.dumps(mine)}, "parts": {{\n{lines}\n}}}}\n')
         if worst > .02:
             print(f'{name}: sesgo {worst:.3f}')
     return index

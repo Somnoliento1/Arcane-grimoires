@@ -249,6 +249,7 @@ public final class ArcaneNetwork {
             return TwinBlades.press(player);
         }
         if (!synchrony && !boardMode && com.arcanegrimoires.magic.StoneOrbit.press(player, book, slot)) { return false; }
+        if (!synchrony && !boardMode && com.arcanegrimoires.magic.Plunge.press(player, book, slot)) { return false; }
         if (synchrony) {
             if (boardMode || slot != TimeSpells.REWIND_SLOT || !"eternal_clock".equals(book.id)) return false;
             return castSynchrony(player, data);

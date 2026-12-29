@@ -175,6 +175,7 @@ public final class MagicRuntime {
         server.getAllLevels().forEach(TemporalLoop::stop);
         server.getAllLevels().forEach(BubblePrison::stop);
         server.getAllLevels().forEach(RaisedGround::stop);
+        server.getAllLevels().forEach(Plunge::stop);
         server.getAllLevels().forEach(WaterShell::stop);
         server.getAllLevels().forEach(MistCurtain::stop);
         server.getAllLevels().forEach(level -> TerrainLeases.of(level).restoreDue(level, true));
@@ -318,6 +319,7 @@ public final class MagicRuntime {
     public static void afterDeath(LivingEntity entity, DamageSource source) {
         BubblePrison.died(entity);
         RaisedGround.died(entity);
+        Plunge.died(entity);
         if (!(source.getEntity() instanceof ServerPlayer player) || !SpellEffects.canHarm(player, entity)) {
             return;
         }

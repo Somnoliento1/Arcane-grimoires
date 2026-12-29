@@ -79,6 +79,7 @@ public final class BlenderClip {
     }
 
     int mark(String name) { return marks.get(name); }
+    boolean has(String mark) { return marks.containsKey(mark); }
     Track part(String name) { return parts.get(name); }
     Map<String, Track> parts() { return parts; }
     /** Whether the left side can take the movement of the right one, so that not everyone falls on the same knee. */

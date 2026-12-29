@@ -18,7 +18,7 @@ public final class WeightRig {
     /** @param name the animation made in Blender with this model */
     public static <T extends LivingEntity & GeoAnimatable> void apply(String name, T entity, GeoModel<T> model, float partial) {
         var sag = WeightPose.sample(entity, partial);
-        var clip = sag == null || entity.isDeadOrDying() || entity.isPassenger() ? null : BlenderClip.of(WeightPose.FOLDER, name);
+        var clip = sag == null || entity.isDeadOrDying() || entity.isPassenger() ? null : BlenderClip.of(sag.folder(), name);
         if (clip == null) { return; }
         float mine = 0, theirs = 0;
         for (var entry : clip.parts().entrySet()) {

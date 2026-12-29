@@ -1,10 +1,13 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.magic.Plunge;
 import com.arcanegrimoires.magic.RaisedGround;
 import com.arcanegrimoires.magic.Weight;
 import com.arcanegrimoires.magic.StoneOrbit;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -91,6 +94,8 @@ public final class BlenderClipChecks {
         require(RaisedGround.height(3, 1000) == 0 && RaisedGround.height(RaisedGround.UP, 1000) == 1 && RaisedGround.height(12 + RaisedGround.IMPACT, 12) == 0
                 && Math.abs(RaisedGround.height(12, 12) - RaisedGround.height(12, 1000)) < 1E-9, "it can be told to come down at any moment");
 
+        plunge();
+
         var places = StoneOrbit.places();
         int left = (1 << StoneOrbit.STONES) - 1;
         for (int gone : new int[]{2, 5, 0, 3}) {
@@ -105,6 +110,53 @@ public final class BlenderClipChecks {
                 }
                 require(Math.abs(closest - Math.TAU / count) < 1E-6, count + " stones share out the ring");
             }
+        }
+    }
+
+    /** Every body against the wall, and the caster and the ground that stands up. */
+    private static void plunge() {
+        var index = read("plunge/index");
+        require(index.keySet().equals(read("weight/index").keySet()), "whoever can be weighed down can fall sideways too");
+        var clips = new HashMap<String, BlenderClip>();
+        index.asMap().forEach((model, name) -> clips.computeIfAbsent(name.getAsString(), key -> new BlenderClip(read("plunge/" + key))));
+        OWN.forEach(name -> clips.computeIfAbsent(name, key -> new BlenderClip(read("plunge/" + key))));
+        clips.forEach((name, clip) -> {
+            same(name, clip, clip.mark("vuela"), clip.mark("vuela fin"));
+            for (var side : List.of("frente", "espalda")) {
+                if (side.equals("espalda") && !clip.has("espalda choca")) { continue; }
+                int hit = clip.mark(side + " choca"), hold = clip.mark(side + " aguanta"), rise = clip.mark(side + " suelta");
+                require(hit < hold && rise - hold == Plunge.CRUSH && rise + PlungeView.STAND_UP <= clip.mark("fin"), name + " is against the wall as long as the game expects");
+                // The ones on their feet do it as in Pulso de Peso, and the others need the last frame to land.
+                same(name, clip, hold, clip.has("espalda choca") ? rise - 1 : rise);
+                same(name, clip, 0, rise + PlungeView.STAND_UP);
+            }
+        });
+        OWN.forEach(name -> attached(name, clips.get(name)));
+        require(clips.get("saber").parts().containsKey("excalibur") && !clips.get("saber").has("espalda choca"), "Saber stays on her feet");
+
+        var cast = new BlenderClip(read("plunge/plunge"));
+        require(cast.mark("levanta fin") - cast.mark("levanta") == Plunge.STAND, "the ground stands up as fast as the game expects");
+        for (var name : List.of("levanta", "baja")) { require(cast.mark(name + " fin") > cast.mark(name), name + " lasts"); }
+        same("aguanta", cast, cast.mark("aguanta"), cast.mark("aguanta fin"));
+        for (var way : List.of("lanza", "alza", "hunde")) {
+            int hold = cast.mark("aprieta " + way), over = cast.mark("aprieta " + way + " fin");
+            same(way, cast, cast.mark(way + " fin"), hold);
+            same(way, cast, hold, over);
+            same(way, cast, over, cast.mark("suelta " + way));
+        }
+        require(cast.part("slab") != null, "the ground has a hinge");
+        for (int row = 0; row < PlungeView.ROWS; row++) {
+            for (var side : List.of("l", "m", "r")) {
+                var track = cast.part("r" + row + "_" + side);
+                require(track != null, "there is a piece of ground " + row + side);
+                for (int i = 0; i <= BlenderClip.RZ; i++) {
+                    require(Math.abs(track.at(i, cast.mark("levanta"))) < SMALL && Math.abs(track.at(i, cast.mark("baja fin"))) < SMALL, "the ground starts and ends where it was");
+                }
+            }
+        }
+        for (float far : new float[]{.2F, 3, 9, 18}) {
+            var body = new Plunge.Body(0, Vec3.ZERO, new Vec3(0, 0, 1), far, Direction.SOUTH, 0, new float[]{0, .5F, .5F}, .6F, 1.8F);
+            require(body.along(Plunge.YANK) == 0 && body.along(body.hit() - 2) < far && Math.abs(body.along(body.hit()) - far) < 1E-4 && Math.abs(body.place(999).z - far) < 1E-4, "it hits when it gets there");
         }
     }
 

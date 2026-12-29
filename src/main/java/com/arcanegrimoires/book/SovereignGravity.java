@@ -1,6 +1,7 @@
 package com.arcanegrimoires.book;
 
 import com.arcanegrimoires.magic.GravitySpells;
+import com.arcanegrimoires.magic.Plunge;
 import com.arcanegrimoires.magic.RaisedGround;
 import com.arcanegrimoires.magic.StoneOrbit;
 import com.arcanegrimoires.magic.Weight;
@@ -13,7 +14,7 @@ final class SovereignGravity extends AbstractGrimoire {
                 spell("Vuelo Gravitacional", 12, 8, GravitySpells::flight),
                 spell("Órbita Defensiva", 19, 18, StoneOrbit::start),
                 spell("Inversión de Gravedad", 24, 16, RaisedGround::cast),
-                spell("Presión de 100G", 32, 26, GravitySpells::pressure),
+                spell("Presión de 100G", 32, 26, Plunge::cast),
                 spell("Singularidad Personal", 43, 45, GravitySpells::personal),
                 spell("Lanzamiento Planetario", 55, 38, GravitySpells::planet),
                 spell("Colapso Gravitacional Supremo", 80, 95, GravitySpells::collapse));

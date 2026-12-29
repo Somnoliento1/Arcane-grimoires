@@ -8,6 +8,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `flight/` | Vuelo Gravitacional: el jugador sobre los dos bloques | `vuelo.py` |
 | `orbit/` | Órbita Defensiva: el jugador arranca seis bloques, los lanza y se cubre | `orbita.py` |
 | `inversion/` | Inversión de Gravedad: el jugador levanta el suelo con el enemigo encima y lo tira | `inversion.py` |
+| `plunge/` | Presión de 100G: cómo cae y se aplasta cada cuerpo, el gesto del jugador y el suelo que se levanta de pared | `presion.py` |
 
 ## Retocar una animación
 
@@ -15,7 +16,8 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 2. Mové los controles: `cuerpo` baja e inclina todo, `cabeza` gira la cabeza, `pie.*` y `mano.*` llevan las patas y los brazos,
    y los que terminan en `.guia` marcan hacia dónde apunta la rodilla o el codo.
    En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. En la órbita, `giro` hace dar vueltas a todos los bloques y `bloque.0` a `bloque.5` mueven cada uno.
-   En la inversión, `isla` lleva todo el pedazo de suelo, y `centro`, `borde.*`, `bajo.*` y `punta` mueven cada bloque: el juego arma pedazos de cualquier tamaño y a cada bloque del borde le da el movimiento del que está del mismo lado. El zombi de arriba no se exporta. Los huesos `m.*` son las partes del modelo del juego.
+   En la inversión, `isla` lleva todo el pedazo de suelo, y `centro`, `borde.*`, `bajo.*` y `punta` mueven cada bloque: el juego arma pedazos de cualquier tamaño y a cada bloque del borde le da el movimiento del que está del mismo lado. El zombi de arriba no se exporta.
+   En la presión, `losa` abre el pedazo de suelo sobre su bisagra y los demás huesos de la losa mueven cada bloque: el juego repite la columna del medio y estira las filas. En los cuerpos, el piso de la escena es la pared contra la que chocan. Los huesos `m.*` son las partes del modelo del juego.
 3. En la pestaña Scripting, abrí `exportar.py` y dale Run Script. Escribe los `.json` en la carpeta `exportado`, al lado del `.blend`.
 4. Copialos a la carpeta del mod. Con el juego abierto alcanza con F3+T para verlos.
 
@@ -24,6 +26,8 @@ En Vuelo Gravitacional cada tramo va de su marcador al que termina en `fin`: `de
 `tiembla`, `cae`, `aterriza`, `desciende` y `posa`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
 En Órbita Defensiva los tramos son `arranca`, `gira`, `tiembla`, `lanza` y `cubre`. El juego espera que `arranca` dure 28 cuadros.
 En Inversión de Gravedad son `levanta` (20 cuadros), `sostiene` (20, se repite), `tira` (24, pega en el 8) y `esquirla`, que es el vuelo de cada proyectil. La altura de `isla` tiene que ser la misma que calcula `RaisedGround.height`.
+En Presión de 100G cada cuerpo tiene `vuela` (se repite), y `choca`, `aguanta` y `suelta` para cuando cae de `frente` y de `espalda`. Los que no pueden quedar estirados contra la pared, como Saber o las arañas, tienen solo los de `frente` y se apoyan con las patas. `aguanta` dura 40 cuadros y termina igual que empieza.
+Los del jugador y la losa son `levanta` (14 cuadros), `aguanta` y `baja` para la losa, y `lanza`, `alza` y `hunde` con sus `aprieta` y `suelta` para la mano, según adónde mande a los enemigos.
 
 ## Armar todo de cero
 
@@ -36,6 +40,10 @@ blender --background --python orbita.py -- mobs.json orbita-defensiva.blend
 blender orbita-defensiva.blend --background --python exportar.py -- carpeta
 blender --background --python inversion.py -- mobs.json inversion-de-gravedad.blend
 blender inversion-de-gravedad.blend --background --python exportar.py -- carpeta
+blender --background --python presion.py -- mobs.json presion-de-100g.blend
+blender presion-de-100g.blend --background --python exportar.py -- carpeta
+blender --background --python presion.py -- mobs.json presion-de-100g-cuerpos.blend cuerpos
+blender presion-de-100g-cuerpos.blend --background --python exportar.py -- carpeta
 ```
 
 `mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.

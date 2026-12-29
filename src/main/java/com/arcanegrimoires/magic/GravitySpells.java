@@ -102,24 +102,6 @@ public final class GravitySpells {
         }
     }
 
-    public static void pressure(Cast c) {
-        Vec3 center = c.aimGround(27);
-        c.later(180, age -> {
-            if (age % 5 == 0) {
-                c.ring(center, 9, 31, age * 0.17F);
-                c.ring(center.add(0, 2.5, 0), 7, 24, -age * 0.17F);
-            }
-            if (age % 10 == 0) {
-                c.enemies(center, 9).forEach(hit -> {
-                    c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 23, 5);
-                    MagicRuntime.pin(c.player, hit, 12);
-                    c.magicDamage(hit, 4.5F);
-                });
-            }
-            return true;
-        });
-    }
-
     public static void personal(Cast c) {
         c.later(360, age -> {
             Vec3 center = c.player.position().add(0, 0.83, 0);

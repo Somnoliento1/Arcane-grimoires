@@ -116,7 +116,7 @@ public final class RiseView {
         GROUNDS.clear();
         RIDERS.clear();
         RaisedGround.dropHere();
-        Hollow.tear(null, LongSets.EMPTY_SET);
+        Hollow.tear(RiseView.class, null, LongSets.EMPTY_SET);
         world = null;
     }
 
@@ -285,7 +285,7 @@ public final class RiseView {
             RIDERS.values().removeIf(other -> other == ground);
             return true;
         });
-        Hollow.tear(level, missing);
+        Hollow.tear(RiseView.class, level, missing);
     }
 
     /** The server says where they are too, but late and in steps, and they have to stay on the blocks. */
