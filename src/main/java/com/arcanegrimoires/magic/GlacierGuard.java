@@ -74,7 +74,7 @@ public final class GlacierGuard extends SnowGolem {
         if (!cast.enemy(target) || cast.allied(target) || target.isAlliedTo(cast.player)
                 || !SpellEffects.combatant(target)) return false;
         double x = target.getX()-center.x, z = target.getZ()-center.z;
-        return x*x+z*z<=IceAge.RADIUS*IceAge.RADIUS;
+        return x*x+z*z<=cast.radiusSquared(IceAge.RADIUS);
     }
 
     @Override public void setTarget(LivingEntity target) {

@@ -150,9 +150,9 @@ public final class InfiniteForge {
 
     private void erupt(Vec3 point) {
         cast.sound(SoundEvents.TRIDENT_HIT_GROUND, point, .6F, 1.15F);
-        var column = new AABB(point, point).inflate(MARK_RADIUS, 0, MARK_RADIUS).expandTowards(0, 3, 0).expandTowards(0, -.6, 0);
+        var column = new AABB(point, point).inflate(cast.radius(MARK_RADIUS), 0, cast.radius(MARK_RADIUS)).expandTowards(0, 3, 0).expandTowards(0, -.6, 0);
         for (var target : cast.level.getEntitiesOfClass(LivingEntity.class, column, cast::enemy)) {
-            if (Math.hypot(target.getX() - point.x, target.getZ() - point.z) > MARK_RADIUS + target.getBbWidth() / 2) { continue; }
+            if (Math.hypot(target.getX() - point.x, target.getZ() - point.z) > cast.radius(MARK_RADIUS) + target.getBbWidth() / 2) { continue; }
             if (cast.damage(target, MARK_DAMAGE)) { cast.push(target, new Vec3(0, .24, 0)); }
         }
     }
@@ -169,7 +169,7 @@ public final class InfiniteForge {
         cast.sound(SoundEvents.ANVIL_LAND, center, 1.8F, .5F);
         cast.particles(ParticleTypes.EXPLOSION_EMITTER, center, 1, 0, 0);
         for (var target : cast.enemies(center, RADIUS)) {
-            boolean heart = target.position().distanceToSqr(center) <= HEART_RADIUS * HEART_RADIUS;
+            boolean heart = target.position().distanceToSqr(center) <= cast.radiusSquared(HEART_RADIUS);
             // A sword that erupted moments ago must not absorb part of the sentence.
             target.invulnerableTime = 0;
             if (cast.damage(target, heart ? HEART_DAMAGE : DOMAIN_DAMAGE)) {
