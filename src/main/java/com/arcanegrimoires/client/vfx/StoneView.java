@@ -1,25 +1,23 @@
 package com.arcanegrimoires.client.vfx;
 
-import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.magic.Pillars;
 import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.net.ArcaneVisuals.SpellCue;
 import com.arcanegrimoires.net.StoneCue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,15 +31,17 @@ import java.util.Map;
 final class StoneView {
     private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145;
     private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9;
-    private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
-            ArcaneGrimoires.id("block/stone/pillar_cracks_2"), ArcaneGrimoires.id("block/stone/pillar_cracks_3")};
 
     private record Key(int player, long id) {}
-    private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers) {
+    private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers, StoneProp prop) {
         int start() { return end - Pillars.LIFE; }
+        boolean covers(BlockPos pos) {
+            BlockPos base = BlockPos.containing(foot);
+            return pos.getX() == base.getX() && pos.getZ() == base.getZ() && pos.getY() >= base.getY() && pos.getY() < base.getY() + height;
+        }
     }
     private record Spike(Vec3 foot, Vec3 heading, StoneProp prop, int seed, int start) {}
-    private record Burst(Vec3 foot, BlockState stone, int height, List<BlockState> layers, boolean strong, int start) {}
+    private record Burst(Vec3 foot, BlockState stone, int height, List<BlockState> layers, StoneProp prop, boolean strong, int start) {}
     private record Echo(Vec3 center, double radius, int start) {}
 
     private static final class Rock {
@@ -72,7 +72,9 @@ final class StoneView {
     private StoneView() {}
 
     static void register() {
-        ModelLoadingPlugin.register(context -> context.addModels(CRACKS));
+        // The pillar's body is an unseen barrier, so its cube must not be outlined around the model.
+        WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> !outline.blockState().is(Blocks.BARRIER)
+                || PILLARS.values().stream().noneMatch(pillar -> pillar.covers(outline.blockPos())));
         ClientPlayNetworking.registerGlobalReceiver(StoneCue.ID, (cue, context) -> {
             ArcaneScene.selectWorld(context.client().level);
             if (context.client().level != null && finite(cue.point()) && finite(cue.other())) { accept(cue); }
@@ -88,12 +90,13 @@ final class StoneView {
                 var known = PILLARS.get(cue.id());
                 var layers = known != null ? known.layers : Pillars.column(Minecraft.getInstance().level,
                         BlockPos.containing(cue.point()).below(), cue.a());
-                PILLARS.put(cue.id(), new Pillar(cue.point(), cue.stone(), cue.a(), tick + cue.b(), layers));
+                PILLARS.put(cue.id(), new Pillar(cue.point(), cue.stone(), cue.a(), tick + cue.b(), layers,
+                        known != null ? known.prop : StoneProp.pillar(layers, BlockPos.containing(cue.point()))));
             }
             case SHATTER -> {
                 var broken = PILLARS.remove(cue.id());
                 add(BURSTS, new Burst(cue.point(), cue.stone(), Mth.clamp(cue.a(), 1, Pillars.HEIGHT),
-                        broken != null ? broken.layers : List.of(cue.stone()), cue.b() == 1, tick));
+                        broken != null ? broken.layers : List.of(cue.stone()), broken != null ? broken.prop : null, cue.b() == 1, tick));
             }
             case SPIKE -> add(SPIKES, new Spike(cue.point(), cue.other(),
                     new StoneProp(StoneProp.Shape.SPIKE, StoneProp.tint(cue.stone())).play("erupt", false, 0), cue.a() * 31 + (int) cue.id(), tick));
@@ -239,12 +242,6 @@ final class StoneView {
         stack.popPose();
     }
 
-    private static void model(PoseStack stack, MultiBufferSource buffers, ResourceLocation id, float brightness, int light) {
-        var client = Minecraft.getInstance();
-        client.getBlockRenderer().getModelRenderer().renderModel(stack.last(), buffers.getBuffer(Sheets.cutoutBlockSheet()), null,
-                client.getModelManager().getModel(id), brightness, brightness, brightness, light, OverlayTexture.NO_OVERLAY);
-    }
-
     private static void spike(PoseStack stack, MultiBufferSource buffers, Spike spike, float time) {
         stack.pushPose();
         stack.translate(spike.foot.x, spike.foot.y - .05, spike.foot.z);
@@ -258,16 +255,14 @@ final class StoneView {
         stack.popPose();
     }
 
-    /** The pillar's own blocks, moved by a share of its height: 0 is fully out and -1 fully buried. */
-    private static void column(PoseStack stack, MultiBufferSource buffers, Vec3 foot, List<BlockState> layers, double shift) {
-        for (int layer = 0; layer < layers.size(); layer++) {
-            Vec3 at = foot.add(0, layer + .5 + shift * layers.size(), 0);
-            if (at.y < foot.y - .5) { continue; }
-            stack.pushPose();
-            stack.translate(at.x, at.y, at.z);
-            chunk(stack, buffers, layers.get(layer), .998, .998, .998, lightAt(new Vec3(at.x, Math.max(at.y, foot.y + .5), at.z)));
-            stack.popPose();
-        }
+    /** The crested model, turned differently at every spot and squashed under a low ceiling. */
+    private static void crag(PoseStack stack, MultiBufferSource buffers, Vec3 foot, int height, StoneProp prop, float time) {
+        stack.pushPose();
+        stack.translate(foot.x, foot.y, foot.z);
+        stack.mulPose(Axis.YP.rotation((float) (noise((int) (foot.x * 13 + foot.z * 29)) * Math.PI * 2)));
+        stack.scale(1, height / (float) Pillars.HEIGHT, 1);
+        prop.render(stack, buffers, time, lightAt(foot.add(0, 1, 0)));
+        stack.popPose();
     }
 
     /** Earth pushed aside around the foot, so the pillar grows out of the ground instead of standing on it. */
@@ -293,22 +288,12 @@ final class StoneView {
         double wear = 1 - left / Pillars.LIFE;
         float pulse = (float) (.78 + .22 * Math.sin(time * (wear > .75 ? .55 : .16)));
         int light = lightAt(pillar.foot.add(0, 1, 0));
-        // The ground slides out of itself until the real blocks take over.
-        var level = Minecraft.getInstance().level;
-        if (age < 30 && level != null && level.getBlockState(BlockPos.containing(pillar.foot).above(pillar.height - 1)).isAir()) {
-            column(stack, buffers, pillar.foot, pillar.layers, Math.min(1, rise) - 1);
-        }
+        var prop = pillar.prop;
+        prop.play(left < 50 ? "weary" : "rise", left < 50, 0);
+        prop.crack = wear > .88 ? 2 : wear > .7 ? 1 : wear > .45 ? 0 : -1;
+        prop.heat = (float) (.9 + .1 * Math.sin(time * (wear > .75 ? .55 : .16)));
+        crag(stack, buffers, pillar.foot, pillar.height, prop, time);
         clods(stack, buffers, pillar.foot, pillar.stone, age, light);
-        stack.pushPose();
-        stack.translate(pillar.foot.x - .5, pillar.foot.y, pillar.foot.z - .5);
-        int crack = wear > .88 ? 2 : wear > .7 ? 1 : wear > .45 ? 0 : -1;
-        if (crack >= 0) {
-            for (int layer = 0; layer < pillar.height; layer++) {
-                model(stack, buffers, CRACKS[crack], pulse, LightTexture.FULL_BRIGHT);
-                stack.translate(0, 1, 0);
-            }
-        }
-        stack.popPose();
         glow.circle(pillar.foot.add(0, .04, 0), 1.1 * rise, time * .02, 28, OCHRE, .5F * pulse);
         glow.circle(pillar.foot.add(0, .05, 0), .92 * rise, -time * .03, 7, AMBER, .42F * pulse);
         if (age < 16) { shock(glow, pillar.foot, 2, age / 16); }
@@ -340,8 +325,11 @@ final class StoneView {
 
     /** Fragments thrown on a real arc, larger and faster when a technique broke the pillar. */
     private static void burst(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Burst burst, float age) {
-        // Worn out, the column simply sinks back where it came from.
-        if (!burst.strong && age < 10) { column(stack, buffers, burst.foot, burst.layers, -ease(age / 9)); }
+        // Worn out, the pillar simply sinks back where it came from.
+        if (!burst.strong && burst.prop != null && age < 11) {
+            burst.prop.crack = -1;
+            crag(stack, buffers, burst.foot, burst.height, burst.prop.play("sink", false, 0), burst.start + age);
+        }
         int count = burst.strong ? 30 : 10, light = lightAt(burst.foot.add(0, 1, 0));
         double fade = 1 - ease((age - BURST_LIFE * .6) / (BURST_LIFE * .4));
         for (int i = 0; i < count; i++) {

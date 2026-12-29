@@ -29,7 +29,8 @@ import java.util.List;
 /**
  * Columns of the ground itself that some Roca Primordial techniques push up and others break to grow stronger.
  * Each one repeats, block by block, what lies under it: grass over dirt, sand, planks or bare stone.
- * The blocks are real and leased, so the terrain comes back even after a restart.
+ * Players see a crested model dressed in those blocks; what stands there is a leased, unseen barrier, so nothing can be
+ * mined, blown up or duplicated and the terrain comes back even after a restart.
  */
 public final class Pillars {
     public static final int LIMIT = 3, LIFE = 240, HEIGHT = 3, RISE = 6;
@@ -44,6 +45,7 @@ public final class Pillars {
             Blocks.SMOOTH_STONE, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_DIORITE, Blocks.POLISHED_GRANITE, Blocks.BRICKS,
             Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.PACKED_ICE, Blocks.PACKED_MUD, Blocks.MUD_BRICKS, Blocks.TUFF_BRICKS,
             Blocks.END_STONE_BRICKS, Blocks.NETHER_BRICKS, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS};
+    private static final BlockState BODY = Blocks.BARRIER.defaultBlockState();
     private static long nextId;
 
     static final class Pillar {
@@ -52,7 +54,7 @@ public final class Pillars {
         final BlockPos base;
         /** From the bottom up. */
         final List<BlockState> layers;
-        final BlockState ground, stone;
+        final BlockState stone;
         final int height;
         final long start;
         int raised;
@@ -63,12 +65,11 @@ public final class Pillars {
             this.height = height;
             layers = column(cast.level, base.below(), height);
             stone = layers.getFirst();
-            ground = cast.level.getBlockState(base.below());
             start = cast.level.getGameTime();
         }
 
         boolean whole() {
-            for (int i = 0; i < raised; i++) { if (!cast.level.getBlockState(base.above(i)).equals(layers.get(i))) { return false; } }
+            for (int i = 0; i < raised; i++) { if (!cast.level.getBlockState(base.above(i)).equals(BODY)) { return false; } }
             return true;
         }
 
@@ -165,7 +166,7 @@ public final class Pillars {
         return true;
     }
 
-    /** The client slides the column out of the ground first; the real blocks then take its place. */
+    /** The client slides the column out of the ground first; its solid body follows. */
     private static boolean grow(Pillar m, int age) {
         if (age < RISE) {
             if (age % 2 == 0) { dust(m.cast.level, m.stone, m.foot(), 10, .5); }
@@ -177,8 +178,8 @@ public final class Pillars {
             if (shove(m, pos)) { return true; }
             BlockState layer = m.layers.get(m.raised);
             if (!vacant(m.cast, pos)) { return false; }
-            TerrainLeases.of(m.cast.level).replace(m.cast.level, pos, layer, (int) Math.max(1, m.remaining()), false);
-            if (!m.cast.level.getBlockState(pos).equals(layer)) { return false; }
+            TerrainLeases.of(m.cast.level).replace(m.cast.level, pos, BODY, (int) Math.max(1, m.remaining()), false);
+            if (!m.cast.level.getBlockState(pos).equals(BODY)) { return false; }
             m.raised++;
             m.cast.sound(layer.getSoundType().getPlaceSound(), Vec3.atCenterOf(pos), 1, .6F + .1F * m.raised);
         }
@@ -216,11 +217,7 @@ public final class Pillars {
     private static boolean remove(Pillar m, boolean detonated) {
         if (!ACTIVE.remove(m)) { return false; }
         var leases = TerrainLeases.of(m.cast.level);
-        for (int i = 0; i < m.raised; i++) { leases.release(m.cast.level, m.base.above(i), m.layers.get(i)); }
-        // Grass dies in the dark: give back the patch the pillar stood on.
-        if (m.ground.getBlock() instanceof SpreadingSnowyDirtBlock && m.cast.level.getBlockState(m.base.below()).is(Blocks.DIRT)) {
-            m.cast.level.setBlock(m.base.below(), m.ground, 3);
-        }
+        for (int i = 0; i < m.raised; i++) { leases.release(m.cast.level, m.base.above(i), BODY); }
         StoneCue.send(m.cast, Kind.SHATTER, m.id, m.foot(), Vec3.ZERO, m.stone, Math.max(1, m.raised), detonated ? 1 : 0);
         return true;
     }
