@@ -194,6 +194,7 @@ public final class MagicRuntime {
         SurfMagic.cancel(player);
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
+        StoneOrbit.stop(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
             data.marks.remove(player.getUUID());

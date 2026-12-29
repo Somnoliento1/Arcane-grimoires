@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.magic.Weight;
+import com.arcanegrimoires.magic.StoneOrbit;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
@@ -49,6 +50,39 @@ public final class BlenderClipChecks {
             same(loop, flight, flight.mark(loop), flight.mark(loop + " fin"));
         }
         for (var leg : List.of("right_leg", "left_leg")) { require(flight.part(leg).knee() > 0, leg + " has a knee"); }
+
+        var orbit = new BlenderClip(read("orbit/orbita"));
+        for (var name : List.of("hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "ring")) { require(orbit.part(name) != null, "the orbit moves " + name); }
+        for (int i = 0; i < StoneOrbit.STONES; i++) {
+            var stone = orbit.part("stone_" + i);
+            require(stone != null && stone.at(BlenderClip.Y, 0) / 16 < -StoneOrbit.HEIGHT - .15F, "stone " + i + " starts under the ground");
+            for (var loop : List.of("gira", "tiembla")) {
+                float[] first = new float[BlenderClip.CHANNELS], last = new float[BlenderClip.CHANNELS];
+                stone.sample(orbit.mark(loop), first);
+                stone.sample(orbit.mark(loop + " fin"), last);
+                BlenderClip.nearest(last, first[BlenderClip.RX], first[BlenderClip.RY], first[BlenderClip.RZ]);
+                for (int k = 0; k < BlenderClip.CHANNELS; k++) { require(Math.abs(first[k] - last[k]) < .1F, "stone " + i + " jumps when " + loop + " repeats"); }
+            }
+        }
+        require(orbit.mark("arranca fin") - orbit.mark("arranca") == StoneOrbit.RISE, "the stones take as long to rise as the game expects");
+        require(Math.abs(-orbit.part("ring").at(BlenderClip.RY, orbit.mark("arranca fin")) - StoneOrbit.turned(StoneOrbit.RISE)) < .02, "the ring has turned as much as the game expects");
+        for (var leg : List.of("right_leg", "left_leg")) { require(orbit.part(leg).knee() > 0, leg + " has a knee"); }
+
+        var places = StoneOrbit.places();
+        int left = (1 << StoneOrbit.STONES) - 1;
+        for (int gone : new int[]{2, 5, 0, 3}) {
+            left &= ~(1 << gone);
+            StoneOrbit.spread(places, left);
+            int count = Integer.bitCount(left);
+            for (int i = 0; i < StoneOrbit.STONES; i++) {
+                if ((left >> i & 1) == 0) { continue; }
+                double closest = Math.TAU;
+                for (int k = 0; k < StoneOrbit.STONES; k++) {
+                    if (k != i && (left >> k & 1) != 0) { closest = Math.min(closest, Math.abs(Math.IEEEremainder(places[i] - places[k], Math.TAU))); }
+                }
+                require(Math.abs(closest - Math.TAU / count) < 1E-6, count + " stones share out the ring");
+            }
+        }
     }
 
     /** Bones turn around their joints. Only what hangs straight from the root may move away, like a skirt that stays on the ground. */

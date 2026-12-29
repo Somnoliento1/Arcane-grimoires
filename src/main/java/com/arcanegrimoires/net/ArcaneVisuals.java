@@ -864,6 +864,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(NovaCue.ID, NovaCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(OrbitCue.ID, OrbitCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, viewer) -> {
             Chronostasis.tracking(entity, viewer);
@@ -879,6 +880,8 @@ public final class ArcaneVisuals {
                 NovaCue nova = Supernova.snapshot(player);
                 if (nova != null) { send(viewer, nova); }
                 for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
+                OrbitCue orbit = com.arcanegrimoires.magic.StoneOrbit.snapshot(player);
+                if (orbit != null) { send(viewer, orbit); }
             }
             int stun = SpellEffects.remaining(entity, SpellEffects.Mark.MAGMA_STUN);
             if (stun > 0) { send(viewer, new MagmaStun(entity.getId(), stun)); }
@@ -907,6 +910,7 @@ public final class ArcaneVisuals {
         sendNear(cast, point, 96, new SolarState(cast.player.getId(), cast.visualSequence, point, age));
     }
 
+    public static void orbit(Cast cast, OrbitCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
     public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {
         sendNear(cast, blades.getFirst().point(), 90, new SteelCue.Flock(cast.player.getId(), cast.visualSequence, blades));

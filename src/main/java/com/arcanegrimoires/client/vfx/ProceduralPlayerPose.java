@@ -141,6 +141,7 @@ public final class ProceduralPlayerPose {
         if (avatar.lift != null) {
             avatar.lift.root(stack, yaw, ArcaneScene.now(), partial);
         }
+        OrbitView.root(player, stack, partial);
         if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
             stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
         }
@@ -169,7 +170,7 @@ public final class ProceduralPlayerPose {
         var avatar = ArcaneScene.avatar(player);
         if (avatar == null || avatar.lift == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
         var cast = avatar.cast;
-        float free = cast == null ? 1 : 1 - bookGesture(cast, partial), swing = 1 - inOutSine(2 * (1 - Math.abs(2 * model.attackTime - 1)));
+        float free = Math.min(cast == null ? 1 : 1 - bookGesture(cast, partial), 1 - OrbitView.gesture(player, partial)), swing = 1 - inOutSine(2 * (1 - Math.abs(2 * model.attackTime - 1)));
         boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, using = player.isUsingItem();
         float rightArm = using || GrimoireCarryLayer.hasShield(player, true) ? 0 : right ? free * swing : free;
         float leftArm = using || GrimoireCarryLayer.hasShield(player, false) ? 0 : right ? free : free * swing;

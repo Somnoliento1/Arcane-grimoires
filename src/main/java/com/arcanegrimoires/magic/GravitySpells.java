@@ -3,7 +3,6 @@ package com.arcanegrimoires.magic;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -101,47 +100,6 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void orbit(Cast c) {
-        Vec3 start = c.player.position();
-        var rocks = new java.util.ArrayList<BlockParticleOption>();
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI / 3;
-            Vec3 at = c.ground(start.add(Math.cos(a) * 2.9, 0, Math.sin(a) * 2.9));
-            var pos = BlockPos.containing(at).below();
-            var original = c.level.getBlockState(pos);
-            MagicRuntime.slice(c.level, pos, 240);
-            if (!original.isAir() && c.level.getBlockState(pos).isAir()) {
-                rocks.add(new BlockParticleOption(ParticleTypes.BLOCK, original));
-            }
-        }
-        while (rocks.size() < 6) { rocks.add(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState())); }
-        int[] left = {6};
-        SpellEffects.ward(c.player, SpellEffects.Ward.PRESSURE_SHIELDS, 240, (source, amount) -> {
-            if (source.getEntity() == null || left[0] < 1) { return true; }
-            left[0]--;
-            c.particles(rocks.get(left[0]), c.player.getEyePosition(), 24, 0.46, 0.12);
-            return false;
-        });
-        c.later(240, age -> {
-            if (left[0] <= 0) { return false; }
-            Vec3 center = c.player.position().add(0, 1.0, 0);
-            if (age % 3 == 0) {
-                for (int i = 0; i < left[0]; i++) {
-                    double a = i * Math.PI / 3 + age * 0.31;
-                    Vec3 at = center.add(Math.cos(a) * 1.47, Math.sin(a * 2) * 0.35, Math.sin(a) * 1.47);
-                    c.particles(rocks.get(i), at, 7, 0.13, 0.02);
-                }
-            }
-            for (var projectile : c.projectiles(center, 2.05)) {
-                if (left[0] == 0) { break; }
-                left[0]--;
-                c.particles(rocks.get(left[0]), projectile.position(), 22, 0.28, 0.075);
-                projectile.discard();
-            }
-            return true;
-        });
     }
 
     public static void inversion(Cast c) {

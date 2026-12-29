@@ -6,19 +6,21 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | --- | --- | --- |
 | `weight/` | Pulso de Peso: cómo cae cada cuerpo | `construir.py` |
 | `flight/` | Vuelo Gravitacional: el jugador sobre los dos bloques | `vuelo.py` |
+| `orbit/` | Órbita Defensiva: el jugador arranca seis bloques, los lanza y se cubre | `orbita.py` |
 
 ## Retocar una animación
 
 1. Abrí el `.blend` (Blender 5.3 o más nuevo). Un cuadro es un tick: 20 por segundo.
 2. Mové los controles: `cuerpo` baja e inclina todo, `cabeza` gira la cabeza, `pie.*` y `mano.*` llevan las patas y los brazos,
    y los que terminan en `.guia` marcan hacia dónde apunta la rodilla o el codo.
-   En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. Los huesos `m.*` son las partes del modelo del juego.
+   En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. En la órbita, `giro` hace dar vueltas a todos los bloques y `bloque.0` a `bloque.5` mueven cada uno. Los huesos `m.*` son las partes del modelo del juego.
 3. En la pestaña Scripting, abrí `exportar.py` y dale Run Script. Escribe los `.json` en la carpeta `exportado`, al lado del `.blend`.
 4. Copialos a la carpeta del mod. Con el juego abierto alcanza con F3+T para verlos.
 
 Los marcadores de la línea de tiempo son los tramos. En Pulso de Peso son `cae`, `aguanta` (se repite mientras dure el peso) y `se levanta`.
 En Vuelo Gravitacional cada tramo va de su marcador al que termina en `fin`: `despega`, `quieto`, `avanza`, `retrocede`, `costado`, `sube`, `baja`,
 `tiembla`, `cae`, `aterriza`, `desciende` y `posa`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
+En Órbita Defensiva los tramos son `arranca`, `gira`, `tiembla`, `lanza` y `cubre`. El juego espera que `arranca` dure 28 cuadros.
 
 ## Armar todo de cero
 
@@ -27,6 +29,8 @@ blender --background --python construir.py -- mobs.json pulso-de-peso.blend [mob
 blender pulso-de-peso.blend --background --python exportar.py -- carpeta
 blender --background --python vuelo.py -- mobs.json vuelo-gravitacional.blend
 blender vuelo-gravitacional.blend --background --python exportar.py -- carpeta
+blender --background --python orbita.py -- mobs.json orbita-defensiva.blend
+blender orbita-defensiva.blend --background --python exportar.py -- carpeta
 ```
 
 `mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.

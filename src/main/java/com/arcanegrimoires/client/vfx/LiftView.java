@@ -197,7 +197,7 @@ final class LiftView {
         }
     }
 
-    private static boolean solid(BlockState state) {
+    static boolean solid(BlockState state) {
         return state.getRenderShape() == RenderShape.MODEL && state.blocksMotion() && state.getFluidState().isEmpty() && !state.hasBlockEntity();
     }
 
@@ -216,7 +216,9 @@ final class LiftView {
         sound(world, ruins, top.getSoundType().getBreakSound(), soft ? .7F : 1, .7F);
     }
 
-    private void dust(ClientLevel world, Vec3 at, int count, double spread) {
+    private void dust(ClientLevel world, Vec3 at, int count, double spread) { dust(world, top, under, at, count, spread); }
+
+    static void dust(ClientLevel world, BlockState top, BlockState under, Vec3 at, int count, double spread) {
         for (int i = 0; i < count; i++) {
             boolean deep = i % 3 == 0;
             world.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, deep ? under : top), at.x + world.random.nextGaussian() * spread * 1.6,
@@ -225,7 +227,7 @@ final class LiftView {
         }
     }
 
-    private static void sound(ClientLevel world, Vec3 at, SoundEvent sound, float volume, float pitch) {
+    static void sound(ClientLevel world, Vec3 at, SoundEvent sound, float volume, float pitch) {
         world.playLocalSound(at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch, false);
     }
 
@@ -343,11 +345,11 @@ final class LiftView {
         for (var part : List.of(model.body, model.head, model.rightArm, model.leftArm)) { part.offsetPos(off); }
     }
 
-    private static Vector3f waist(float x, float y, float z, float xRot, float yRot, float zRot) {
+    static Vector3f waist(float x, float y, float z, float xRot, float yRot, float zRot) {
         return new Vector3f(0, 12, 0).rotate(new Quaternionf().rotationZYX(zRot, yRot, xRot)).add(x, y, z);
     }
 
-    private static void limb(ModelPart part, float[] to, BlenderClip.Track track, float amount) {
+    static void limb(ModelPart part, float[] to, BlenderClip.Track track, float amount) {
         if (amount <= 0) { return; }
         part.x = Mth.lerp(amount, part.x, to[BlenderClip.X]);
         part.y = Mth.lerp(amount, part.y, to[BlenderClip.Y]);
@@ -429,12 +431,16 @@ final class LiftView {
         stack.popPose();
     }
 
-    private static Quaternionf tumble(float turn, float roll) { return new Quaternionf().rotationYXZ(turn, roll, 0); }
+    static Quaternionf tumble(float turn, float roll) { return new Quaternionf().rotationYXZ(turn, roll, 0); }
 
     private void block(PoseStack stack, MultiBufferSource buffers, ClientLevel world, BlockState state, Vec3 at, Quaternionf turn, float size, int light) {
+        block(stack, buffers, world, state, source, at, turn, size, light);
+    }
+
+    /** @param source where it was torn out: grass keeps the shade it had there */
+    static void block(PoseStack stack, MultiBufferSource buffers, ClientLevel world, BlockState state, BlockPos source, Vec3 at, Quaternionf turn, float size, int light) {
         var minecraft = Minecraft.getInstance();
         var renderer = minecraft.getBlockRenderer();
-        // Grass keeps the shade it had where it was torn out.
         int tint = minecraft.getBlockColors().getColor(state, world, source, 0);
         stack.pushPose();
         stack.translate(at.x, at.y, at.z);

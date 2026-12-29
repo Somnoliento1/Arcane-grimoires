@@ -148,7 +148,7 @@ final class SpellEffectsRenderer {
             case TEMPORAL_LOOP, ASTRO_CLOCK -> { }
             case WEIGHT_PALM -> { } // WeightView follows the victim.
             case GRAVITY_FLIGHT -> { } // LiftView draws the blocks that carry the caster.
-            case ORBITAL_ROCKS -> { for(int i=0;i<6;i++){ Vec3 p=around(start,1.35,i*Math.PI/3+time*.17,Math.sin(i+time*.14)*.27); crystal(p,.23,.32,5,true); } }
+            case ORBITAL_ROCKS -> { } // OrbitView draws the stones.
             case INVERSION -> { for(int i=0;i<8;i++){ Vec3 p=around(ground,3.4,i*.785,initial(25)*5); weapon(p,UP,1.02,.18,false); } }
             case GRAVITY_DOME -> { wave(ground,9,4); for(int i=0;i<5;i++){ orbit(ground.add(0, .15+i*.34, 0), 8-i*.94,1,i,52); } }
             case ITEM_ORBIT -> { vortex(feet,2.6,1.7,false,3); for(int i=0;i<10;i++){ crystal(around(start,1.8,i*.628-time*.19,.14*i-.6),.075,.12,4,true); } }

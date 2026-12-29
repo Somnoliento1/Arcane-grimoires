@@ -56,7 +56,10 @@ def read(rig, frames, scene):
             hips = Matrix.Translation((root.inverted() @ moved[info['cadera']] @ (up.inverted() @ rig.data.bones[info['cadera']].head_local))
                                       - up.inverted() @ rig.data.bones[info['cadera']].head_local)
             for bone, name in loose.items():
-                local, pivot = root.inverted() @ moved[bone], up.inverted() @ rig.data.bones[bone].head_local
+                above = rig.data.bones[bone].parent
+                local, pivot = moved[bone], up.inverted() @ rig.data.bones[bone].head_local
+                if above and above.name in moved:
+                    local = moved[above.name].inverted() @ local
                 if bone == info['raiz']:
                     local, pivot = root, Vector()
                 elif bone == info['cadera']:
