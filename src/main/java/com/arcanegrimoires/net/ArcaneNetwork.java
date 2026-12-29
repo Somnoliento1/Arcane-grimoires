@@ -4,6 +4,7 @@ import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.data.SpellSets;
 import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.Cast;
 import com.arcanegrimoires.magic.InfiniteForge;
@@ -36,6 +37,8 @@ public final class ArcaneNetwork {
     public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25,
             RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32;
 
+    public static final int TOGGLE_SET = 34, ASSIGN_SLOT = 35;
+
     private ArcaneNetwork() {}
 
     public record Action(int action, int slot) implements CustomPacketPayload {
@@ -49,7 +52,7 @@ public final class ArcaneNetwork {
     }
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
-                        boolean binding, int movementFlags, int[] cooldowns) implements CustomPacketPayload {
+                        boolean binding, int movementFlags, int[] cooldowns, SpellSets sets) implements CustomPacketPayload {
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeUtf(value.first, 40);
@@ -61,6 +64,7 @@ public final class ArcaneNetwork {
             buf.writeVarInt(value.manaMax);
             buf.writeBoolean(value.binding);
             buf.writeByte(value.movementFlags);
+            buf.writeLong(value.sets.packed());
             for (int cooldown : value.cooldowns) {
                 buf.writeVarInt(cooldown);
             }
@@ -70,11 +74,12 @@ public final class ArcaneNetwork {
             int mana = buf.readVarInt(), manaMax = buf.readVarInt();
             boolean binding = buf.readBoolean();
             int movementFlags = buf.readUnsignedByte();
+            var sets = new SpellSets(buf.readLong());
             int[] cooldowns = new int[8];
             for (int i = 0; i < cooldowns.length; i++) {
                 cooldowns[i] = buf.readVarInt();
             }
-            return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns);
+            return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, sets);
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -107,6 +112,7 @@ public final class ArcaneNetwork {
         PayloadTypeRegistry.playS2C().register(Flash.ID, Flash.CODEC);
         PayloadTypeRegistry.playS2C().register(Cooldowns.ID, Cooldowns.CODEC);
         ArcaneVisuals.register();
+        UltimateChannel.register();
         ServerPlayNetworking.registerGlobalReceiver(Action.ID,
                 (payload, context) -> handle(context.player(), payload));
     }
@@ -124,6 +130,16 @@ public final class ArcaneNetwork {
         if (action.action == VINE_RELEASE) { com.arcanegrimoires.magic.GrapplingVine.release(player, action.slot); return; }
         if (action.action == THORN_LEAP) { com.arcanegrimoires.magic.ThornBeast.leap(player); return; }
         if (action.action == THORN_LASH) { com.arcanegrimoires.magic.ThornBeast.lash(player); return; }
+        // Reject stale or forged technique requests, but always allow releasing a held spell.
+        int requested = switch (action.action) {
+            case CAST, SYNC_REWIND -> action.slot;
+            case UltimateChannel.REQUEST -> com.arcanegrimoires.magic.ChannelTrial.SLOT;
+            case PRESS_SHELL, ALLY_OXYGEN -> WaterShell.SLOT;
+            case START_SURF -> SurfMagic.SLOT;
+            case WIND_VOLLEY -> WindBarrage.SLOT;
+            default -> -1;
+        };
+        if (requested >= 0 && !GrimoireHolder.of(player).sets().equipped(requested)) return;
         if(action.action==PRESS_SHELL){WaterShell.press(player);return;}
         if(action.action==RELEASE_SHELL){WaterShell.release(player);return;}
         if(action.action==CANCEL_SHELL){WaterShell.cancelPress(player);return;}
@@ -153,6 +169,19 @@ public final class ArcaneNetwork {
             return;
         }
         Progression data = GrimoireHolder.of(player);
+        if (action.action == TOGGLE_SET || action.action == ASSIGN_SLOT) {
+            if (!data.assigned() || data.binding || UltimateChannel.active(player)) return;
+            var previous = data.sets();
+            if (action.action == TOGGLE_SET) {
+                data.setLayout(previous.toggle());
+            } else {
+                // One byte: bound book lane, global slot (0..7), technique (0..7).
+                if ((action.slot >>> 6) != data.active) return;
+                data.setLayout(previous.assign((action.slot >>> 3) & 7, action.slot & 7, data.level));
+            }
+            if (!previous.equals(data.sets())) send(player);
+            return;
+        }
         if (action.action == ACCEPT) {
             Rituals.accept(player);
             return;
@@ -164,7 +193,9 @@ public final class ArcaneNetwork {
         if (!data.assigned() || data.binding || !SpellEffects.canAttack(player)) {
             return;
         }
-        if (action.action == ICE_PILLAR) {
+        if (action.action == UltimateChannel.REQUEST) {
+            cast(player, com.arcanegrimoires.magic.ChannelTrial.SLOT, false, false, false, true);
+        } else if (action.action == ICE_PILLAR) {
             if (action.slot == 4 && "eternal_winter".equals(data.activeBook().id))
                 com.arcanegrimoires.magic.FrostSculpture.pillar(player);
         } else if (action.action == TWIN_SWING) {
@@ -172,7 +203,7 @@ public final class ArcaneNetwork {
         } else if (action.action == MANIFEST) {
             data.toggleManifest();
             send(player);
-        } else if (action.action == SWAP && data.dual()) {
+        } else if (action.action == SWAP && data.dual() && !UltimateChannel.active(player)) {
             WaterShell.cancelPress(player);
             MeteorShower.release(player);
             Supernova.release(player, false);
@@ -207,6 +238,11 @@ public final class ArcaneNetwork {
     }
 
     private static boolean cast(ServerPlayer player, int slot, boolean boardMode, boolean synchrony, boolean plant) {
+        return cast(player, slot, boardMode, synchrony, plant, false);
+    }
+
+    private static boolean cast(ServerPlayer player, int slot, boolean boardMode, boolean synchrony, boolean plant, boolean nodes) {
+        if (UltimateChannel.active(player)) return false;
         Progression data = GrimoireHolder.of(player);
         if (player.containerMenu instanceof com.arcanegrimoires.storage.DimensionalStorageMenu || !player.isAlive() || player.isSpectator() || player.isChangingDimension() || !data.assigned()
                 || data.binding || slot < 0 || slot >= Spell.REQUIRED_LEVELS.length) {
@@ -267,23 +303,36 @@ public final class ArcaneNetwork {
         } else if (data.mana < spell.mana()) {
             tell(player, "message.arcane_grimoires.mana");
         } else {
-            Cast cast = new Cast(player, book, slot);
-            if (boardMode) SurfMagic.summon(cast);
-            else if (volley && plant) WindBarrage.start(cast,true);
-            else spell.effect().accept(cast);
-            if (cast.successful()) {
-                int previousLevel = data.level;
-                data.mana = Math.max(0, data.mana - spell.mana());
-                data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
-                data.award(7 + slot * 3);
-                data.focusCast(book);
-                ArcaneVisuals.cast(cast, slot);
-                if (data.level > previousLevel) {
-                    tell(player, "message.arcane_grimoires.level_up", data.level);
-                }
-                send(player);
-                return true;
+            if (nodes) {
+                UltimateChannel.begin(player, cast -> execute(cast, slot, false, false));
+                return false;
             }
+            return execute(new Cast(player, book, slot), slot, boardMode, volley && plant);
+        }
+        return false;
+    }
+
+    private static boolean execute(Cast cast, int slot, boolean boardMode, boolean plantedVolley) {
+        var player = cast.player;
+        var book = cast.book;
+        var data = GrimoireHolder.of(player);
+        Spell spell = book.spells.get(slot);
+        int cooldown = data.active * 8 + slot;
+        if (boardMode) SurfMagic.summon(cast);
+        else if (plantedVolley) WindBarrage.start(cast,true);
+        else spell.effect().accept(cast);
+        if (cast.successful()) {
+            int previousLevel = data.level;
+            data.mana = Math.max(0, data.mana - spell.mana());
+            data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
+            data.award(7 + slot * 3);
+            data.focusCast(book);
+            ArcaneVisuals.cast(cast, slot);
+            if (data.level > previousLevel) {
+                tell(player, "message.arcane_grimoires.level_up", data.level);
+            }
+            send(player);
+            return true;
         }
         return false;
     }
@@ -365,6 +414,7 @@ public final class ArcaneNetwork {
             SpellEffects.releaseFlight(player);
         }
         if (!data.assigned() || data.binding) {
+            UltimateChannel.tick(player);
             WaterShell.cancelPress(player);return;
         }
         if (player.isAlive()) { SpellEffects.track(player); }
@@ -394,6 +444,7 @@ public final class ArcaneNetwork {
             sendCooldowns(player, data, heldCooldown, supernovaCooldown, bladesCooldown, forgeCooldown, vineCooldown, volleyCooldown);
         }
         WaterShell.tickInput(player);
+        UltimateChannel.tick(player);
     }
 
     public static void send(ServerPlayer player) {
@@ -408,7 +459,7 @@ public final class ArcaneNetwork {
         int volley = WindBarrage.heldCooldown(player);
         if (volley == data.active*8+WindBarrage.SLOT) cooldowns[WindBarrage.SLOT] = 0;
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
-                Progression.MAX_MANA, data.binding, SpellEffects.movementFlags(player), cooldowns));
+                Progression.MAX_MANA, data.binding, SpellEffects.movementFlags(player), cooldowns, data.binding ? SpellSets.DEFAULT : data.sets()));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);

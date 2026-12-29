@@ -27,6 +27,11 @@ public final class RitualOrder {
         return Grimoires.ALL.get((int) (order >>> (slot * 4)) & 15);
     }
 
+    public static int slot(long order, AbstractGrimoire selected) {
+        for (int i = 0; i < SIZE; i++) if (book(order, i) == selected) return i;
+        return -1;
+    }
+
     public static int winner(long order, int slot, AbstractGrimoire first, AbstractGrimoire second) {
         AbstractGrimoire book = book(order, slot);
         return book == first ? 0 : book == second ? 1 : -1;

@@ -60,7 +60,31 @@ final class GrimoireHudOverlay {
 
         String value = mana + " / " + Progression.MAX_MANA + " MP";
         g.drawString(font, value, x + (WIDTH - font.width(value)) / 2, y + 2, 0xFFF9F1DF, true);
-        drawCooldowns(g, client, right, y - 10);
+        drawSet(g, client, state, x + WIDTH / 2, y - 23, book.color);
+        drawCooldowns(g, client, right, y - 23);
+    }
+
+    private static void drawSet(GuiGraphics g, Minecraft client, ArcaneNetwork.State state, int center, int y, int color) {
+        var layout = state.sets();
+        var font = client.font;
+        int left = Math.min(center - 68, g.guiWidth() - 139);
+        for (int i = -1; i < 4; i++) {
+            int x = left + (i + 1) * 28;
+            int spell = i < 0 ? 0 : layout.technique(i);
+            int level = spell < 0 ? -1 : Spell.REQUIRED_LEVELS[spell];
+            var text = i < 0 ? Component.translatable("gui.arcane_grimoires.set", layout.active() + 1)
+                    : Component.translatable("gui.arcane_grimoires.slot_label", ArcaneClient.SPELL_KEYS[i].getTranslatedKeyMessage(), spell < 0 ? "-" : level);
+            int ink = i < 0 ? LABEL_COLOR : spell < 0 || state.level() < level ? 0xFF98949B
+                    : COOLDOWNS.containsKey(new CooldownKey(ArcaneClient.activeBook(), spell)) ? 0xFFFFAD83 : 0xFFFFFFFF;
+            g.fill(x, y, x + 27, y + 11, 0xB014101B);
+            g.fill(x, y + 10, x + 27, y + 11, i < 0 ? 0xFFFFD37A : 0xFF000000 | color);
+            float scale = Math.min(.8F, 25F / Math.max(1, font.width(text)));
+            g.pose().pushPose();
+            g.pose().translate(x + 13.5F, y + 5 - 4 * scale, 0);
+            g.pose().scale(scale, scale, 1);
+            g.drawCenteredString(font, text, 0, 0, ink);
+            g.pose().popPose();
+        }
     }
 
     static void clearCooldowns() {

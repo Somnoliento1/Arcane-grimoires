@@ -125,7 +125,7 @@ public final class LightningSpells {
             if (age % 4 == 0) { c.ring(center.add(0, 1.02, 0), 1.35, 20, age * 0.15F); }
             if (age % 3 == 0) {
                 double angle = c.player.getRandom().nextDouble() * Math.PI * 2;
-                double radius = 2.1 + c.player.getRandom().nextDouble() * 12;
+                double radius = c.radius(2.1 + c.player.getRandom().nextDouble() * 12);
                 strike(c, c.ground(center.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)), 2.65, 6);
             }
             return true;
