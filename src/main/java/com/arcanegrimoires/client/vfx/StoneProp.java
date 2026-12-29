@@ -45,7 +45,7 @@ import java.util.Map;
 final class StoneProp implements GeoAnimatable {
     enum Shape {
         HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar"),
-        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor");
+        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor"), CAGE("ground_cage");
 
         private final ResourceLocation model, texture, animations;
 
@@ -56,7 +56,7 @@ final class StoneProp implements GeoAnimatable {
         }
 
         /** Dressed in the blocks of the ground instead of a texture of its own. */
-        boolean ground() { return this == PILLAR || this == WAVE || this == SLAB; }
+        boolean ground() { return this == PILLAR || this == WAVE || this == SLAB || this == CAGE; }
     }
 
     private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
@@ -73,6 +73,8 @@ final class StoneProp implements GeoAnimatable {
     /** Stage of the glowing cracks, or -1, and how bright they are. */
     int crack = -1;
     float heat = 1;
+    /** Colour the cracks are filtered through. */
+    int glow = 0xFFFFFF;
     /** For the armour: the only limb being drawn, and how cracked its plates are. */
     String joint;
     int wear;
@@ -213,7 +215,7 @@ final class StoneProp implements GeoAnimatable {
                 try {
                     int heat = (int) (255 * prop.heat);
                     reRender(model, stack, buffers, prop, type, buffers.getBuffer(type), partial, LightTexture.FULL_BRIGHT,
-                            overlay, 0xFF000000 | heat << 16 | heat << 8 | heat);
+                            overlay, 0xFF000000 | (prop.glow >> 16 & 255) * heat / 255 << 16 | (prop.glow >> 8 & 255) * heat / 255 << 8 | (prop.glow & 255) * heat / 255);
                 } finally {
                     stack.popPose();
                     glowing = false;

@@ -79,8 +79,7 @@ final class SpellEffectsRenderer {
             case WIND_BLADES -> { } // GaleView draws the five-blade fans.
             case DRILL -> helix(start, .92, 6, 3.8, 3, true);
             case HURRICANE -> { } // TempestView follows the moving eye.
-            case STALAGMITES, ROCK_THROW, SEISMIC, GRANITE, HAMMER -> { } // StoneView follows the server cues.
-            case STONE_PRISON -> cage(ground.add(0, 1.1, 0), 1.65 - .58 * initial(12), 1.22, true);
+            case STALAGMITES, ROCK_THROW, SEISMIC, GRANITE, STONE_PRISON, HAMMER -> { } // StoneView follows the server cues.
             case GOLEM -> construct(ground, 1.25, false);
             case FISSURE -> { fissure(feet, 30, 19, .44); wave(ground, 7, 3); }
             case PRESSURE_JET -> { } // Individual server-synchronized jets are rendered by PressureBurstView.

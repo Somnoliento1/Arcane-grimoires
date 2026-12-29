@@ -241,6 +241,7 @@ public final class ArcaneNetwork {
         // Repeating the key acts on the running ability, so it must not wait for the cooldown or the cast gate.
         if (!synchrony && !boardMode && slot == 6 && "cutting_gale".equals(book.id)
                 && com.arcanegrimoires.magic.HurricaneLance.detonate(player)) return false;
+        if (!synchrony && !boardMode && com.arcanegrimoires.magic.TectonicPrison.press(player, book, slot)) return false;
         if (!synchrony && !boardMode && BladeStorm.isSpell(book, slot) && BladeStorm.active(player)) {
             BladeStorm.stop(player);
             return false;

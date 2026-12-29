@@ -151,40 +151,6 @@ public final class EarthSpells {
         });
     }
 
-    public static void prison(Cast c) {
-        var target = c.target(22);
-        if (target == null) {
-            c.fail("message.arcane_grimoires.prison.target");
-            return;
-        }
-        BlockPos center = target.blockPosition();
-        MagicRuntime.pin(c.player, target, 100);
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                if (Math.abs(dx) + Math.abs(dz) == 0) { continue; }
-                for (int y = 0; y < 3; y++) {
-                    BlockPos position = center.offset(dx, y, dz);
-                    MagicRuntime.temporaryBlock(c.level, position, Blocks.BARRIER.defaultBlockState(), 100);
-                }
-            }
-        }
-        c.sound(SoundEvents.GENERIC_EXPLODE.value(), Vec3.atCenterOf(center), 0.7F, 0.52F);
-        c.later(100, age -> {
-            if (age % 5 == 0) {
-                for (int y = 0; y < 3; y++) {
-                    c.ring(Vec3.atBottomCenterOf(center).add(0, y + 0.12, 0), 1.03, 24, 0.24F);
-                    for (int side = -1; side <= 1; side += 2) {
-                        for (int edge = -1; edge <= 1; edge++) {
-                            c.particles(SHARDS, Vec3.atCenterOf(center).add(side, y, edge), 9, 0.39, 0.008);
-                            c.particles(SHARDS, Vec3.atCenterOf(center).add(edge, y, side), 9, 0.39, 0.008);
-                        }
-                    }
-                }
-            }
-            return true;
-        });
-    }
-
     public static void golem(Cast c) {
         Vec3 at = c.ground(c.player.position().add(c.forward.scale(3.2)));
         var golem = EntityType.IRON_GOLEM.create(c.level);

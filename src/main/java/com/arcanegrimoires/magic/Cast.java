@@ -236,6 +236,11 @@ public final class Cast {
         return true;
     }
 
+    /** Counts as an explosion, for blast protection and for whatever else cares. */
+    public void blastDamage(LivingEntity enemy, float amount) {
+        if (enemy(enemy) && enemy.hurt(level.damageSources().explosion(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }
+    }
+
     public void magicDamage(LivingEntity enemy, float amount) {
         if (enemy(enemy)) {
             if (enemy.hurt(level.damageSources().indirectMagic(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }

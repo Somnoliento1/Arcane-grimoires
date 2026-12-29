@@ -21,12 +21,14 @@ import net.minecraft.world.phys.Vec3;
  * <li>WAVE: center of the ring of raised ground.</li>
  * <li>QUAKE: ground, (radius, 0, 0), remaining ticks. Repeated with every jolt.</li>
  * <li>SKIN: wearer, (how cracked, 0, 0), remaining ticks or 0 when it falls off, 1 after a blow.</li>
+ * <li>CAGE: ground, (width, height, 1 when it was crushed), phase, ticks in that phase.</li>
+ * <li>VEIN: foot of the pillar, the cage it feeds on, ticks it lasts.</li>
  * </ul>
  * The state is the local rock the piece is made of.
  */
 public record StoneCue(Kind kind, int player, long id, Vec3 point, Vec3 other, BlockState stone, int a, int b)
         implements CustomPacketPayload {
-    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN }
+    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN, CAGE, VEIN }
 
     public static final Type<StoneCue> ID = new Type<>(ArcaneGrimoires.id("stone_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StoneCue> CODEC = StreamCodec.of((buf, cue) -> {

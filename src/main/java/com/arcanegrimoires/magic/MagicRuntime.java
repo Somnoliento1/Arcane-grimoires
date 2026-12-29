@@ -197,6 +197,7 @@ public final class MagicRuntime {
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
         StoneHammer.stop(player);
+        TectonicPrison.stop(player);
         Pillars.clear(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
@@ -269,6 +270,14 @@ public final class MagicRuntime {
         });
     }
 
+    /** Only holds the target's actions; whoever restrains it decides where it stands and for how long. */
+    static void restrain(LivingEntity target, int duration) {
+        if (target.level() instanceof ServerLevel level) {
+            world(level).marks.computeIfAbsent(target.getUUID(), ignored -> new java.util.EnumMap<>(Mark.class))
+                    .merge(Mark.PINNED, level.getGameTime() + duration, Math::max);
+        }
+    }
+
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
@@ -296,7 +305,7 @@ public final class MagicRuntime {
         var direct = source.getDirectEntity();
         var attacker = source.getEntity();
         if (SpellEffects.frozenBeforeAction(direct) || attacker != direct && SpellEffects.frozenBeforeAction(attacker)
-                || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker)) {
+                || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker) || TectonicPrison.shields(entity, source)) {
             return false;
         }
         return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)

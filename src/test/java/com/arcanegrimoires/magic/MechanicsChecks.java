@@ -131,6 +131,9 @@ public final class MechanicsChecks {
         check(SeismicLeap.swept(flat, origin, new Vec3(0, 64, 8), 2) && !SeismicLeap.swept(flat, origin, new Vec3(0, 68, 8), 2)
                 && !SeismicLeap.swept(flat, origin, new Vec3(4 * SeismicLeap.STRIDE, 64, 0), 2), "The wave spares the airborne and stops at walls");
         check(GraniteSkin.wear(16) == 0 && GraniteSkin.wear(8) == 1 && GraniteSkin.wear(0) == 2, "Granite plates crack as they absorb");
+        check(TectonicPrison.BITE > 10 && TectonicPrison.DRAINING / 20 >= 3 && TectonicPrison.DRAINING / 20 <= 5
+                && TectonicPrison.reach(1, .6F) == 1 && TectonicPrison.reach(3, .6F) == 2 && TectonicPrison.reach(1, 1.4F) == 2
+                && TectonicPrison.room(1, 1.95F) == 2 && TectonicPrison.room(2, .9F) == 3 && TectonicPrison.room(1, 2.9F) == 3, "Prison sizes and bites");
         check(Pillars.LIMIT == 3 && Pillars.LIFE == 240, "Pillar limits");
         check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
                 && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)

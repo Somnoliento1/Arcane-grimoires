@@ -4,6 +4,7 @@ import com.arcanegrimoires.magic.GraniteSkin;
 import com.arcanegrimoires.magic.Pillars;
 import com.arcanegrimoires.magic.SeismicLeap;
 import com.arcanegrimoires.magic.StoneHammer;
+import com.arcanegrimoires.magic.TectonicPrison;
 import com.arcanegrimoires.net.ArcaneVisuals.SpellCue;
 import com.arcanegrimoires.net.StoneCue;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -32,9 +33,9 @@ import java.util.Map;
 
 /** Everything the reworked Roca Primordial draws, driven by {@link StoneCue}. Pieces are built from the local rock. */
 final class StoneView {
-    private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145;
+    private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145, VENOM = 0xA8E05A;
     private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9,
-            WAVE_LIFE = SeismicLeap.STEPS + 9, QUAKE_SETTLE = 11, SKIN_FALL = 16, SKIN_HIT = 7;
+            WAVE_LIFE = SeismicLeap.STEPS + 9, QUAKE_SETTLE = 11, SKIN_FALL = 16, SKIN_HIT = 7, CAGE_OPEN = 16;
 
     private record Key(int player, long id) {}
     private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers, StoneProp prop) {
@@ -81,6 +82,26 @@ final class StoneView {
         }
     }
 
+    /** The box of ground around the prisoners. */
+    private static final class Cage {
+        final long id;
+        final Vec3 center;
+        final double width, height;
+        final StoneProp prop;
+        int phase, changed = tick, seen = tick;
+
+        Cage(long id, Vec3 center, double width, double height, StoneProp prop) {
+            this.id = id;
+            this.center = center;
+            this.width = width;
+            this.height = height;
+            this.prop = prop;
+        }
+    }
+
+    /** What a pillar gave: it runs along the ground until it reaches the cage. */
+    private record Vein(List<Vec3> path, int start, int life) {}
+
     private static final class Rock {
         Vec3 from, to;
         StoneProp prop;
@@ -107,6 +128,8 @@ final class StoneView {
     private static final List<Wave> WAVES = new ArrayList<>();
     private static final Map<Long, Quake> QUAKES = new LinkedHashMap<>();
     private static final Map<Integer, Skin> SKINS = new HashMap<>();
+    private static final Map<Integer, Cage> CAGES = new HashMap<>();
+    private static final List<Vein> VEINS = new ArrayList<>();
     private static int tick;
 
     private StoneView() {}
@@ -114,7 +137,8 @@ final class StoneView {
     static void register() {
         // The pillar's body is an unseen barrier, so its cube must not be outlined around the model.
         WorldRenderEvents.BLOCK_OUTLINE.register((context, outline) -> !outline.blockState().is(Blocks.BARRIER)
-                || PILLARS.values().stream().noneMatch(pillar -> pillar.covers(outline.blockPos())));
+                || PILLARS.values().stream().noneMatch(pillar -> pillar.covers(outline.blockPos()))
+                && CAGES.values().stream().noneMatch(cage -> Vec3.atCenterOf(outline.blockPos()).distanceToSqr(cage.center) < 36));
         ClientPlayNetworking.registerGlobalReceiver(StoneCue.ID, (cue, context) -> {
             ArcaneScene.selectWorld(context.client().level);
             if (context.client().level != null && finite(cue.point()) && finite(cue.other())) { accept(cue); }
@@ -170,6 +194,12 @@ final class StoneView {
                     skin.prop.replay("hit");
                 }
             }
+            case CAGE -> cage(cue);
+            case VEIN -> {
+                if (cue.a() > 0 && cue.a() <= TectonicPrison.DRAINING && cue.point().distanceToSqr(cue.other()) < 256) {
+                    add(VEINS, new Vein(vein(cue.point(), cue.other()), tick, cue.a()));
+                }
+            }
             case ROCK -> {
                 var rock = ROCKS.computeIfAbsent(new Key(cue.player(), cue.id()), key -> {
                     var fresh = new Rock();
@@ -185,6 +215,43 @@ final class StoneView {
             }
             case HAMMER -> swing(cue);
         }
+    }
+
+    private static void cage(StoneCue cue) {
+        double width = cue.other().x, height = cue.other().y;
+        if (cue.a() < TectonicPrison.CLOSE || cue.a() > TectonicPrison.OPEN || width < 3 || width > 7 || height < 2 || height > 8) { return; }
+        var cage = CAGES.get(cue.player());
+        if (cage == null || cage.id != cue.id()) {
+            if (cue.a() == TectonicPrison.OPEN) { return; }
+            BlockPos ground = BlockPos.containing(cue.point()).below();
+            var prop = StoneProp.ground(StoneProp.Shape.CAGE, Pillars.column(Minecraft.getInstance().level, ground, 2), ground.above());
+            cage = new Cage(cue.id(), cue.point(), width, height, prop);
+            cage.phase = cue.a();
+            CAGES.put(cue.player(), cage);
+        }
+        cage.seen = tick;
+        if (cage.phase != cue.a()) {
+            cage.phase = cue.a();
+            cage.changed = tick;
+        }
+        if (cue.a() == TectonicPrison.OPEN && cue.other().z > 0) {
+            var layers = Pillars.column(Minecraft.getInstance().level, BlockPos.containing(cue.point()).below(), 2);
+            for (int i = 0; i < (width > 3 ? 3 : 2); i++) { add(BURSTS, new Burst(cue.point(), cue.stone(), (int) Math.min(3, height), layers, null, true, tick)); }
+            add(ECHOES, new Echo(cue.point(), width * .5 + 2.5, tick));
+            CAGES.remove(cue.player());
+        }
+    }
+
+    private static List<Vec3> vein(Vec3 from, Vec3 to) {
+        var level = Minecraft.getInstance().level;
+        var path = new ArrayList<Vec3>();
+        Vec3 way = to.subtract(from).multiply(1, 0, 1), side = way.lengthSqr() < .01 ? Vec3.ZERO : new Vec3(-way.z, 0, way.x).normalize();
+        for (int i = 0; i <= 9; i++) {
+            Vec3 at = from.add(way.scale(i / 9.0)).add(side.scale(i % 9 == 0 ? 0 : (noise((int) (from.x * 7 + i * 13)) - .5) * .8));
+            double y = SeismicLeap.surface(level, at.x, from.y, at.z);
+            path.add(new Vec3(at.x, (Double.isNaN(y) ? from.y : y) + .06, at.z));
+        }
+        return path;
     }
 
     private static void swing(StoneCue cue) {
@@ -224,7 +291,7 @@ final class StoneView {
 
     static boolean visible() {
         return !(PILLARS.isEmpty() && ROCKS.isEmpty() && HAMMERS.isEmpty() && SPIKES.isEmpty() && BURSTS.isEmpty() && ECHOES.isEmpty()
-                && WAVES.isEmpty() && QUAKES.isEmpty());
+                && WAVES.isEmpty() && QUAKES.isEmpty() && CAGES.isEmpty() && VEINS.isEmpty());
     }
 
     static void clear() {
@@ -237,6 +304,8 @@ final class StoneView {
         WAVES.clear();
         QUAKES.clear();
         SKINS.clear();
+        CAGES.clear();
+        VEINS.clear();
     }
 
     static void update(ClientLevel level, int now) {
@@ -248,6 +317,8 @@ final class StoneView {
         ECHOES.removeIf(echo -> tick - echo.start >= ECHO_LIFE);
         // A cue that never came, because the wearer went out of range, must not leave the plates on.
         SKINS.values().removeIf(skin -> skin.fell >= 0 ? tick - skin.fell >= SKIN_FALL : tick > skin.end + 20);
+        CAGES.values().removeIf(cage -> cage.phase == TectonicPrison.OPEN ? tick - cage.changed >= CAGE_OPEN : tick - cage.seen > 45);
+        VEINS.removeIf(vein -> tick - vein.start >= vein.life);
         WAVES.removeIf(wave -> tick - wave.start >= WAVE_LIFE);
         QUAKES.values().removeIf(quake -> tick - quake.end >= QUAKE_SETTLE);
         HAMMERS.values().removeIf(hammer -> {
@@ -278,6 +349,8 @@ final class StoneView {
         for (var rock : ROCKS.values()) { if (near(rock.to, eye)) { rock(stack, buffers, glow, rock, time); } }
         for (var burst : BURSTS) { if (near(burst.foot, eye)) { burst(stack, buffers, glow, burst, time - burst.start); } }
         for (var echo : ECHOES) { if (near(echo.center, eye)) { shock(glow, echo.center, echo.radius, (time - echo.start) / ECHO_LIFE); } }
+        for (var cage : CAGES.values()) { if (near(cage.center, eye)) { cage(stack, buffers, glow, cage, time); } }
+        for (var vein : VEINS) { if (near(vein.path.getFirst(), eye)) { vein(glow, vein, time); } }
         for (var wave : WAVES) { if (near(wave.center, eye)) { wave(stack, buffers, glow, wave, time); } }
         for (var quake : QUAKES.values()) { if (near(quake.center, eye)) { quake(stack, buffers, glow, quake, time); } }
         for (var hammer : HAMMERS.values()) { if (near(hammer.center, eye)) { hammer(stack, buffers, glow, hammer, time, partial); } }
@@ -443,6 +516,55 @@ final class StoneView {
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
             glow.line(center.add(out.scale(radius * open * .45)).add(0, .08, 0), center.add(out.scale(radius * open)).add(0, .08, 0),
                     new Vec3(0, 1, 0), .09, AMBER, alpha * .8F);
+        }
+    }
+
+    private static void cage(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Cage cage, float time) {
+        float age = time - cage.changed;
+        var prop = cage.prop;
+        prop.crack = -1;
+        prop.glow = 0xFFFFFF;
+        switch (cage.phase) {
+            case TectonicPrison.CLOSE -> prop.play("close", false, 0);
+            case TectonicPrison.HOLD -> {
+                // The closing outlasts its phase by a moment.
+                if (age > 3) { prop.play("held", true, 0); }
+                double worn = age / TectonicPrison.HELD;
+                prop.crack = worn > .85 ? 1 : worn > .6 ? 0 : -1;
+                prop.heat = (float) (.55 + .2 * Math.sin(time * .5));
+            }
+            case TectonicPrison.DRAIN -> {
+                prop.play("drain", true, 0);
+                prop.crack = 1;
+                prop.glow = VENOM;
+                prop.heat = (float) (.6 + .4 * Math.sin((age / TectonicPrison.BITE) * Math.PI * 2 - .6));
+            }
+            case TectonicPrison.CRUSH -> {
+                prop.play("crush", false, 0);
+                prop.crack = 2;
+                prop.heat = Mth.clamp(.5F + age / TectonicPrison.CRUSHING, 0, 1);
+            }
+            default -> prop.play("open", false, 0);
+        }
+        stack.pushPose();
+        stack.translate(cage.center.x, cage.center.y, cage.center.z);
+        stack.scale((float) (cage.width / 3), (float) (cage.height / 3), (float) (cage.width / 3));
+        prop.render(stack, buffers, time, lightAt(cage.center.add(0, cage.height + .5, 0)));
+        stack.popPose();
+        double half = cage.width * .5;
+        int color = cage.phase == TectonicPrison.DRAIN ? VENOM : AMBER;
+        float alpha = cage.phase == TectonicPrison.OPEN ? Math.max(0, 1 - age / 10) : 1;
+        glow.circle(cage.center.add(0, .06, 0), half * 1.5, time * .015, 40, color, .55F * alpha);
+        if (cage.phase == TectonicPrison.CLOSE) { shock(glow, cage.center, half + 1.5, age / 14); }
+    }
+
+    private static void vein(ArcaneMesh glow, Vein vein, float time) {
+        float age = time - vein.start;
+        double open = Mth.clamp(age / 7, 0, 1) * (vein.path.size() - 1);
+        float fade = Mth.clamp((vein.life - age) / 10, 0, 1);
+        for (int i = 1; i < vein.path.size() && i <= open + .01; i++) {
+            float pulse = (float) (.6 + .4 * Math.sin(i * .9 - age * .5));
+            glow.line(vein.path.get(i - 1), vein.path.get(i), new Vec3(0, 1, 0), .16, VENOM, pulse * fade);
         }
     }
 
