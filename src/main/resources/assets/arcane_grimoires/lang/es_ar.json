@@ -176,7 +176,7 @@
   "spell.arcane_grimoires.eternal_clock.6": "Encadena sin empujar hasta 5 rivales en una esfera de 10 bloques por 8 s. Hasta 1,5 bloques del ancla no daña ni cura; fuera drena 1–6 de daño mágico/s según distancia y cura 35%. Sin límite de distancia: regresa al ancla al final. Se corta al morir o cambiar de dimensión. Reloj Eterno es inmune.",
   "spell.arcane_grimoires.eternal_clock.7": "Apunta hasta 19 bloques: despliega el dominio en 4 s y después congela las entidades en un radio de 35 bloques durante 10 s. Quienes tengan Reloj Eterno pueden moverse y sus golpes se liberan al final.",
   "spell.arcane_grimoires.sovereign_gravity.0": "Multiplica la gravedad sobre un enemigo: le hace daño, lo pone de rodillas y lo deja pesado al levantarse.",
-  "spell.arcane_grimoires.sovereign_gravity.1": "Arranca dos bloques del suelo que te llevan bajo los pies: volás libremente y caminás por paredes y techos.",
+  "spell.arcane_grimoires.sovereign_gravity.1": "Arranca dos bloques del suelo que te llevan bajo los pies: volás libremente y caminás por paredes y techos. Al terminar te bajan despacio hasta el piso.",
   "spell.arcane_grimoires.sovereign_gravity.2": "Arranca bloques cercanos que orbitan al jugador interceptando ataques.",
   "spell.arcane_grimoires.sovereign_gravity.3": "Invierte la gravedad de los enemigos cercanos lanzándolos hacia el cielo y dejándolos caer.",
   "spell.arcane_grimoires.sovereign_gravity.4": "Crea una zona circular donde los enemigos apenas pueden moverse y reciben daño continuo por aplastamiento.",

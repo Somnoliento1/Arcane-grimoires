@@ -299,6 +299,7 @@ public final class MagicRuntime {
         }
         return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)
                         || SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
+                        || SpellEffects.has(entity, SpellEffects.Mark.GRAVITY_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.FORESIGHT_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.LANCE_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.DELUGE_FALL)))

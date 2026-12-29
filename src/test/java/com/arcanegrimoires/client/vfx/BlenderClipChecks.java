@@ -44,7 +44,7 @@ public final class BlenderClipChecks {
         for (var name : List.of("root", "hips", "right_block", "left_block", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm")) {
             require(flight.part(name) != null, "the flight moves " + name);
         }
-        for (var loop : List.of("quieto", "avanza", "retrocede", "costado", "sube", "baja", "tiembla", "cae")) {
+        for (var loop : List.of("quieto", "avanza", "retrocede", "costado", "sube", "baja", "tiembla", "cae", "desciende")) {
             require(flight.mark(loop + " fin") > flight.mark(loop), loop + " lasts");
             same(loop, flight, flight.mark(loop), flight.mark(loop + " fin"));
         }

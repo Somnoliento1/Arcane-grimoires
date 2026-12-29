@@ -361,9 +361,12 @@ public final class ArcaneNetwork {
         boolean oxygenEnded=false;
         if(data.oxygenPersonalCooldown>0)oxygenEnded|=--data.oxygenPersonalCooldown==0;
         if(data.oxygenAllyCooldown>0)oxygenEnded|=--data.oxygenAllyCooldown==0;
+        boolean landing = GravitySpells.land(player);
         if (data.flightLease && (SpellEffects.movementFlags(player) & 3) == 0) {
             SpellEffects.releaseFlight(player);
         }
+        // The caster's client has to hold back the fall from the very first moment.
+        if (landing) { send(player); }
         if (!data.assigned() || data.binding) {
             WaterShell.cancelPress(player);return;
         }

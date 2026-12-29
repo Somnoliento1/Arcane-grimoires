@@ -18,7 +18,7 @@ from rig import tidy_view
 
 SIZE, STANCE = .47, .262                # edge of a block, and how far each one is from the middle
 TRAMOS = (('despega', 18), ('quieto', 48), ('avanza', 32), ('retrocede', 32), ('costado', 32), ('sube', 16), ('baja', 24),
-          ('tiembla', 12), ('cae', 24), ('aterriza', 12))
+          ('tiembla', 12), ('cae', 24), ('aterriza', 12), ('desciende', 48), ('posa', 16))
 
 
 def blocks(rig):
@@ -152,6 +152,14 @@ def fly(t):
         t.foot('R', f, 0, 0, 0, step=step(0)); t.foot('L', f, 0, 0, 0, step=step(.5))
         t.arm('R', f, 30 + w(48, .1), 88 + w(22, .35), 22 + w(12, .2)); t.arm('L', f, 30 + w(-48, .1), 92 + w(-22, .35), 22 + w(12, .7))
 
+    def desciende(f, w):
+        """The time is up. The blocks come down like a feather, from side to side, and the arms keep the balance."""
+        t.lean(f, 1 + w(2.5, .3), w(7))
+        t.body(f, .2, -1.7 + w(.6, .1, 2), (4 + w(2, .35), w(-4, .04), -8 + w(5, .2)), x=w(.8, .5))
+        t.head(f, 15 + w(3, .4), w(-4, .06), 6 + w(-5, .22))
+        t.foot('R', f, w(.9, .04), 1.3, 0, (w(4, .3), w(6, .08), 4 + w(4, .25))); t.foot('L', f, w(-.9, .04), -1.3, 0, (w(4, .4), w(6, .12), -4 + w(4, .3)))
+        t.arm('R', f, 8 + w(6, .25), 60 + w(14, .06), 18 + w(8, .3)); t.arm('L', f, 8 + w(6, .35), 64 + w(-14, .1), 20 + w(-8, .3))
+
     for name, length in TRAMOS:
         pose = locals().get(name)
         if pose:
@@ -184,6 +192,16 @@ def fly(t):
         for k, y in ((0, 1.6), (6, 1.4), (12, 0)):
             t.foot(s, f + k, 0, 0, 0, step=(-side * (STANCE * 16 - 1.9) * (k / 12) + (0 if k else 0), -side * y, 0))
         t.arm(s, f, 24, 50, 20); t.arm(s, f + 3, 34, 28, 26); t.arm(s, f + 7, 4, 14, 24); t.arm(s, f + 12, 0, 0, 0)
+
+    # Steps off the blocks while they crumble. There is no blow to take.
+    f = at['posa']
+    t.lean(f, 0, 0); t.lean(f + 16, 0, 0)
+    t.body(f, .2, -1.8, (5, 0, -6)); t.body(f + 4, .5, -3.3, (13, 1, -4)); t.body(f + 10, .1, -.9, (3, 0, -1)); t.body(f + 16, 0, 0, (0, 0, 0))
+    t.head(f, 15, 0, 5); t.head(f + 4, 17, 0, 3); t.head(f + 10, -4); t.head(f + 16, 0)
+    for s, side, late in (('R', -1, 0), ('L', 1, 3)):
+        for k, there, y, z in ((0, 0, 1.3, 0), (4 + late, 0, 1.3, 0), (7 + late, .6, .5, .9), (10 + late, 1, 0, 0), (16, 1, 0, 0)):
+            t.foot(s, f + k, 0, 0, 0, step=(-side * (STANCE * 16 - 1.9) * there, -side * y, z))
+        t.arm(s, f, 8, 58, 18); t.arm(s, f + 4, 14, 40, 26); t.arm(s, f + 10, 2, 12, 14); t.arm(s, f + 16, 0, 0, 0)
 
 
 def copy(t, bone, source, target):

@@ -176,7 +176,7 @@
   "spell.arcane_grimoires.eternal_clock.6": "Chain up to 5 foes within 10 blocks for 8 s without knockback. Beyond 1.5 blocks from their anchors, drain 1–6 magic damage/s by distance and heal for 35%. Return foes from any distance unless they die or change dimensions. Eternal Clock users are immune.",
   "spell.arcane_grimoires.eternal_clock.7": "Aim within 19 blocks and form a domain over 4 s. Freeze entities within 35 blocks for 10 s. Eternal Clock users move freely and their strikes land at the end.",
   "spell.arcane_grimoires.sovereign_gravity.0": "Multiply the gravity on an enemy: it takes damage, falls to its knees and stays heavy after getting up.",
-  "spell.arcane_grimoires.sovereign_gravity.1": "Tear two blocks out of the ground that carry you by the feet: fly freely and walk on walls and ceilings.",
+  "spell.arcane_grimoires.sovereign_gravity.1": "Tear two blocks out of the ground that carry you by the feet: fly freely and walk on walls and ceilings. When the time is up they bring you down slowly.",
   "spell.arcane_grimoires.sovereign_gravity.2": "Tear up nearby blocks to orbit you and intercept attacks.",
   "spell.arcane_grimoires.sovereign_gravity.3": "Reverse gravity to launch nearby enemies, then drop them.",
   "spell.arcane_grimoires.sovereign_gravity.4": "Crush enemies continuously in a circular zone that nearly stops movement.",

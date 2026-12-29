@@ -18,7 +18,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 
 Los marcadores de la línea de tiempo son los tramos. En Pulso de Peso son `cae`, `aguanta` (se repite mientras dure el peso) y `se levanta`.
 En Vuelo Gravitacional cada tramo va de su marcador al que termina en `fin`: `despega`, `quieto`, `avanza`, `retrocede`, `costado`, `sube`, `baja`,
-`tiembla`, `cae` y `aterriza`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
+`tiembla`, `cae`, `aterriza`, `desciende` y `posa`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
 
 ## Armar todo de cero
 

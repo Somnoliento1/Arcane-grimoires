@@ -19,12 +19,16 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,12 +36,14 @@ import java.util.List;
 /**
  * Vuelo Gravitacional: two blocks of the ground the caster stood on, one under each foot, that work like lifts.
  * They break out of the ground, push the caster up, take turns pushing while climbing, lean into every turn and
- * shake before they give way. All of that was animated in Blender (assets/arcane_grimoires/flight), and here the
+ * shake when the time is almost up. Then they come down slowly with the caster on top and crumble on the ground. All of that was animated in Blender (assets/arcane_grimoires/flight), and here the
  * animations are mixed by what the caster is doing. Each client draws it on its own; the server only knows that they fly.
  */
 final class LiftView {
     private static final int LIFTOFF = 7, WARNING = 50, COLLAPSE = 16;
     private static final double CLIMB = .36;
+    /** Of the speed to the sides, what is left after every tick on the way down, and how far below it looks for the ground. */
+    private static final double SLUGGISH = .88, REACH = 17;
     /** Edge of a block and distance of each one to the side, as in the Blender file. */
     private static final float SIZE = .47F, STANCE = .262F;
     /** Blocks per tick at which the caster leans as much as in the animation. */
@@ -53,6 +59,10 @@ final class LiftView {
     private float deploy, oldDeploy, beat, oldBeat, climb, oldClimb, phase, oldPhase, loose, oldLoose;
     private int landedAt = -1;
     private float fallen;
+    /** How far the flight has turned into the way down. */
+    private float settle, oldSettle;
+    private double height = REACH, oldHeight = REACH;
+    private boolean touched, soft;
     private Vec3 drift = Vec3.ZERO, oldDrift = Vec3.ZERO, ruins = Vec3.ZERO, momentum = Vec3.ZERO;
     private float ruinYaw;
 
@@ -60,24 +70,27 @@ final class LiftView {
 
     /** @param cast whether the ability was used on this very tick. @return null once nothing is left of the blocks */
     static LiftView update(LiftView view, AbstractClientPlayer player, int movement, boolean cast, ClientLevel world, int tick) {
-        boolean flying = (movement & 2) != 0 && player.isAlive() && !player.isSpectator() && !player.isPassenger();
+        boolean able = player.isAlive() && !player.isSpectator() && !player.isPassenger(), flying = able && (movement & 2) != 0;
+        boolean settling = able && !flying && (movement & 8) != 0 && !player.isInWater() && !player.isInLava() && !player.isFallFlying();
         if (view == null || view.brokenAt >= 0 && flying) {
-            if (!flying) { return null; }
+            if (!flying && (!settling || player.onGround())) { return null; }
             view = new LiftView(tick);
         }
         if (cast) { view.start = tick; }
-        view.tick(player, flying, world, tick);
+        view.tick(player, flying, settling, world, tick);
         return view.brokenAt >= 0 && tick - view.brokenAt > COLLAPSE && view.loose <= 0 ? null : view;
     }
 
-    private void tick(AbstractClientPlayer player, boolean flying, ClientLevel world, int tick) {
+    private void tick(AbstractClientPlayer player, boolean flying, boolean settling, ClientLevel world, int tick) {
         if (brokenAt >= 0) { fall(player, tick); return; }
-        if (!flying) {
+        boolean grounded = player.onGround();
+        if (!flying && !settling || settling && grounded) {
             if (deploy < .5F) { brokenAt = tick - COLLAPSE - 1; return; }
+            // For everyone else, the news that it has landed may come before the last steps of the way down.
+            soft = settle > 0 && (grounded || ground(player, world) < SIZE);
             shatter(player, world, tick);
             return;
         }
-        boolean grounded = player.onGround();
         airborne = grounded ? 0 : airborne + 1;
         if (!torn || grounded && !wasGrounded) { sample(player, world); }
         if (airborne == 1 && wasGrounded || !torn) {
@@ -99,6 +112,19 @@ final class LiftView {
             self.setDeltaMovement(motion.x, Math.max(motion.y, CLIMB), motion.z);
         }
 
+        oldSettle = settle;
+        settle = Mth.clamp(settle + (settling ? .1F : -.1F), 0, 1);
+        oldHeight = height;
+        height = settling ? ground(player, world) : REACH;
+        if (settling && player instanceof LocalPlayer self) { sink(self); }
+        if (touched != height < SIZE + .1) {
+            touched = !touched;
+            if (touched) {
+                dust(world, player.position().add(0, -height + .05, 0), 10, .14);
+                sound(world, player.position(), top.getSoundType().getHitSound(), .8F, .6F);
+            }
+        }
+
         oldDeploy = deploy;
         deploy = Mth.clamp(deploy + (airborne > 0 ? .2F : -.25F), 0, 1);
         var moved = new Vec3(player.getX() - player.xo, player.getY() - player.yo, player.getZ() - player.zo);
@@ -117,10 +143,25 @@ final class LiftView {
         }
 
         int left = remaining(tick);
-        if (left <= WARNING && deploy > .5F && left % Math.max(4, left / 5) == 0) {
+        if (flying && left <= WARNING && deploy > .5F && left % Math.max(4, left / 5) == 0) {
             dust(world, player.position().add(0, -SIZE, 0), 3, .1);
             sound(world, player.position(), top.getSoundType().getHitSound(), .5F, .55F + .3F * (1 - left / (float) WARNING));
         }
+    }
+
+    /** Like a feather: the blocks hold back the fall, and there is little strength left to go anywhere else. */
+    private void sink(LocalPlayer player) {
+        if (player.getAbilities().flying || player.hasEffect(MobEffects.LEVITATION)) { return; }
+        var motion = player.getDeltaMovement();
+        // They carry the weight, so what is left of the pull is up to them.
+        double limit = -GravitySpells.descent(height), fall = motion.y + player.getGravity();
+        player.setDeltaMovement(motion.x * SLUGGISH, fall < limit ? Mth.lerp(.35, fall, limit) : Math.max(limit, fall - .035), motion.z * SLUGGISH);
+    }
+
+    private static double ground(AbstractClientPlayer player, ClientLevel world) {
+        var feet = player.position();
+        var hit = world.clip(new ClipContext(feet.add(0, .1, 0), feet.add(0, -REACH, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player));
+        return hit.getType() == HitResult.Type.MISS ? REACH : Math.max(0, feet.y - hit.getLocation().y);
     }
 
     /** Nothing under the feet any more, until they find the ground. */
@@ -134,7 +175,8 @@ final class LiftView {
         }
         if (landedAt >= 0) {
             // The knees bend as much as the height deserves.
-            float landing = Mth.clamp((landedAt + 12 - tick) / 4F, 0, 1) * Mth.clamp(fallen / 3, 0, 1);
+            float landing = Mth.clamp((landedAt + (soft ? 16 : 12) - tick) / 4F, 0, 1) * (soft ? 1 : Mth.clamp(fallen / 3, 0, 1));
+            if (soft && tick - landedAt > 2 && player.position().subtract(player.xo, player.yo, player.zo).horizontalDistanceSqr() > .004) { landing = 0; }
             loose = Math.max(Math.min(loose, landing), loose - .34F);
         }
     }
@@ -165,8 +207,13 @@ final class LiftView {
         ruins = player.position();
         momentum = new Vec3(drift.x, Mth.clamp(player.getY() - player.yo, -.6, 0), drift.z);
         ruinYaw = player.yBodyRot;
-        dust(world, ruins.add(0, -SIZE * .5, 0), 16, .22);
-        sound(world, ruins, top.getSoundType().getBreakSound(), 1, .7F);
+        if (soft) {
+            landedAt = tick;
+            momentum = Vec3.ZERO;
+            ruins = ruins.add(0, -ground(player, world), 0);
+        }
+        dust(world, ruins.add(0, soft ? .05 : -SIZE * .5, 0), 16, .22);
+        sound(world, ruins, top.getSoundType().getBreakSound(), soft ? .7F : 1, .7F);
     }
 
     private void dust(ClientLevel world, Vec3 at, int count, double spread) {
@@ -192,14 +239,23 @@ final class LiftView {
     private static float yaw(AbstractClientPlayer player, float partial) { return Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot); }
 
     /** One of the animations of the file and how much of it there is. @param frame counted from where it starts */
-    private record Share(String name, float weight, float frame, boolean mirrored) {}
+    private record Share(String name, float weight, float frame, boolean mirrored) {
+        Share scaled(float by) { return new Share(name, weight * by, frame, mirrored); }
+    }
 
     private List<Share> shares(float yaw, int tick, float partial) {
         if (brokenAt < 0) { return flight(yaw, tick, partial); }
+        if (soft) {
+            float age = tick + partial - landedAt, land = ProceduralPlayerPose.inOutSine(age / 4);
+            var out = new ArrayList<Share>();
+            if (land < 1) { for (var share : flight(yaw, tick, partial)) { out.add(share.scaled(1 - land)); } }
+            out.add(new Share("posa", land, age, false));
+            return out;
+        }
         float age = tick + partial, slip = ProceduralPlayerPose.inOutSine((age - brokenAt) / 5), land = landedAt < 0 ? 0 : Mth.clamp((age - landedAt) / 2, 0, 1);
         var out = new ArrayList<Share>();
         // The legs still look for the blocks for a moment.
-        if (slip < 1) { for (var share : flight(yaw, tick, partial)) { out.add(new Share(share.name, share.weight * (1 - slip) * (1 - land), share.frame, share.mirrored)); } }
+        if (slip < 1) { for (var share : flight(yaw, tick, partial)) { out.add(share.scaled((1 - slip) * (1 - land))); } }
         if (slip > 0 && land < 1) { out.add(new Share("cae", slip * (1 - land), (age - brokenAt) % 24, false)); }
         if (land > 0) { out.add(new Share("aterriza", land, age - landedAt, false)); }
         return out;
@@ -219,6 +275,11 @@ final class LiftView {
         add(out, rise > 0 ? "sube" : "baja", (1 - upright) * calm, partial, false);
         if (doom > 0) { out.add(new Share("tiembla", doom * (1 - takeoff), (tick + partial) % 12, false)); }
         if (takeoff > 0) { out.add(new Share("despega", takeoff, Math.min(free, 18), false)); }
+        float down = ProceduralPlayerPose.inOutSine(Mth.lerp(partial, oldSettle, settle));
+        if (down > 0) {
+            out.replaceAll(share -> share.scaled(1 - down));
+            add(out, "desciende", down, partial, false);
+        }
         return out;
     }
 
@@ -263,7 +324,8 @@ final class LiftView {
         var shares = shares(yaw, tick, partial);
         limb(model.rightLeg, mix(clip, shares, "right_leg"), clip.part("right_leg"), hold);
         limb(model.leftLeg, mix(clip, shares, "left_leg"), clip.part("left_leg"), hold);
-        limb(model.body, mix(clip, shares, "body"), clip.part("body"), hold * torso);
+        var body = mix(clip, shares, "body");
+        limb(model.body, body, clip.part("body"), hold * torso);
         limb(model.rightArm, mix(clip, shares, "right_arm"), clip.part("right_arm"), hold * rightArm);
         limb(model.leftArm, mix(clip, shares, "left_arm"), clip.part("left_arm"), hold * leftArm);
         // The head keeps looking where the caster looks, and does not bow behind the arms that hold the book.
@@ -275,6 +337,14 @@ final class LiftView {
         model.head.xRot += head[BlenderClip.RX] * hold * (.3F + .7F * torso);
         model.head.yRot += head[BlenderClip.RY] * hold * (.3F + .7F * torso);
         model.head.zRot += head[BlenderClip.RZ] * hold * (.3F + .7F * torso);
+        // Whatever the arms are busy with, the body stays on top of the legs.
+        var off = waist(body[BlenderClip.X], body[BlenderClip.Y], body[BlenderClip.Z], body[BlenderClip.RX], body[BlenderClip.RY], body[BlenderClip.RZ])
+                .sub(waist(model.body.x, model.body.y, model.body.z, model.body.xRot, model.body.yRot, model.body.zRot)).mul(hold);
+        for (var part : List.of(model.body, model.head, model.rightArm, model.leftArm)) { part.offsetPos(off); }
+    }
+
+    private static Vector3f waist(float x, float y, float z, float xRot, float yRot, float zRot) {
+        return new Vector3f(0, 12, 0).rotate(new Quaternionf().rotationZYX(zRot, yRot, xRot)).add(x, y, z);
     }
 
     private static void limb(ModelPart part, float[] to, BlenderClip.Track track, float amount) {
@@ -309,6 +379,8 @@ final class LiftView {
         var shares = shares(yaw, tick, partial);
         move(stack, mix(clip, shares, "root"), presence);
         var trail = oldDrift.lerp(drift, partial).yRot((yaw - 180) * Mth.DEG_TO_RAD);
+        // On the way down they float on a cushion that gets wider, and there is no room for it at the very end.
+        float down = Mth.lerp(partial, oldSettle, settle), room = (float) Mth.clamp((Mth.lerp(partial, oldHeight, height) - SIZE) * 2, 0, 1);
         float effort = Math.abs(Mth.lerp(partial, oldClimb, climb)), time = Mth.lerp(partial, oldBeat, beat);
         for (int side = -1; side <= 1; side += 2) {
             var moved = mix(clip, shares, side > 0 ? "right_block" : "left_block");
@@ -322,12 +394,12 @@ final class LiftView {
                 double drop = SIZE + .07 + i * .085;
                 block(stack, buffers, player.clientLevel, under, new Vec3(x + Math.cos(turn) * (.13 - i * .015) - trail.x * lag * .5,
                         height - drop - Math.max(0, trail.y) * lag * .45, z + Math.sin(turn) * (.13 - i * .015) - trail.z * lag * .5),
-                        tumble(turn, turn * .7F), size * presence, light);
+                        tumble(turn, turn * .7F), size * presence * room, light);
             }
             // The gravity that carries them runs down from the block, faster while it climbs.
             for (int i = 0; i < 2; i++) {
-                float run = Mth.positiveModulo(time * .19F + i * .5F + side * .25F, 1), fade = presence * (1 - run) * Math.min(1, run * 6) * (.6F + .4F * effort);
-                mesh.ring(new Vec3(x, height - SIZE - .03 - run * (.35 + .4 * effort), z), EAST, NORTH, .27 - .11 * run, time * side, 16, .045, i == 0 ? PALE : VIOLET, fade);
+                float run = Mth.positiveModulo(time * .19F + i * .5F + side * .25F, 1), fade = presence * room * (1 - run) * Math.min(1, run * 6) * (.6F + .4F * effort);
+                mesh.ring(new Vec3(x, height - SIZE - .03 - run * (.35 + .4 * effort), z), EAST, NORTH, .27 - .11 * run + down * (.06 + .3 * run), time * side, 16, .045, i == 0 ? PALE : VIOLET, fade);
             }
         }
         stack.popPose();
@@ -343,6 +415,13 @@ final class LiftView {
         for (int i = 0; i < 16; i++) {
             int side = i < 8 ? -1 : 1;
             double x = (i & 1) - .5, y = (i >> 1 & 1) - .5, z = (i >> 2 & 1) - .5, apart = .5 * SIZE + .05 * age;
+            if (soft) {
+                // They are on the ground already, so the bits roll away from under the feet.
+                float away = 1 + .5F * ProceduralPlayerPose.inOutSine(age / 10) + .05F * (i % 3), hop = (y > 0 ? .1F : .05F) * age - .016F * age * age, roll = Math.min(age, 9) * (.12F + .03F * (i % 5));
+                block(stack, buffers, world, y > 0 ? top : under, new Vec3(side * STANCE * away + x * SIZE * away, size * .5 + Math.max(0, hop), z * SIZE * (.6 + away) + (i % 3 - 1) * .02 * Math.min(age, 9)),
+                        tumble(roll * side, z > 0 ? -roll : roll), size, light);
+                continue;
+            }
             float spin = age * (.09F + .03F * (i % 5)) * (i % 2 * 2 - 1);
             block(stack, buffers, world, y > 0 ? top : under, new Vec3(side * STANCE + x * apart, -SIZE * .5 + y * apart + momentum.y * age - .044 * age * age,
                     z * apart), tumble(spin, spin * .6F), size, light);
