@@ -1,6 +1,7 @@
 package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.ArcaneClient;
+import com.arcanegrimoires.client.vfx.ChannelHud;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Final;
@@ -16,7 +17,8 @@ abstract class ArcaneKeyboardMixin {
 
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void arcane$prioritizeCombat(long window, int key, int scan, int action, int modifiers, CallbackInfo ci) {
-        if (window == minecraft.getWindow().getWindow() && ArcaneClient.tryCombatBinding(minecraft, key, scan, action, false)) {
+        if (window == minecraft.getWindow().getWindow() && (ChannelHud.intercept(minecraft, key, action)
+                || ArcaneClient.tryCombatBinding(minecraft, key, scan, action, false))) {
             ci.cancel();
         }
     }
