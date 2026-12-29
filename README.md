@@ -66,6 +66,18 @@ Al morir suelta un cuerno rúnico, de 4 a 6 pieles, una piedra mágica y esencia
 - **Rompeglaciares.** Mazo hecho con el cuerno, una piedra mágica, acero y pieles. El clic derecho gasta 20 MP, salta hacia adelante y golpea a todo lo que haya a 5 bloques.
 - **Manto del yeti.** Pechera de cuero encerado mejorada con pieles y tiras de acero. Evita el congelamiento, permite caminar sobre la nieve en polvo y abarata un 25 % las técnicas de Invierno Eterno.
 
+## Mímico de grimorio
+
+Un libro cerrado en el suelo, con el aspecto de cualquiera de los 12 grimorios, que despierta cuando alguien se acerca a menos de 2,5 bloques. Aparece de a uno, en la oscuridad de casi todos los biomas del mundo normal, y junto a los estantes de las bibliotecas de fortalezas y mansiones. Esto último solo pasa en zonas que todavía no se exploraron.
+
+- **Cómo reconocerlo.** Cada ocho segundos se entreabre y asoma un ojo. Un grimorio de verdad nunca queda tirado en el suelo.
+- **Mordida.** Hace 5 de daño y roba el 15 % del maná máximo (15 MP, o 21 con el Amuleto de la Reserva). Si lo intentan agarrar con clic derecho, la primera mordida roba el 30 %. Se cura con lo que bebe.
+- **Cómo ganarle.** Agachado no se da cuenta de que uno se acerca, y el primer golpe con el libro cerrado hace el doble de daño. Tiene 30 de vida. Al morir devuelve el maná que robó.
+- **Si pierde a su presa,** a los 5 segundos se vuelve a cerrar.
+- **Botín.** De 1 a 3 páginas arcanas, papel o un libro y, si lo derrota un jugador, puede soltar esencia de maná (45 %), un libro encantado (20 %) o una piedra mágica media (10 %).
+
+Los números están al principio de `mob/GrimoireMimicEntity.java`. `scripts/mimic_assets.py` genera el modelo, las animaciones y las texturas a partir de las de los grimorios; hay que volver a ejecutarlo si se repintan.
+
 ## Coliseo en ruinas
 
 Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
