@@ -1,7 +1,7 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.ArcaneGrimoires;
-import com.arcanegrimoires.magic.Monoliths;
+import com.arcanegrimoires.magic.Pillars;
 import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.net.ArcaneVisuals.SpellCue;
 import com.arcanegrimoires.net.StoneCue;
@@ -33,36 +33,32 @@ import java.util.Map;
 final class StoneView {
     private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145;
     private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9;
-    private static final ResourceLocation[] RUNES = models("monolith_runes_", 0), CRACKS = models("monolith_cracks_", 1);
-    private static final ResourceLocation HAMMER = ArcaneGrimoires.id("block/stone/hammer"),
-            HAMMER_RUNES = ArcaneGrimoires.id("block/stone/hammer_runes");
+    private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
+            ArcaneGrimoires.id("block/stone/pillar_cracks_2"), ArcaneGrimoires.id("block/stone/pillar_cracks_3")};
 
     private record Key(int player, long id) {}
-    private record Pillar(Vec3 foot, BlockState stone, int height, int end) {
-        int start() { return end - Monoliths.LIFE; }
+    private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers) {
+        int start() { return end - Pillars.LIFE; }
     }
-    private record Spike(Vec3 foot, Vec3 heading, BlockState stone, int seed, int start) {}
-    private record Burst(Vec3 foot, BlockState stone, int height, boolean strong, int start) {}
+    private record Spike(Vec3 foot, Vec3 heading, StoneProp prop, int seed, int start) {}
+    private record Burst(Vec3 foot, BlockState stone, int height, List<BlockState> layers, boolean strong, int start) {}
     private record Echo(Vec3 center, double radius, int start) {}
 
     private static final class Rock {
         Vec3 from, to;
-        BlockState stone;
+        StoneProp prop;
         int updated, born;
         boolean lifting, struck;
     }
 
     private static final class Hammer {
         final long id;
-        final BlockState stone;
+        final StoneProp prop = new StoneProp(StoneProp.Shape.HAMMER, 0xFFFFFFFF);
         Vec3 previous, center;
         float yaw, oldPower, power;
         int born, phase, changed;
 
-        Hammer(long id, BlockState stone) {
-            this.id = id;
-            this.stone = stone;
-        }
+        Hammer(long id) { this.id = id; }
     }
 
     private static final Map<Long, Pillar> PILLARS = new LinkedHashMap<>();
@@ -75,18 +71,8 @@ final class StoneView {
 
     private StoneView() {}
 
-    private static ResourceLocation[] models(String name, int first) {
-        var ids = new ResourceLocation[3];
-        for (int i = 0; i < ids.length; i++) { ids[i] = ArcaneGrimoires.id("block/stone/" + name + (first + i)); }
-        return ids;
-    }
-
     static void register() {
-        ModelLoadingPlugin.register(context -> {
-            context.addModels(RUNES);
-            context.addModels(CRACKS);
-            context.addModels(HAMMER, HAMMER_RUNES);
-        });
+        ModelLoadingPlugin.register(context -> context.addModels(CRACKS));
         ClientPlayNetworking.registerGlobalReceiver(StoneCue.ID, (cue, context) -> {
             ArcaneScene.selectWorld(context.client().level);
             if (context.client().level != null && finite(cue.point()) && finite(cue.other())) { accept(cue); }
@@ -97,25 +83,30 @@ final class StoneView {
 
     private static void accept(StoneCue cue) {
         switch (cue.kind()) {
-            case MONOLITH -> {
-                if (cue.a() < 1 || cue.a() > Monoliths.HEIGHT || cue.b() < 1 || cue.b() > Monoliths.LIFE) { return; }
-                PILLARS.put(cue.id(), new Pillar(cue.point(), cue.stone(), cue.a(), tick + cue.b()));
+            case PILLAR -> {
+                if (cue.a() < 1 || cue.a() > Pillars.HEIGHT || cue.b() < 1 || cue.b() > Pillars.LIFE) { return; }
+                var known = PILLARS.get(cue.id());
+                var layers = known != null ? known.layers : Pillars.column(Minecraft.getInstance().level,
+                        BlockPos.containing(cue.point()).below(), cue.a());
+                PILLARS.put(cue.id(), new Pillar(cue.point(), cue.stone(), cue.a(), tick + cue.b(), layers));
             }
             case SHATTER -> {
-                PILLARS.remove(cue.id());
-                add(BURSTS, new Burst(cue.point(), cue.stone(), Mth.clamp(cue.a(), 1, Monoliths.HEIGHT), cue.b() == 1, tick));
+                var broken = PILLARS.remove(cue.id());
+                add(BURSTS, new Burst(cue.point(), cue.stone(), Mth.clamp(cue.a(), 1, Pillars.HEIGHT),
+                        broken != null ? broken.layers : List.of(cue.stone()), cue.b() == 1, tick));
             }
-            case SPIKE -> add(SPIKES, new Spike(cue.point(), cue.other(), cue.stone(), cue.a() * 31 + (int) cue.id(), tick));
+            case SPIKE -> add(SPIKES, new Spike(cue.point(), cue.other(),
+                    new StoneProp(StoneProp.Shape.SPIKE, StoneProp.tint(cue.stone())).play("erupt", false, 0), cue.a() * 31 + (int) cue.id(), tick));
             case ECHO -> add(ECHOES, new Echo(cue.point(), Mth.clamp(cue.other().x, 0, 16), tick));
             case ROCK -> {
                 var rock = ROCKS.computeIfAbsent(new Key(cue.player(), cue.id()), key -> {
                     var fresh = new Rock();
                     fresh.born = tick;
+                    fresh.prop = new StoneProp(StoneProp.Shape.BOULDER, StoneProp.tint(cue.stone()));
                     return fresh;
                 });
                 rock.from = cue.point();
                 rock.to = cue.other();
-                rock.stone = cue.stone();
                 rock.updated = tick;
                 rock.lifting = cue.a() < 0;
                 rock.struck = cue.b() == 1;
@@ -132,7 +123,7 @@ final class StoneView {
         }
         float power = (float) Mth.clamp(cue.other().y, 0, 1);
         if (hammer == null || hammer.id != cue.id()) {
-            hammer = new Hammer(cue.id(), cue.stone());
+            hammer = new Hammer(cue.id());
             hammer.born = hammer.changed = tick;
             hammer.center = cue.point();
             hammer.power = power;
@@ -198,7 +189,7 @@ final class StoneView {
 
     static void render(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Vec3 eye, int now, float partial) {
         float time = now + partial;
-        for (var spike : SPIKES) { if (near(spike.foot, eye)) { spike(stack, buffers, spike, time - spike.start); } }
+        for (var spike : SPIKES) { if (near(spike.foot, eye)) { spike(stack, buffers, spike, time); } }
         for (var pillar : PILLARS.values()) { if (near(pillar.foot, eye)) { pillar(stack, buffers, glow, pillar, time); } }
         for (var rock : ROCKS.values()) { if (near(rock.to, eye)) { rock(stack, buffers, glow, rock, time); } }
         for (var burst : BURSTS) { if (near(burst.foot, eye)) { burst(stack, buffers, glow, burst, time - burst.start); } }
@@ -254,78 +245,68 @@ final class StoneView {
                 client.getModelManager().getModel(id), brightness, brightness, brightness, light, OverlayTexture.NO_OVERLAY);
     }
 
-    private static void spike(PoseStack stack, MultiBufferSource buffers, Spike spike, float age) {
-        double grow = punch(age / 5) * (1 - ease((age - 22) / (SPIKE_LIFE - 22.0)));
-        if (grow <= 0) { return; }
-        int light = lightAt(spike.foot.add(0, .5, 0));
-        double yaw = Math.atan2(spike.heading.x, spike.heading.z);
-        for (int thorn = 0; thorn < 3; thorn++) {
-            int seed = spike.seed + thorn * 7;
-            double size = thorn == 0 ? 1 : .5 + .2 * noise(seed);
+    private static void spike(PoseStack stack, MultiBufferSource buffers, Spike spike, float time) {
+        stack.pushPose();
+        stack.translate(spike.foot.x, spike.foot.y - .05, spike.foot.z);
+        // Leans along the line, as if the wave had pushed it out.
+        stack.mulPose(Axis.YP.rotation((float) Math.atan2(spike.heading.x, spike.heading.z)));
+        stack.mulPose(Axis.XP.rotation((float) (.10 + .16 * noise(spike.seed + 4))));
+        stack.mulPose(Axis.YP.rotation((float) (noise(spike.seed + 1) * Math.PI * 2)));
+        float size = (float) (.72 + .3 * noise(spike.seed + 6));
+        stack.scale(size, size, size);
+        spike.prop.render(stack, buffers, time, lightAt(spike.foot.add(0, .5, 0)));
+        stack.popPose();
+    }
+
+    /** The pillar's own blocks, moved by a share of its height: 0 is fully out and -1 fully buried. */
+    private static void column(PoseStack stack, MultiBufferSource buffers, Vec3 foot, List<BlockState> layers, double shift) {
+        for (int layer = 0; layer < layers.size(); layer++) {
+            Vec3 at = foot.add(0, layer + .5 + shift * layers.size(), 0);
+            if (at.y < foot.y - .5) { continue; }
             stack.pushPose();
-            stack.translate(spike.foot.x, spike.foot.y - .15, spike.foot.z);
-            stack.mulPose(Axis.YP.rotation((float) (yaw + (noise(seed + 1) - .5) * .7)));
-            if (thorn > 0) { stack.translate((thorn == 1 ? -1 : 1) * (.5 + .2 * noise(seed + 2)), 0, (noise(seed + 3) - .5) * .7); }
-            // Leans along the line, as if the wave had pushed it out.
-            stack.mulPose(Axis.XP.rotation((float) (.22 + .2 * noise(seed + 4))));
-            stack.mulPose(Axis.ZP.rotation((float) ((thorn == 0 ? 0 : thorn == 1 ? .35 : -.35) + (noise(seed + 5) - .5) * .2)));
-            double length = (1.9 + .7 * noise(seed + 6)) * size;
-            stack.translate(0, -length * (1 - grow), 0);
-            double bottom = 0;
-            for (int segment = 0; segment < 5; segment++) {
-                double height = length * (.3 - segment * .05), width = size * (.62 - segment * .125);
-                stack.pushPose();
-                stack.translate(0, bottom + height / 2, 0);
-                stack.mulPose(Axis.YP.rotation((float) (segment * .5 + noise(seed + segment) * .6)));
-                chunk(stack, buffers, spike.stone, width, height * 1.08, width, light);
-                stack.popPose();
-                bottom += height;
-            }
+            stack.translate(at.x, at.y, at.z);
+            chunk(stack, buffers, layers.get(layer), .998, .998, .998, lightAt(new Vec3(at.x, Math.max(at.y, foot.y + .5), at.z)));
+            stack.popPose();
+        }
+    }
+
+    /** Earth pushed aside around the foot, so the pillar grows out of the ground instead of standing on it. */
+    private static void clods(PoseStack stack, MultiBufferSource buffers, Vec3 foot, BlockState stone, double age, int light) {
+        int seed = (int) (foot.x * 31 + foot.z * 17);
+        for (int i = 0; i < 11; i++) {
+            double grow = punch((age - (i % 4) * .8) / 7), size = .2 + .24 * noise(seed + i * 3);
+            if (grow <= 0) { continue; }
+            stack.pushPose();
+            stack.translate(foot.x, foot.y, foot.z);
+            stack.mulPose(Axis.YP.rotation((float) (i * Math.PI * 2 / 11 + noise(seed + i) * .4)));
+            stack.translate(0, -.3 * (1 - grow) - .02, .56 + .16 * noise(seed + i + 40));
+            stack.mulPose(Axis.XP.rotation((float) (.35 + .4 * noise(seed + i * 5))));
+            stack.mulPose(Axis.ZP.rotation((float) ((noise(seed + i * 7) - .5) * .7)));
+            chunk(stack, buffers, stone, size, size * (.8 + .7 * noise(seed + i * 11)), size * .8, light);
             stack.popPose();
         }
     }
 
     private static void pillar(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Pillar pillar, float time) {
         float age = time - pillar.start(), left = pillar.end - time;
-        double rise = punch(age / 9);
-        double wear = 1 - left / Monoliths.LIFE;
+        double rise = punch(age / Pillars.RISE);
+        double wear = 1 - left / Pillars.LIFE;
         float pulse = (float) (.78 + .22 * Math.sin(time * (wear > .75 ? .55 : .16)));
         int light = lightAt(pillar.foot.add(0, 1, 0));
-        double tremble = left < 30 ? .025 * Math.sin(time * 2.9) : 0;
-        // The buttresses hide the seam with the ground and shake loose near the end.
-        for (int i = 0; i < 7; i++) {
-            double angle = i * Math.PI * 2 / 7 + noise(i + (int) pillar.foot.x) * .5;
-            double grow = punch((age - i * .7) / 8);
-            stack.pushPose();
-            stack.translate(pillar.foot.x + tremble, pillar.foot.y, pillar.foot.z - tremble);
-            stack.mulPose(Axis.YP.rotation((float) angle));
-            stack.translate(0, -.75 * (1 - grow), .60);
-            stack.mulPose(Axis.XP.rotation((float) (.42 + .2 * noise(i * 5))));
-            chunk(stack, buffers, pillar.stone, .34 + .16 * noise(i + 9), .8 + .5 * noise(i + 17), .3, light);
-            stack.popPose();
+        // The ground slides out of itself until the real blocks take over.
+        var level = Minecraft.getInstance().level;
+        if (age < 30 && level != null && level.getBlockState(BlockPos.containing(pillar.foot).above(pillar.height - 1)).isAir()) {
+            column(stack, buffers, pillar.foot, pillar.layers, Math.min(1, rise) - 1);
         }
+        clods(stack, buffers, pillar.foot, pillar.stone, age, light);
         stack.pushPose();
         stack.translate(pillar.foot.x - .5, pillar.foot.y, pillar.foot.z - .5);
-        // The crown floats over the last block and turns slowly.
-        double crown = ease((age - 9) / 7);
-        for (int i = 0; i < 4 && crown > 0; i++) {
-            double angle = time * .035 + i * Math.PI / 2;
-            stack.pushPose();
-            stack.translate(.5 + Math.cos(angle) * .52, pillar.height + .32 * crown + .06 * Math.sin(time * .1 + i), .5 + Math.sin(angle) * .52);
-            stack.mulPose(Axis.YP.rotation((float) -angle));
-            stack.mulPose(Axis.ZP.rotation(.5F));
-            chunk(stack, buffers, pillar.stone, .2 * crown, .34 * crown, .2 * crown, light);
-            stack.popPose();
-        }
         int crack = wear > .88 ? 2 : wear > .7 ? 1 : wear > .45 ? 0 : -1;
-        for (int layer = 0; layer < pillar.height; layer++) {
-            double lit = ease((age - 7 - layer * 3) / 5);
-            if (lit <= 0) { continue; }
-            stack.pushPose();
-            stack.translate(0, layer, 0);
-            model(stack, buffers, RUNES[layer % RUNES.length], pulse * (float) lit * (1 - .22F * (crack + 1)), LightTexture.FULL_BRIGHT);
-            if (crack >= 0) { model(stack, buffers, CRACKS[crack], pulse, LightTexture.FULL_BRIGHT); }
-            stack.popPose();
+        if (crack >= 0) {
+            for (int layer = 0; layer < pillar.height; layer++) {
+                model(stack, buffers, CRACKS[crack], pulse, LightTexture.FULL_BRIGHT);
+                stack.translate(0, 1, 0);
+            }
         }
         stack.popPose();
         glow.circle(pillar.foot.add(0, .04, 0), 1.1 * rise, time * .02, 28, OCHRE, .5F * pulse);
@@ -338,23 +319,17 @@ final class StoneView {
         double part = rock.lifting ? ease((time - rock.born) / ROCK_LIFT) : Mth.clamp(time - rock.updated, 0, 1);
         Vec3 at = rock.from.lerp(rock.to, part);
         float spin = time - rock.born;
-        int light = lightAt(at);
-        double size = rock.lifting ? .4 + .6 * part : 1;
+        Vec3 heading = rock.to.subtract(rock.from);
+        rock.prop.play(rock.lifting ? "lift" : "fly", !rock.lifting, rock.lifting ? 0 : 1);
         stack.pushPose();
         stack.translate(at.x, at.y, at.z);
-        stack.mulPose(Axis.YP.rotation(spin * (rock.lifting ? .12F : .2F)));
-        stack.mulPose(Axis.XP.rotation(spin * (rock.lifting ? .08F : .55F)));
-        chunk(stack, buffers, rock.stone, .72 * size, .58 * size, .66 * size, light);
-        stack.mulPose(Axis.ZP.rotation(.7F));
-        chunk(stack, buffers, rock.stone, .6 * size, .62 * size, .56 * size, light);
-        stack.mulPose(Axis.XP.rotation(.8F));
-        chunk(stack, buffers, rock.stone, .5 * size, .5 * size, .78 * size, light);
+        if (!rock.lifting) { stack.mulPose(Axis.YP.rotation((float) Math.atan2(-heading.x, -heading.z))); }
+        rock.prop.render(stack, buffers, time, lightAt(at));
         stack.popPose();
         if (rock.lifting) {
             glow.circle(rock.from.add(0, .06, 0), .7 + .3 * part, spin * .2, 7, AMBER, (float) (.7 * (1 - part * .5)));
             return;
         }
-        Vec3 heading = rock.to.subtract(rock.from);
         if (heading.lengthSqr() < 1.0E-6) { return; }
         heading = heading.normalize();
         for (int i = 0; i < 3; i++) {
@@ -365,7 +340,9 @@ final class StoneView {
 
     /** Fragments thrown on a real arc, larger and faster when a technique broke the pillar. */
     private static void burst(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Burst burst, float age) {
-        int count = burst.strong ? 30 : 14, light = lightAt(burst.foot.add(0, 1, 0));
+        // Worn out, the column simply sinks back where it came from.
+        if (!burst.strong && age < 10) { column(stack, buffers, burst.foot, burst.layers, -ease(age / 9)); }
+        int count = burst.strong ? 30 : 10, light = lightAt(burst.foot.add(0, 1, 0));
         double fade = 1 - ease((age - BURST_LIFE * .6) / (BURST_LIFE * .4));
         for (int i = 0; i < count; i++) {
             double angle = i * 2.399963, speed = (burst.strong ? .2 : .05) * (.6 + .8 * noise(i + 3));
@@ -376,7 +353,7 @@ final class StoneView {
             stack.translate(burst.foot.x + Math.cos(angle) * r, burst.foot.y + y, burst.foot.z + Math.sin(angle) * r);
             stack.mulPose(Axis.YP.rotation((float) (angle + age * .1)));
             stack.mulPose(Axis.XP.rotation((float) (age * (.1 + .3 * noise(i + 31)))));
-            chunk(stack, buffers, burst.stone, size, size * (.7 + .6 * noise(i)), size, light);
+            chunk(stack, buffers, burst.layers.get(i % burst.layers.size()), size, size * (.7 + .6 * noise(i)), size, light);
             stack.popPose();
         }
         if (burst.strong) { shock(glow, burst.foot, 4, age / 13); }
@@ -399,25 +376,21 @@ final class StoneView {
     private static void hammer(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Hammer hammer, float time, float partial) {
         Vec3 center = hammer.previous.lerp(hammer.center, partial);
         float power = Mth.lerp(partial, hammer.oldPower, hammer.power), stage = time - hammer.changed;
-        double size = 1.7 + 1.1 * power, reach = StoneHammer.radius(power);
-        double emerge = ease((time - hammer.born) / 9);
-        double raised = 1.18 + .34 * power, angle, sink = -size * 1.6 * (1 - emerge), shrink = 1;
-        if (hammer.phase == StoneHammer.CHARGE) {
-            angle = raised * emerge + .02 * Math.sin(time * .35) + .018 * power * Math.sin(time * 2.7);
-        } else if (hammer.phase == StoneHammer.DROP) {
-            // A short pull back sells the weight before gravity takes over.
-            double t = Mth.clamp(stage / StoneHammer.FALL, 0, 1);
-            angle = raised * (1 - Math.pow(t, 2.6)) + .3 * Math.sin(Math.min(1, t * 2.6) * Math.PI);
-            for (int i = -2; i <= 2; i++) {
-                Vec3 top = center.add(i * .4 * size, size * 2.4 * (1 - t) + 1, (noise(i + 9) - .5) * size);
-                glow.cross(top.add(0, size * t, 0), top, .05, AMBER, (float) (.5 * t));
+        double size = 1.7 + 1.1 * power, reach = StoneHammer.radius(power), emerge = ease((time - hammer.born) / 9);
+        switch (hammer.phase) {
+            case StoneHammer.CHARGE -> hammer.prop.play("charge", false, 0);
+            case StoneHammer.DROP -> {
+                hammer.prop.play("drop", false, 1);
+                double t = Mth.clamp(stage / StoneHammer.FALL, 0, 1);
+                for (int i = -2; i <= 2; i++) {
+                    Vec3 top = center.add(i * .4 * size, size * 2.4 * (1 - t) + 1, (noise(i + 9) - .5) * size);
+                    glow.cross(top.add(0, size * t, 0), top, .05, AMBER, (float) (.5 * t));
+                }
             }
-        } else {
-            angle = .07 * Math.exp(-stage * .5) * Math.abs(Math.cos(stage * 1.3));
-            double gone = ease((stage - HAMMER_REST) / HAMMER_CRUMBLE);
-            sink = -size * 1.3 * gone;
-            shrink = 1 - .35 * gone;
-            shock(glow, center, reach + .6, stage / 15);
+            default -> {
+                hammer.prop.play("impact", false, 0);
+                shock(glow, center, reach + .6, stage / 15);
+            }
         }
         if (hammer.phase != StoneHammer.IMPACT) {
             float alpha = (float) emerge;
@@ -425,17 +398,10 @@ final class StoneView {
             glow.circle(center.add(0, .08, 0), reach * emerge * (.35 + .6 * power), -time * .02, 7, OCHRE, .7F * alpha);
         }
         stack.pushPose();
-        stack.translate(center.x, center.y + sink, center.z);
+        stack.translate(center.x, center.y, center.z);
         stack.mulPose(Axis.YP.rotation(hammer.yaw));
-        float scale = (float) (size * shrink);
-        stack.scale(scale, scale, scale);
-        // The far end of the haft is the pivot, so the head swings down in an arc.
-        stack.translate(0, .75, 2.5);
-        stack.mulPose(Axis.XP.rotation((float) angle));
-        stack.translate(-.5, -.75 + .0625, -2);
-        model(stack, buffers, HAMMER, 1, lightAt(center.add(0, 2, 0)));
-        float heat = hammer.phase == StoneHammer.IMPACT ? (float) Math.max(.25, 1 - stage * .08) : .45F + .55F * power;
-        model(stack, buffers, HAMMER_RUNES, heat, LightTexture.FULL_BRIGHT);
+        stack.scale((float) size, (float) size, (float) size);
+        hammer.prop.render(stack, buffers, time, lightAt(center.add(0, 2, 0)));
         stack.popPose();
     }
 }

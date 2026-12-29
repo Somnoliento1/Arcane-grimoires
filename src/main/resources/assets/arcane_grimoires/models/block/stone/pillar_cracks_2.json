@@ -6,21 +6,21 @@
   16
  ],
  "textures": {
-  "r": "arcane_grimoires:block/stone/monolith_runes_0",
-  "particle": "arcane_grimoires:block/stone/monolith_runes_0"
+  "r": "arcane_grimoires:block/stone/pillar_cracks_2",
+  "particle": "arcane_grimoires:block/stone/pillar_cracks_2"
  },
  "elements": [
   {
-   "name": "runes",
+   "name": "cracks",
    "from": [
-    -0.12,
-    0,
-    -0.12
+    -0.2,
+    -0.2,
+    -0.2
    ],
    "to": [
-    16.12,
-    16,
-    16.12
+    16.2,
+    16.2,
+    16.2
    ],
    "faces": {
     "north": {
@@ -51,6 +51,24 @@
      "texture": "#r"
     },
     "east": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#r"
+    },
+    "down": {
      "uv": [
       0,
       0,

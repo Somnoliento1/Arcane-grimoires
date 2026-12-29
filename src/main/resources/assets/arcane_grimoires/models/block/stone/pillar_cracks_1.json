@@ -6,8 +6,8 @@
   16
  ],
  "textures": {
-  "r": "arcane_grimoires:block/stone/monolith_cracks_1",
-  "particle": "arcane_grimoires:block/stone/monolith_cracks_1"
+  "r": "arcane_grimoires:block/stone/pillar_cracks_1",
+  "particle": "arcane_grimoires:block/stone/pillar_cracks_1"
  },
  "elements": [
   {

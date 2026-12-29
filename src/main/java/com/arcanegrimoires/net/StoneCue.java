@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * One synchronized moment of a Roca Primordial ability. The meaning of a and b depends on the kind:
  * <ul>
- * <li>MONOLITH: bottom center, nothing, height, remaining ticks.</li>
+ * <li>PILLAR: bottom center, nothing, height, remaining ticks.</li>
  * <li>SHATTER: bottom center, nothing, height, 1 when a technique broke it and 0 when it wore out.</li>
  * <li>SPIKE: ground, heading, index in the line.</li>
  * <li>ROCK: from, to, step (-1 while it is being torn off), 1 if it struck something.</li>
@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public record StoneCue(Kind kind, int player, long id, Vec3 point, Vec3 other, BlockState stone, int a, int b)
         implements CustomPacketPayload {
-    public enum Kind { MONOLITH, SHATTER, SPIKE, ROCK, HAMMER, ECHO }
+    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO }
 
     public static final Type<StoneCue> ID = new Type<>(ArcaneGrimoires.id("stone_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StoneCue> CODEC = StreamCodec.of((buf, cue) -> {

@@ -158,7 +158,7 @@ public final class GrimoireChecks {
                         && step.cooldownSeconds() == 18 && "SOMERSAULT".equals(String.valueOf(SpellVisual.get(book, 2).shape())), "Light Step in V");
             }
             if (book.id.equals("primordial_stone")) {
-                // The pillars come first so the monolith combo is available from the second unlock.
+                // The pillars come first so the pillar combo is available from the second unlock.
                 costs[1] = 10; costs[2] = 12; costs[3] = 19;
                 String[] shapes = {"STALAGMITES", "ROCK_THROW", "SEISMIC", "GRANITE"};
                 int[] cooldowns = {4, 3, 8, 18};

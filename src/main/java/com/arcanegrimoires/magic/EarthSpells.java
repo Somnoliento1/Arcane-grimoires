@@ -17,6 +17,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
+import java.util.List;
 
 public final class EarthSpells {
     private static final BlockParticleOption SHARDS = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.TUFF.defaultBlockState());
@@ -30,7 +31,7 @@ public final class EarthSpells {
 
     public static void shale(Cast c) {
         Vec3 start = c.player.position().add(c.forward.scale(0.85));
-        BlockState stone = Monoliths.rock(c.level, BlockPos.containing(c.ground(start)).below());
+        BlockState stone = Pillars.rock(c.level, BlockPos.containing(c.ground(start)).below());
         long id = c.visualSequence;
         c.particles(new BlockParticleOption(ParticleTypes.BLOCK, stone), start, 26, 0.36, 0.105);
         c.sound(SoundEvents.DEEPSLATE_BREAK, start, 1, 0.8F);
@@ -46,10 +47,10 @@ public final class EarthSpells {
             }, pos -> c.particles(new BlockParticleOption(ParticleTypes.BLOCK, stone), pos, 6, 0.2, 0.02), (step, from, to, impact) -> {
                 StoneCue.send(c, Kind.ROCK, id, from, to, stone, step, impact ? 1 : 0);
                 if (!impact) { return; }
-                Monoliths.dust(c.level, stone, to, 24, .3);
+                Pillars.dust(c.level, stone, to, 24, .3);
                 c.sound(SoundEvents.DEEPSLATE_BREAK, to, 1, 1);
-                var monolith = Monoliths.struck(c.player, to, heading);
-                if (monolith != null) { Monoliths.detonate(c, monolith, SHARD_DAMAGE, SHARD_RADIUS); }
+                var pillar = Pillars.struck(c.player, to, heading);
+                if (pillar != null) { Pillars.detonate(c, pillar, SHARD_DAMAGE, SHARD_RADIUS); }
             });
             return false;
         });
@@ -122,9 +123,9 @@ public final class EarthSpells {
             Vec3 center = index == 0 ? first : footing(c, tip[0], SPIKE_STRIDE);
             if (center != null) {
                 tip[0] = center;
-                BlockState stone = Monoliths.rock(c.level, BlockPos.containing(center).below());
+                BlockState stone = Pillars.rock(c.level, BlockPos.containing(center).below());
                 StoneCue.send(c, Kind.SPIKE, c.visualSequence, center, c.forward, stone, index, 0);
-                Monoliths.dust(c.level, stone, center.add(0, .3, 0), 14, .32);
+                Pillars.dust(c.level, stone, center.add(0, .3, 0), 14, .32);
                 c.sound(SoundEvents.POINTED_DRIPSTONE_LAND, center, 0.7F, 0.75F);
                 c.enemies(center.add(0, 0.75, 0), 1.7).forEach(hit -> {
                     if (!impaled.add(hit.getId())) { return; }
@@ -132,10 +133,10 @@ public final class EarthSpells {
                     c.push(hit, new Vec3(0, 0.44, 0));
                 });
             }
-            // A wall or a cliff ends the line early. The monolith crowns its last spike either way.
+            // A wall or a cliff ends the line early. The pillar crowns its last spike either way.
             if (center != null && index < SPIKES - 1) { return true; }
             BlockPos base = BlockPos.containing(tip[0]);
-            Monoliths.raise(c, base, Monoliths.rock(c.level, base.below()));
+            Pillars.raise(c, base);
             return false;
         });
     }
@@ -158,7 +159,7 @@ public final class EarthSpells {
             BlockPos column = middle.relative(side, lane - 2);
             for (int dy = 1; dy >= -2 && feet[lane] == null; dy--) {
                 BlockPos foot = column.above(dy);
-                if (Monoliths.vacant(c, foot) && c.level.getBlockState(foot.below()).isCollisionShapeFullBlock(c.level, foot.below())) {
+                if (Pillars.vacant(c, foot) && c.level.getBlockState(foot.below()).isCollisionShapeFullBlock(c.level, foot.below())) {
                     feet[lane] = foot;
                     any = true;
                 }
@@ -170,21 +171,25 @@ public final class EarthSpells {
         }
         c.sound(SoundEvents.DEEPSLATE_BREAK, Vec3.atCenterOf(middle), 1.4F, 0.55F);
         var blocked = new boolean[feet.length];
+        @SuppressWarnings("unchecked") List<BlockState>[] grounds = new List[feet.length];
+        for (int lane = 0; lane < feet.length; lane++) {
+            if (feet[lane] != null) { grounds[lane] = Pillars.column(c.level, feet[lane].below(), WALL_HEIGHTS[lane]).stream().map(Pillars::firm).toList(); }
+        }
         c.later(WALL_HEIGHTS.length + 3, age -> {
             for (int lane = 0; lane < feet.length; lane++) {
                 // The middle comes up first and the edges follow.
                 int layer = age - Math.abs(lane - 2);
                 if (feet[lane] == null || blocked[lane] || layer < 0 || layer >= WALL_HEIGHTS[lane]) { continue; }
                 BlockPos pos = feet[lane].above(layer);
-                BlockState stone = Monoliths.rock(c.level, feet[lane].below());
+                BlockState stone = grounds[lane].get(layer);
                 boolean occupied = !c.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                         new net.minecraft.world.phys.AABB(pos), e -> !e.isSpectator()).isEmpty();
-                if (occupied || !Monoliths.vacant(c, pos)) {
+                if (occupied || !Pillars.vacant(c, pos)) {
                     blocked[lane] = true;
                     continue;
                 }
                 MagicRuntime.temporaryBlock(c.level, pos, stone, WALL_TICKS - age);
-                Monoliths.dust(c.level, stone, Vec3.atCenterOf(pos), 10, .42);
+                Pillars.dust(c.level, stone, Vec3.atCenterOf(pos), 10, .42);
                 if (lane == 2) { c.sound(SoundEvents.STONE_PLACE, Vec3.atCenterOf(pos), 1, 0.6F); }
             }
             return true;

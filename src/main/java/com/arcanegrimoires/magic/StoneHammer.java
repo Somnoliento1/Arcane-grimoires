@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
-/** Martillo de Montaña: held to grow heavier, it follows the crosshair until released and wakes nearby monoliths. */
+/** Martillo de Montaña: held to grow heavier, it follows the crosshair until released and wakes nearby pillars. */
 public final class StoneHammer {
     public static final int SLOT = 6, MIN = 8, FULL = 40, FALL = 9;
     public static final int CHARGE = 0, DROP = 1, IMPACT = 2, CANCEL = 3;
@@ -42,7 +42,7 @@ public final class StoneHammer {
     private StoneHammer(Cast cast, Vec3 center) {
         this.cast = cast;
         this.center = center;
-        stone = Monoliths.rock(cast.level, BlockPos.containing(center).below());
+        stone = Pillars.rock(cast.level, BlockPos.containing(center).below());
     }
 
     public static boolean isSpell(AbstractGrimoire book, int slot) {
@@ -125,19 +125,19 @@ public final class StoneHammer {
         send(IMPACT, power, 0);
         cast.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.6F, .56F);
         cast.sound(SoundEvents.ANVIL_LAND, center, .5F, .5F);
-        Monoliths.dust(cast.level, stone, center.add(0, .4, 0), 140, radius * .34);
+        Pillars.dust(cast.level, stone, center.add(0, .4, 0), 140, radius * .34);
         for (var hit : cast.enemies(center, radius)) {
             cast.damage(hit, damage(power));
             cast.push(hit, new Vec3(0, .5 + .2 * power, 0));
         }
         int echo = 0;
-        for (var monolith : Monoliths.near(cast.player, center, radius + REACH)) {
-            Vec3 heart = monolith.foot();
+        for (var pillar : Pillars.near(cast.player, center, radius + REACH)) {
+            Vec3 heart = pillar.foot();
             int delay = ECHO_TICKS * ++echo;
             cast.later(delay + 1, age -> {
                 if (age < delay) { return true; }
-                StoneCue.send(cast, Kind.ECHO, monolith.id, heart, new Vec3(ECHO_RADIUS, 0, 0), monolith.stone, 0, 0);
-                Monoliths.detonate(cast, monolith, ECHO_DAMAGE, ECHO_RADIUS);
+                StoneCue.send(cast, Kind.ECHO, pillar.id, heart, new Vec3(ECHO_RADIUS, 0, 0), pillar.stone, 0, 0);
+                Pillars.detonate(cast, pillar, ECHO_DAMAGE, ECHO_RADIUS);
                 return false;
             });
         }

@@ -82,7 +82,7 @@ public final class MagicRuntime {
         Chronostasis.tick(level);
         WaterShell.tickWorld(level);
         MistCurtain.tick(level);
-        Monoliths.tick(level);
+        Pillars.tick(level);
         SpellEffects.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
         var effects = WORLDS.get(level);
@@ -185,7 +185,7 @@ public final class MagicRuntime {
         });
         WORLDS.keySet().removeIf(level -> level.getServer() == server);
         SpellEffects.stop(server);
-        Monoliths.stop(server);
+        Pillars.stop(server);
     }
 
     public static void clearPlayerEffects(ServerPlayer player) {
@@ -197,7 +197,7 @@ public final class MagicRuntime {
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
         StoneHammer.stop(player);
-        Monoliths.clear(player);
+        Pillars.clear(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
             data.marks.remove(player.getUUID());
