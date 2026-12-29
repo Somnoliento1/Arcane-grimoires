@@ -46,6 +46,7 @@ public final class Cast {
     private final DustParticleOptions dust;
     private final int visualSlot;
     private final float damageScale;
+    private final double radiusScale;
     /** The technique behind the blow being dealt right now, so that a death can be credited to it. */
     private static Cast striking;
     private Vec3 visualImpact;
@@ -56,6 +57,9 @@ public final class Cast {
     private long lastVisualImpact = Long.MIN_VALUE;
     private long particleTick = Long.MIN_VALUE;
     private int particleBudget;
+    private ChannelTrial.Result channelResult;
+    public ChannelTrial.Result channelResult() { return channelResult; }
+
     private boolean successful = true;
 
     public Cast(ServerPlayer player, AbstractGrimoire book) {
@@ -63,21 +67,32 @@ public final class Cast {
     }
 
     public Cast(ServerPlayer player, AbstractGrimoire book, int visualSlot) {
-        this(player, player, book, visualSlot, player.getLookAngle(), 1F);
+        this(player, player, book, visualSlot, player.getLookAngle(), 1F, 1);
     }
+
+    public static Cast ultimate(ServerPlayer player, AbstractGrimoire book, ChannelTrial.Result result) {
+        var cast = new Cast(player, player, book, ChannelTrial.SLOT, player.getLookAngle(), result.damage, result.radius);
+        cast.channelResult = result;
+        return cast;
+    }
+
+    public double radiusScale() { return radiusScale; }
+    public double radius(double base) { return base * radiusScale; }
+    double radiusSquared(double base) { return radius(base) * radius(base); }
 
     Cast(CorruptedMageEntity mage, LivingEntity target, AbstractGrimoire book) {
         this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(),
-                CorruptedMageEntity.SPELL_DAMAGE_SCALE);
+                CorruptedMageEntity.SPELL_DAMAGE_SCALE, 1);
     }
 
-    private Cast(ServerPlayer player, LivingEntity caster, AbstractGrimoire book, int visualSlot, Vec3 direction, float damageScale) {
+    private Cast(ServerPlayer player, LivingEntity caster, AbstractGrimoire book, int visualSlot, Vec3 direction, float damageScale, double radiusScale) {
         this.player = player;
         this.caster = caster;
         this.level = (ServerLevel) caster.level();
         this.book = book;
         this.visualSlot = visualSlot;
         this.damageScale = damageScale;
+        this.radiusScale = radiusScale;
         visualSequence = level.getGameTime();
         eye = caster.getEyePosition();
         look = direction;
@@ -181,7 +196,8 @@ public final class Cast {
                 Math.clamp(near.z, box.minZ, box.maxZ));
     }
 
-    public List<LivingEntity> enemies(Vec3 center, double radius) {
+    public List<LivingEntity> enemies(Vec3 center, double baseRadius) {
+        double radius = radius(baseRadius);
         return level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(center, center).inflate(radius),
                 entity -> enemy(entity) && entity.position().distanceToSqr(center) <= radius * radius);
@@ -342,7 +358,8 @@ public final class Cast {
                 ClipContext.Fluid.NONE, caster)).getLocation();
     }
 
-    public List<LivingEntity> allies(Vec3 center, double radius) {
+    public List<LivingEntity> allies(Vec3 center, double baseRadius) {
+        double radius = radius(baseRadius);
         return level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
                 entity -> entity.isAlive() && (entity == player || player.isAlliedTo(entity)
                         || entity instanceof ServerPlayer other && !player.canHarmPlayer(other)
@@ -402,7 +419,8 @@ public final class Cast {
         if (count > 9) { particles(dust, at, count / 3, 0.14, 0.012); }
     }
 
-    public void ring(Vec3 center, double radius, int points, float rotation) {
+    public void ring(Vec3 center, double baseRadius, int points, float rotation) {
+        double radius = radius(baseRadius);
         points = Math.min(9, (points + 2) / 3);
         for (int i = 0; i < points; i++) {
             double a = Math.PI * 2 * i / points + rotation;

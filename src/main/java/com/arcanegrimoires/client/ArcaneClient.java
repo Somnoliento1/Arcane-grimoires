@@ -10,6 +10,10 @@ import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.magic.Supernova;
+import com.arcanegrimoires.client.vfx.ChannelHud;
+import com.arcanegrimoires.magic.ChannelTrial;
+import com.arcanegrimoires.net.ChannelPacket;
+import com.arcanegrimoires.net.UltimateChannel;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.SurfMagic;
 import com.arcanegrimoires.magic.WaterShell;
@@ -57,8 +61,8 @@ public final class ArcaneClient implements ClientModInitializer {
     static KeyMapping swap;
     static KeyMapping shadowStep;
     static KeyMapping secret;
-    static final KeyMapping[] SPELL_KEYS = new KeyMapping[8];
-    private static final int[] CHANNEL_SLOTS = {MeteorShower.SLOT, Supernova.SLOT, SurfMagic.SLOT};
+    static KeyMapping toggleSet;
+    static final KeyMapping[] SPELL_KEYS = new KeyMapping[com.arcanegrimoires.data.SpellSets.WIDTH];
 
     @Override
     public void onInitializeClient() {
@@ -66,13 +70,13 @@ public final class ArcaneClient implements ClientModInitializer {
         wyvernBreath = key("key.arcane_grimoires.wyvern_breath", GLFW.GLFW_KEY_U);
         manifest = key("key.arcane_grimoires.manifest", GLFW.GLFW_KEY_G);
         codex = key("key.arcane_grimoires.codex", GLFW.GLFW_KEY_K);
-        swap = key("key.arcane_grimoires.switch_book", GLFW.GLFW_KEY_X);
+        swap = key("key.arcane_grimoires.swap_grimoire", GLFW.GLFW_KEY_B);
+        toggleSet = key("key.arcane_grimoires.toggle_set", GLFW.GLFW_KEY_H);
         shadowStep = key("key.arcane_grimoires.shadow_step", GLFW.GLFW_KEY_N);
         secret = key("key.arcane_grimoires.secret", GLFW.GLFW_KEY_O);
-        int[] defaults = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_V, GLFW.GLFW_KEY_B,
-                GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_F, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_H};
+        int[] defaults = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_V};
         for (int i = 0; i < defaults.length; i++) {
-            SPELL_KEYS[i] = key("key.arcane_grimoires.spell_" + i, defaults[i]);
+            SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
         com.arcanegrimoires.client.vfx.SpellPose.register();
@@ -88,6 +92,7 @@ public final class ArcaneClient implements ClientModInitializer {
                 (stack, layer) -> layer == 0 ? 0xFFAA6936 : -1, piece));
         net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.storage.DimensionalStorageMenu.TYPE,DimensionalStorageScreen::new);
 
+        com.arcanegrimoires.client.vfx.ProceduralPlayerPose.trackRituals();
         EntityRendererRegistry.register(ArcaneEntities.RITUAL, GrimoireRitualRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SHADOW, ShadowEchoRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SABER, SaberRenderer::new);
@@ -149,11 +154,11 @@ public final class ArcaneClient implements ClientModInitializer {
             if(shellKey!=null&&(!alive||client.player!=shellKey.player||client.screen!=null||client.getOverlay()!=null
                     ||!client.isWindowActive()||!client.mouseHandler.isMouseGrabbed()||state==null||state.active()!=shellKey.lane
                     ||!WaterShell.isSpell(activeBook(),WaterShell.SLOT)
-                    ||!matches(SPELL_KEYS[WaterShell.SLOT],shellKey.key,shellKey.scan,shellKey.mouse))){
+                    ||boundSpell(shellKey.key,shellKey.scan,shellKey.mouse) != WaterShell.SLOT)){
                 releaseShell(client,false);
             }
             if (channelKey != null && (client.player == null || client.screen != null || client.getOverlay() != null
-                    || !alive || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || !hasChannelBinding(channelKey.slot) || !channelKey.book.equals(activeBook().id))) {
+                    || !alive || !client.isWindowActive() || !client.mouseHandler.isMouseGrabbed() || boundSpell(channelKey.key, channelKey.scan, channelKey.mouse) != channelKey.slot || !hasChannelBinding(channelKey.slot) || !channelKey.book.equals(activeBook().id))) {
                 releaseChannel(client, false);
             }
             if (alive && client.player.getVehicle() instanceof SurfBoardEntity board)
@@ -175,8 +180,11 @@ public final class ArcaneClient implements ClientModInitializer {
                     client.setScreen(state.first().isEmpty() ? new GrimoireSelectionScreen() : new GrimoireBookScreen());
                 }
             }
-            for (int slot = 0; slot < SPELL_KEYS.length; slot++) {
-                while (SPELL_KEYS[slot].consumeClick()) {
+            while (toggleSet.consumeClick()) { if (client.screen == null) send(ArcaneNetwork.TOGGLE_SET, 0); }
+            for (int i = 0; i < SPELL_KEYS.length; i++) {
+                while (SPELL_KEYS[i].consumeClick()) {
+                    int slot = state.sets().technique(i);
+                    if (slot < 0) continue;
                     var book = activeBook();
                     if (client.screen == null && book != null && !holdSpell(book, slot) && !WaterShell.isSpell(book,slot)) {
                         sendSpell(client, slot);
@@ -203,6 +211,7 @@ public final class ArcaneClient implements ClientModInitializer {
             }
         });
         HudRenderCallback.EVENT.register((graphics, timer) -> { if (!ColossusCinematic.active()) renderHud(graphics, timer.getGameTimeDeltaPartialTick(true)); });
+        ChannelHud.register();
     }
 
     private static void wyvernInput(Minecraft client) {
@@ -280,12 +289,19 @@ public final class ArcaneClient implements ClientModInitializer {
         return KeyBindingHelper.registerKeyBinding(new KeyMapping(name, InputConstants.Type.KEYSYM, key, CATEGORY));
     }
 
-    public static net.minecraft.network.chat.Component spellKey(int slot) {
-        return SPELL_KEYS[slot].getTranslatedKeyMessage();
+    private static int boundSpell(int key, int scan, boolean mouse) {
+        if (state != null) {
+            for (int i = 0; i < SPELL_KEYS.length; i++) {
+                if (matches(SPELL_KEYS[i], key, scan, mouse)) return state.sets().technique(i);
+            }
+        }
+        return -1;
     }
 
     static void send(int action, int slot) {
         if (ClientPlayNetworking.canSend(ArcaneNetwork.Action.ID)) {
+            if (action == ArcaneNetwork.CAST && slot == ChannelTrial.SLOT && ChannelHud.enabled()
+                    && ClientPlayNetworking.canSend(ChannelPacket.ID)) action = UltimateChannel.REQUEST;
             ClientPlayNetworking.send(new ArcaneNetwork.Action(action, slot));
         }
     }
@@ -300,6 +316,8 @@ public final class ArcaneClient implements ClientModInitializer {
                 && client.player != null && (client.player.isShiftKeyDown() || client.options.keyShift.isDown());
         send(synchrony ? ArcaneNetwork.SYNC_REWIND : ArcaneNetwork.CAST, slot);
     }
+
+    public static boolean binding() { return state != null && state.binding(); }
 
     public static AbstractGrimoire activeBook() {
         return state == null ? null : Grimoires.get(state.active() == 1 ? state.second() : state.first());
@@ -366,6 +384,10 @@ public final class ArcaneClient implements ClientModInitializer {
             if (pressed) { client.setScreen(activeBook() == null ? new GrimoireSelectionScreen() : new GrimoireBookScreen()); }
             return true;
         }
+        if (activeBook() != null && matches(toggleSet, key, scan, mouse)) {
+            if (pressed) send(ArcaneNetwork.TOGGLE_SET, 0);
+            return true;
+        }
         if (!state.second().isEmpty() && matches(swap, key, scan, mouse)) {
             if (pressed) { send(ArcaneNetwork.SWAP, 0); }
             return true;
@@ -378,31 +400,25 @@ public final class ArcaneClient implements ClientModInitializer {
             if (pressed) { send(ArcaneNetwork.SECRET, 0); }
             return true;
         }
-        for (int slot : CHANNEL_SLOTS) {
-            if (hasChannelBinding(slot) && matches(SPELL_KEYS[slot], key, scan, mouse)) {
-                if (pressed && channelKey == null) {
-                    channelKey = new ChannelKey(activeBook().id, slot, key, scan, mouse);
-                    send(SurfMagic.isSpell(activeBook(),slot) ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
-                }
-                return true;
+        int slot = boundSpell(key, scan, mouse);
+        var book = activeBook();
+        if (slot < 0 || book == null) return false;
+        if (!pressed) return true;
+        if (holdSpell(book, slot)) {
+            if (channelKey == null) {
+                channelKey = new ChannelKey(book.id, slot, key, scan, mouse);
+                send(SurfMagic.isSpell(book, slot) ? ArcaneNetwork.START_SURF : ArcaneNetwork.CAST, slot);
             }
-        }
-        if(WaterShell.isSpell(activeBook(),WaterShell.SLOT)&&matches(SPELL_KEYS[WaterShell.SLOT],key,scan,mouse)){
-            if(pressed&&shellKey==null&&client.player.isAlive()){
-                boolean ally=Screen.hasControlDown();
-                shellKey=new ShellKey(client.player,key,scan,mouse,ally,state.active());
-                send(ally?ArcaneNetwork.ALLY_OXYGEN:ArcaneNetwork.PRESS_SHELL,WaterShell.SLOT);
+        } else if (WaterShell.isSpell(book, slot)) {
+            if (shellKey == null && client.player.isAlive()) {
+                boolean ally = Screen.hasControlDown();
+                shellKey = new ShellKey(client.player, key, scan, mouse, ally, state.active());
+                send(ally ? ArcaneNetwork.ALLY_OXYGEN : ArcaneNetwork.PRESS_SHELL, slot);
             }
-            return true;
+        } else {
+            sendSpell(client, slot);
         }
-        if (activeBook() == null) { return false; }
-        for (int slot = 0; slot < SPELL_KEYS.length; slot++) {
-            if (matches(SPELL_KEYS[slot], key, scan, mouse)) {
-                if (pressed) { sendSpell(client, slot); }
-                return true;
-            }
-        }
-        return false;
+        return true;
     }
 
     private static void releaseShell(Minecraft client,boolean released){

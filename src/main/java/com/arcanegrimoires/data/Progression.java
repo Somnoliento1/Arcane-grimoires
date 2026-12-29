@@ -44,6 +44,16 @@ public final class Progression {
     public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
 
+    private final java.util.Map<String, SpellSets> sets = new java.util.HashMap<>();
+
+    public SpellSets sets() {
+        return sets.getOrDefault(active == 1 ? second : first, SpellSets.DEFAULT);
+    }
+
+    public void setLayout(SpellSets layout) {
+        if (assigned() && !binding) sets.put(activeBook().id, layout);
+    }
+
     public boolean assigned() { return !first.isEmpty(); }
     public boolean dual() { return !second.isEmpty(); }
     public AbstractGrimoire activeBook() { return Grimoires.get(active == 1 && dual() ? second : first); }
@@ -134,6 +144,9 @@ public final class Progression {
         tag.putString("grimoire_id_2", second);
         tag.putBoolean("is_dual_wielder", dual());
         tag.putInt("active_grimoire", active);
+        CompoundTag layouts = new CompoundTag();
+        sets.forEach((id, layout) -> layouts.putLong(id, layout.packed()));
+        tag.put("spell_sets", layouts);
         tag.putInt("grimoire_level", level);
         tag.putInt("grimoire_xp", xp);
         tag.putInt("mana_current", mana);
@@ -158,6 +171,12 @@ public final class Progression {
     }
 
     public void load(CompoundTag tag) {
+        sets.clear();
+        CompoundTag layouts = tag.getCompound("spell_sets");
+        for (var book : Grimoires.ALL) {
+            if (layouts.contains(book.id, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                sets.put(book.id, new SpellSets(layouts.getLong(book.id)));
+        }
         String savedFirst = tag.getString("grimoire_id_1");
         String savedSecond = tag.getString("grimoire_id_2");
         first = Grimoires.get(savedFirst) != null ? savedFirst : "";
