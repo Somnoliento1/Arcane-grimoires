@@ -78,6 +78,17 @@ Un libro cerrado en el suelo, con el aspecto de cualquiera de los 12 grimorios, 
 
 Los números están al principio de `mob/GrimoireMimicEntity.java`. `scripts/mimic_assets.py` genera el modelo, las animaciones y las texturas a partir de las de los grimorios; hay que volver a ejecutarlo si se repintan.
 
+## Chamán goblin
+
+Vive en el campamento goblin, junto al tótem, y ocupa el lugar de uno de sus ocho guardias. Aparece en los campamentos que todavía no se visitaron. Se queda detrás de los demás y retrocede si alguien se le acerca.
+
+- **Curación.** Cristal verde. Cura 6 de vida a los tres goblins más heridos que vea a 10 bloques, él incluido. Recarga en 6 segundos y la usa también fuera de combate.
+- **Grito de guerra.** Cristal rojo y dos golpes de bastón en el suelo. Da Fuerza I y Velocidad I durante 10 segundos a cuatro goblins que estén peleando. Recarga en 16 segundos.
+- **Cómo ganarle.** Tarda cerca de un segundo en lanzar cada hechizo, y cualquier golpe que reciba en ese momento lo corta y lo deja 3 segundos sin magia. Al morir, los goblins pierden la fuerza que les dio. Tiene 28 de vida y su bastón hace 3 de daño y empuja.
+- **Botín.** Una o dos esencias de maná, huesos, plumas o esmeraldas y, si lo derrota un jugador, puede soltar esencia de afinidad (40 %) o una piedra mágica media (15 %).
+
+Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts/shaman_assets.py` genera el modelo, las animaciones y la textura a partir del goblin; hay que volver a ejecutarlo si cambia el goblin.
+
 ## Coliseo en ruinas
 
 Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.

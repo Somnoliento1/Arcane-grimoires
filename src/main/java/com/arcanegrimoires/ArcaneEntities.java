@@ -8,6 +8,7 @@ import com.arcanegrimoires.mob.GnomeEngineerEntity;
 import com.arcanegrimoires.mob.HornedYetiEntity;
 import com.arcanegrimoires.mob.SkeletonGladiatorEntity;
 import com.arcanegrimoires.worldgen.GoblinEntity;
+import com.arcanegrimoires.worldgen.GoblinShamanEntity;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +24,10 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("goblin"), EntityType.Builder.of(GoblinEntity::new, MobCategory.MONSTER)
                     .sized(.55F, 1.15F).clientTrackingRange(8).updateInterval(2)
                     .build(ArcaneGrimoires.ID + ":goblin"));
+    public static final EntityType<GoblinShamanEntity> GOBLIN_SHAMAN = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("goblin_shaman"), EntityType.Builder.of(GoblinShamanEntity::new, MobCategory.MONSTER)
+                    .sized(.6F, 1.35F).eyeHeight(.95F).clientTrackingRange(8).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":goblin_shaman"));
     public static final EntityType<SaberBossEntity> SABER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("saber"), EntityType.Builder.of(SaberBossEntity::new, MobCategory.MONSTER)
                     .sized(.6F, 1.85F).clientTrackingRange(10).updateInterval(2)
