@@ -85,6 +85,7 @@ public final class MagicRuntime {
         Pillars.tick(level);
         SpellEffects.tick(level);
         ElementalCombos.tick(level);
+        StaticCharge.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
         var effects = WORLDS.get(level);
         if (effects == null) {
@@ -180,6 +181,7 @@ public final class MagicRuntime {
         SpellEffects.stop(server);
         Pillars.stop(server);
         ElementalCombos.stop(server);
+        StaticCharge.stop(server);
     }
 
     public static void clearPlayerEffects(ServerPlayer player) {
@@ -195,6 +197,8 @@ public final class MagicRuntime {
         TectonicPrison.stop(player);
         TerracottaColossus.dismiss(player);
         Pillars.clear(player);
+        LightningSpells.stop(player);
+        StaticCharge.clear(player);
         SpellEffects.clear(player);
         ElementalCombos.clear(player);
         WORLDS.values().forEach(data -> {
@@ -277,7 +281,7 @@ public final class MagicRuntime {
 
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || PlasmaStorm.invoking(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
                 // A net roots a player but leaves the hands free.
@@ -320,7 +324,7 @@ public final class MagicRuntime {
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
                         || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || PlasmaStorm.invoking(player))
                         && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
@@ -328,6 +332,7 @@ public final class MagicRuntime {
 
     public static void afterDeath(LivingEntity entity, DamageSource source) {
         BubblePrison.died(entity);
+        StaticCharge.clear(entity);
         if (!(source.getEntity() instanceof ServerPlayer player) || !SpellEffects.canHarm(player, entity)) {
             return;
         }

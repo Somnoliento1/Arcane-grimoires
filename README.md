@@ -44,6 +44,23 @@ Un hechizo deja su elemento durante 6 segundos en cada enemigo que alcanza, y un
 
 El combo gasta los dos elementos, y ese enemigo no recibe otro hasta 3 segundos después. Los números están al principio de `ElementalCombos`.
 
+## La Carga de Relámpago Carmesí
+
+Cada golpe eléctrico del grimorio le deja una carga al enemigo, hasta 3, durante 12 segundos. Se ven como arcos rojos que giran a su alrededor. Unas técnicas las dejan y otras las aprovechan.
+
+| Técnica | Qué hace con la Carga |
+| --- | --- |
+| Descarga en Cadena | Deja una carga en cada enemigo que toca |
+| Destello Instantáneo | Si apuntás a un enemigo cargado, aparecés detrás de él y lo golpeás |
+| Campo Electromagnético | Frena las flechas en el aire. Repetir la tecla las devuelve electrificadas: hacen 4 de daño más y dejan una carga |
+| Lanzas de Trueno | Cada pulsación de la tecla tira una. Quedan clavadas 8 segundos y la corriente entre ellas daña y carga a quien la cruza |
+| Sobrecarga Neural | Paraliza 3 segundos. Quien tenía 3 cargas las gasta y explota: 13 de daño, y 6 a los que están cerca |
+| Modo Dios del Trueno | Los golpes básicos sueltan un rayo y correr deja un rastro eléctrico; los dos cargan |
+| Juicio Celestial | Después del rayo cae otro, de 10 de daño, sobre cada enemigo con 3 cargas |
+| Tormenta Apocalíptica | Los rayos buscan primero a los enemigos con más cargas y pegan 2 más por cada una |
+
+Los gestos del portador y las convulsiones de Sobrecarga Neural están animados en Blender (`blender/crimson.py` y `blender/shock.py`, que escriben los archivos de `player_animations` y `shock`). Hay una convulsión para cada tipo de cuerpo, y `ShockBody` decide cuál le toca a cada criatura por el nombre de las partes de su modelo. Los jefes y los que tienen 100 de vida o más apenas se sacuden.
+
 ## Técnica secreta de Vacío Estelar
 
 **Realidad Partida** no ocupa ninguna de las ocho casillas ni aparece en el códice hasta que se aprende. La enseña el **Corazón de la Ruptura** (`arcane_grimoires:rift_heart`): con Vacío Estelar vinculado, el clic derecho lo consume y el portador conserva la técnica para siempre, incluso si después cambia de grimorio y vuelve.

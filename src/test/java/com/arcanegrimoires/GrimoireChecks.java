@@ -54,6 +54,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.advancement.AdvancementChecks.verify();
         com.arcanegrimoires.worldgen.GoblinShamanChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
+        com.arcanegrimoires.client.vfx.ShockChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();
         System.out.println("Verificadas 96 técnicas, textos de interfaz, ritual de 12 tomos únicos, órbita ritual, portación doble, guardado, terreno y portales.");

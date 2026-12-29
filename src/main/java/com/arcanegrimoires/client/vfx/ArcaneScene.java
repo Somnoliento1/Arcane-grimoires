@@ -223,6 +223,7 @@ public final class ArcaneScene {
         ArcaneBookArt.register();
         SteelScene.register();
         StoneView.register();
+        CrimsonScene.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -371,6 +372,7 @@ public final class ArcaneScene {
                     || shape == SpellVisual.Shape.BLIZZARD || shape == SpellVisual.Shape.ICE_CROWN
                     || shape == SpellVisual.Shape.ICE_PRISM || shape == SpellVisual.Shape.AURORA) return;
             if (shape == SpellVisual.Shape.DRILL || shape == SpellVisual.Shape.HURRICANE) return; // WindCue controls the variable flight duration.
+            if (packet.impact() && CrimsonScene.draws(shape)) { return; }
             if (packet.impact() && (shape == SpellVisual.Shape.FIRE_BOLTS || shape == SpellVisual.Shape.SUN_BEAM || shape == SpellVisual.Shape.STASIS
                     || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
                     || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
@@ -394,6 +396,10 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                if (CrimsonScene.draws(shape)) {
+                    CrimsonScene.gesture(packet.player(), shape);
+                    return;
+                }
                 if (shape == SpellVisual.Shape.TORNADO || shape == SpellVisual.Shape.WIND_BLADES) return;
                 if (shape == SpellVisual.Shape.SOMERSAULT || shape == SpellVisual.Shape.PRESSURE_RINGS
                         || shape == SpellVisual.Shape.WIND_SLASH || shape == SpellVisual.Shape.REPULSION) {
@@ -641,7 +647,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !REALITY_RIFTS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || phoenix) {
+                    || SteelScene.visible() || CrimsonScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -779,6 +785,7 @@ public final class ArcaneScene {
                     meteor.render(ash, tick - meteor.start() + partial);
                 }
                 SteelScene.render(mesh.twoSided(), dark, eye, partial);
+                CrimsonScene.render(ash.light, ash.pigment, dark, eye, partial);
                 NOVAS.forEach((key, nova) -> nova.render(ash, mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
                 MAGMA_STUNS.forEach((id, end) -> {
                     var target = world.getEntity(id);
@@ -862,6 +869,7 @@ public final class ArcaneScene {
         StoneView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
+        CrimsonScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
@@ -1006,6 +1014,7 @@ public final class ArcaneScene {
         SpellCinema.restore(Minecraft.getInstance());
         ChronostasisClient.clear();
         SteelScene.clear();
+        CrimsonScene.clear();
     }
 
     public static void clearPlayerScreenEffects(int player) {
@@ -1020,6 +1029,7 @@ public final class ArcaneScene {
             avatar.cast = null;
             avatar.thermalCast = null;
         }
+        CrimsonScene.forget(player);
         var surf=SURFS.remove(player); if(surf!=null) surf.close();
         MAGMA_STUNS.remove(player);
         AGED_TARGETS.remove(player);
@@ -1053,6 +1063,10 @@ public final class ArcaneScene {
             }
 
             for (CinemaScript script : StoneView.faults()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            for (CinemaScript script : CrimsonScene.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
@@ -1151,6 +1165,7 @@ public final class ArcaneScene {
         }
 
         LocalPlayer viewer = Minecraft.getInstance().player;
+        if (viewer != null) { CrimsonScene.screen(graphics, viewer, partial); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) {
             if (viewer != null) { rift.screen(graphics, viewer, tick + partial); }
         }
@@ -1424,6 +1439,7 @@ public final class ArcaneScene {
         for (RealityRiftView rift : REALITY_RIFTS.values()) { novaShake = novaShake.add(rift.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
+        novaShake = novaShake.add(CrimsonScene.shake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }

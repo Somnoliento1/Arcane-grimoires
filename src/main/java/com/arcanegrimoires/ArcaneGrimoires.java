@@ -103,6 +103,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.RealityRift.clear(player);
             ThornBeast.clear(player);
             com.arcanegrimoires.magic.SteelSpells.stop(player);
+            com.arcanegrimoires.magic.LightningSpells.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);
         });
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);
@@ -111,6 +112,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(MagicRuntime::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(SpellEffects::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(ThornBeast::afterDamage);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(com.arcanegrimoires.magic.MagneticField::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(com.arcanegrimoires.magic.WaterShell::afterDamage);
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (entity instanceof com.arcanegrimoires.experimental.WyvernEntity && player.getVehicle() == entity)

@@ -21,6 +21,7 @@ abstract class FrozenEntityMixin {
         if (entity instanceof Projectile projectile) {
             if (com.arcanegrimoires.magic.IceCrown.stop(projectile)) { ci.cancel(); return; }
             Chronostasis.launched(projectile);
+            if (!SpellEffects.frozenBeforeAction(projectile) && com.arcanegrimoires.magic.MagneticField.hold(projectile)) { ci.cancel(); return; }
         }
         if (SpellEffects.frozenBeforeAction(entity) && !(entity instanceof ServerPlayer)) {
             if (entity.invulnerableTime > 0) { entity.invulnerableTime--; }

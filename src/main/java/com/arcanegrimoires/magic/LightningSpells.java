@@ -1,135 +1,211 @@
 package com.arcanegrimoires.magic;
 
-import net.minecraft.core.particles.ParticleTypes;
+import com.arcanegrimoires.net.CrimsonCue;
+import com.arcanegrimoires.net.CrimsonCue.Kind;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 
+/**
+ * Relámpago Carmesí. The quick techniques leave charges on the enemy, see {@link StaticCharge},
+ * and the great ones spend them.
+ */
 public final class LightningSpells {
+    public static final int CHAIN_LINKS = 4, CHAIN_DELAY = 2, CONVULSION = 60, OVERLOAD_BURST = 44;
+    public static final int JUDGMENT_DELAY = 20, ECHO_WAIT = 7, ECHO_GAP = 3, MAX_ECHOES = 8;
+    public static final double CHAIN_RANGE = 20, CHAIN_REACH = 6, BLINK_RANGE = 8, HUNT_RANGE = 20, BEHIND = 1.25;
+    public static final double OVERLOAD_RADIUS = 8, BURST_RADIUS = 3.2, JUDGMENT_RADIUS = 4.7, ECHO_REACH = 18, ECHO_RADIUS = 1.7;
+    public static final float BURST_DAMAGE = 13, SPLASH_DAMAGE = 6, JUDGMENT_DAMAGE = 29, ECHO_DAMAGE = 10;
+
     private LightningSpells() {}
+
+    public static void stop(ServerPlayer player) {
+        MagneticField.stop(player);
+        ThunderSpears.stop(player);
+        ThunderGod.stop(player);
+        PlasmaStorm.stop(player);
+    }
+
+    /** What someone who starts seeing this player now has missed. */
+    public static List<CrimsonCue> snapshots(ServerPlayer player) {
+        var cues = new ArrayList<CrimsonCue>(4);
+        MagneticField.snapshot(player, cues);
+        ThunderSpears.snapshot(player, cues);
+        ThunderGod.snapshot(player, cues);
+        PlasmaStorm.snapshot(player, cues);
+        return cues;
+    }
+
+    /** The key acts on the running technique instead of casting it again. */
+    public static boolean press(ServerPlayer player, int slot) {
+        return slot == 2 && MagneticField.release(player) || slot == ThunderSpears.SLOT && ThunderSpears.press(player);
+    }
+
+    public static void chain(Cast c) {
+        var first = c.target(CHAIN_RANGE);
+        if (first == null) { c.fail("message.arcane_grimoires.chain.target"); return; }
+        var struck = new HashSet<Integer>();
+        Vec3 from = c.eye.add(c.right.scale(.36)).add(0, -.42, 0).add(c.look.scale(.6));
+        LivingEntity hit = first;
+        for (int i = 0; i < CHAIN_LINKS && hit != null; i++) {
+            Vec3 to = hit.getBoundingBox().getCenter();
+            c.markChainLink(hit);
+            CrimsonCue.send(c, Kind.CHAIN, from, to, hit.getId(), i, i * CHAIN_DELAY);
+            c.magicDamage(hit, 9 - i);
+            StaticCharge.add(c, hit);
+            struck.add(hit.getId());
+            from = to;
+            hit = c.enemies(to, CHAIN_REACH).stream().filter(next -> !struck.contains(next.getId()))
+                    .min(Comparator.comparingDouble(next -> next.distanceToSqr(to))).orElse(null);
+        }
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, c.eye, .66F, 1.55F);
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, from, .5F, 1.85F);
+    }
+
+    /** Where to appear at the back of an enemy, or null if there is no room around it. */
+    private static Vec3 behind(Cast c, LivingEntity target) {
+        double away = BEHIND + target.getBbWidth() * .5;
+        float back = target.getYRot() + 180;
+        for (int turn : new int[]{0, 35, -35, 70, -70, 110, -110}) {
+            Vec3 way = Vec3.directionFromRotation(0, back + turn);
+            for (double lift : new double[]{0, .5, 1}) {
+                Vec3 spot = target.position().add(way.scale(away)).add(0, lift, 0);
+                Vec3 floor = c.clip(spot.add(0, .2, 0), spot.add(0, -2.5, 0));
+                Vec3 feet = floor.y > spot.y - 2.45 ? floor.add(0, .01, 0) : spot;
+                if (c.canPlace(c.player, feet) && c.clip(target.getEyePosition(), feet.add(0, 1, 0)).distanceToSqr(feet.add(0, 1, 0)) < .01) {
+                    return feet;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Looking a little down would end inside the ground, so it looks for the first gap above. */
+    private static Vec3 landing(Cast c, Vec3 point, double highest) {
+        for (double y = point.y; y <= Math.max(point.y, highest); y += .25) {
+            Vec3 feet = new Vec3(point.x, y, point.z);
+            if (c.canPlace(c.player, feet)) { return feet; }
+        }
+        return null;
+    }
 
     public static void blink(Cast c) {
         Vec3 origin = c.player.position();
-        double reach = Math.min(8, c.aim(8).distanceTo(c.eye));
-        Vec3 destination = null;
-        for (double d = reach; d >= 0.8; d -= 0.25) {
-            Vec3 point = origin.add(c.look.scale(d));
-            if (c.canPlace(c.player, point)) { destination = point; break; }
+        LivingEntity charged = c.target(HUNT_RANGE);
+        Vec3 destination = charged != null && StaticCharge.of(charged) > 0 ? behind(c, charged) : null;
+        boolean hunted = destination != null;
+        if (!hunted) {
+            double reach = Math.min(BLINK_RANGE, c.aim(BLINK_RANGE).distanceTo(c.eye));
+            for (double d = reach; d >= .8 && destination == null; d -= .25) { destination = landing(c, origin.add(c.look.scale(d)), origin.y + 1); }
         }
         if (destination == null || !c.blink(destination)) {
             c.fail("message.arcane_grimoires.blink.space");
             return;
         }
         Vec3 end = destination;
-        c.trace(origin.add(0, 0.9, 0), end.add(0, 0.9, 0), 35);
-        c.hits(origin.add(0, 0.7, 0), end.add(0, 0.7, 0), 0.65).forEach(hit -> {
+        if (hunted) {
+            // It arrives already facing the enemy's back.
+            Vec3 gaze = charged.getEyePosition().subtract(end.add(0, c.player.getEyeHeight(), 0));
+            float yaw = (float) Math.toDegrees(Math.atan2(-gaze.x, gaze.z));
+            float pitch = (float) Math.toDegrees(Math.atan2(-gaze.y, gaze.horizontalDistance()));
+            c.player.teleportTo(c.level, end.x, end.y, end.z, yaw, Math.clamp(pitch, -45, 45));
+            c.player.setYHeadRot(yaw);
+        }
+        c.focusVisual(end);
+        CrimsonCue.send(c, Kind.BLINK, origin, end, hunted ? 1 : 0, hunted ? charged.getId() : -1, 0);
+        var crossed = new ArrayList<>(c.hits(origin.add(0, .7, 0), end.add(0, .7, 0), .65));
+        if (hunted && !crossed.contains(charged)) { crossed.add(charged); }
+        crossed.forEach(hit -> {
             c.magicDamage(hit, 4);
+            StaticCharge.add(c, hit);
             MagicRuntime.pin(c.player, hit, 23);
         });
-        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, end, 0.7F, 1.37F);
-    }
-
-    public static void shield(Cast c) {
-        SpellEffects.ward(c.player, SpellEffects.Ward.STATIC_FIELD, 220, (source, amount) -> {
-            if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker
-                    && source.getDirectEntity() == attacker && c.enemy(attacker)) {
-                c.later(1, age -> {
-                    c.trace(c.player.getEyePosition(), attacker.getEyePosition(), 18);
-                    c.magicDamage(attacker, 7);
-                    MagicRuntime.pin(c.player, attacker, 16);
-                    return false;
-                });
-            }
-            return true;
-        });
-        c.later(220, age -> {
-            if (age % 5 == 0) {
-                for (int y = 0; y < 3; y++) {
-                    c.ring(c.player.position().add(0, y * 0.68, 0), 1.03, 12, age * 0.35F + y);
-                }
-            }
-            return true;
-        });
-    }
-
-    public static void javelins(Cast c) {
-        c.later(57, age -> {
-            Vec3 facing = Vec3.directionFromRotation(0, c.player.getYRot());
-            Vec3 side = new Vec3(-facing.z, 0, facing.x);
-            int fired = age < 15 ? 0 : Math.min(5, 1 + (age - 15) / 10);
-            for (int i = fired; i < 5; i++) {
-                Vec3 from = c.player.getEyePosition().add(side.scale(0.44 * (i - 2))).add(0, 0.38 + Math.sin(i + age * 0.2) * 0.18, 0);
-                if (age % 3 == 0) { c.trace(from, from.add(facing.scale(0.67)), 5); }
-            }
-            if (age >= 15 && (age - 15) % 10 == 0 && fired <= 5 && age <= 55) {
-                Vec3 start = c.player.getEyePosition().add(side.scale(0.44 * (fired - 3)));
-                c.projectile(start, c.player.getLookAngle(), 2.2, 32, 0.24, false,
-                        hit -> { c.magicDamage(hit, 8); MagicRuntime.pin(c.player, hit, 15); },
-                        point -> c.fx(point, 5));
-            }
-            return true;
-        });
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, origin, .5F, 1.7F);
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, end, .7F, 1.37F);
     }
 
     public static void overload(Cast c) {
         Vec3 center = c.player.position();
-        c.enemies(center, 8).forEach(hit -> {
-            MagicRuntime.pin(c.player, hit, 60);
-            c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 60, 6);
-            c.fx(hit.position().add(0, 0.65, 0), 17);
+        CrimsonCue.send(c, Kind.OVERLOAD, center, Vec3.ZERO, (int) (OVERLOAD_RADIUS * 100), 0, 0);
+        c.enemies(center, OVERLOAD_RADIUS).forEach(hit -> {
+            boolean bursts = StaticCharge.full(hit);
+            if (bursts) { StaticCharge.spend(c, hit); } else { StaticCharge.add(c, hit); }
+            MagicRuntime.pin(c.player, hit, CONVULSION);
+            c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, CONVULSION, 6);
             ElementalCombos.touch(c, hit);
+            CrimsonCue.send(c, Kind.CONVULSE, hit.getBoundingBox().getCenter(), Vec3.ZERO, hit.getId(), CONVULSION, bursts ? 1 : 0);
+            if (bursts) {
+                c.later(OVERLOAD_BURST + 1, age -> {
+                    if (!c.enemy(hit)) { return false; }
+                    if (age == OVERLOAD_BURST) { burst(c, hit); }
+                    return true;
+                });
+            }
         });
-        c.later(15, age -> { c.ring(center.add(0, 0.17, 0), 0.5 + age * 0.54, 32, 0); return true; });
-        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, center, 1.05F, 0.75F);
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, center, 1.05F, .75F);
+        c.sound(SoundEvents.WARDEN_SONIC_BOOM, center, .35F, 1.7F);
     }
 
-    public static void thunderGod(Cast c) {
-        SpellMotion.boost(c, "thunder_god", 300, 1, List.of(Attributes.MOVEMENT_SPEED, Attributes.ATTACK_SPEED, Attributes.JUMP_STRENGTH));
-        c.later(300, age -> {
-            if (age % 3 == 0) {
-                c.particles(ParticleTypes.ELECTRIC_SPARK, c.player.position().add(0, 1, 0), 13, 0.55, 0.075);
-                c.ring(c.player.position().add(0, 1.8, 0), 0.60, 8, age * 0.30F);
-            }
-            return true;
-        });
+    /** Three charges are too much for one body: they go off all at once. */
+    private static void burst(Cast c, LivingEntity host) {
+        Vec3 heart = host.getBoundingBox().getCenter();
+        CrimsonCue.send(c, Kind.BURST, heart, host.position(), (int) (BURST_RADIUS * 100), 0, 0);
+        c.sound(SoundEvents.GENERIC_EXPLODE.value(), heart, .9F, 1.35F);
+        c.sound(SoundEvents.LIGHTNING_BOLT_THUNDER, heart, .5F, 1.6F);
+        var near = c.enemies(host.position(), BURST_RADIUS);
+        CrimsonDamage.jolt(c, host, BURST_DAMAGE);
+        for (var hit : near) {
+            if (ElementalCombos.body(hit) == ElementalCombos.body(host)) { continue; }
+            CrimsonDamage.jolt(c, hit, SPLASH_DAMAGE);
+            StaticCharge.add(c, hit);
+            c.push(hit, hit.position().subtract(host.position()).multiply(1, 0, 1).normalize().scale(.5).add(0, .25, 0));
+        }
     }
 
     static void strike(Cast c, Vec3 at, double radius, float damage) {
-        c.trace(at, at.add(0, 15, 0), 33);
-        c.particles(ParticleTypes.ELECTRIC_SPARK, at.add(0, 1, 0), 47, 0.57, 0.11);
-        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, at, 1.12F, 0.72F);
+        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, at, 1.12F, .72F);
         c.enemies(at, radius).forEach(hit -> {
             c.magicDamage(hit, damage);
-            c.push(hit, hit.position().subtract(at).normalize().scale(0.65).add(0, 0.36, 0));
+            StaticCharge.add(c, hit);
+            c.push(hit, hit.position().subtract(at).normalize().scale(.65).add(0, .36, 0));
         });
     }
 
     public static void judgment(Cast c) {
         Vec3 at = c.aimGround(34);
         c.focusVisual(at);
-        c.showSkyDrop(com.arcanegrimoires.net.ArcaneVisuals.DropForm.SKY_BOLT, at, new Vec3(0, 15, 0), 16, 4);
-        c.sound(SoundEvents.BEACON_POWER_SELECT, at, 0.85F, 0.65F);
-        c.later(21, age -> {
-            if (age % 5 == 0) { c.ring(at, 3.3, 32, age * 0.13F); }
-            if (age == 20) { strike(c, at, 4.7, 29); }
-            return true;
+        CrimsonCue.send(c, Kind.BOLT, at, Vec3.ZERO, (int) (JUDGMENT_RADIUS * 100), JUDGMENT_DELAY, CrimsonCue.JUDGMENT_BOLT);
+        c.sound(SoundEvents.BEACON_POWER_SELECT, at, .85F, .65F);
+        c.later(JUDGMENT_DELAY + 1, age -> {
+            if (age < JUDGMENT_DELAY) { return true; }
+            // Judged before the great bolt, whose own charge does not count.
+            var judged = c.enemies(at, ECHO_REACH).stream().filter(StaticCharge::full)
+                    .sorted(Comparator.comparingDouble(enemy -> enemy.distanceToSqr(at))).limit(MAX_ECHOES).toList();
+            judged.forEach(enemy -> StaticCharge.spend(c, enemy));
+            strike(c, at, JUDGMENT_RADIUS, JUDGMENT_DAMAGE);
+            c.sound(SoundEvents.LIGHTNING_BOLT_THUNDER, at, 1.2F, .9F);
+            for (int i = 0; i < judged.size(); i++) { echo(c, judged.get(i), i * ECHO_GAP); }
+            return false;
         });
     }
 
-    public static void storm(Cast c) {
-        c.effect(c.player, MobEffects.INVISIBILITY, 120, 0);
-        c.effect(c.player, MobEffects.DAMAGE_RESISTANCE, 120, 1);
-        c.later(120, age -> {
-            Vec3 center = c.player.position();
-            if (age % 4 == 0) { c.ring(center.add(0, 1.02, 0), 1.35, 20, age * 0.15F); }
-            if (age % 3 == 0) {
-                double angle = c.player.getRandom().nextDouble() * Math.PI * 2;
-                double radius = c.radius(2.1 + c.player.getRandom().nextDouble() * 12);
-                strike(c, c.ground(center.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)), 2.65, 6);
+    /** One more bolt, only for this enemy, which follows it until the last moment. */
+    private static void echo(Cast c, LivingEntity judged, int delay) {
+        c.later(delay + ECHO_WAIT + 1, age -> {
+            if (!c.enemy(judged)) { return false; }
+            if (age == delay) {
+                CrimsonCue.send(c, Kind.BOLT, judged.position(), new Vec3(judged.getId(), 0, 0), (int) (ECHO_RADIUS * 100), ECHO_WAIT, CrimsonCue.ECHO_BOLT);
             }
-            return true;
+            if (age < delay + ECHO_WAIT) { return true; }
+            c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, judged.position(), 1, 1.2F);
+            for (var hit : c.enemies(judged.position(), ECHO_RADIUS)) { CrimsonDamage.jolt(c, hit, ECHO_DAMAGE); }
+            return false;
         });
     }
 }
