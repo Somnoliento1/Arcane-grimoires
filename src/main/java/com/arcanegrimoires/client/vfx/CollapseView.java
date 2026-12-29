@@ -273,7 +273,7 @@ public final class CollapseView implements CinemaScript, CasterGesture.Motion {
                 yield there.add(toward.scale((front - APART) * size)).add(new Vec3(-toward.z, 0, toward.x).scale(right * size)).add(0, up, 0);
             }
             case HANDS -> aim ? from.add(way.scale(far)).add(0, core.y - from.y + (up - TALL) * big, 0) : from.add(way.scale(front)).add(across.scale(right)).add(0, up, 0);
-            case CRUSHED -> core.add(way.scale((front - APART) * big * (1 + .4 * Mth.clamp(big - 1, 0, 1)))).add(across.scale(right * big)).add(0, (up - TALL) * big, 0);
+            case CRUSHED -> core.add(way.scale((front - APART) * big * (1 + .24 * Mth.clamp(big - 1, 0, 1)))).add(across.scale(right * big)).add(0, (up - TALL) * big, 0);
             default -> {
                 double size = Math.max(big, crater() / 3.4), high = aim ? Math.min(1, (core.y - floor.y) / TALL) * big : size;
                 yield floor.add(way.scale((front - APART) * size)).add(across.scale(right * size)).add(0, up * high, 0);
@@ -331,8 +331,8 @@ public final class CollapseView implements CinemaScript, CasterGesture.Motion {
         double fov = switch (shot) {
             case CASTER -> 62;
             case VICTIM -> 68;
-            case HANDS -> 64 - 8 * ease((age - CUTS[HANDS]) / 28);
-            case CRUSHED -> 60 - 9 * ease((age - TOUCH) / 22);
+            case HANDS -> 64 + 9 * (float) Mth.clamp(big - 1, 0, 1) - 8 * ease((age - CUTS[HANDS]) / 28);
+            case CRUSHED -> 60 - 9 * ease((age - TOUCH) / 22) * (float) Mth.clamp(2 - big, 0, 1);
             case PALMS -> 60;
             default -> 64;
         };
