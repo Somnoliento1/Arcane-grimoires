@@ -197,6 +197,18 @@ final class LiftView {
         }
     }
 
+    /** The block of ground near those feet that can be copied, or null. */
+    static BlockPos surface(ClientLevel world, int x, int z, double feet) {
+        var pos = new BlockPos.MutableBlockPos(x, Mth.floor(feet + 1.2), z);
+        for (int i = 0; i < 4; i++, pos.move(0, -1, 0)) {
+            var state = world.getBlockState(pos);
+            if (state.getCollisionShape(world, pos).isEmpty()) { continue; }
+            var above = pos.above();
+            return i == 0 && !world.getBlockState(above).getCollisionShape(world, above).isEmpty() || !solid(state) ? null : pos.immutable();
+        }
+        return null;
+    }
+
     static boolean solid(BlockState state) {
         return state.getRenderShape() == RenderShape.MODEL && state.blocksMotion() && state.getFluidState().isEmpty() && !state.hasBlockEntity();
     }

@@ -4,12 +4,10 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 public final class GravitySpells {
@@ -96,32 +94,6 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void planet(Cast c) {
-        Vec3[] current = {c.eye.add(c.look.scale(0.7))};
-        c.later(45, age -> {
-            Vec3 from = current[0];
-            if (age < 14) {
-                c.ring(from, 0.43 + age * 0.043, 22, age * 0.24F);
-                return true;
-            }
-            Vec3 destination = from.add(c.look.scale(1.45));
-            Vec3 at = c.clip(from, destination);
-            current[0] = at;
-            c.ring(at, 1.05, 19, age * 0.31F);
-            c.particles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), at, 14, 0.41, 0.06);
-            if (at.distanceToSqr(destination) > 0.01 || !c.hits(from, at, 0.84).isEmpty() || age == 44) {
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), at, 1.48F, 0.62F);
-                c.enemies(at, 5.6).forEach(hit -> {
-                    c.magicDamage(hit, 26);
-                    c.push(hit, hit.position().subtract(at).normalize().scale(1.35));
-                });
-                c.fx(at, 39);
-                return false;
-            }
-            return true;
-        });
     }
 
     public static void collapse(Cast c) {

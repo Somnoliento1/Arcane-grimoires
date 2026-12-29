@@ -30,6 +30,7 @@ final class PlayerFootLayer {
                         ArcaneScene.renderWaterShellHead(player,stack,model.head,buffers,partial);
                         boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
                         ArcaneScene.leviathanArmFoam(player, stack, right ? model.rightArm : model.leftArm, buffers, right, partial);
+                        ImbueView.fist(player, stack, right ? model.rightArm : model.leftArm, buffers, right, light);
                     }
                 });
             }

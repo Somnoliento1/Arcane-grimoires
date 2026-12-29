@@ -50,6 +50,8 @@ public final class Plunge {
     /** Ticks in which the ground lets go of them, and how fast they fall afterwards, in blocks per tick squared: gravity is .08. */
     public static final int YANK = 4;
     public static final double PULL = .055;
+    /** How many times stronger everything is with the gravity of Lanzamiento Planetario. */
+    public static final float HEAVY = 2;
     /** Ticks that they are crushed, and between one bite of the weight and the next. */
     public static final int CRUSH = 100, BEAT = 10;
     /** Ticks that the slab takes to stand up and to lie down again, as in the Blender file. */
@@ -66,15 +68,16 @@ public final class Plunge {
      * @param wall towards what it is crushed against, or null when nothing stops it
      * @param pile how many others are already there under it
      * @param rise how much higher than at the start it is, every half block of the way
+     * @param pull how fast it falls, in blocks per tick squared
      */
-    public record Body(int entity, Vec3 from, Vec3 way, float far, Direction wall, int pile, float[] rise, float width, float height) {
+    public record Body(int entity, Vec3 from, Vec3 way, float far, Direction wall, int pile, float[] rise, float width, float height, float pull) {
         /** Tick in which it hits. */
-        public int hit() { return YANK + Mth.ceil(Math.sqrt(2 * far / PULL)); }
+        public int hit() { return YANK + Mth.ceil(Math.sqrt(2 * far / pull)); }
         /** Without anything to stop it, it hangs from the sky or is thrown over an edge. */
         public boolean hangs() { return wall == null && way.y > .5; }
         public double along(double age) {
             double t = Math.max(0, age - YANK);
-            return Math.min(far, PULL / 2 * t * t);
+            return Math.min(far, pull / 2 * t * t);
         }
         public Vec3 place(double age) {
             double along = along(age);
@@ -109,6 +112,7 @@ public final class Plunge {
     private final long id = ++nextId;
     private final Cast cast;
     private final List<LivingEntity> enemies;
+    private final boolean heavy;
     private List<Body> bodies = List.of();
     private List<Slab> slabs = List.of();
     private final Set<Entity> runOver = new HashSet<>();
@@ -116,8 +120,9 @@ public final class Plunge {
     private long start;
     private int end;
 
-    private Plunge(Cast cast, List<LivingEntity> enemies) {
+    private Plunge(Cast cast, List<LivingEntity> enemies, boolean heavy) {
         this.cast = cast;
+        this.heavy = heavy;
         this.enemies = enemies;
     }
 
@@ -126,7 +131,7 @@ public final class Plunge {
         Vec3 center = roof == null ? c.aimGround(RANGE) : roof;
         var enemies = c.enemies(center, RADIUS).stream().filter(Plunge::free).sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).limit(MOST).toList();
         if (enemies.isEmpty()) { c.fail("message.arcane_grimoires.plunge.target"); return; }
-        var plunge = new Plunge(c, enemies);
+        var plunge = new Plunge(c, enemies, Imbue.spend(c, center, RADIUS));
         for (var enemy : enemies) {
             enemy.stopRiding();
             enemy.ejectPassengers();
@@ -223,13 +228,13 @@ public final class Plunge {
         var stands = new ArrayList<Slab>();
         for (var enemy : all) {
             var found = ways.get(enemy);
-            if (found.wall != null) { falls.add(found.body(enemy, way)); continue; }
+            if (found.wall != null) { falls.add(body(enemy, way, found)); continue; }
             double far = (plane - .02 - enemy.getBbWidth() / 2 - ahead(enemy, toward)) / slant;
             found = drag(enemy, way, far);
             var slab = found.wall == null ? stand(enemy, found, way, toward, plane) : null;
-            if (slab == null) { falls.add((found.wall != null ? found : found.cut(OVER_THE_EDGE)).body(enemy, way)); continue; }
+            if (slab == null) { falls.add(body(enemy, way, found.wall != null ? found : found.cut(OVER_THE_EDGE))); continue; }
             stands.add(slab);
-            falls.add(new Way(found.far, toward, found.rise).body(enemy, way));
+            falls.add(body(enemy, way, found.far, toward, found.rise));
         }
         stands.sort(Comparator.comparingInt(Slab::left));
         for (var slab : stands) {
@@ -272,12 +277,13 @@ public final class Plunge {
     }
 
     private record Way(double far, Direction wall, float[] rise) {
-        Body body(LivingEntity enemy, Vec3 way) { return Plunge.body(enemy, way, far, wall, rise); }
         Way cut(double limit) { return new Way(Math.min(far, limit), wall, rise); }
     }
 
-    private static Body body(LivingEntity enemy, Vec3 way, double far, Direction wall, float[] rise) {
-        return new Body(enemy.getId(), enemy.position(), way, (float) far, wall, 0, rise, enemy.getBbWidth(), enemy.getBbHeight());
+    private Body body(LivingEntity enemy, Vec3 way, Way found) { return body(enemy, way, found.far, found.wall, found.rise); }
+
+    private Body body(LivingEntity enemy, Vec3 way, double far, Direction wall, float[] rise) {
+        return new Body(enemy.getId(), enemy.position(), way, (float) far, wall, 0, rise, enemy.getBbWidth(), enemy.getBbHeight(), (float) (heavy ? PULL * HEAVY : PULL));
     }
 
     /** Follows the ground, over the steps and down the slopes, until something too high for that is in the way. */
@@ -353,7 +359,7 @@ public final class Plunge {
                 double deep = Math.abs(apart.get(body.wall.getAxis()));
                 if (across < (body.width + other.width) * .38 && deep < 1.5) { under++; thick = Math.max(thick, other.pile * .45 + .45); }
             }
-            out.add(under == 0 ? body : new Body(body.entity, body.from, body.way, (float) Math.max(0, body.far - thick), body.wall, under, body.rise, body.width, body.height));
+            out.add(under == 0 ? body : new Body(body.entity, body.from, body.way, (float) Math.max(0, body.far - thick), body.wall, under, body.rise, body.width, body.height, body.pull));
         }
         return List.copyOf(out);
     }
@@ -421,7 +427,7 @@ public final class Plunge {
         var at = body.place(age);
         for (var near : cast.enemies(at.add(0, body.height / 2, 0), body.width / 2 + 1.1)) {
             if (carries(near) || !runOver.add(near)) { continue; }
-            if (cast.damage(near, RUN_OVER)) { cast.push(near, body.way.scale(.8).add(0, .35, 0)); }
+            if (cast.damage(near, heavy ? RUN_OVER * HEAVY : RUN_OVER)) { cast.push(near, body.way.scale(.8).add(0, .35, 0)); }
         }
     }
 
@@ -431,7 +437,7 @@ public final class Plunge {
     }
 
     private void hurt(LivingEntity enemy, float amount) {
-        if (cast.validCaster()) { cast.piercingDamage(enemy, amount, source(cast)); }
+        if (cast.validCaster()) { cast.piercingDamage(enemy, heavy ? amount * HEAVY : amount, source(cast)); }
     }
 
     private void let(LivingEntity enemy, Vec3 speed) {

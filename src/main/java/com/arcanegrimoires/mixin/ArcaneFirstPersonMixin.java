@@ -63,6 +63,7 @@ abstract class ArcaneFirstPersonMixin {
         if (hand == InteractionHand.MAIN_HAND && ExcaliburPose.firstPerson(player, stack, partial)) return;
         boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
         ArcaneScene.firstPersonHand(player, stack, partial, hand == InteractionHand.MAIN_HAND ? mainRight : !mainRight);
+        if (hand == InteractionHand.MAIN_HAND) { com.arcanegrimoires.client.vfx.ImbueView.firstPerson(player, stack, buffers, light, !item.isEmpty(), mainRight, swing, equip, partial); }
     }
 
     @Inject(method = "renderArmWithItem", at = @At("RETURN"))

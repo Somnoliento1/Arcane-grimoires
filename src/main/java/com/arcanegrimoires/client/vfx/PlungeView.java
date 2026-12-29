@@ -143,7 +143,7 @@ public final class PlungeView {
             this.body = body;
         }
 
-        private int contact() { return Plunge.YANK + Mth.ceil(Math.sqrt(2 * Math.max(0, body.far() - Math.max(0, axis() - touch())) / Plunge.PULL)); }
+        private int contact() { return Plunge.YANK + Mth.ceil(Math.sqrt(2 * Math.max(0, body.far() - Math.max(0, axis() - touch())) / body.pull())); }
         /** From the middle of its body to its feet, and to the wall. */
         private float axis() { return body.height() / 2; }
         private float touch() { return body.wall() == null || body.wall().getAxis() == Direction.Axis.Y ? body.height() / 2 : body.width() / 2; }
@@ -646,7 +646,7 @@ public final class PlungeView {
         var side = side(way);
         var other = side.cross(way);
         if (since < 0 && age > Plunge.YANK || since < 4 && since >= 0) {
-            double speed = Plunge.PULL * Math.max(0, Math.min(age, body.hit()) - Plunge.YANK);
+            double speed = body.pull() * Math.max(0, Math.min(age, body.hit()) - Plunge.YANK);
             var center = body.place(age).add(0, one.axis() * .8, 0);
             float fade = Mth.clamp((age - Plunge.YANK) / 5, 0, 1) * (1 - Mth.clamp(since / 4, 0, 1));
             for (int i = 0; i < 9; i++) {

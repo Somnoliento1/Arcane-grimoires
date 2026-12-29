@@ -45,6 +45,8 @@ public final class OrbitView {
     private record Look(BlockState top, BlockState under, BlockPos source) {}
 
     private final long sequence;
+    /** Whether the stones carry the gravity of Lanzamiento Planetario. */
+    private final boolean heavy;
     private final int start;
     private final Look[] looks = new Look[StoneOrbit.STONES];
     /** How much higher the ground is where each stone comes from than under the caster. */
@@ -59,7 +61,8 @@ public final class OrbitView {
         sequence = cue.sequence();
         this.start = start;
         this.origin = origin;
-        left = cue.left();
+        left = cue.stones();
+        heavy = cue.heavy();
         StoneOrbit.spread(goals, left);
         System.arraycopy(goals, 0, places, 0, places.length);
         System.arraycopy(goals, 0, oldPlaces, 0, places.length);
@@ -112,16 +115,16 @@ public final class OrbitView {
         } else if (cue.kind() == OrbitCue.Kind.DRAW) {
             SHOTS.add(Shot.draw(cue, orbit.looks[stone], stone, from, orbit.turn(stone, tick, 1), tick));
             // One hand after the other, and the first one is the one that it is used to.
-            boolean second = Integer.bitCount(cue.left()) % 2 == 0;
+            boolean second = Integer.bitCount(cue.stones()) % 2 == 0;
             gesture(player, "lanza", player.getMainArm() == HumanoidArm.LEFT != second, tick);
         } else {
             for (int i = 0; i < StoneOrbit.STONES; i++) {
-                if ((cue.left() >> i & 1) != 0) { orbit.drop(player, i, tick); }
+                if ((cue.stones() >> i & 1) != 0) { orbit.drop(player, i, tick); }
             }
             ORBITS.remove(cue.player());
             return;
         }
-        orbit.left = cue.left();
+        orbit.left = cue.stones();
         StoneOrbit.spread(orbit.goals, orbit.left);
     }
 
@@ -274,6 +277,7 @@ public final class OrbitView {
     private static final class Shot {
         final int player, stone, start;
         final long sequence;
+        final boolean heavy;
         final Look look;
         final Vec3 from;
         final Quaternionf turn;
@@ -285,6 +289,7 @@ public final class OrbitView {
         private Shot(OrbitCue cue, Look look, int stone, Vec3 from, Quaternionf turn, Vec3 guard, int tick) {
             player = cue.player();
             sequence = cue.sequence();
+            heavy = cue.heavy();
             this.look = look;
             this.stone = stone;
             this.from = from;
@@ -426,6 +431,7 @@ public final class OrbitView {
             if (shot.from.distanceToSqr(eye) > 120 * 120) { continue; }
             var at = shot.at(tick, partial);
             boulder(stack, buffers, shot.look, at, shot.turn(tick, partial), SIZES[shot.stone], (tick + partial) * .3F, shot.speed, 1, at.y);
+            if (shot.heavy) { burden(mesh, at, SIZES[shot.stone], (tick + partial) * .3F + shot.stone * 2, 1); }
             if (shot.launched != null) {
                 // The gravity that pushes it: a tail, and rings that it leaves behind.
                 var way = shot.speed.normalize();
@@ -456,6 +462,7 @@ public final class OrbitView {
             var at = place(player, i, tick, partial);
             float out = ProceduralPlayerPose.inOutSine((age - 9 - i * .8F) / 8);
             boulder(stack, buffers, looks[i], at, turn(i, tick, partial), SIZES[i], time + i * 2, oldDrift.lerp(drift, partial), out, Math.max(at.y, origin.y + ground[i]));
+            if (heavy) { burden(mesh, at, SIZES[i], time + i * 2, out); }
             // Until they come out, the gravity closes in around each one.
             float grip = age / (8 + i * .8F);
             if (grip < 1) {
@@ -475,6 +482,15 @@ public final class OrbitView {
                 before = next;
             }
         }
+    }
+
+    /** The gravity of Lanzamiento Planetario around a stone, as it was around the fist. */
+    private static void burden(ArcaneMesh mesh, Vec3 at, float size, float time, float shown) {
+        if (shown <= .02F) { return; }
+        var tilt = new Vec3(0, .45 * Mth.sin(time * .3F), 1).normalize();
+        mesh.ring(at, EAST, tilt, size * 1.05, time * .7, 20, .06, VIOLET, .85F * shown);
+        mesh.ring(at, EAST, tilt, size * (.9 + .08 * Mth.sin(time)), -time * .6, 20, .025, PALE, .9F * shown);
+        mesh.ring(at, new Vec3(1, -.8 * Mth.cos(time * .25F), 0).normalize(), NORTH, size * .98, -time * .8, 18, .035, VIOLET, .6F * shown);
     }
 
     /** A block, and the bits of ground that were torn out with it and go around it. @param lit height at which the light is taken, since inside the ground there is none */

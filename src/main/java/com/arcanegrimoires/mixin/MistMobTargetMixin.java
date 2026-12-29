@@ -14,6 +14,6 @@ abstract class MistMobTargetMixin {
     @Inject(method="setTarget",at=@At("HEAD"),cancellable=true)
     private void arcane$preventMistTarget(LivingEntity target,CallbackInfo ci){
         Mob mob = (Mob)(Object)this;
-        if (target != null && (MistCurtain.disorients(mob) || HallucinogenicSpores.rejects(mob, target))) ci.cancel();
+        if (target != null && (MistCurtain.disorients(mob) || HallucinogenicSpores.rejects(mob, target) || com.arcanegrimoires.magic.Imbue.blind(mob, target))) ci.cancel();
     }
 }

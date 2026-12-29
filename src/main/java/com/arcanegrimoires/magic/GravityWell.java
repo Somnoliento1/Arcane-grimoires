@@ -37,6 +37,8 @@ public final class GravityWell {
     /** Ticks that it takes to spread and to close again. */
     public static final int SPREAD = 6, CLOSE = 9;
     public static final double RADIUS = 6;
+    /** The same with the gravity of Lanzamiento Planetario. Whoever is there when it opens falls to its knees. */
+    public static final double HEAVY = 9.5;
     /** Ticks between one blow of the weight and the next. */
     public static final int BEAT = 20;
     private static final float DAMAGE = 2;
@@ -54,9 +56,11 @@ public final class GravityWell {
 
     private final Cast cast;
     private final long start;
+    private final double radius;
 
     private GravityWell(Cast cast) {
         this.cast = cast;
+        radius = Imbue.spend(cast, cast.player.position(), HEAVY) ? HEAVY : RADIUS;
         start = cast.level.getGameTime();
     }
 
@@ -80,9 +84,9 @@ public final class GravityWell {
     }
 
     /** How far the zone reaches, the same for the server and for everyone who sees it. */
-    public static double reach(double age) {
+    public static double reach(double age, double radius) {
         double t = Mth.clamp((age - OPEN) / SPREAD, 0, 1);
-        return RADIUS * (1 - (1 - t) * (1 - t));
+        return radius * (1 - (1 - t) * (1 - t));
     }
 
     /** @return from 0 to 1, the part of the way in which it comes into the zone, or infinity if it never does */
@@ -172,7 +176,12 @@ public final class GravityWell {
             cast.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), player.position(), .7F, .55F);
         }
         if (age < OPEN) { return true; }
-        double reach = reach(age);
+        if (age == OPEN && radius > RADIUS) {
+            for (var enemy : cast.level.getEntitiesOfClass(LivingEntity.class, new AABB(center(), center()).inflate(radius), this::threat)) {
+                if (enemy.getBoundingBox().distanceToSqr(center()) <= radius * radius) { Weight.crush(cast, enemy); }
+            }
+        }
+        double reach = reach(age, radius);
         var center = center();
         for (var enemy : cast.level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(reach), this::threat)) {
             var box = enemy.getBoundingBox();
@@ -217,8 +226,8 @@ public final class GravityWell {
     }
 
     private Vec3 center() { return cast.player.position().add(0, CENTER, 0); }
-    private double reach() { return reach(age()); }
+    private double reach() { return reach(age(), radius); }
     private int age() { return (int) (cast.level.getGameTime() - start); }
-    private WellCue cue(Kind kind, Vec3 point, Vec3 way) { return new WellCue(kind, cast.player.getId(), cast.visualSequence, age(), point, way); }
+    private WellCue cue(Kind kind, Vec3 point, Vec3 way) { return new WellCue(kind, cast.player.getId(), cast.visualSequence, age(), (float) radius, point, way); }
     private void send(Kind kind, Vec3 point, Vec3 way) { ArcaneVisuals.well(cast, cue(kind, point, way)); }
 }

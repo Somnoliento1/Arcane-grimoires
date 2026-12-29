@@ -22,6 +22,8 @@ public final class CasterGesture {
         boolean done(float age);
         /** For the left hand instead of the right one. */
         default boolean mirrored() { return false; }
+        /** Whether the legs take part no matter what. */
+        default boolean whole() { return false; }
         /** From 0 to 1, how willing it is to let go when the caster is busy with something else. */
         default float patience(float age) { return 0; }
     }
@@ -95,22 +97,22 @@ public final class CasterGesture {
     }
 
     /** The legs only take part when they have nothing better to do. */
-    private static float planted(Player player, float partial) {
-        return player.onGround() && !player.isCrouching() ? 1 - Mth.clamp(player.walkAnimation.speed(partial) * 2.4F, 0, 1) : 0;
+    private static float planted(Play play, Player player, float partial) {
+        return play.motion.whole() ? 1 : player.onGround() && !player.isCrouching() ? 1 - Mth.clamp(player.walkAnimation.speed(partial) * 2.4F, 0, 1) : 0;
     }
 
     static void root(Player player, PoseStack stack, float partial) {
         var play = of(player);
         if (play == null) { return; }
         var hips = sample(play, "hips", ArcaneScene.now() + partial);
-        stack.translate(0, hips[BlenderClip.Y] / 16 * weight(play, player, partial) * planted(player, partial), 0);
+        stack.translate(0, hips[BlenderClip.Y] / 16 * weight(play, player, partial) * planted(play, player, partial), 0);
     }
 
     public static void pose(HumanoidModel<?> model, Player player, float partial) {
         var play = of(player);
         if (play == null) { return; }
         var clip = play.motion.clip();
-        float now = ArcaneScene.now() + partial, weight = weight(play, player, partial), legs = weight * planted(player, partial);
+        float now = ArcaneScene.now() + partial, weight = weight(play, player, partial), legs = weight * planted(play, player, partial);
         // The hips move back and forth too, but the model turns around the feet, so the torso takes it.
         LiftView.limb(model.rightLeg, sample(play, "right_leg", now), clip.part("right_leg"), legs);
         LiftView.limb(model.leftLeg, sample(play, "left_leg", now), clip.part("left_leg"), legs);

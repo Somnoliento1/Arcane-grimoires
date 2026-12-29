@@ -41,6 +41,8 @@ public final class StoneOrbit {
     private final Cast cast;
     private final long start;
     private final double[] places = places();
+    /** With the gravity of Lanzamiento Planetario, whoever a stone hits falls to its knees. */
+    private final boolean heavy;
     private int left = (1 << STONES) - 1;
     private boolean ordered;
     private long nextThrow, braced;
@@ -50,6 +52,7 @@ public final class StoneOrbit {
         this.cast = cast;
         start = cast.level.getGameTime();
         nextThrow = start + READY;
+        heavy = Imbue.spend(cast, cast.player.position(), 3);
     }
 
     public static void start(Cast cast) {
@@ -190,7 +193,9 @@ public final class StoneOrbit {
         send(Kind.THROW, stone, from, way.scale(SPEED));
         Vec3[] expected = {from};
         aim.projectile(from, way, SPEED, RANGE, .4, false, target -> {
-            if (aim.damage(target, DAMAGE)) { aim.push(target, way.multiply(1, 0, 1).normalize().scale(.42)); }
+            boolean hurt = aim.damage(target, DAMAGE);
+            if (hurt && heavy) { Weight.crush(aim, target); }
+            else if (hurt) { aim.push(target, way.multiply(1, 0, 1).normalize().scale(.42)); }
         }, trail -> {}, (step, start, end, impact) -> {
             if (start.distanceToSqr(expected[0]) > .01) { send(Kind.THROW, stone, start, way.scale(SPEED)); }
             expected[0] = start.add(way.scale(SPEED));
@@ -217,7 +222,7 @@ public final class StoneOrbit {
     private int age() { return (int) (cast.level.getGameTime() - start); }
 
     private OrbitCue cue(Kind kind, int value, Vec3 point, Vec3 way) {
-        return new OrbitCue(kind, cast.player.getId(), cast.visualSequence, left, value, point, way);
+        return new OrbitCue(kind, cast.player.getId(), cast.visualSequence, heavy ? left | OrbitCue.HEAVY : left, value, point, way);
     }
 
     private void send(Kind kind, int value, Vec3 point, Vec3 way) { ArcaneVisuals.orbit(cast, cue(kind, value, point, way)); }

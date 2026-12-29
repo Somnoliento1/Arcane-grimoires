@@ -33,6 +33,7 @@ public record PlungeCue(long id, int caster, int age, int end, List<Body> bodies
             for (float height : body.rise()) { out.writeFloat(height); }
             out.writeFloat(body.width());
             out.writeFloat(body.height());
+            out.writeFloat(body.pull());
         });
         buf.writeCollection(cue.slabs, (out, slab) -> {
             out.writeByte(slab.toward().get3DDataValue());
@@ -50,7 +51,7 @@ public record PlungeCue(long id, int caster, int age, int end, List<Body> bodies
         int wall = in.readByte(), pile = in.readVarInt();
         var rise = new float[Math.min(in.readVarInt(), 256)];
         for (int i = 0; i < rise.length; i++) { rise[i] = in.readFloat(); }
-        return new Body(entity, from, way, far, wall < 0 ? null : Direction.from3DDataValue(wall), pile, rise, in.readFloat(), in.readFloat());
+        return new Body(entity, from, way, far, wall < 0 ? null : Direction.from3DDataValue(wall), pile, rise, in.readFloat(), in.readFloat(), in.readFloat());
     }), buf.readList(in -> new Slab(Direction.from3DDataValue(in.readByte()), in.readVarInt(), in.readVarInt(), in.readVarInt(), in.readVarInt(), in.readDouble()))));
 
     @Override public Type<PlungeCue> type() { return ID; }

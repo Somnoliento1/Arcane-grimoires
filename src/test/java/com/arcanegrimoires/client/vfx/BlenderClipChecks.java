@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.magic.GravityWell;
+import com.arcanegrimoires.magic.Imbue;
 import com.arcanegrimoires.magic.Plunge;
 import com.arcanegrimoires.magic.RaisedGround;
 import com.arcanegrimoires.magic.Weight;
@@ -96,6 +97,7 @@ public final class BlenderClipChecks {
                 && Math.abs(RaisedGround.height(12, 12) - RaisedGround.height(12, 1000)) < 1E-9, "it can be told to come down at any moment");
 
         plunge();
+        planet();
         well();
 
         var places = StoneOrbit.places();
@@ -130,7 +132,9 @@ public final class BlenderClipChecks {
             for (int i = 0; i < 3; i++) { require(Math.abs(core.at(i, clip.mark(loop)) - core.at(i, clip.mark(loop + " fin"))) < .1F, "the point jumps when " + loop + " ends"); }
         }
         require(core.at(BlenderClip.SX, clip.mark("apaga fin")) < .05F, "nothing is left of the point");
-        require(GravityWell.reach(GravityWell.OPEN) == 0 && GravityWell.reach(GravityWell.OPEN + GravityWell.SPREAD) == GravityWell.RADIUS, "the zone opens from the caster outwards");
+        for (double radius : new double[]{GravityWell.RADIUS, GravityWell.HEAVY}) {
+            require(GravityWell.reach(GravityWell.OPEN, radius) == 0 && GravityWell.reach(GravityWell.OPEN + GravityWell.SPREAD, radius) == radius, "the zone opens from the caster outwards");
+        }
         var middle = new Vec3(0, 1, 0);
         require(Math.abs(GravityWell.entry(new Vec3(9, 1, 0), new Vec3(-9, 1, 0), middle, 6) - 1 / 6.) < 1E-9, "what crosses the whole zone in one tick is caught at the edge");
         require(GravityWell.entry(new Vec3(3, 1, 0), new Vec3(9, 1, 0), middle, 6) == 0, "what is already inside is caught at once");
@@ -179,10 +183,40 @@ public final class BlenderClipChecks {
                 }
             }
         }
-        for (float far : new float[]{.2F, 3, 9, 18}) {
-            var body = new Plunge.Body(0, Vec3.ZERO, new Vec3(0, 0, 1), far, Direction.SOUTH, 0, new float[]{0, .5F, .5F}, .6F, 1.8F);
-            require(body.along(Plunge.YANK) == 0 && body.along(body.hit() - 2) < far && Math.abs(body.along(body.hit()) - far) < 1E-4 && Math.abs(body.place(999).z - far) < 1E-4, "it hits when it gets there");
+        for (float pull : new float[]{1, Plunge.HEAVY}) {
+            for (float far : new float[]{.2F, 3, 9, 18}) {
+                var body = new Plunge.Body(0, Vec3.ZERO, new Vec3(0, 0, 1), far, Direction.SOUTH, 0, new float[]{0, .5F, .5F}, .6F, 1.8F, pull);
+                require(body.along(Plunge.YANK) == 0 && body.along(body.hit() - 2) < far && Math.abs(body.along(body.hit()) - far) < 1E-4 && Math.abs(body.place(999).z - far) < 1E-4, "it hits when it gets there");
+            }
         }
+    }
+
+    /** The fist that is pulled out of the ground, the blow and how the enemy goes in and out. */
+    private static void planet() {
+        var clip = new BlenderClip(read("planet/planetario"));
+        for (var name : List.of("root", "hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "victim", "camera", "aim")) { require(clip.part(name) != null, "the blow moves " + name); }
+        require(clip.mark("golpe fin") - clip.mark("golpe") == Imbue.SCENE && clip.mark("golpe bajo fin") - clip.mark("golpe bajo") == Imbue.SCENE, "the scene lasts what the game expects");
+        for (var name : List.of("body", "right_arm", "left_leg")) {
+            for (int i = 0; i <= BlenderClip.RZ; i++) { require(Math.abs(clip.part(name).at(i, clip.mark("imbuye")) - clip.part(name).at(i, clip.mark("imbuye fin"))) < 4 * SMALL, "the caster ends as it began: " + name); }
+        }
+        for (int i = 0; i < ImbueView.STONES; i++) {
+            var stone = clip.part("stone_" + i);
+            require(stone != null && stone.at(BlenderClip.Y, clip.mark("imbuye")) < 0, "stone " + i + " starts under the ground");
+            require(stone.at(BlenderClip.SX, clip.mark("imbuye") + Imbue.TAKE) < .06F, "stone " + i + " is on the fist when the game stops drawing it");
+        }
+        var root = clip.part("root");
+        for (var way : List.of("golpe", "golpe bajo")) {
+            int first = clip.mark(way), blow = first + Imbue.BLOW;
+            float most = 0;
+            for (int i = 0; i <= Imbue.BLOW; i++) { most = Math.max(most, root.at(BlenderClip.Y, first + i)); }
+            require(most > 24 && Math.abs(root.at(BlenderClip.Z, first)) < SMALL && Math.abs(root.at(BlenderClip.Z, first + Imbue.SCENE)) < SMALL && Math.abs(root.at(BlenderClip.Y, first + Imbue.SCENE)) < SMALL,
+                    "the caster jumps and comes back to where it was");
+            require(root.at(BlenderClip.Y, blow) < most, "the blow comes down");
+        }
+        var victim = clip.part("victim");
+        int nail = clip.mark("clavado"), over = clip.mark("clavado fin");
+        require(Math.abs(victim.at(BlenderClip.Y, nail)) < SMALL && Math.abs(victim.at(BlenderClip.Y, over)) < SMALL, "the enemy goes in and out");
+        for (int i = 5; i < Imbue.NAILED - 10; i++) { require(Math.abs(victim.at(BlenderClip.Y, nail + i) + 16) < 2.5F, "the enemy is a block into the ground"); }
     }
 
     /** Bones turn around their joints. Only what hangs straight from the root may move away, like a skirt that stays on the ground. */

@@ -131,7 +131,7 @@ public final class RiseView {
             for (int x = Mth.floor(spot.x - reach); x <= Mth.floor(spot.x + reach); x++) {
                 for (int z = Mth.floor(spot.z - reach); z <= Mth.floor(spot.z + reach); z++) {
                     if (Mth.lengthSquared(x + .5 - spot.x, z + .5 - spot.z) > reach * reach || found.containsKey(BlockPos.asLong(x, 0, z))) { continue; }
-                    var top = surface(x, z, spot.y);
+                    var top = LiftView.surface(world, x, z, spot.y);
                     if (top != null) { found.put(BlockPos.asLong(x, 0, z), top); }
                 }
             }
@@ -173,7 +173,7 @@ public final class RiseView {
                 if (found.containsKey(BlockPos.asLong(x, 0, z))) { continue; }
                 double column = x + .5, row = z + .5;
                 double near = riders.stream().mapToDouble(rider -> Math.sqrt(Mth.lengthSquared(column - rider.spot().x, row - rider.spot().z)) - rider.reach()).min().orElse(9);
-                var top = near > 2.5 ? null : surface(x, z, middle.y);
+                var top = near > 2.5 ? null : LiftView.surface(world, x, z, middle.y);
                 if (top == null) { continue; }
                 var at = Vec3.atCenterOf(top).subtract(middle);
                 wave.add(new Piece(world.getBlockState(top), top, at, 1, EDGE + direction(at, 8), (float) Math.max(0, near)));
@@ -185,17 +185,6 @@ public final class RiseView {
 
     /** Counted from the front, towards the right hand, as in the Blender file. */
     private static int direction(Vec3 at, int parts) { return Math.floorMod(Math.round((float) (Mth.atan2(at.x, -at.z) / Math.TAU * parts)), parts); }
-
-    private static BlockPos surface(int x, int z, double feet) {
-        var pos = new BlockPos.MutableBlockPos(x, Mth.floor(feet + 1.2), z);
-        for (int i = 0; i < 4; i++, pos.move(0, -1, 0)) {
-            var state = world.getBlockState(pos);
-            if (state.getCollisionShape(world, pos).isEmpty()) { continue; }
-            var above = pos.above();
-            return i == 0 && !world.getBlockState(above).getCollisionShape(world, above).isEmpty() || !LiftView.solid(state) ? null : pos.immutable();
-        }
-        return null;
-    }
 
     private static BlockState below(BlockPos pos, int depth, BlockState otherwise) {
         var state = world.getBlockState(pos.below(depth));
@@ -448,7 +437,11 @@ public final class RiseView {
             // A hair lower than the real ground, so that at rest only the real one is seen.
             stack.translate(middle.x, middle.y + height - .004, middle.z);
             stack.mulPose(turn(sample(clip, "island", age), room));
-            for (var piece : pieces) { draw(stack, buffers, piece, tracks[piece.track], piece.track < UNDER ? Math.max(room, .35F) : room, light); }
+            for (var piece : pieces) {
+                // Someone was driven into the ground right there.
+                if (since >= 0 && ImbueView.open(piece.source)) { continue; }
+                draw(stack, buffers, piece, tracks[piece.track], piece.track < UNDER ? Math.max(room, .35F) : room, light);
+            }
             stack.popPose();
         }
         if (height > .02) { hole(stack, buffers, mesh, age, height, below); }

@@ -16,10 +16,12 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Pulso de Peso. The victim is crushed to its knees, and when it gets up it is still heavy for a while.
+ * With the gravity of Lanzamiento Planetario, everyone around falls too.
  * Both stages are one status effect: level II while it kneels, level I afterwards. Clients read the stage
  * from the gravity attribute, which vanilla already synchronizes to everyone who can see the victim.
  */
@@ -28,6 +30,8 @@ public final class Weight {
     public static final int KNEEL = 50, HEAVY = 110;
     /** The first knee holds until this tick. Then the arms give in too. */
     public static final int COLLAPSE = 14;
+    /** How far the weight spreads from the victim when the caster had the fist full of gravity, in blocks. */
+    private static final double SPREAD = 7;
     public enum Load { NONE, HEAVY, CRUSHED }
 
     private static final ResourceLocation ID = ArcaneGrimoires.id("weight");
@@ -64,7 +68,20 @@ public final class Weight {
     public static void pulse(Cast c) {
         var hit = c.target(21);
         if (hit == null) { c.fail("message.arcane_grimoires.weight.target"); return; }
+        var floor = c.floorBelow(hit, 3).getLocation();
+        if (Imbue.spend(c, floor, SPREAD)) {
+            for (var near : c.enemies(hit.position(), SPREAD)) { if (near != hit && !(near instanceof ArmorStand)) { kneel(c, near); } }
+        }
+        kneel(c, hit);
+    }
+
+    /** Brings someone to its knees and hurts it. */
+    private static void kneel(Cast c, LivingEntity hit) {
         c.magicDamage(hit, 10);
+        crush(c, hit);
+    }
+
+    static void crush(Cast c, LivingEntity hit) {
         MagicRuntime.pin(c.player, hit, KNEEL);
         burden(hit, c.player);
         c.move(hit, new Vec3(0, -.8, 0));

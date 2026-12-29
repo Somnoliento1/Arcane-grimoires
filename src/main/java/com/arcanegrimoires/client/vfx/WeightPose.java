@@ -90,6 +90,8 @@ public final class WeightPose {
 
     /** How far the eyes of a crushed player come down, in blocks. */
     public static float eyeDrop(Entity viewer, float partial) {
+        float sunk = ImbueView.sunk(viewer, partial);
+        if (sunk > 0) { return Math.min(sunk, viewer.getEyeHeight() - .35F); }
         var sag = viewer instanceof LivingEntity living ? sample(living, partial) : null;
         var clip = sag == null || !sag.folder.equals(FOLDER) || !upright(viewer) ? null : BlenderClip.of(FOLDER, "player");
         var head = clip == null ? null : clip.part("head");
@@ -116,6 +118,8 @@ public final class WeightPose {
     static Sag sample(LivingEntity entity, float partial) {
         var fall = PlungeView.sag(entity, partial);
         if (fall != null) { return fall; }
+        var daze = ImbueView.sag(entity, partial);
+        if (daze != null) { return daze; }
         var load = load(entity);
         var burden = BURDENS.get(entity);
         // An entity's own clock stops with it, so Cronostasis also freezes the trembling.

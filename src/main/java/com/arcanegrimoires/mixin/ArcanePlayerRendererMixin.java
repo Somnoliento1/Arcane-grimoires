@@ -59,6 +59,7 @@ abstract class ArcanePlayerRendererMixin {
         }
         if (right == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)) {
             ArcaneScene.leviathanArmFoam(player, stack, arm, buffers, right, 0);
+            com.arcanegrimoires.client.vfx.ImbueView.fist(player, stack, arm, buffers, right, light);
         }
     }
 }

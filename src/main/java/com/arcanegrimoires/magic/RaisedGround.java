@@ -40,6 +40,8 @@ public final class RaisedGround {
     private static final int MOST = 24;
     /** How far up it goes when nothing is in the way, in blocks. */
     public static final double LIFT = 5;
+    /** The same with the gravity of Lanzamiento Planetario, which also drives them into the ground when they land. */
+    private static final double HEAVY_LIFT = 10;
     /** Ticks in which it breaks loose, is all the way up, and starts to be held there and to shoot, as in the Blender file. */
     public static final int LOOSE = 6, UP = 18, RAISED = 20;
     public static final int HELD = 60, FALL = RAISED + HELD;
@@ -69,15 +71,17 @@ public final class RaisedGround {
     private final List<Rider> riders;
     private final List<Weight.CrackedGround> cracks = new ArrayList<>();
     private final double lift;
+    private final boolean heavy;
     private int fall = FALL;
 
-    private RaisedGround(Cast cast, List<LivingEntity> enemies, List<Rider> riders) {
+    private RaisedGround(Cast cast, List<LivingEntity> enemies, List<Rider> riders, boolean heavy) {
         this.cast = cast;
         this.enemies = enemies;
         this.riders = riders;
         start = cast.level.getGameTime();
-        double room = LIFT;
-        for (int i = 0; i < riders.size(); i++) { room = Math.min(room, headroom(enemies.get(i), riders.get(i))); }
+        this.heavy = heavy;
+        double room = heavy ? HEAVY_LIFT : LIFT;
+        for (int i = 0; i < riders.size(); i++) { room = Math.min(room, headroom(enemies.get(i), riders.get(i), room)); }
         lift = room;
     }
 
@@ -94,6 +98,7 @@ public final class RaisedGround {
         });
         if (riders.isEmpty()) { c.fail("message.arcane_grimoires.inversion.target"); return; }
 
+        boolean heavy = Imbue.spend(c, center, RADIUS);
         // The ones that are close together go up on the same piece.
         var waiting = new ArrayList<>(riders);
         while (!waiting.isEmpty()) {
@@ -104,7 +109,7 @@ public final class RaisedGround {
                 together.add(one);
                 waiting.removeIf(other -> adjoins(one, other) && next.add(other));
             }
-            new RaisedGround(c, together.stream().map(rider -> enemies.get(riders.indexOf(rider))).toList(), together).begin();
+            new RaisedGround(c, together.stream().map(rider -> enemies.get(riders.indexOf(rider))).toList(), together, heavy).begin();
         }
         c.focusVisual(center);
     }
@@ -118,11 +123,11 @@ public final class RaisedGround {
         return Math.abs(a.spot.y - b.spot.y) < 2.1 && a.spot.subtract(b.spot).horizontalDistance() < a.reach() + b.reach() + .6;
     }
 
-    private double headroom(LivingEntity enemy, Rider rider) {
+    private double headroom(LivingEntity enemy, Rider rider, double most) {
         var box = enemy.getBoundingBox().move(0, rider.spot.y - enemy.getY() + .01, 0);
         double room = 0;
-        while (room < LIFT && cast.level.noBlockCollision(enemy, box.move(0, room + .25, 0))) { room += .25; }
-        return Math.max(0, room - (room < LIFT ? .1 : 0));
+        while (room < most && cast.level.noBlockCollision(enemy, box.move(0, room + .25, 0))) { room += .25; }
+        return Math.max(0, room - (room < most ? .1 : 0));
     }
 
     /** Whether the ground is holding this entity in place. Players are moved by their own client, so the server lets them. */
@@ -241,7 +246,10 @@ public final class RaisedGround {
                 crack.strike(rider.spot, 7);
                 cracks.add(crack);
             }
-            if (enemy.level() == cast.level) { hurt(enemy, SLAM); }
+            if (enemy.level() == cast.level) {
+                if (heavy && enemy.isAlive()) { Imbue.nail(cast, enemy, rider.spot); }
+                hurt(enemy, heavy ? SLAM * 2 : SLAM);
+            }
             // Whoever was standing right there feels it too.
             for (var near : cast.enemies(rider.spot, rider.reach() + 1.2)) {
                 if (!carries(near) && cast.damage(near, SHOCK)) {

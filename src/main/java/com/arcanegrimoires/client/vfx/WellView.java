@@ -48,8 +48,6 @@ public final class WellView {
     /** Edge of the point, and of the pieces that go around it. */
     private static final float CORE = .3F, BIT = .075F;
     private static final int BITS = 14, WARNING = 44;
-    /** Columns of ground on each side of the caster that are looked at. */
-    private static final int SIDE = (int) GravityWell.RADIUS + 2, ROW = SIDE * 2 + 1;
     private static final int FIRST_CRACK = 0x5A000000;
     private static ClientLevel world;
     private static int nextCrack = FIRST_CRACK;
@@ -64,8 +62,11 @@ public final class WellView {
     private final Vec3 origin;
     private final float yaw;
     private final Look[] looks = new Look[STONES];
+    private final double radius;
+    /** Columns of ground on each side of the caster that are looked at. */
+    private final int side, row;
     /** Height of the ground of every column around, from its corner, or NaN. */
-    private final double[] tops = new double[ROW * ROW];
+    private final double[] tops;
     private final Long2IntOpenHashMap cracks = new Long2IntOpenHashMap(), depths = new Long2IntOpenHashMap();
     private int cornerX, cornerZ;
     private int closing = -1, struck = -100;
@@ -74,6 +75,10 @@ public final class WellView {
         sequence = cue.sequence();
         start = tick - cue.age();
         origin = player.position();
+        radius = cue.radius();
+        side = (int) radius + 2;
+        row = side * 2 + 1;
+        tops = new double[row * row];
         yaw = facing(player, 1);
         for (int i = 0; i < STONES; i++) { looks[i] = sample(i); }
     }
@@ -193,8 +198,8 @@ public final class WellView {
         }
     }
 
-    private static List<LivingEntity> victims(AbstractClientPlayer player) {
-        return world.getEntitiesOfClass(LivingEntity.class, new AABB(player.position(), player.position()).inflate(GravityWell.RADIUS + 1),
+    private List<LivingEntity> victims(AbstractClientPlayer player) {
+        return world.getEntitiesOfClass(LivingEntity.class, new AABB(player.position(), player.position()).inflate(radius + 1),
                 other -> other != player && other.isAlive() && Weight.load(other) == Weight.Load.HEAVY);
     }
 
@@ -218,13 +223,13 @@ public final class WellView {
 
     /** The surface goes up and down from the caster's feet, so that it stays in the same room. */
     private void survey(AbstractClientPlayer player) {
-        cornerX = Mth.floor(player.getX()) - SIDE;
-        cornerZ = Mth.floor(player.getZ()) - SIDE;
+        cornerX = Mth.floor(player.getX()) - side;
+        cornerZ = Mth.floor(player.getZ()) - side;
         int level = Mth.floor(player.getY() + .05);
         boolean grounded = false;
         var pos = new BlockPos.MutableBlockPos();
-        for (int x = 0; x < ROW; x++) {
-            for (int z = 0; z < ROW; z++) {
+        for (int x = 0; x < row; x++) {
+            for (int z = 0; z < row; z++) {
                 pos.set(cornerX + x, level, cornerZ + z);
                 double top = Double.NaN;
                 if (open(pos)) {
@@ -243,8 +248,8 @@ public final class WellView {
                         break;
                     }
                 }
-                tops[x * ROW + z] = top;
-                grounded |= x == SIDE && z == SIDE && !Double.isNaN(top);
+                tops[x * row + z] = top;
+                grounded |= x == side && z == side && !Double.isNaN(top);
             }
         }
         // In the air there is only the level of the feet.
@@ -252,8 +257,8 @@ public final class WellView {
     }
 
     private double top(double x, double z) {
-        int column = Mth.floor(x) - cornerX, row = Mth.floor(z) - cornerZ;
-        return column < 0 || row < 0 || column >= ROW || row >= ROW ? Double.NaN : tops[column * ROW + row];
+        int east = Mth.floor(x) - cornerX, south = Mth.floor(z) - cornerZ;
+        return east < 0 || south < 0 || east >= row || south >= row ? Double.NaN : tops[east * row + south];
     }
 
     /** The same cracks that the game draws. The blocks themselves are never touched. */
@@ -261,12 +266,12 @@ public final class WellView {
         var renderer = Minecraft.getInstance().levelRenderer;
         double reach = reach(tick);
         var now = new Long2IntOpenHashMap();
-        for (int x = 0; x < ROW; x++) {
-            for (int z = 0; z < ROW; z++) {
-                double top = tops[x * ROW + z], far = Math.hypot(cornerX + x + .5 - player.getX(), cornerZ + z + .5 - player.getZ());
+        for (int x = 0; x < row; x++) {
+            for (int z = 0; z < row; z++) {
+                double top = tops[x * row + z], far = Math.hypot(cornerX + x + .5 - player.getX(), cornerZ + z + .5 - player.getZ());
                 if (Double.isNaN(top) || far > reach - .2) { continue; }
                 var pos = BlockPos.containing(cornerX + x, top - .01, cornerZ + z);
-                int depth = (int) (Mth.frac(Mth.getSeed(pos) * 6.1E-5) * 9) - 3 + (far > GravityWell.RADIUS - 1.6 ? 2 : 0);
+                int depth = (int) (Mth.frac(Mth.getSeed(pos) * 6.1E-5) * 9) - 3 + (far > radius - 1.6 ? 2 : 0);
                 if (depth >= 0) { now.put(pos.asLong(), Math.min(depth, 6)); }
             }
         }
@@ -289,9 +294,9 @@ public final class WellView {
     }
 
     private double reach(float time) {
-        if (closing < 0) { return GravityWell.reach(time - start); }
+        if (closing < 0) { return GravityWell.reach(time - start, radius); }
         double t = Mth.clamp((time - closing) / GravityWell.CLOSE, 0, 1);
-        return GravityWell.reach(closing - start) * (1 - t * t);
+        return GravityWell.reach(closing - start, radius) * (1 - t * t);
     }
 
     // --- Where everything is ---
@@ -443,9 +448,9 @@ public final class WellView {
         if (closing < 0 && left < WARNING) { strength *= .62F + .38F * Mth.cos(open * (.5F + .6F * (1 - left / WARNING))); }
 
         // The ground gets darker towards the edge.
-        for (int x = 0; x < ROW; x++) {
-            for (int z = 0; z < ROW; z++) {
-                double top = tops[x * ROW + z] + .012, west = cornerX + x, north = cornerZ + z;
+        for (int x = 0; x < row; x++) {
+            for (int z = 0; z < row; z++) {
+                double top = tops[x * row + z] + .012, west = cornerX + x, north = cornerZ + z;
                 if (Double.isNaN(top)) { continue; }
                 float a = dark(feet, west, north, reach), b = dark(feet, west + 1, north, reach), c = dark(feet, west + 1, north + 1, reach), d = dark(feet, west, north + 1, reach);
                 if (a + b + c + d <= 0) { continue; }
@@ -462,7 +467,7 @@ public final class WellView {
             drape(shade, feet, reach * (1 - .86 * run * (.35 + .65 * run)), .022, .045 + .04 * run, VIOLET, .55F * strength * Mth.sin(Mth.PI * run));
         }
         // The first blow runs from the caster outwards.
-        if (open < 9) { drape(glow, feet, Math.min(reach, GravityWell.RADIUS) * .96, .04, .34 * (1 - open / 9), PALE, .8F * (1 - open / 9)); }
+        if (open < 9) { drape(glow, feet, Math.min(reach, radius) * .96, .04, .34 * (1 - open / 9), PALE, .8F * (1 - open / 9)); }
         curtain(glow, feet, eye, reach, age, strength);
         for (var victim : victims(player)) { press(glow, shade, victim, open, strength, partial); }
     }

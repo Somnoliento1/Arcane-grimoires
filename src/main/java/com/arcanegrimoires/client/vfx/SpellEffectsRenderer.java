@@ -53,7 +53,7 @@ final class SpellEffectsRenderer {
             case SOMERSAULT, PRESSURE_RINGS, DRILL, GRANITE, SURF_WAVE, WATER_SHIELD, MIST,
                     ELECTRIC_CAGE, THUNDER_BODY, PLASMA, PETALS, BARK_ROSES, ICE_CROWN, SHIELDS, WEAPON_HALO,
                     SHADOW_MERGE, TENTACLES, CONSTELLATION, TIME_CLOCK, GRAVITY_FLIGHT,
-                    ORBITAL_ROCKS, ITEM_ORBIT -> true;
+                    ORBITAL_ROCKS, ITEM_ORBIT, PLANET -> true;
             default -> false;
         };
     }
@@ -152,7 +152,7 @@ final class SpellEffectsRenderer {
             case INVERSION -> { } // RiseView draws the ground that goes up.
             case PLUNGE -> { } // PlungeView draws the new gravity.
             case ITEM_ORBIT -> { } // WellView draws the zone.
-            case PLANET -> { Vec3 center=travel(.85).add(0, (1-initial(35))*2.3,0); crystal(center,1.5,2.2,7,true); sphere(center,1.82,1); }
+            case PLANET -> { } // ImbueView draws the fist and the blow.
             case LENS -> { hole(ground.add(0,8,0),3.2,true); if(phase>.64) { column(ground,6.8,1.4,3,false); wave(ground,12,4); } }
         }
     }

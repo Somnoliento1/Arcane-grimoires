@@ -176,6 +176,7 @@ public final class MagicRuntime {
         server.getAllLevels().forEach(BubblePrison::stop);
         server.getAllLevels().forEach(RaisedGround::stop);
         server.getAllLevels().forEach(Plunge::stop);
+        server.getAllLevels().forEach(Imbue::stop);
         server.getAllLevels().forEach(WaterShell::stop);
         server.getAllLevels().forEach(MistCurtain::stop);
         server.getAllLevels().forEach(level -> TerrainLeases.of(level).restoreDue(level, true));
@@ -198,6 +199,7 @@ public final class MagicRuntime {
         SteelSpells.stop(player);
         StoneOrbit.stop(player);
         GravityWell.stop(player);
+        Imbue.stop(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
             data.marks.remove(player.getUUID());
@@ -272,7 +274,7 @@ public final class MagicRuntime {
     }
 
     public static boolean actionsBlocked(LivingEntity entity) {
-        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player))
+        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player) || Imbue.striking(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity);
     }
@@ -313,7 +315,7 @@ public final class MagicRuntime {
                         && projectile.getTags().contains(SpellEffects.REDIRECTED_PROJECTILE)
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
-                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player))
+                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player) || Imbue.striking(player))
                         && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
