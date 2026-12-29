@@ -6,6 +6,11 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.client.IndustrialFurnaceScreen;
 import com.arcanegrimoires.experimental.WyvernVariant;
 import com.arcanegrimoires.metallurgy.Metallurgy;
+import com.arcanegrimoires.metallurgy.Draconic;
+import com.arcanegrimoires.metallurgy.InfusionRecipe;
+import com.arcanegrimoires.metallurgy.WyvernArmor;
+import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import com.arcanegrimoires.metallurgy.SteelBlastingRecipe;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
@@ -35,6 +40,8 @@ import static mezz.jei.api.recipe.RecipeIngredientRole.*;
 /** Loaded only by JEI. Vanilla crafting, blasting and stonecutting stay in JEI's native categories. */
 @JeiPlugin
 public final class ArcaneJeiPlugin implements IModPlugin {
+    private static final RecipeType<ItemStack> FUSION = type("draconic_crucible", ItemStack.class);
+    private static final RecipeType<InfusionRecipe> INFUSION = type("dragon_infusion", InfusionRecipe.class);
     private static final RecipeType<SteelBlastingRecipe> STEEL = type("steel_blasting", SteelBlastingRecipe.class);
     private static final RecipeType<AbstractGrimoire> BINDING = type("binding", AbstractGrimoire.class);
     private static final RecipeType<ItemStack> DUEL = type("saber_duel", ItemStack.class);
@@ -50,9 +57,57 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
     @Override public ResourceLocation getPluginUid() { return ArcaneGrimoires.id("jei"); }
 
+    @Override public void registerItemSubtypes(ISubtypeRegistration registration) {
+        var subtype = new ISubtypeInterpreter<ItemStack>() {
+            @Override public Object getSubtypeData(ItemStack stack, UidContext context) {
+                return WyvernArmor.infused(stack) ? "dragon_infused" : null;
+            }
+            @Override public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
+                return WyvernArmor.infused(stack) ? "dragon_infused" : "";
+            }
+        };
+        WyvernArmor.pieces().forEach(item -> registration.registerSubtypeInterpreter(item, subtype));
+    }
+
+    @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        // Creative tabs normally supply these stacks. Fill gaps only if JEI missed a variant.
+        var manager = runtime.getIngredientManager();
+        var visible = manager.getAllItemStacks().stream().filter(s -> s.getItem() instanceof WyvernArmor && WyvernArmor.infused(s))
+                .map(ItemStack::getItem).collect(java.util.stream.Collectors.toSet());
+        var missing = WyvernArmor.pieces().stream().filter(piece -> !visible.contains(piece))
+                .map(WyvernArmor::temperedStack).toList();
+        if (!missing.isEmpty()) manager.addIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, missing);
+    }
+
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(
+            new Page<>(FUSION, gui, Draconic.BLOCK, "fusion", 124) {
+                @Override public void setRecipe(IRecipeLayoutBuilder b, ItemStack result, IFocusGroup focus) {
+                    b.addSlot(INPUT, 4, 7).setStandardSlotBackground().addItemStack(Draconic.stone().getDefaultInstance());
+                    b.addSlot(INPUT, 25, 7).setStandardSlotBackground().addItemStack(Metallurgy.STEEL.getDefaultInstance());
+                    b.addSlot(INPUT, 46, 7).setStandardSlotBackground().addItemStack(Items.DRAGON_BREATH.getDefaultInstance());
+                    b.addSlot(OUTPUT, 100, 7).setOutputSlotBackground().addItemStack(result);
+                    b.addSlot(OUTPUT, 128, 7).setStandardSlotBackground().addItemStack(Items.GLASS_BOTTLE.getDefaultInstance());
+                }
+                @Override public void draw(ItemStack result, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
+                    g.drawString(Minecraft.getInstance().font, "→", 74, 11, 0x632A82, false);
+                    paragraph(g, text("fusion_help"), 3, 32, 146);
+                }
+            },
+            new Page<>(INFUSION, gui, Draconic.INGOT, "infusion", 114) {
+                @Override public void setRecipe(IRecipeLayoutBuilder b, InfusionRecipe recipe, IFocusGroup focus) {
+                    var inputs = recipe.getIngredients();
+                    for (int i = 0; i < inputs.size(); i++) if (!inputs.get(i).isEmpty())
+                        b.addSlot(INPUT, 6 + i%3*18, 5 + i/3*18).setStandardSlotBackground().addIngredients(inputs.get(i));
+                    b.addSlot(OUTPUT, 109, 23).setOutputSlotBackground()
+                            .addItemStack(recipe.getResultItem(Minecraft.getInstance().level.registryAccess()).copy());
+                }
+                @Override public void draw(InfusionRecipe r, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
+                    g.drawString(Minecraft.getInstance().font, "→", 76, 27, 0x632A82, false);
+                    paragraph(g, text("infusion_help"), 3, 63, 146);
+                }
+            },
             new Page<>(STEEL, gui, Metallurgy.BLOCK, "steel", 67) {
                 @Override public void setRecipe(IRecipeLayoutBuilder b, SteelBlastingRecipe r, IFocusGroup focus) {
                     b.addSlot(INPUT, 8, 6).setStandardSlotBackground().addIngredients(r.iron());
@@ -69,7 +124,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     g.drawString(font, text("heat"), 46, 48, 0x583022, false);
                 }
             },
-            new Page<>(BINDING, gui, Items.ENCHANTED_BOOK, "binding", 92) {
+            new Page<>(BINDING, gui, Items.ENCHANTED_BOOK, "binding", 121) {
                 @Override public void setRecipe(IRecipeLayoutBuilder b, AbstractGrimoire r, IFocusGroup focus) {
                     // The old collectible books are search links, not ingredients or ritual rewards.
                     var legacy = item("grimoire_" + r.id);
@@ -77,8 +132,22 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                 }
                 @Override public void draw(AbstractGrimoire r, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
                     g.blit(r.texture, 2, 1, 0, 0, 30, 30, 30, 30);
-                    paragraph(g, Component.literal(r.name), 36, 6, 113);
+                    paragraph(g, r.title(), 36, 6, 113);
                     paragraph(g, text("binding_help"), 3, 35, 146);
+                    if ("thornwood".equals(r.id)) {
+                        var font = Minecraft.getInstance().font;
+                        for (int slot : new int[]{3, 5}) {
+                            var line = Component.literal(com.arcanegrimoires.book.Spell.REQUIRED_LEVELS[slot] + " · ")
+                                    .append(com.arcanegrimoires.client.ArcaneClient.spellKey(slot))
+                                    .append(" · ").append(r.technique(slot));
+                            float scale = Math.min(1F, 145F / font.width(line));
+                            g.pose().pushPose();
+                            g.pose().translate(3, slot == 3 ? 94 : 107, 0);
+                            g.pose().scale(scale, scale, 1);
+                            g.drawString(font, line, 0, 0, 0x244B22, false);
+                            g.pose().popPose();
+                        }
+                    }
                 }
             },
             new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 89) {
@@ -106,10 +175,15 @@ public final class ArcaneJeiPlugin implements IModPlugin {
         var level = Minecraft.getInstance().level;
         if (level != null) registration.addRecipes(STEEL, level.getRecipeManager().getAllRecipesFor(SteelBlastingRecipe.TYPE)
                 .stream().map(holder -> holder.value()).toList());
+        registration.addRecipes(FUSION, List.of(Draconic.INGOT.getDefaultInstance()));
+        if (level != null) registration.addRecipes(INFUSION, level.getRecipeManager()
+                .getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
+                .map(holder -> holder.value()).filter(InfusionRecipe.class::isInstance).map(InfusionRecipe.class::cast).toList());
         registration.addRecipes(BINDING, Grimoires.ALL);
         registration.addRecipes(DUEL, List.of(new ItemStack(item("excalibur"))));
         registration.addRecipes(BROOD, Arrays.asList(WyvernVariant.values()));
 
+        for (var armor : WyvernArmor.pieces()) registration.addItemStackInfo(armor.temperedStack(), text("infusion_help"));
         // Include legacy items that are absent from the creative tabs as well.
         for (var id : BuiltInRegistries.ITEM.keySet()) {
             if (!id.getNamespace().equals(ArcaneGrimoires.ID)) continue;
@@ -137,11 +211,14 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalysts(FUSION, Draconic.BLOCK);
+        registration.addRecipeCatalysts(INFUSION, Items.CRAFTING_TABLE);
         registration.addRecipeCatalysts(STEEL, Metallurgy.BLOCK);
         registration.addRecipeCatalysts(DUEL, Items.SMITHING_TABLE);
     }
 
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addRecipeClickArea(com.arcanegrimoires.client.CrucibleScreen.class, 79, 34, 24, 16, FUSION);
         registration.addRecipeClickArea(IndustrialFurnaceScreen.class, 79, 34, 24, 16, STEEL);
     }
 

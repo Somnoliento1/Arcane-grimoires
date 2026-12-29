@@ -1,6 +1,11 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.*;
+import software.bernie.geckolib.cache.object.BakedGeoModel;
+import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import com.arcanegrimoires.metallurgy.WyvernArmor;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.resources.ResourceLocation;
@@ -14,25 +19,49 @@ import software.bernie.geckolib.renderer.GeoArmorRenderer;
 
 public final class WyvernArmorRenderer extends GeoArmorRenderer<WyvernArmor> {
     public static final class Provider implements GeoRenderProvider {
-        private WyvernArmorRenderer renderer;
+        private WyvernArmorRenderer normal;
+        private WyvernArmorRenderer tempered;
 
         @Override public <T extends LivingEntity> HumanoidModel<?> getGeoArmorRenderer(
                 T entity, ItemStack stack, EquipmentSlot slot, HumanoidModel<T> original) {
-            if (renderer == null) renderer = new WyvernArmorRenderer();
-            return renderer;
+            // Never share a cached rig between normal and infused stacks of the same item.
+            if (WyvernArmor.infused(stack)) {
+                if (tempered == null) tempered = new WyvernArmorRenderer(true);
+                return tempered;
+            }
+            if (normal == null) normal = new WyvernArmorRenderer(false);
+            return normal;
         }
     }
 
-    private WyvernArmorRenderer() {
+    static void registerIcons() {
+        var key = ArcaneGrimoires.id("dragon_infused");
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (item instanceof WyvernArmor)
+                net.minecraft.client.renderer.item.ItemProperties.register(item, key,
+                        (stack, level, entity, seed) -> WyvernArmor.infused(stack) ? 1F : 0F);
+        }
+    }
+
+    private WyvernArmorRenderer(boolean tempered) {
         super(new GeoModel<WyvernArmor>() {
             @Override public ResourceLocation getModelResource(WyvernArmor item) {
-                return ArcaneGrimoires.id("geo/wyvern_armor.geo.json");
+                return ArcaneGrimoires.id(tempered ? "geo/wyvern_tempered.geo.json" : "geo/wyvern_armor.geo.json");
             }
             @Override public ResourceLocation getTextureResource(WyvernArmor item) {
-                return ArcaneGrimoires.id("textures/models/armor/wyvern_" + item.color + ".png");
+                return ArcaneGrimoires.id("textures/models/armor/" + (tempered ? "wyvern_tempered_" : "wyvern_") + item.color + ".png");
             }
             @Override public ResourceLocation getAnimationResource(WyvernArmor item) {
                 return ArcaneGrimoires.id("animations/wyvern_armor.animation.json");
+            }
+        });
+        if (tempered) addRenderLayer(new GeoRenderLayer<WyvernArmor>(this) {
+            private final RenderType glow = RenderType.eyes(ArcaneGrimoires.id("textures/models/armor/wyvern_tempered_glow.png"));
+            @Override public void render(PoseStack poses, WyvernArmor armor, BakedGeoModel model, RenderType type,
+                    MultiBufferSource buffers, VertexConsumer buffer, float partial, int light, int overlay) {
+                if (currentStack != null && WyvernArmor.infused(currentStack))
+                    WyvernArmorRenderer.this.reRender(model, poses, buffers, armor, glow, buffers.getBuffer(glow),
+                            partial, LightTexture.FULL_BRIGHT, overlay, 0xFFFFFFFF);
             }
         });
     }

@@ -33,6 +33,16 @@ public final class ProceduralPlayerPose {
     private ProceduralPlayerPose() {}
 
     public static void apply(HumanoidModel<?> model, Player player, float walk, float strength, float partial) {
+        if (IceAgeView.pose(model,player,partial)) return;
+        if (GaleView.spinning(player)) {
+            model.body.setRotation(0,0,0);
+            model.head.setRotation(-1.25F,0,0);
+            model.rightArm.setRotation(-2.97F,0,.12F);
+            model.leftArm.setRotation(-2.97F,0,-.12F);
+            model.rightLeg.setRotation(.08F,0,.04F);
+            model.leftLeg.setRotation(-.08F,0,-.04F);
+            return;
+        }
         var dash=ArcaneScene.surfDash(player);
         var board=player.getVehicle() instanceof SurfBoardEntity b ? b : null;
         if (dash!=null || board!=null) {
@@ -48,6 +58,10 @@ public final class ProceduralPlayerPose {
         if (book == null || (!casting && (!avatar.open || player.isUsingItem()))) {
             return;
         }
+        // The floating gale book has its own shoulder anchor. Keep vanilla locomotion
+        // underneath the transient casting gestures, including the offhand item pose.
+        boolean gale = "cutting_gale".equals(book.id);
+        if (gale && !casting) return;
         int element = SpellVisual.get(book, 0).element();
         Pose base = IDLE[element];
         float bodyX = model.body.xRot, bodyY = model.body.yRot, bodyZ = model.body.zRot;
@@ -62,6 +76,7 @@ public final class ProceduralPlayerPose {
         float step = Mth.sin(walk * (.59F + element * .014F));
         float weight = Mth.lerp(partial, avatar.oldVisibility, avatar.visibility);
         if (casting) { weight = Math.max(weight, bookGesture(cast, partial)); }
+        if (gale) weight = 0;
         add(model.body, base.torso + sprint * (.14F + (element % 3) * .025F), base.twist * (1 - moving * .5F) + moving * step * .12F,
                 base.lean + breath * .015F, weight);
         add(model.head, base.head, -base.twist * .46F, -base.lean * .45F, weight);
@@ -99,6 +114,15 @@ public final class ProceduralPlayerPose {
     }
 
     public static void root(Player player, PoseStack stack, float yaw, float partial) {
+        if (GaleView.spinning(player)) {
+            // Riptide silhouette without the vanilla collision attack or rolling the camera.
+            stack.translate(0,.9,0);
+            stack.mulPose(Axis.YP.rotationDegrees(yaw - player.getViewYRot(partial)));
+            stack.mulPose(Axis.XP.rotationDegrees(-90 - player.getViewXRot(partial)));
+            stack.mulPose(Axis.YP.rotationDegrees(-42 * (player.tickCount + partial)));
+            stack.translate(0,-.9,0);
+            return;
+        }
         var dash=ArcaneScene.surfDash(player);
         var board=player.getVehicle() instanceof SurfBoardEntity b ? b : null;
         if (dash!=null || board!=null) {

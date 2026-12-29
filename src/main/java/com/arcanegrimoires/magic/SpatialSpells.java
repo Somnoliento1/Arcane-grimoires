@@ -17,7 +17,7 @@ public final class SpatialSpells {
         Vec3 exit = c.ground(c.aim(41).subtract(c.forward.scale(1.25)));
         if (entry.distanceToSqr(exit) < 16 || !c.canPlace(c.player, entry) || !c.canPlace(c.player, exit)
                 || !c.canPlace(c.player, exit.add(c.forward.scale(1.05)))) {
-            c.fail("Necesitás dos ubicaciones libres y separadas para los portales.");
+            c.fail("message.arcane_grimoires.portals.space");
             return;
         }
         SpatialPortals.open(c, entry.add(0, 0.95, 0), exit.add(0, 0.95, 0));
@@ -72,7 +72,7 @@ public final class SpatialSpells {
     public static void exile(Cast c) {
         var hit = c.requireTarget(27);
         if (hit == null) { return; }
-        if (SpellEffects.has(hit, SpellEffects.Mark.FROZEN)) { c.fail("El objetivo ya está suspendido."); return; }
+        if (SpellEffects.has(hit, SpellEffects.Mark.FROZEN)) { c.fail("message.arcane_grimoires.stasis.active"); return; }
         c.focusVisual(hit.getBoundingBox().getCenter());
         boolean invisible = hit.isInvisible();
         Vec3 at = hit.position();

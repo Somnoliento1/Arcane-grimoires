@@ -55,10 +55,16 @@ public final class SpellEffects {
                 && (!(target instanceof ServerPlayer other)
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
+    /** Anything an area spell may fight. The parts of the colossus are living entities, but not mobs. */
+    static boolean combatant(LivingEntity target) {
+        return target instanceof Mob || target instanceof com.arcanegrimoires.coliseum.ColossusPartEntity
+                || target instanceof net.minecraft.world.entity.player.Player player && !player.isCreative();
+    }
+
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE, NETTED, NET_GRACE }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP, NETTED, NET_GRACE }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
-        PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
+        PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST, TEMPEST }
     private record Guard(long end, DamageGuard callback) {}
     private record BasicAttack(long end, BiConsumer<LivingEntity, Float> effect) {}
     private record Retaliation(long end, BiConsumer<DamageSource, Float> effect) {}
@@ -234,6 +240,8 @@ public final class SpellEffects {
     }
 
     public static int cooldown(ServerPlayer player, int ticks) {
+        if (ticks > 0 && com.arcanegrimoires.metallurgy.WyvernArmor.tempered(player))
+            ticks = Math.max(1, Math.round(ticks * .85F));
         return has(player, Mark.HASTE) ? Math.max(1, (ticks + 1) / 2) : ticks;
     }
 

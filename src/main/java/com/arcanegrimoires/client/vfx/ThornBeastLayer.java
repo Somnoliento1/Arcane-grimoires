@@ -64,7 +64,7 @@ final class ThornBeastLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         var lash = ArcaneScene.thornLash(player);
         float time = ArcaneScene.thornTime(partial);
         float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
-        poseSuit(armor, getParentModel(), gait, lash, time, bodyYaw);
+        poseSuit(armor, player, getParentModel(), gait, lash, time, bodyYaw);
         if (lash == null) {
             armor.animateWhip(1, age, drag, null, false);
             armor.animateWhip(-1, age, drag, null, false);
@@ -85,10 +85,13 @@ final class ThornBeastLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         if (lash.plantedLegs()) draw(armor, Parts.LEGS, player, stack, buffers, light);
     }
 
-    private static void poseSuit(ThornBeastArmorModel<?> suit, PlayerModel<?> player, ThornBeastView.Gait gait,
+    private static void poseSuit(ThornBeastArmorModel<AbstractClientPlayer> suit, AbstractClientPlayer entity,
+                                 PlayerModel<?> player, ThornBeastView.Gait gait,
                                  ThornBeastView lash, float time, float yaw) {
         suit.follow(player);
-        if (gait.grounded()) suit.march(gait.phase(), gait.weight(), gait.lean(), gait.sway(), gait.bob());
+        if (gait.grounded()) suit.setupAnim(entity, gait.phase(), gait.weight(), time, 0, 0);
+        var leap = ArcaneScene.thornLeap(entity);
+        if (leap != null) suit.leapPose(leap.raised(time), leap.contact(time));
         if (lash != null) lash.pose(suit, time, yaw);
     }
 
@@ -99,7 +102,7 @@ final class ThornBeastLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         float growth = ThornBeast.growth(player);
         var lash = ArcaneScene.thornLash(player);
         float time = ArcaneScene.thornTime(partial);
-        poseSuit(pilotRig, parent, ThornBeastView.gait(player, partial), lash, time,
+        poseSuit(pilotRig, player, parent, ThornBeastView.gait(player, partial), lash, time,
                 Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot));
         if (lash != null) lash.turnSuit(stack, time);
         var chest = pilotRig.torso();
@@ -112,10 +115,30 @@ final class ThornBeastLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         stack.mulPose(orientation);
     }
 
-    static boolean renderHands(ThornBeastView lash, AbstractClientPlayer player, PoseStack stack,
+    static boolean renderHands(ThornBeastView lash, ThornBeastView.Leap leap,
+                               AbstractClientPlayer player, PoseStack stack,
                                MultiBufferSource buffers, int light, float time, float partial) {
         if (handModel == null || player.isInvisible() || !Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
             return false;
+        }
+        handModel.resetJoints();
+        if (lash == null) {
+            float up = leap.raised(time), hit = leap.contact(time);
+            for (int side = -1; side <= 1; side += 2) {
+                var arm = handModel.arm(side);
+                arm.resetPose();
+                arm.x = side * 6.7F;
+                arm.xRot = -.29F - 2.14F * up - .32F * hit;
+                arm.zRot = -side * .14F;
+                handModel.bendElbow(side, -.36F * up, 1);
+                handModel.animateWhip(side, player.tickCount + partial, 0, null, true);
+            }
+            stack.pushPose();
+            stack.translate(0, -.62 + .44 * (up + hit), -.62);
+            stack.mulPose(Axis.ZP.rotationDegrees(180));
+            draw(handModel, Parts.ARMS, player, stack, buffers, light);
+            stack.popPose();
+            return true;
         }
         float yaw = player.getViewYRot(partial);
         lash.poseFirstPerson(handModel, time, yaw);

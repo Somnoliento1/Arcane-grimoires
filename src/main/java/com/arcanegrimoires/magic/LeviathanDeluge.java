@@ -63,16 +63,16 @@ public final class LeviathanDeluge {
 
     static void cast(Cast cast) {
         if (cast.caster.isPassenger() || cast.caster.isFallFlying()) {
-            cast.fail("Necesitás espacio para elevarte con Diluvio del Leviatán.");
+            cast.fail("message.arcane_grimoires.flood.space");
             return;
         }
         BlockHitResult ground = findGround(cast);
         if (ground.getType() != HitResult.Type.BLOCK || ground.getDirection() != Direction.UP) {
-            cast.fail("Apuntá a una superficie para invocar Diluvio del Leviatán.");
+            cast.fail("message.arcane_grimoires.flood.surface");
             return;
         }
         var deluge = new LeviathanDeluge(cast, ground.getLocation().add(0, .035, 0));
-        if (INVOKING.containsKey(cast.caster)) { cast.fail("Ya estás invocando el Leviatán."); return; }
+        if (INVOKING.containsKey(cast.caster)) { cast.fail("message.arcane_grimoires.flood.active"); return; }
         INVOKING.put(cast.caster, deluge);
         cast.focusVisual(deluge.center);
         cast.caster.setNoGravity(true);

@@ -1,0 +1,6 @@
+{
+  "parent": "arcane_grimoires:block/draconic_crucible",
+  "textures": {
+    "liquid": "arcane_grimoires:block/draconic_pool"
+  }
+}

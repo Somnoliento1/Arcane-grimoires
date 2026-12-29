@@ -9,6 +9,7 @@ import com.arcanegrimoires.net.ComboCue;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -64,15 +65,17 @@ public final class ElementalCombos {
     }
 
     public enum Combo {
-        ELECTROCUTION("Electrocución", "electrocution"), STEAM("Estallido de vapor", "steam_burst");
+        ELECTROCUTION("electrocution"), STEAM("steam_burst");
 
-        public final String title;
+        private final String id;
         final ResourceKey<DamageType> damage;
 
-        Combo(String title, String damage) {
-            this.title = title;
-            this.damage = ResourceKey.create(Registries.DAMAGE_TYPE, ArcaneGrimoires.id(damage));
+        Combo(String id) {
+            this.id = id;
+            this.damage = ResourceKey.create(Registries.DAMAGE_TYPE, ArcaneGrimoires.id(id));
         }
+
+        public Component title() { return Component.translatable("combo.arcane_grimoires." + id); }
     }
 
     /** How long an element stays on a target, and how long a target is safe from more combos. */
@@ -127,9 +130,12 @@ public final class ElementalCombos {
 
     private static void announce(Cast cast, Combo combo, UUID other) {
         ServerPlayer friend = cast.player.getUUID().equals(other) ? null : cast.level.getServer().getPlayerList().getPlayer(other);
-        String name = "Combo: " + combo.title;
-        ArcaneNetwork.tell(cast.player, friend == null ? name : name + " con " + friend.getScoreboardName());
-        if (friend != null) { ArcaneNetwork.tell(friend, name + " con " + cast.player.getScoreboardName()); }
+        if (friend == null) {
+            ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.combo", combo.title());
+            return;
+        }
+        ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.combo.shared", combo.title(), friend.getScoreboardName());
+        ArcaneNetwork.tell(friend, "message.arcane_grimoires.combo.shared", combo.title(), cast.player.getScoreboardName());
     }
 
     private static void electrocute(Cast cast, LivingEntity first) {

@@ -20,7 +20,7 @@ public final class AdvancedSpells {
 
     public static void chain(Cast c) {
         var first = c.target(20);
-        if (first == null) { c.fail("Apuntá a un enemigo para encadenar la descarga."); return; }
+        if (first == null) { c.fail("message.arcane_grimoires.chain.target"); return; }
         var hit = first;
         var struck = new java.util.HashSet<Integer>();
         for (int i = 0; i < 4 && hit != null; i++) {
@@ -35,20 +35,38 @@ public final class AdvancedSpells {
     }
 
     public static void thorns(Cast c) {
-        for (int i = -1; i <= 1; i++) {
-            c.projectile(c.eye, c.look.add(c.right.scale(i * 0.11)), 1.55, 24, 0.24, false,
-                    hit -> { c.damage(hit, 4); hit.addEffect(new MobEffectInstance(MobEffects.POISON, 90, 0)); },
-                    p -> c.fx(p, 3));
-        }
-        c.sound(SoundEvents.BAMBOO_BREAK, c.eye, 0.66F, 1.25F);
+        shootThorn(c, 0);
+        c.later(4, age -> {
+            if (!c.validCaster()) return false;
+            if (age == 1) shootThorn(c, -1);
+            if (age == 3) shootThorn(c, 1);
+            return true;
+        });
+    }
+
+    private static void shootThorn(Cast c, int shot) {
+        Vec3 origin = c.caster.getEyePosition();
+        Vec3 direction = c.look.add(c.right.scale(shot * .047));
+        c.tracedProjectile(origin, direction, 1.55, 24, .24, hit -> {
+            c.damage(hit, 4);
+            hit.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
+        }, (step, from, to, impact) -> ArcaneVisuals.dart(c, shot, from, to, impact));
+        c.sound(SoundEvents.BAMBOO_BREAK, origin, .48F, 1.32F + shot * .09F);
     }
 
     public static void icicle(Cast c) {
         c.projectile(c.eye, c.look, 1.65, 31, 0.48, true, hit -> {
             c.damage(hit, 8);
+            ArcaneVisuals.ice(c.player,ArcaneVisuals.IceEffect.ICE_SPARK,hit.getBoundingBox().getCenter(),Vec3.ZERO);
+            c.particles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,
+                    net.minecraft.world.level.block.Blocks.BLUE_ICE.defaultBlockState()),hit.getBoundingBox().getCenter(),20,.65,.34);
             hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 95, 2));
             hit.setTicksFrozen(Math.max(hit.getTicksFrozen(), 130));
-        }, p -> { c.fx(p, 8); c.particles(ParticleTypes.ITEM_SNOWBALL, p, 2, 0.15, 0.02); });
+        }, p -> { c.fx(p, 8); c.particles(ParticleTypes.ITEM_SNOWBALL, p, 2, 0.15, 0.02); },
+                (step, from, to, impact) -> {
+                    ArcaneVisuals.ice(c.player, ArcaneVisuals.IceEffect.ICICLE, from, to);
+                    if (impact) ArcaneVisuals.ice(c.player,ArcaneVisuals.IceEffect.ICE_SPARK,to,Vec3.ZERO);
+                });
         c.sound(SoundEvents.GLASS_BREAK, c.eye, 0.8F, 1.45F);
     }
 
@@ -72,7 +90,7 @@ public final class AdvancedSpells {
 
     public static void ageRay(Cast c) {
         var hit = c.target(27);
-        if (hit == null) { c.fail("Apuntá a un enemigo para alcanzarlo con el rayo."); return; }
+        if (hit == null) { c.fail("message.arcane_grimoires.ray.target"); return; }
         Vec3 center = hit.position();
         var secondary = c.enemies(center, 3.5).stream()
                 .filter(target -> target != hit)
@@ -102,7 +120,7 @@ public final class AdvancedSpells {
 
     public static void weight(Cast c) {
         var hit = c.target(21);
-        if (hit == null) { c.fail("Apuntá a un enemigo para aumentar su peso."); return; }
+        if (hit == null) { c.fail("message.arcane_grimoires.weight.target"); return; }
         c.magicDamage(hit, 10);
         MagicRuntime.pin(c.player, hit, 50);
         c.move(hit, new Vec3(0, -0.8, 0));

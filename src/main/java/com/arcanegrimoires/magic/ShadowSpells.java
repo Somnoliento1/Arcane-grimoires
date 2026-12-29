@@ -71,12 +71,12 @@ public final class ShadowSpells {
 
     public static void clone(Cast c) {
         var echo = ArcaneEntities.SHADOW.create(c.level);
-        if (echo == null) { c.fail("No se pudo invocar el eco."); return; }
+        if (echo == null) { c.fail("message.arcane_grimoires.echo.failed"); return; }
         Vec3 at = c.ground(c.player.position().add(c.right.scale(1.35)));
         echo.moveTo(at);
-        if (!c.canPlace(echo, at)) { c.fail("No hay espacio para el clon."); return; }
+        if (!c.canPlace(echo, at)) { c.fail("message.arcane_grimoires.echo.space"); return; }
         echo.setCaster(c.player);
-        if (!c.level.addFreshEntity(echo)) { c.fail("No se pudo invocar el eco."); return; }
+        if (!c.level.addFreshEntity(echo)) { c.fail("message.arcane_grimoires.echo.failed"); return; }
         c.fx(at.add(0, 0.8, 0), 28);
         MagicRuntime.schedule(c.player, 400, age -> {
             if (!echo.isAlive()) { return false; }
@@ -125,6 +125,6 @@ public final class ShadowSpells {
             }
             return true;
         });
-        ArcaneNetwork.tell(c.player, "Durante el eclipse, apuntá a un punto y pulsá B para saltar entre sombras.");
+        ArcaneNetwork.tell(c.player, "message.arcane_grimoires.eclipse.controls");
     }
 }

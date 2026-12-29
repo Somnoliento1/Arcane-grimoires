@@ -60,6 +60,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             ArcaneVisuals.sendPhoenix(handler.player, handler.player);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            com.arcanegrimoires.magic.GlacialSarcophagus.disconnect(handler.player);
             Rituals.leave(handler.player);
             com.arcanegrimoires.magic.WaterShell.clear(handler.player);
             com.arcanegrimoires.storage.DimensionalAccess.cancel(handler.player);

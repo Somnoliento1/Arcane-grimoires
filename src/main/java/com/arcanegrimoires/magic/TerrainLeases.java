@@ -11,6 +11,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -19,10 +20,62 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class TerrainLeases extends SavedData {
-    private record Lease(BlockState original, BlockState spell, long end) {}
+    private record Lease(BlockState original, BlockState spell, long end, boolean crown, boolean glacier) {
+        Lease(BlockState original, BlockState spell, long end) { this(original,spell,end,false,false); }
+    }
+
+    // Snapshot terrain without cascading shape updates into neighbouring plants or builds.
+    private static final int ICE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+    private static final TicketType<ChunkPos> ICE_TICKET = TicketType.create("arcane_ice_age",
+            java.util.Comparator.comparingLong((ChunkPos p) -> p.toLong()), IceAge.DURATION + 10);
+
+    boolean glacier(ServerLevel level, BlockPos pos, BlockState spell, long end) {
+        if (leases.containsKey(pos) || !level.isInWorldBounds(pos) || !level.hasChunkAt(pos)
+                || !level.getWorldBorder().isWithinBounds(pos)) return false;
+        var original = level.getBlockState(pos);
+        if (original.hasBlockEntity() || original.equals(spell) || original.getDestroySpeed(level,pos)<0
+                || !level.setBlock(pos,spell,ICE_FLAGS)) return false;
+        remember(pos.immutable(), new Lease(original,spell,end,false,true));
+        setDirty();
+        return true;
+    }
+
+    void holdIceChunk(ServerLevel level, ChunkPos chunk) {
+        level.getChunkSource().addRegionTicket(ICE_TICKET,chunk,1,chunk);
+    }
+
+    void thawGlacier(ServerLevel level, BlockPos pos, long end) {
+        Lease lease = leases.get(pos);
+        if (lease!=null && lease.glacier && lease.end==end && level.hasChunkAt(pos)) {
+            restore(level,pos,lease);
+            leases.remove(pos);
+            setDirty();
+        }
+    }
+
+    void crownSnow(ServerLevel level, BlockPos pos) {
+        Lease lease = leases.get(pos);
+        if (lease==null && level.getBlockState(pos).isAir()) {
+            replace(level,pos,Blocks.SNOW.defaultBlockState(),50,false);
+            lease = leases.get(pos);
+        } else if (lease==null || !lease.crown) return;
+        if (lease!=null && (!lease.crown || lease.end-level.getGameTime()<40)) {
+            remember(pos.immutable(),new Lease(lease.original,lease.spell,level.getGameTime()+50,true,false));
+            setDirty();
+        }
+    }
     private static final TicketType<BlockPos> TICKET = TicketType.create("arcane_grimoires", BlockPos::compareTo);
     private static final Factory<TerrainLeases> FACTORY = new Factory<>(TerrainLeases::new, TerrainLeases::load, null);
     private final Map<BlockPos, Lease> leases = new HashMap<>();
+
+    // A single Ice Age can own tens of thousands of entries sharing one deadline.
+    // Don't walk that entire map every tick while no terrain is due to thaw.
+    private long nextExpiry = Long.MAX_VALUE;
+
+    private void remember(BlockPos pos, Lease lease) {
+        leases.put(pos,lease);
+        nextExpiry = Math.min(nextExpiry,lease.end);
+    }
 
     static TerrainLeases of(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, ArcaneGrimoires.ID + "_terrain");
@@ -78,7 +131,7 @@ final class TerrainLeases extends SavedData {
         var water = Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 2);
         BlockPos key = pos.immutable();
         if (level.setBlock(key,water,net.minecraft.world.level.block.Block.UPDATE_CLIENTS)) {
-            leases.put(key,new Lease(original,water,level.getGameTime()+duration));
+            remember(key,new Lease(original,water,level.getGameTime()+duration));
             level.getChunkSource().addRegionTicket(TICKET,new ChunkPos(key),1,key);
             setDirty();
         }
@@ -93,7 +146,7 @@ final class TerrainLeases extends SavedData {
         if (lease != null) {
             if (current.equals(magma) && lease.spell.equals(magma)) {
                 long end = Math.max(lease.end, level.getGameTime() + duration);
-                leases.put(pos.immutable(), new Lease(lease.original, magma, end));
+                remember(pos.immutable(), new Lease(lease.original, magma, end));
                 setDirty();
             }
             return;
@@ -107,7 +160,7 @@ final class TerrainLeases extends SavedData {
     private void place(ServerLevel level, BlockPos pos, BlockState original, BlockState spell, int duration) {
         BlockPos key = pos.immutable();
         if (level.setBlock(key, spell, 3)) {
-            leases.put(key, new Lease(original, spell, level.getGameTime() + duration));
+            remember(key, new Lease(original, spell, level.getGameTime() + duration));
             level.getChunkSource().addRegionTicket(TICKET, new ChunkPos(key), 1, key);
             setDirty();
         }
@@ -115,12 +168,17 @@ final class TerrainLeases extends SavedData {
 
     void restoreDue(ServerLevel level, boolean stopping) {
         long time = level.getGameTime();
+        if (!stopping && time<nextExpiry) return;
+        nextExpiry = Long.MAX_VALUE;
         var iterator = leases.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
             var pos = entry.getKey();
             var lease = entry.getValue();
-            if ((!stopping && time < lease.end) || !level.hasChunkAt(pos)) { continue; }
+            if ((!stopping && time < lease.end) || !level.hasChunkAt(pos)) {
+                nextExpiry = Math.min(nextExpiry,lease.end);
+                continue;
+            }
             restore(level, pos, lease);
             iterator.remove();
             setDirty();
@@ -128,6 +186,13 @@ final class TerrainLeases extends SavedData {
     }
 
     private void restore(ServerLevel level, BlockPos pos, Lease lease) {
+        if (lease.glacier) {
+            BlockState current = level.getBlockState(pos);
+            // Snow can melt or be picked up with a bucket. Never overwrite a new build.
+            if (current.equals(lease.spell) || current.isAir() || current.is(Blocks.SNOW) && lease.spell.is(Blocks.SNOW))
+                level.setBlock(pos,lease.original,ICE_FLAGS);
+            return;
+        }
         if (level.getBlockState(pos).equals(lease.spell)) {
             level.setBlock(pos, lease.original, 3);
         }
@@ -141,6 +206,7 @@ final class TerrainLeases extends SavedData {
             CompoundTag entry = new CompoundTag();
             entry.putLong("pos", pos.asLong());
             entry.putLong("end", lease.end);
+            if (lease.glacier) entry.putBoolean("glacier", true);
             entry.put("original", NbtUtils.writeBlockState(lease.original));
             entry.put("spell", NbtUtils.writeBlockState(lease.spell));
             list.add(entry);
@@ -156,9 +222,9 @@ final class TerrainLeases extends SavedData {
             CompoundTag entry = (CompoundTag) item;
             if (!entry.contains("pos", Tag.TAG_LONG) || !entry.contains("original", Tag.TAG_COMPOUND)
                     || !entry.contains("spell", Tag.TAG_COMPOUND)) { continue; }
-            data.leases.put(BlockPos.of(entry.getLong("pos")),
+            data.remember(BlockPos.of(entry.getLong("pos")),
                     new Lease(NbtUtils.readBlockState(lookup, entry.getCompound("original")),
-                            NbtUtils.readBlockState(lookup, entry.getCompound("spell")), entry.getLong("end")));
+                            NbtUtils.readBlockState(lookup, entry.getCompound("spell")), entry.getLong("end"), false, entry.getBoolean("glacier")));
         }
         return data;
     }

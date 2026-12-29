@@ -49,6 +49,7 @@ public final class Metallurgy {
     public static final List<Item> ARMOR = registerArmor();
 
     public static void register() {
+        Draconic.register();
         FuelRegistry.INSTANCE.add(COKE, 3200);
         var recipe = ArcaneGrimoires.id("steel_blasting");
         Registry.register(BuiltInRegistries.RECIPE_TYPE, recipe, SteelBlastingRecipe.TYPE);

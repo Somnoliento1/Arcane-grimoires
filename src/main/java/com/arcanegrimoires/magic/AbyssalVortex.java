@@ -49,7 +49,7 @@ public final class AbyssalVortex {
     static void cast(Cast cast) {
         var ground = findGround(cast);
         if (ground.getType() != HitResult.Type.BLOCK || ground.getDirection() != Direction.UP) {
-            cast.fail("Apuntá a una superficie para invocar Vorágine Abisal.");
+            cast.fail("message.arcane_grimoires.vortex.surface");
             return;
         }
         var vortex = new AbyssalVortex(cast, ground.getLocation().add(0, .035, 0));

@@ -73,7 +73,7 @@ public final class Supernova {
 
     static void start(Cast cast) {
         if (cast.player.isPassenger() || cast.player.isFallFlying() || cast.player.isInWater()) {
-            cast.fail("Necesitás espacio para elevarte con Supernova de Ceniza.");
+            cast.fail("message.arcane_grimoires.supernova.space");
             return;
         }
         var charge = new Supernova(cast);
@@ -123,7 +123,7 @@ public final class Supernova {
         if (floor == null || floor.getType() == HitResult.Type.MISS) {
             Vec3 point = present ? player.position() : origin;
             ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.CANCEL, point, point, 0, false, List.of()));
-            if (floor != null) { ArcaneNetwork.tell(player, "La Supernova se disipó sin encontrar terreno."); }
+            if (floor != null) { ArcaneNetwork.tell(player, "message.arcane_grimoires.supernova.missed"); }
             return;
         }
 

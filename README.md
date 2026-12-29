@@ -22,7 +22,7 @@ El nivel del portador y el maná se comparten entre sus dos grimorios. La reserv
 | Legendario | 5 % | Vacío Estelar, Reloj Eterno y Gravedad Soberana |
 | Anomalía mítica | 1 % | Dos grimorios distintos del catálogo |
 
-Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR 0.3.5 en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
+Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
 - **Cuerpo Etéreo.** Mantené Avanzar mirando hacia una pared de hasta tres bloques. Hace falta un espacio libre detrás.
 - **Vuelo Gravitacional.** Usá el doble salto para volar. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie.

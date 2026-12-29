@@ -28,7 +28,7 @@ public final class RoyalArsenal {
     }
 
     public static void start(Cast cast) {
-        if (TwinBlades.linked(cast.player)) { cast.fail("Las espadas gemelas ya están con vos."); return; }
+        if (TwinBlades.linked(cast.player)) { cast.fail("message.arcane_grimoires.twin.bound"); return; }
         stop(cast.player);
         var arsenal = new RoyalArsenal(cast);
         ACTIVE.put(cast.player, arsenal);

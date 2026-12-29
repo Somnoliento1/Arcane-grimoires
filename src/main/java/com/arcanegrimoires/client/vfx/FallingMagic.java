@@ -9,14 +9,15 @@ record FallingMagic(ArcaneVisuals.AirDrop cue, AbstractGrimoire book, int start)
     boolean finished(int tick) { return tick - start > cue.delay() + cue.flight() + 12; }
 
     void render(ArcaneMesh glow, ArcaneMesh solid, float age) {
-        float time = age - cue.delay() - 1;
+        boolean glacier = cue.form()==ArcaneVisuals.DropForm.GLACIER;
+        float time = age - cue.delay() - (glacier ? 0 : 1);
         Vec3 impact = cue.impact().add(0, .08, 0);
         int color = book.color, light = SpellVisual.get(book, 0).accent();
         if (time < 0) { return; }
         if (time >= cue.flight()) {
             double after = (time - cue.flight()) / 12;
             if (after < 1) {
-                VolumeMesh.burst(glow, impact, after, 1.2,
+                VolumeMesh.burst(glow, impact, after, glacier ? 4.7 : 1.2,
                         color, light, (float) (1 - after));
             }
             return;
@@ -26,7 +27,16 @@ record FallingMagic(ArcaneVisuals.AirDrop cue, AbstractGrimoire book, int start)
         Vec3 tail = position(impact, Math.max(0, progress - .29)).add(0, .11, 0);
         switch (cue.form()) {
             case METEOR -> VolumeMesh.crystal(solid, glow, at.add(0,.76,0), at, .45, 6, age * .14, color, light, .95F);
-            case GLACIER -> VolumeMesh.crystal(solid, glow, at.add(.24,3.1,.19), at, .62, 5, age * .037, color, light, .88F);
+            case GLACIER -> {
+                glow.ring(impact,new Vec3(1,0,0),new Vec3(0,0,1),4.7,age*.03,36,.12,0xBDEBFF,.64F);
+                VolumeMesh.crystal(solid,glow,at.add(.24,6.9,.19),at,2.08,7,age*.037,0x458DEC,0xE7FAFF,.99F);
+                for (int i=0;i<7;i++) {
+                    double angle = i*Math.PI*2/7+age*.037;
+                    Vec3 side = new Vec3(Math.cos(angle),0,Math.sin(angle));
+                    VolumeMesh.crystal(solid,glow,at.add(side.scale(2.45)).add(0,4.3+i%3,0),
+                            at.add(side.scale(.73)).add(0,.4+i%2,0),.87,5,angle,0x70BCFF,0xBDEBFF,.96F);
+                }
+            }
             case SKY_BOLT -> VolumeMesh.arc(glow, impact.add(cue.launchOffset()), at, (int) (age / 2) + book.color,
                     .16, color, light, .99F);
         }

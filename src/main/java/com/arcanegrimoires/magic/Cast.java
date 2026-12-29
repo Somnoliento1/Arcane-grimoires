@@ -354,7 +354,7 @@ public final class Cast {
 
     public LivingEntity requireTarget(double reach) {
         LivingEntity target = target(reach);
-        if (target == null) { fail("Apuntá a un enemigo al alcance."); }
+        if (target == null) { fail("message.arcane_grimoires.target_required"); }
         return target;
     }
 
@@ -441,7 +441,7 @@ public final class Cast {
         projectile(start, direction, speed, range, width, false, hit, ignored -> {}, trace);
     }
 
-    private void projectile(Vec3 start, Vec3 direction, double speed, double range, double width, boolean piercing,
+    void projectile(Vec3 start, Vec3 direction, double speed, double range, double width, boolean piercing,
                             Consumer<LivingEntity> hit, Consumer<Vec3> trail, ProjectileTrace trace) {
         Vec3 velocity = direction.normalize().scale(speed);
         if (velocity.lengthSqr() < 0.0001) {
@@ -458,6 +458,7 @@ public final class Cast {
             Vec3 impact = block.getLocation();
             var route = age >= redirectDelay[0] ? SpatialPortals.route(level, from, impact, velocity) : null;
             if (route != null) { impact = route.crossing(); }
+            if (IceCrown.intercept(level,from,impact)!=null) return false;
             trail.accept(from.lerp(impact, 0.55));
             for (var contact : projectileContacts(from, impact, width)) {
                 if (damaged.add(contact.entity().getId())) {

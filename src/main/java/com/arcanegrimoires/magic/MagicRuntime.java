@@ -1,5 +1,8 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.net.ArcaneVisuals;
+import com.arcanegrimoires.net.ArcaneVisuals.WindEffect;
+
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.ritual.Rituals;
@@ -24,13 +27,14 @@ import java.util.UUID;
 import java.util.function.IntPredicate;
 
 public final class MagicRuntime {
-    private enum Mark { PRESSURE_ARMOR, PINNED, WIND_JUMP, GRANITE }
+    private enum Mark { PRESSURE_ARMOR, PINNED, GRANITE }
 
     private record Job(ServerPlayer owner, long start, int duration, IntPredicate step, Runnable finish, boolean pauseWhenFrozen) {}
 
     private static final class WorldMagic {
         final List<Job> jobs = new ArrayList<>();
         final Map<UUID, Map<Mark, Long>> marks = new HashMap<>();
+        final Map<UUID, WindSpells.Steps> windSteps = new HashMap<>();
         final Map<UUID, Long> lastCast = new HashMap<>();
     }
 
@@ -86,6 +90,10 @@ public final class MagicRuntime {
             return;
         }
         long now = level.getGameTime();
+        effects.windSteps.entrySet().removeIf(entry -> {
+            var player = level.getPlayerByUUID(entry.getKey());
+            return player == null || !player.isAlive() || !entry.getValue().keepSafe(player, now);
+        });
         List<Job> due = new ArrayList<>(effects.jobs);
         effects.jobs.clear();
         for (Job job : due) {
@@ -192,7 +200,10 @@ public final class MagicRuntime {
         SteelSpells.stop(player);
         SpellEffects.clear(player);
         ElementalCombos.clear(player);
-        WORLDS.values().forEach(data -> data.marks.remove(player.getUUID()));
+        WORLDS.values().forEach(data -> {
+            data.marks.remove(player.getUUID());
+            data.windSteps.remove(player.getUUID());
+        });
     }
 
     private static void mark(LivingEntity entity, Mark mark, int duration) {
@@ -213,18 +224,29 @@ public final class MagicRuntime {
 
     public static void pressureArmor(ServerPlayer player, int duration) { mark(player, Mark.PRESSURE_ARMOR, duration); }
     public static void granite(ServerPlayer player, int duration) { mark(player, Mark.GRANITE, duration); }
-    public static void grantWindJump(ServerPlayer player, int duration) { mark(player, Mark.WIND_JUMP, duration); }
+    static void grantWindJump(ServerPlayer player) {
+        var level = player.serverLevel();
+        world(level).windSteps.put(player.getUUID(), new WindSpells.Steps(level.getGameTime()));
+    }
 
     public static void windJump(ServerPlayer player) {
-        if (player.onGround() || player.getAbilities().flying || player.isPassenger() || player.isInWater()
-                || !marked(player, Mark.WIND_JUMP)) {
-            return;
-        }
-        world(player.serverLevel()).marks.get(player.getUUID()).remove(Mark.WIND_JUMP);
-        Vec3 delta = player.getDeltaMovement();
-        player.setDeltaMovement(delta.x, 0.53, delta.z);
+        if (player.onGround() || player.getAbilities().flying || player.isPassenger() || player.isInWater()) return;
+        var level = player.serverLevel();
+        var effects = WORLDS.get(level);
+        var steps = effects == null ? null : effects.windSteps.get(player.getUUID());
+        if (steps == null || !steps.spend(level.getGameTime())) return;
+        player.setDeltaMovement(WindSpells.jumpVelocity(player.getYRot()));
         player.hurtMarked = true;
         player.resetFallDistance();
+        ArcaneVisuals.wind(player, WindEffect.JUMP, player.position(), Vec3.ZERO);
+        schedule(player, 6, age -> {
+            if (player.onGround() || player.isPassenger() || player.isInWater()) return false;
+            if (age % 2 == 0) {
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.GUST, player.xo,
+                        player.yo + .18, player.zo, 1, .08, .04, .08, .01);
+            }
+            return true;
+        });
         player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.GUST, player.getX(),
                 player.getY(), player.getZ(), 3, 0.3, 0.03, 0.3, 0.01);
     }
@@ -249,9 +271,9 @@ public final class MagicRuntime {
     }
 
     public static boolean actionsBlocked(LivingEntity entity) {
-        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player)
+        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
                         || RealityRift.invoking(player))
-                || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
+                || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
                 // A net roots a player but leaves the hands free.
                 || !(entity instanceof net.minecraft.world.entity.player.Player) && SpellEffects.has(entity, SpellEffects.Mark.NETTED);
@@ -260,7 +282,16 @@ public final class MagicRuntime {
     public static float adjustDamage(LivingEntity entity, DamageSource source, float amount) {
         amount = SpellEffects.critical(source, amount);
         TwinBlades.recordHit(entity, source, amount);
-        return source.is(DamageTypeTags.IS_PROJECTILE) && marked(entity, Mark.PRESSURE_ARMOR) ? amount * 0.2F : amount;
+        if (source.is(DamageTypeTags.IS_PROJECTILE) && marked(entity, Mark.PRESSURE_ARMOR)) {
+            if (amount > 0 && entity instanceof ServerPlayer player) {
+                Vec3 center = player.getBoundingBox().getCenter();
+                Vec3 normal = source.getDirectEntity() == null ? player.getLookAngle()
+                        : source.getDirectEntity().position().subtract(center).normalize();
+                ArcaneVisuals.wind(player, WindEffect.DEFLECT, center.add(normal.scale(.52)), normal);
+            }
+            return amount * 0.2F;
+        }
+        return amount;
     }
 
     public static float effectiveArmor(DamageSource source, float armor) { return SteelDamage.effectiveArmor(source, armor); }
@@ -272,15 +303,18 @@ public final class MagicRuntime {
                 || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker)) {
             return false;
         }
-        return !(source.is(DamageTypeTags.IS_FALL) && (SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
+        return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)
+                        || SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.FORESIGHT_FALL)
+                        || SpellEffects.has(entity, SpellEffects.Mark.LANCE_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.DELUGE_FALL)))
                 && !(source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile
                         && projectile.getTags().contains(SpellEffects.REDIRECTED_PROJECTILE)
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
-                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player)
-                        || RealityRift.invoking(player)) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
+                        || RealityRift.invoking(player))
+                        && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
     }

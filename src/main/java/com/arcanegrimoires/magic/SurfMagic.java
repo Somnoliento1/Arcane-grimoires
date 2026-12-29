@@ -84,11 +84,11 @@ public final class SurfMagic {
         }
     }
     public static void summon(Cast c) {
-        if (c.player.isPassenger() || DASHES.containsKey(c.player)) { c.fail("Terminá de deslizarte primero."); return; }
+        if (c.player.isPassenger() || DASHES.containsKey(c.player)) { c.fail("message.arcane_grimoires.surf.finish"); return; }
         var registry = SurfBoardRegistry.of(c.level);
-        if (registry.get(c.player.getUUID()) != null) { c.fail("Ya tenés una tabla invocada."); return; }
+        if (registry.get(c.player.getUUID()) != null) { c.fail("message.arcane_grimoires.surf.exists"); return; }
         var board = ArcaneEntities.SURF_BOARD.create(c.level);
-        if (board == null) { c.fail("No se pudo invocar la tabla."); return; }
+        if (board == null) { c.fail("message.arcane_grimoires.surf.failed"); return; }
         Vec3 forward = Vec3.directionFromRotation(0,c.player.getYRot());
         for (double radius : new double[]{2.1, 1.45, 2.8, 0.85}) {
             Vec3 ahead = c.player.position().add(forward.scale(radius));
@@ -105,11 +105,11 @@ public final class SurfMagic {
                 return;
             }
         }
-        c.fail("Necesitás una superficie libre cerca para invocar la tabla.");
+        c.fail("message.arcane_grimoires.surf.surface");
     }
     public static void dash(Cast c) {
         if (c.player == null) { mageDash(c); return; }
-        if (c.player.isPassenger() || DASHES.containsKey(c.player)) { c.fail("Ya estás sobre una tabla u ola."); return; }
+        if (c.player.isPassenger() || DASHES.containsKey(c.player)) { c.fail("message.arcane_grimoires.surf.riding"); return; }
         Dash dash = new Dash(c); DASHES.put(c.player,dash);
         var step = c.player.getAttribute(Attributes.STEP_HEIGHT);
         if (step != null) {
@@ -127,13 +127,13 @@ public final class SurfMagic {
     /** The mob uses the existing wave as a short, controlled evasive burst. */
     private static void mageDash(Cast cast) {
         var mage = (CorruptedMageEntity) cast.caster;
-        if (mage.isPassenger() || MAGE_DASHES.contains(mage)) { cast.fail("Ola en curso."); return; }
+        if (mage.isPassenger() || MAGE_DASHES.contains(mage)) { cast.fail("message.arcane_grimoires.surf.active"); return; }
         Vec3 away = cast.forward.scale(-1);
         Vec3 heading = Vec3.ZERO;
         for (Vec3 direction : List.of(away, cast.right, cast.right.scale(-1))) {
             if (safeMageStep(cast, direction)) { heading = direction; break; }
         }
-        if (heading.lengthSqr() < .01) { cast.fail("No hay espacio para esquivar."); return; }
+        if (heading.lengthSqr() < .01) { cast.fail("message.arcane_grimoires.dodge.space"); return; }
         Vec3 travel = heading;
         float yaw = (float) Math.toDegrees(Math.atan2(-travel.x, travel.z));
         mage.setYRot(yaw);

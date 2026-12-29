@@ -48,7 +48,7 @@ public final class SolarPillar {
     static void cast(Cast cast) {
         BlockHitResult impact = findGround(cast);
         if (impact.getType() != HitResult.Type.BLOCK) {
-            cast.fail("Apuntá a una superficie para invocar Pilar Solar.");
+            cast.fail("message.arcane_grimoires.solar.surface");
             return;
         }
         var pillar = new SolarPillar(cast, impact);

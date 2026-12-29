@@ -60,6 +60,7 @@ final class SpellEffectsRenderer {
 
     private void draw(ArcaneScene.CastView view, float age, float partial) {
         if (alpha <= .005F) { return; }
+        if (view.visual.shape() == SpellVisual.Shape.SPORES) return;
         if (time < 0) {
             float charge = ProceduralPlayerPose.outCubic(age / view.visual.charge());
             Vec3 hand = start.add(forward.scale(.56)).add(side.scale(.27)).add(0, -.14, 0);
@@ -73,14 +74,11 @@ final class SpellEffectsRenderer {
                     .33, age * 2.2, presence * .54F);
         }
         switch (view.visual.shape()) {
-            case WIND_SLASH -> slash(1.5, .83, .19);
-            case SOMERSAULT -> { helix(feet, .84, 3.0, 1.8, 2, false); wave(feet, 3.2, 2); }
-            case REPULSION -> { sphere(feet.add(0, .9, 0), .7 + 4 * initial(16), 1); wave(feet, 6, 3); }
-            case TORNADO -> vortex(ground, 2.6, 5, false, 3);
-            case WIND_BLADES -> stream(20, .92, .06, .34);
-            case PRESSURE_RINGS -> { for (int i = 0; i < 3; i++) { orbit(feet.add(0,.62 + i * .47,0), .92 + i*.12, 1, i, 36); } }
+            case WIND_SLASH, SOMERSAULT, REPULSION, PRESSURE_RINGS -> { } // GaleView and GaleLayer
+            case TORNADO -> { } // GaleView renders the full 80 ticks.
+            case WIND_BLADES -> { } // GaleView draws the five-blade fans.
             case DRILL -> helix(start, .92, 6, 3.8, 3, true);
-            case HURRICANE -> { vortex(ground, 10, 12, true, 5); wave(ground, 15, 3); }
+            case HURRICANE -> { } // TempestView follows the moving eye.
             case ROCK_THROW -> crystal(travel(.78), .54, .48, 5, true);
             case SEISMIC -> { wave(feet, 7, 3); fissure(feet, 6, 5, .39); }
             case GRANITE -> plates(start, 6, .62, .42, true);
@@ -105,26 +103,22 @@ final class SpellEffectsRenderer {
             case THUNDER_BODY -> column(feet, 5, 1.15, 5, true);
             case ORBITAL_BOLT -> skySeals(ground, 14, 2.65);
             case PLASMA -> { sphere(start, 3 + initial(18), 2); for (int i=0;i<8;i++) { int n = i + (int)(time/3)*8; bolt(start, around(start, 5 + noise(n)*4, n*2.4, noise(n+9)*6-2),6,.34); } }
-            case THORNS -> spearFan(start, 8, false);
-            case VINE -> whip(start, end, .78, .14, 9);
-            case PETALS -> { flower(feet, 2.0, 9); sphere(start, 1.20, 1); }
-            case ROOTS -> { sigil(ground, 3); tendrils(ground, 3.5, false); }
-            case SPORES -> { vortex(ground, 4.1, 2.4, true, 5); flower(ground, 2.6, 11); }
-            case BARK_ROSES -> { plates(start, 7, .69, .46, true); flower(start.add(0, .5, 0), .95, 7); }
+            case THORNS -> { } // ThornDartView uses actual projectile segments.
+            case VINE -> { /* GrappleView follows the moving endpoints. */ }
+            case PETALS -> { } // CocoonView renders the shell.
+            case ROOTS -> sigil(ground, 1.25); // Individual strands follow server-selected targets.
+            case SPORES -> { } // SporeFieldView follows the server-selected sites.
+            case BARK_ROSES -> { /* IronwoodLayer follows the synchronized armor modifier. */ }
             case BRANCH_WOLF -> construct(ground.add(side.scale(.8)), 1.05, true);
             case WORLD_TREE -> { } // EdenScene renders the synchronized domain.
             case ICICLE -> { Vec3 p=travel(.9); weapon(p, forward, 1.8, .26, false); slash(.9, .09, .11); }
             case ICE_BRIDGE -> { for(int i=0;i<12;i++){ Vec3 p=feet.add(forward.scale(.78*i)); m.ring(p,EAST,SOUTH,.58,time*.018,6,.055,color,alpha*.85F); } }
             case ICE_MIRROR -> { m.ring(start.add(forward.scale(.73)), side, UP, 1.20, Math.PI / 6, 6, .095, light, alpha); sigil(start.add(forward.scale(.71)), .79); }
-            case FREEZE_NOVA -> { wave(feet, 8, 4); for(int i=0;i<12;i++){ crystal(around(feet, 8*initial(22), i*.524, .2),.26,.46,5,false); } }
-            case BLIZZARD -> vortex(ground, 6.7, 5.2, true, 5);
-            case ICE_CROWN -> { orbit(start.add(0, .91, 0), .76, 1, 1, 22); for(int i=0;i<7;i++){ crystal(around(start,.76,i*.898+time*.14,.93),.13,.45,4,false); } }
-            case ICE_PRISM -> {
-                VolumeMesh.crystal(dark, m, end.add(0,-1.1,0), end.add(0,1.6 * initial(13),0), 1.28 * initial(13),
-                        6, .35, color, light, alpha * .72F);
-                if (phase > .79) { wave(ground, 6, 3); }
-            }
-            case AURORA -> { skySeals(ground, 13, 9.2); wings(ground.add(0, 12, 0), 9, 8, false); }
+            case FREEZE_NOVA -> { } // WinterView follows the ground wave.
+            case BLIZZARD -> { } // Moving front in WinterView.
+            case ICE_CROWN -> { } // WinterView tracks the crown above the wearer.
+            case ICE_PRISM -> { } // SarcophagusView follows the server sweep and lift.
+            case AURORA -> {} // IceAgeView follows the server clock.
             case DAGGER, SWORD_STEP, SHIELDS, GUILLOTINE, SWORD_RAIN, WEAPON_HALO, EXCALIBUR, SWORD_FOREST -> { } // SteelScene draws them from the server's cues.
             case DARK_SLASH -> slash(2.3, -.54, .24);
             case SHADOW_MERGE -> { shadowDisc(feet, 1.40); helix(feet,.83,.35,2.0,3,false); }
@@ -424,12 +418,6 @@ final class SpellEffectsRenderer {
                 crystal(p,.12+noise(i+14)*.29,.39+noise(i+15)*.55,5,true);
                 m.cross(p,p.add(0,1.2+noise(i+5)*1.7,0),.10,light,alpha*.47F);
             }
-        }
-    }
-    private void flower(Vec3 origin,double radius,int count){
-        for(int i=0;i<count;i++){
-            double a=i*Mth.TWO_PI/count+time*.048;
-            arc(t -> around(origin,radius*Math.sin(t*Math.PI),a+.34*Math.sin(t*5),t*.95+.37*Math.sin(t*4)),.09+radius*.035);
         }
     }
     private void construct(Vec3 p,double size,boolean wolf){

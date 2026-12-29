@@ -45,11 +45,11 @@ public final class RiftHeartItem extends Item {
         boolean bearer = data.assigned() && !data.binding
                 && (RealityRift.BOOK.equals(data.first) || RealityRift.BOOK.equals(data.second));
         if (!bearer) {
-            ArcaneNetwork.tell(player, "El corazón no late para vos. Buscá a quien porte el Vacío Estelar.");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.rift_heart.bearer");
             return InteractionResultHolder.fail(stack);
         }
         if (data.realityRift) {
-            ArcaneNetwork.tell(player, "Ya conocés " + RealityRift.NAME + ".");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.rift_heart.known", RealityRift.NAME);
             return InteractionResultHolder.fail(stack);
         }
         data.realityRift = true;
@@ -58,7 +58,7 @@ public final class RiftHeartItem extends Item {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.6F, .6F);
         player.serverLevel().sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.1, player.getZ(),
                 90, .3, .6, .3, .12);
-        ArcaneNetwork.tell(player, "Técnica secreta aprendida: " + RealityRift.NAME + ".");
+        ArcaneNetwork.tell(player, "message.arcane_grimoires.rift_heart.learned", RealityRift.NAME);
         ArcaneNetwork.send(player);
         return InteractionResultHolder.consume(stack);
     }

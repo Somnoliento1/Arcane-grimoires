@@ -6,6 +6,7 @@ import com.arcanegrimoires.net.ArcaneVisuals;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -22,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class RealityRift {
     public static final String BOOK = "stellar_void";
-    public static final String NAME = "Realidad Partida";
+    public static final Component NAME = Component.translatable("spell.arcane_grimoires.reality_rift.name");
     public static final int MANA = 100;
     public static final int COOLDOWN = 300 * 20;
 
@@ -188,7 +189,7 @@ public final class RealityRift {
     /** Every check the ordinary slots make, for a technique that has no slot. */
     public static boolean ready(ServerPlayer player) {
         if (!player.onGround() || player.isPassenger() || player.isInWater()) {
-            ArcaneNetwork.tell(player, "Necesitás estar de pie sobre el suelo.");
+            ArcaneNetwork.tell(player, "message.arcane_grimoires.rift.ground");
             return false;
         }
         return true;

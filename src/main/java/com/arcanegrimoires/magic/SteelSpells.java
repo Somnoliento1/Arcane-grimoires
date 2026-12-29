@@ -63,8 +63,8 @@ public final class SteelSpells {
 
     public static void swordStep(Cast c) {
         Vec3 end = c.aim(STEP_RANGE);
-        if (end.distanceTo(c.eye) >= STEP_RANGE - .02) { c.fail("La hoja necesita clavarse en una superficie."); return; }
-        if (landing(c, end) == null) { c.fail("No hay espacio para seguir la hoja."); return; }
+        if (end.distanceTo(c.eye) >= STEP_RANGE - .02) { c.fail("message.arcane_grimoires.blade.surface"); return; }
+        if (landing(c, end) == null) { c.fail("message.arcane_grimoires.blade.space"); return; }
         SteelCue.send(c, Kind.STEP, end, c.eye, STEP_FLIGHT, 0, 0);
         c.sound(SoundEvents.TRIDENT_THROW.value(), c.eye, .8F, 1.05F);
         c.later(STEP_FLIGHT + 1, age -> {
@@ -73,7 +73,7 @@ public final class SteelSpells {
             // Something may have closed the gap while the sword was in the air.
             Vec3 feet = landing(c, end);
             if (feet == null || !c.blink(feet)) {
-                ArcaneNetwork.tell(c.player, "Ya no hay espacio junto a la hoja: recuperás el maná.");
+                ArcaneNetwork.tell(c.player, "message.arcane_grimoires.blade.refund");
                 SpellEffects.refundMana(c.player, c.book.spells.get(1).mana());
                 return false;
             }
