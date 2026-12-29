@@ -82,6 +82,7 @@ public final class MagicRuntime {
         Chronostasis.tick(level);
         WaterShell.tickWorld(level);
         MistCurtain.tick(level);
+        Pillars.tick(level);
         SpellEffects.tick(level);
         ElementalCombos.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
@@ -139,15 +140,6 @@ public final class MagicRuntime {
         return !leases.breakThawingWall(level, pos, current) && !leases.contains(pos, current);
     }
 
-    public static void fracture(ServerLevel level, BlockPos pos, int duration) {
-        if (level.hasChunkAt(pos)) {
-            BlockState current = level.getBlockState(pos);
-            if (current.is(BlockTags.BASE_STONE_OVERWORLD) || current.is(BlockTags.DIRT) || current.is(BlockTags.SAND)) {
-                lease(level, pos, Blocks.MAGMA_BLOCK.defaultBlockState(), duration, true);
-            }
-        }
-    }
-
     public static void frost(ServerLevel level, BlockPos pos, int duration) {
         if (level.hasChunkAt(pos)) {
             BlockState current = level.getBlockState(pos);
@@ -186,6 +178,7 @@ public final class MagicRuntime {
         WORLDS.keySet().removeIf(level -> level.getServer() == server);
         RealityRift.stop();
         SpellEffects.stop(server);
+        Pillars.stop(server);
         ElementalCombos.stop(server);
     }
 
@@ -198,6 +191,10 @@ public final class MagicRuntime {
         SurfMagic.cancel(player);
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
+        StoneHammer.stop(player);
+        TectonicPrison.stop(player);
+        TerracottaColossus.dismiss(player);
+        Pillars.clear(player);
         SpellEffects.clear(player);
         ElementalCombos.clear(player);
         WORLDS.values().forEach(data -> {
@@ -270,6 +267,14 @@ public final class MagicRuntime {
         });
     }
 
+    /** Only holds the target's actions; whoever restrains it decides where it stands and for how long. */
+    static void restrain(LivingEntity target, int duration) {
+        if (target.level() instanceof ServerLevel level) {
+            world(level).marks.computeIfAbsent(target.getUUID(), ignored -> new java.util.EnumMap<>(Mark.class))
+                    .merge(Mark.PINNED, level.getGameTime() + duration, Math::max);
+        }
+    }
+
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
                         || RealityRift.invoking(player))
@@ -302,7 +307,7 @@ public final class MagicRuntime {
         var direct = source.getDirectEntity();
         var attacker = source.getEntity();
         if (SpellEffects.frozenBeforeAction(direct) || attacker != direct && SpellEffects.frozenBeforeAction(attacker)
-                || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker)) {
+                || BubblePrison.suspended(direct) || BubblePrison.suspended(attacker) || TectonicPrison.shields(entity, source)) {
             return false;
         }
         return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)
