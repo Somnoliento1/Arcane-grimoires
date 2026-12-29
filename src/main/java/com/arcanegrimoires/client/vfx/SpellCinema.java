@@ -93,10 +93,11 @@ final class SpellCinema {
     }
 
     static boolean returning(CinemaScript script, float age) {
-        return age >= script.cameraReturn() && age < script.cameraEnd();
+        return age < script.cameraEntry() || age >= script.cameraReturn() && age < script.cameraEnd();
     }
 
     static float weight(CinemaScript script, float age) {
+        if (age < script.cameraEntry()) return 1 - ProceduralPlayerPose.inOutSine(age / script.cameraEntry());
         return ProceduralPlayerPose.inOutSine((age - script.cameraReturn()) / (script.cameraEnd() - script.cameraReturn()));
     }
 
