@@ -79,14 +79,7 @@ final class SpellEffectsRenderer {
             case WIND_BLADES -> { } // GaleView draws the five-blade fans.
             case DRILL -> helix(start, .92, 6, 3.8, 3, true);
             case HURRICANE -> { } // TempestView follows the moving eye.
-            case ROCK_THROW -> crystal(travel(.78), .54, .48, 5, true);
-            case SEISMIC -> { wave(feet, 7, 3); fissure(feet, 6, 5, .39); }
-            case GRANITE -> plates(start, 6, .62, .42, true);
-            case STALAGMITES -> stoneSpikes();
-            case STONE_PRISON -> cage(ground.add(0, 1.1, 0), 1.65 - .58 * initial(12), 1.22, true);
-            case GOLEM -> construct(ground, 1.25, false);
-            case HAMMER -> fallingWeapon(ground, 13, true);
-            case FISSURE -> { fissure(feet, 30, 19, .44); wave(ground, 7, 3); }
+            case STALAGMITES, ROCK_THROW, SEISMIC, GRANITE, STONE_PRISON, GOLEM, HAMMER, FISSURE -> { } // StoneView follows the server cues.
             case PRESSURE_JET -> { } // Individual server-synchronized jets are rendered by PressureBurstView.
             case SURF_WAVE -> waterWall(feet.add(forward.scale(initial(18) * 3)), 3.7, 1.45, 3);
             case WATER_SHIELD -> { }
@@ -109,7 +102,7 @@ final class SpellEffectsRenderer {
             case ROOTS -> sigil(ground, 1.25); // Individual strands follow server-selected targets.
             case SPORES -> { } // SporeFieldView follows the server-selected sites.
             case BARK_ROSES -> { /* IronwoodLayer follows the synchronized armor modifier. */ }
-            case BRANCH_WOLF -> construct(ground.add(side.scale(.8)), 1.05, true);
+            case BRANCH_WOLF -> wolf(ground.add(side.scale(.8)), 1.05);
             case WORLD_TREE -> { } // EdenScene renders the synchronized domain.
             case ICICLE -> { Vec3 p=travel(.9); weapon(p, forward, 1.8, .26, false); slash(.9, .09, .11); }
             case ICE_BRIDGE -> { for(int i=0;i<12;i++){ Vec3 p=feet.add(forward.scale(.78*i)); m.ring(p,EAST,SOUTH,.58,time*.018,6,.055,color,alpha*.85F); } }
@@ -299,21 +292,6 @@ final class SpellEffectsRenderer {
         }
     }
 
-    private void stoneSpikes() {
-        Vec3 previous = feet;
-        for (int i = 0; i < 7; i++) {
-            double growth = Mth.clamp((time - 2.45 * i) / 7, 0, 1);
-            if (growth <= 0) { break; }
-            Vec3 base = feet.add(forward.scale(2.15 + i * 1.52)).add(side.scale((noise(i + 20) - .5) * .94));
-            Vec3 tip = base.add(forward.scale((.21 + noise(i + 3) * .68) * growth))
-                    .add(side.scale((noise(i + 5) - .5) * .57)).add(0, growth * (1.16 + noise(i + 8) * .87), 0);
-            VolumeMesh.crystal(dark, m, base.add(0, -.20, 0), tip, (.27 + noise(i) * .34) * growth,
-                    5, i * 1.16, color, light, alpha);
-            m.line(previous.add(0, .09, 0), base.add(0, .09, 0), UP, .055, color, alpha * .73F);
-            previous = base;
-        }
-    }
-
     private void tendrils(Vec3 base, double radius, boolean shadow) {
         for (int i = 0; i < 6; i++) {
             double grow = Mth.clamp((time - i * .9) / 13, 0, 1);
@@ -370,18 +348,6 @@ final class SpellEffectsRenderer {
             }
         }
     }
-    private void fissure(Vec3 base,double range,int nodes,double height){
-        Vec3 prev=base;
-        for(int i=1;i<=nodes;i++){
-            double dist=range*i/nodes;
-            if(dist>range*initial(9+nodes*1.2)){return;}
-            Vec3 p=base.add(forward.scale(dist)).add(side.scale((noise(i)-.5)*1.50));
-            m.line(prev,p,UP,.19,light,alpha);
-            if(height>.55 || i%3==0){ crystal(p.add(0,height*.36,0),.35+noise(i)*.18,height*(.6+noise(i)),5,false); }
-            if(height<=.55){ m.line(p,p.add(side.scale((i%2==0?1:-1)*1.4)).subtract(forward.scale(.8)),UP,.10,color,alpha); }
-            prev=p;
-        }
-    }
     private void weapon(Vec3 p,Vec3 direction,double length,double width,boolean guard){
         if (length < .02) { return; }
         Vec3 axis = direction.normalize();
@@ -400,14 +366,6 @@ final class SpellEffectsRenderer {
             if(electric){ bolt(spot.subtract(forward.scale(1.1)),spot,4,.17); }
         }
     }
-    private void fallingWeapon(Vec3 p,double height,boolean hammer){
-        Vec3 strike=p.add(0,height*(1-initial(27)),0);
-        if(hammer){
-            m.cross(strike.add(0,3.4,0),strike,.32,color,alpha);
-            for(int i=-1;i<=1;i++){ crystal(strike.add(side.scale(i*.76)),.51,1.31,4,true); }
-        }else{weapon(strike.add(0,5,0),UP.scale(-1),5,.49,true);}
-        if(time>22){ wave(p,5.3,3); }
-    }
     private void rain(Vec3 center,int count,double radius,double height,boolean blades){
         for(int i=0;i<count;i++){
             double t=Mth.frac(phase*2.4+noise(i+33));
@@ -420,22 +378,13 @@ final class SpellEffectsRenderer {
             }
         }
     }
-    private void construct(Vec3 p,double size,boolean wolf){
+    private void wolf(Vec3 p,double size){
         p=p.add(0,.45*(1-initial(22)),0);
         double walk = Math.sin(time * .22) * .23;
-        if(wolf){
-            crystal(p.add(0,size*.92,0),size*.47,size*.52,4,true);
-            crystal(p.add(forward.scale(size*.84)).add(0,size*1.18,0),size*.32,size*.44,4,true);
-            for(int i=0;i<4;i++){ Vec3 hip=p.add(side.scale((i%2==0?-1:1)*size*.33)).add(forward.scale((i<2?-1:1)*size*.46)); m.cross(hip.add(0,size*.91,0),hip.add(forward.scale((i%2==0?walk:-walk)*size)),size*.15,light,alpha); }
-            whip(p.subtract(forward.scale(size*.46)).add(0,size,0),p.subtract(forward.scale(size*1.38)).add(0,size*1.21,0),.26,.16,3);
-        } else {
-            crystal(p.add(0,size*1.4,0),size*.56,size*1.1,4,true);
-            crystal(p.add(0,size*2.38,0),size*.34,size*.48,4,true);
-            for(int i:new int[]{-1,1}){
-                crystal(p.add(side.scale(size*i*.76)).add(0,size*1.35,0),size*.26,size,4,true);
-                crystal(p.add(side.scale(size*i*.34)).add(0,size*.40,0),size*.26,size*.68,4,true);
-            }
-        }
+        crystal(p.add(0,size*.92,0),size*.47,size*.52,4,true);
+        crystal(p.add(forward.scale(size*.84)).add(0,size*1.18,0),size*.32,size*.44,4,true);
+        for(int i=0;i<4;i++){ Vec3 hip=p.add(side.scale((i%2==0?-1:1)*size*.33)).add(forward.scale((i<2?-1:1)*size*.46)); m.cross(hip.add(0,size*.91,0),hip.add(forward.scale((i%2==0?walk:-walk)*size)),size*.15,light,alpha); }
+        whip(p.subtract(forward.scale(size*.46)).add(0,size,0),p.subtract(forward.scale(size*1.38)).add(0,size*1.21,0),.26,.16,3);
     }
     private void chain(Vec3 a,Vec3 b){
         Vec3 direction=b.subtract(a).normalize(), across=direction.cross(UP).normalize();

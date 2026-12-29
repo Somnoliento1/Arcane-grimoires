@@ -135,6 +135,11 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("grimoire_mimic"), EntityType.Builder.of(com.arcanegrimoires.mob.GrimoireMimicEntity::new, MobCategory.MONSTER)
                     .sized(.95F, .9F).eyeHeight(.6F).clientTrackingRange(8)
                     .build(ArcaneGrimoires.ID + ":grimoire_mimic"));
+    public static final EntityType<com.arcanegrimoires.magic.TerracottaColossus> TERRACOTTA_COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("terracotta_colossus"), EntityType.Builder.<com.arcanegrimoires.magic.TerracottaColossus>of(
+                    com.arcanegrimoires.magic.TerracottaColossus::new, MobCategory.MISC)
+                    .sized(1.5F, 2.95F).eyeHeight(2.7F).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":terracotta_colossus"));
 
     private ArcaneEntities() {}
 

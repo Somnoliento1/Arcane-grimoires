@@ -93,6 +93,15 @@ final class TerrainLeases extends SavedData {
         }
     }
 
+    /** Gives a block back before its time, unless something else has replaced it. */
+    void release(ServerLevel level, BlockPos pos, BlockState spell) {
+        Lease lease = leases.get(pos);
+        if (lease == null || !lease.spell.equals(spell)) { return; }
+        leases.remove(pos);
+        restore(level, pos, lease);
+        setDirty();
+    }
+
     boolean breakThawingWall(ServerLevel level, BlockPos pos, BlockState state) {
         if (!state.is(net.minecraft.world.level.block.Blocks.LIGHT_BLUE_STAINED_GLASS) || !contains(pos, state)) {
             return false;

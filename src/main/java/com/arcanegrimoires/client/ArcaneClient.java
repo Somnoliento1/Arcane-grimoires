@@ -9,6 +9,7 @@ import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.RealityRift;
+import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.client.vfx.ChannelHud;
 import com.arcanegrimoires.magic.ChannelTrial;
@@ -121,6 +122,7 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GUARDIAN, GuardianRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.RUPTURE_HERALD, HeraldRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.DUEL_BOLT, net.minecraft.client.renderer.entity.NoopRenderer::new);   // DuelView draws them.
+        EntityRendererRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS, com.arcanegrimoires.client.vfx.TerracottaColossusRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
             if (state != null && (!state.first().isEmpty() || state.binding())
                     && packet.first().isEmpty() && !packet.binding()) {
@@ -444,7 +446,7 @@ public final class ArcaneClient implements ClientModInitializer {
 
     private static boolean holdSpell(AbstractGrimoire book, int slot) {
         return (slot==1 && "thornwood".equals(book.id)) || MeteorShower.isSpell(book, slot) || Supernova.isSpell(book, slot) || SurfMagic.isSpell(book,slot)
-                || BladeStorm.isSpell(book, slot);
+                || BladeStorm.isSpell(book, slot) || StoneHammer.isSpell(book, slot);
     }
 
     private static void releaseChannel(Minecraft client, boolean released) {
@@ -454,6 +456,7 @@ public final class ArcaneClient implements ClientModInitializer {
         if (client.player == null) { return; }
         if (slot==1 && "thornwood".equals(held.book)) send(ArcaneNetwork.VINE_RELEASE, released ? 0 : 2);
         else if (slot==SurfMagic.SLOT) { send(released ? ArcaneNetwork.RELEASE_SURF : ArcaneNetwork.CANCEL_SURF,0); }
+        else if (slot == StoneHammer.SLOT) { send(ArcaneNetwork.RELEASE_HAMMER, 0); }
         else if (BladeStorm.isSpell(Grimoires.get(held.book), slot)) {
             send(released ? ArcaneNetwork.RELEASE_BLADES : ArcaneNetwork.CANCEL_BLADES, 0);
         } else if (slot == MeteorShower.SLOT) {

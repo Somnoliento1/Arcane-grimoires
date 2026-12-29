@@ -180,6 +180,7 @@ public final class ArcaneScene {
         }
         float poseAge(float partial) {
             float age = age(partial);
+            if (visual.shape() == SpellVisual.Shape.HAMMER) { return StoneView.hammerPose(cue, age, tick + partial); }
             if (contact < 0) { return age; }
             int contactAge = contact - start;
             int pause = cue.slot() >= 5 ? 3 : 2;
@@ -205,6 +206,7 @@ public final class ArcaneScene {
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         IronwoodLayer.register();
+        GraniteLayer.register();
         GaleLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.GaleVolley.ID, (cue, context) -> {
             selectWorld(context.client().level);
@@ -220,6 +222,7 @@ public final class ArcaneScene {
         });
         ArcaneBookArt.register();
         SteelScene.register();
+        StoneView.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -638,7 +641,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !REALITY_RIFTS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -832,6 +835,7 @@ public final class ArcaneScene {
                 IceAgeView.render(dark,saberMesh,world,eye,tick,partial);
                 WinterView.render(stack,effectBuffers,saberMesh,world,eye,tick,partial);
                 GaleView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
+                StoneView.render(stack, effectBuffers, saberMesh, eye, tick, partial);
                 GrappleView.render(stack, effectBuffers, saberMesh, eye, partial);
                 StranglingRootsView.render(stack, effectBuffers, saberMesh, eye, partial);
                 effectBuffers.endBatch();
@@ -855,6 +859,7 @@ public final class ArcaneScene {
         GaleLayer.sprint(client);
         WinterView.update(world,tick);
         GaleView.update(world, tick);
+        StoneView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
@@ -958,6 +963,7 @@ public final class ArcaneScene {
         GaleLayer.clear();
         WinterView.clear();
         GaleView.clear();
+        StoneView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
         THORN_LASHES.clear();
@@ -1046,6 +1052,10 @@ public final class ArcaneScene {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
+            for (CinemaScript script : StoneView.faults()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
             for (CinemaScript script : BLACK_HOLES.values()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
@@ -1081,6 +1091,9 @@ public final class ArcaneScene {
     public static boolean spellCameraActive() {
         return SpellCinema.running() && ownCinema(Minecraft.getInstance(), 0.0F, AT_END) != null;
     }
+
+    /** Whether somebody stands so close to the lens of a scene that they would hide it. */
+    public static boolean coversLens(Entity body, double x, double y, double z) { return FaultCinema.covers(body, x, y, z); }
 
     public static boolean spellInvocation() {
         return ownCinema(Minecraft.getInstance(), 0.0F, AT_RETURN) != null;
@@ -1410,7 +1423,7 @@ public final class ArcaneScene {
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) { novaShake = novaShake.add(rift.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
-        novaShake = novaShake.add(SteelScene.finaleShake(position, partial));
+        novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }
