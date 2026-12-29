@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:root",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:wyvern_egg_crimson"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.wyvern_hatch.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.wyvern_hatch.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "hatch"
+      }
+    }
+  }
+}

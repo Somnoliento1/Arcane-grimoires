@@ -1,6 +1,8 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.advancement.Advancements;
+import com.arcanegrimoires.advancement.Deed;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.charm.Charm;
 import com.arcanegrimoires.charm.Charms;
@@ -132,11 +134,13 @@ public final class ElementalCombos {
 
     private static void announce(Cast cast, Combo combo, UUID other) {
         ServerPlayer friend = cast.player.getUUID().equals(other) ? null : cast.level.getServer().getPlayerList().getPlayer(other);
+        Advancements.done(cast.player, Deed.COMBO);
         if (friend == null) {
             ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.combo", combo.title());
             return;
         }
         ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.combo.shared", combo.title(), friend.getScoreboardName());
+        Advancements.done(friend, Deed.COMBO);
         ArcaneNetwork.tell(friend, "message.arcane_grimoires.combo.shared", combo.title(), cast.player.getScoreboardName());
     }
 

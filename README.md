@@ -217,6 +217,26 @@ Al vencerlo suelta siempre el Corazón de la Ruptura, la **Guja de la Ruptura** 
 
 La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.java` y el cuerno y la guja en `duel/HeraldCall.java`. `scripts/herald_assets.py` genera el modelo, las texturas y las animaciones.
 
+## Logros
+
+La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al vincular el primer grimorio. Son 25, y cada uno explica dónde está lo que pide. El tronco lleva de un jefe al siguiente:
+
+1. **Arcane Grimoires:** vincular un grimorio.
+2. **Silencio en el campamento:** derrotar a un chamán goblin.
+3. **El favorito del público:** derrotar al Campeón del Coliseo.
+4. **Más dura será la caída:** derrotar al Coloso.
+5. **Lo que duerme bajo la nieve:** derrotar al yeti astado.
+6. **El último capítulo:** llegar al nivel 100.
+7. **Frente al guardián:** ganar un duelo de grimorio.
+8. **Algo responde al otro lado:** armar el Cuerno de la Ruptura.
+9. **El fin de la Ruptura:** derrotar al Heraldo.
+
+Las ramas premian los niveles 10 y 50, los combos, los anillos y amuletos, las páginas selladas, los doce duelos, el mímico, el acero, el gnomo y los Wyverns. Dos están ocultos hasta conseguirlos: portar dos grimorios y aprender Realidad Partida. El orden es una guía: ningún logro bloquea al siguiente. Los más difíciles dan de 50 a 500 puntos de experiencia de Minecraft.
+
+El Campeón, el Coloso, el yeti y el Heraldo cuentan para quien da el último golpe y para los jugadores vivos a menos de 48 bloques. En mundos ya empezados se reconocen solos el grimorio, el nivel, los duelos, las páginas y las joyas puestas. Los jefes derrotados antes de la 0.3.47 no quedaron anotados y hay que volver a vencerlos.
+
+El árbol está en `data/arcane_grimoires/advancement` y sus textos en `lang`. Además de las condiciones de Minecraft usa dos propias, en `advancement/`: `bearer` mira el progreso del portador y `deed` avisa de un hecho puntual. Para probar, `/advancement grant @s only arcane_grimoires:yeti` da uno y `/advancement revoke @s from arcane_grimoires:root` los quita todos; los que dependen del progreso vuelven al segundo.
+
 ## Estructura
 
 ```text
@@ -227,6 +247,7 @@ src/main/java/com/arcanegrimoires/
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
   page/      páginas prohibidas, su prueba y su guardado
+  advancement/ condiciones propias de los logros
   duel/      guardianes de los grimorios, el Heraldo de la Ruptura, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara

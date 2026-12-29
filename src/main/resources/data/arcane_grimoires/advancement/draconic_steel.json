@@ -1,0 +1,30 @@
+{
+  "parent": "arcane_grimoires:steel",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:draconic_steel_ingot"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.draconic_steel.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.draconic_steel.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcane_grimoires:draconic_steel_ingot"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

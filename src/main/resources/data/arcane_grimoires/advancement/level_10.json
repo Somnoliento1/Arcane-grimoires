@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:experience_bottle"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.level_10.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.level_10.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "level": 10
+      }
+    }
+  }
+}

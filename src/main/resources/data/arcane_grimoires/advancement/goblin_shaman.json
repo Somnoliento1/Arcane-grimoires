@@ -1,0 +1,30 @@
+{
+  "parent": "arcane_grimoires:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:campfire"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.goblin_shaman.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.goblin_shaman.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "arcane_grimoires:goblin_shaman"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

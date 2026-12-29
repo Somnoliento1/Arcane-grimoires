@@ -1,5 +1,7 @@
 package com.arcanegrimoires.mob;
 
+import com.arcanegrimoires.advancement.Advancements;
+import com.arcanegrimoires.advancement.Deed;
 import com.arcanegrimoires.workshop.GnomeTrades;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -145,6 +147,7 @@ public final class GnomeEngineerEntity extends PathfinderMob implements GeoEntit
         if (restockAt == 0) restockAt = level().getGameTime() + GnomeTrades.RESTOCK_TICKS;
         playSound(SoundEvents.VILLAGER_YES, .8F, 1.5F);
         playSound(SoundEvents.SMITHING_TABLE_USE, .5F, 1.4F);
+        if (customer != null) Advancements.done(customer, Deed.TRADE);
     }
 
     @Override

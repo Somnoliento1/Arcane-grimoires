@@ -1,5 +1,7 @@
 package com.arcanegrimoires.experimental;
 
+import com.arcanegrimoires.advancement.Advancements;
+import com.arcanegrimoires.advancement.Deed;
 import com.arcanegrimoires.magic.SpellEffects;
 import java.util.List;
 import java.util.UUID;
@@ -150,7 +152,10 @@ public final class WyvernEgg extends Entity {
         world.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + .5, getZ(), 18, .4, .3, .4, .035);
         playSound(SoundEvents.SNIFFER_EGG_HATCH, 1, 1.1F);
         Player player = world.getPlayerByUUID(owner);
-        if (player != null) player.displayClientMessage(Component.translatable(KEY + "hatched"), true);
+        if (player != null) {
+            player.displayClientMessage(Component.translatable(KEY + "hatched"), true);
+            Advancements.done(player, Deed.HATCH);
+        }
         discard();
     }
 
