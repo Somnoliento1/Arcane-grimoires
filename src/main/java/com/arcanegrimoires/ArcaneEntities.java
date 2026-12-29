@@ -110,6 +110,11 @@ public final class ArcaneEntities {
                     .sized(1.7F, 1.7F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":colossus_boulder"));
 
+    public static final EntityType<com.arcanegrimoires.mob.GrimoireMimicEntity> GRIMOIRE_MIMIC = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("grimoire_mimic"), EntityType.Builder.of(com.arcanegrimoires.mob.GrimoireMimicEntity::new, MobCategory.MONSTER)
+                    .sized(.95F, .9F).eyeHeight(.6F).clientTrackingRange(8)
+                    .build(ArcaneGrimoires.ID + ":grimoire_mimic"));
+
     private ArcaneEntities() {}
 
     static void register() {
