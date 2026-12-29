@@ -28,10 +28,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Consumes the eight persistent structure markers once, for new or previously generated camps. */
+/** Consumes the eight persistent structure markers once, for new or previously generated camps. The one by the totem brings the shaman. */
 public final class GoblinCampSpawns {
     private static final String TAG = "arcane_grimoires.goblin_spawn";
     private static final String CAMP = "arcane_grimoires.goblin_camp";
+    static final String TOTEM = CAMP + ".totem";
     private static final Map<ServerLevel, Set<Marker>> PENDING = new IdentityHashMap<>();
 
     private GoblinCampSpawns() {}
@@ -40,7 +41,13 @@ public final class GoblinCampSpawns {
         FabricDefaultAttributeRegistry.register(ArcaneEntities.GOBLIN, GoblinEntity.createAttributes());
         Item egg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("goblin_spawn_egg"),
                 new SpawnEggItem(ArcaneEntities.GOBLIN, 0x477526, 0xD0AB57, new Item.Properties()));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(egg));
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinShamanEntity.createAttributes());
+        Item shamanEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("goblin_shaman_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.GOBLIN_SHAMAN, 0x4C7A56, 0x61314F, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> {
+            entries.accept(egg);
+            entries.accept(shamanEgg);
+        });
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (level.dimension() == Level.OVERWORLD && entity instanceof Marker marker
                     && marker.getTags().contains(TAG) && marker.getTags().contains(CAMP)) {
@@ -74,7 +81,7 @@ public final class GoblinCampSpawns {
             marker.discard();
             return true;
         }
-        GoblinEntity goblin = ArcaneEntities.GOBLIN.create(level);
+        GoblinEntity goblin = (marker.getTags().contains(TOTEM) ? ArcaneEntities.GOBLIN_SHAMAN : ArcaneEntities.GOBLIN).create(level);
         if (goblin == null) return false;
         goblin.setUUID(id);
         BlockPos home = marker.blockPosition();

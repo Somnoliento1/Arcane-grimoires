@@ -121,6 +121,11 @@ public final class MechanicsChecks {
     public static void verify() {
         ChannelTrialChecks.verify();
         verifySteel();
+        for (var element : ElementalCombos.Element.values()) {
+            check(element.partner() != element && element.partner().partner() == element && element.partner().combo() == element.combo()
+                            && com.arcanegrimoires.book.Grimoires.get(element.book()) != null,
+                    "Each element belongs to a grimoire and has one partner, whichever of the two lands first");
+        }
         verifyBarrage();
         verifyTempest();
         verifyIceAge();

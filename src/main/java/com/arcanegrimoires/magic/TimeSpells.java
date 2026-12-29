@@ -1,7 +1,6 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.data.GrimoireHolder;
-import com.arcanegrimoires.data.Progression;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import net.minecraft.core.Holder;
@@ -47,7 +46,7 @@ public final class TimeSpells {
         c.player.resetFallDistance();
         c.move(c.player, Vec3.ZERO);
         var data = GrimoireHolder.of(c.player);
-        data.mana = Math.min(Progression.MAX_MANA, snapshot.mana());
+        data.mana = Math.min(data.maxMana(), snapshot.mana());
         c.trace(origin.add(0, 0.8, 0), snapshot.position().add(0, 0.8, 0), 31);
         c.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, snapshot.position(), 0.94F, 0.72F);
     }

@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
@@ -72,7 +71,7 @@ public final class IceCrown {
         if (age%20==0) sync(TICKS-age);
         Vec3 center = player.position();
         for (var target : cast.enemies(center,OUTER)) {
-            if (cast.allied(target) || !(target instanceof Mob || target instanceof ServerPlayer p && !p.isCreative())) continue;
+            if (cast.allied(target) || !SpellEffects.combatant(target)) continue;
             int strength = zone(target.position().distanceToSqr(center));
             cast.effect(target,MobEffects.MOVEMENT_SLOWDOWN,2,strength);
             if (strength==2) {

@@ -89,6 +89,7 @@ public final class SaberChallenge {
                 drop.setNoPickUpDelay();
             }
         }
+        com.arcanegrimoires.duel.Duels.record(player, STEEL_GRIMOIRE);
         hint(player, "reward");
     }
 

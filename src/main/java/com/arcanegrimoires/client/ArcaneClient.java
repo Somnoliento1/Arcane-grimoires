@@ -8,6 +8,7 @@ import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.MeteorShower;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.client.vfx.ChannelHud;
 import com.arcanegrimoires.magic.ChannelTrial;
@@ -61,6 +62,7 @@ public final class ArcaneClient implements ClientModInitializer {
     static KeyMapping shadowStep;
     static KeyMapping toggleSet;
     static final KeyMapping[] SPELL_KEYS = new KeyMapping[com.arcanegrimoires.data.SpellSets.WIDTH];
+    static KeyMapping secret;
 
     @Override
     public void onInitializeClient() {
@@ -71,11 +73,14 @@ public final class ArcaneClient implements ClientModInitializer {
         swap = key("key.arcane_grimoires.swap_grimoire", GLFW.GLFW_KEY_B);
         toggleSet = key("key.arcane_grimoires.toggle_set", GLFW.GLFW_KEY_H);
         shadowStep = key("key.arcane_grimoires.shadow_step", GLFW.GLFW_KEY_N);
+        secret = key("key.arcane_grimoires.secret", GLFW.GLFW_KEY_O);
         int[] defaults = {GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_C, GLFW.GLFW_KEY_V};
         for (int i = 0; i < defaults.length; i++) {
             SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        com.arcanegrimoires.client.vfx.SpellPose.register();
+        com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();
         com.arcanegrimoires.metallurgy.WyvernArmor.setTooltipPlayer(() -> net.minecraft.client.Minecraft.getInstance().player);
         net.minecraft.client.gui.screens.MenuScreens.register(Metallurgy.MENU, IndustrialFurnaceScreen::new);
@@ -91,15 +96,31 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.RITUAL, GrimoireRitualRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SHADOW, ShadowEchoRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SABER, SaberRenderer::new);
-        EntityRendererRegistry.register(ArcaneEntities.SKELETON_GLADIATOR, SkeletonGladiatorRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.SKELETON_GLADIATOR, SkeletonGladiatorRenderer::gladiator);
+        EntityRendererRegistry.register(ArcaneEntities.GLADIATOR_CHAMPION, SkeletonGladiatorRenderer::champion);
+        EntityRendererRegistry.register(ArcaneEntities.GLADIATOR_NET, GladiatorNetRenderer::new);
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.arcanegrimoires.coliseum.Coliseum.ALTAR, net.minecraft.client.renderer.RenderType.cutout());
+        EntityRendererRegistry.register(ArcaneEntities.COLOSSUS, ColossusRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.COLOSSUS_PART, net.minecraft.client.renderer.entity.NoopRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.COLOSSUS_BOULDER, ColossusRenderer.Boulder::new);
+        ClientTickEvents.END_CLIENT_TICK.register(ColossusCinematic::tick);
+        HudRenderCallback.EVENT.register((graphics, timer) -> ColossusCinematic.bars(graphics));
         EntityRendererRegistry.register(ArcaneEntities.GNOME_ENGINEER, GnomeEngineerRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.POCKET_TURRET, PocketTurretRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GRAPPLE_HOOK, GrappleHookRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GEAR_GRENADE, net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.HORNED_YETI, HornedYetiRenderer::new);
-        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::guard);
+        EntityRendererRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinRenderer::shaman);
         EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.GUARDIAN, GuardianRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.RUPTURE_HERALD, HeraldRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.DUEL_BOLT, net.minecraft.client.renderer.entity.NoopRenderer::new);   // DuelView draws them.
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
             if (state != null && (!state.first().isEmpty() || state.binding())
                     && packet.first().isEmpty() && !packet.binding()) {
@@ -120,7 +141,7 @@ public final class ArcaneClient implements ClientModInitializer {
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.Cooldowns.ID,
-                (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly()));
+                (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly(),packet.secret()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> reset());
         ClientTickEvents.START_CLIENT_TICK.register(ArcaneClient::wyvernInput);
@@ -185,11 +206,12 @@ public final class ArcaneClient implements ClientModInitializer {
             while (shadowStep.consumeClick()) {
                 if (client.screen == null && (state.movementFlags() & 4) != 0) { send(ArcaneNetwork.SHADOW_STEP, 0); }
             }
+            while (secret.consumeClick()) { if (client.screen == null && knowsSecret()) { send(ArcaneNetwork.SECRET, 0); } }
             if (client.screen == null && !ridingWyvern) {
                 movementInput(client);
             }
         });
-        HudRenderCallback.EVENT.register((graphics, timer) -> renderHud(graphics, timer.getGameTimeDeltaPartialTick(true)));
+        HudRenderCallback.EVENT.register((graphics, timer) -> { if (!ColossusCinematic.active()) renderHud(graphics, timer.getGameTimeDeltaPartialTick(true)); });
         ChannelHud.register();
     }
 
@@ -302,6 +324,10 @@ public final class ArcaneClient implements ClientModInitializer {
         return state == null ? null : Grimoires.get(state.active() == 1 ? state.second() : state.first());
     }
 
+    static boolean knowsSecret() {
+        return state != null && state.secret() && !state.binding() && RealityRift.belongsTo(activeBook());
+    }
+
     public static boolean tryCombatBinding(Minecraft client, int key, int scan, int action, boolean mouse) {
         if(action==GLFW.GLFW_RELEASE&&shellKey!=null&&shellKey.key==key&&shellKey.scan==scan&&shellKey.mouse==mouse){
             releaseShell(client,true);return true;
@@ -369,6 +395,10 @@ public final class ArcaneClient implements ClientModInitializer {
         }
         if ((state.movementFlags() & 4) != 0 && matches(shadowStep, key, scan, mouse)) {
             if (pressed) { send(ArcaneNetwork.SHADOW_STEP, 0); }
+            return true;
+        }
+        if (knowsSecret() && matches(secret, key, scan, mouse)) {
+            if (pressed) { send(ArcaneNetwork.SECRET, 0); }
             return true;
         }
         int slot = boundSpell(key, scan, mouse);

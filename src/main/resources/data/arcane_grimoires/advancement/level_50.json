@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:level_10",
+  "display": {
+    "icon": {
+      "id": "minecraft:enchanted_book"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.level_50.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.level_50.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "level": 50
+      }
+    }
+  }
+}

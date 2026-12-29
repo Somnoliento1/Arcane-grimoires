@@ -1,6 +1,12 @@
 package com.arcanegrimoires.mob;
 
+import com.arcanegrimoires.coliseum.ArenaFighter;
+import com.arcanegrimoires.coliseum.ColiseumAltarEntity;
 import com.arcanegrimoires.magic.SpellEffects;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -28,7 +34,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /** A melee undead. It walks while idle, runs at its target, and its sword lands partway through the swing. */
-public final class SkeletonGladiatorEntity extends Monster implements GeoEntity {
+public class SkeletonGladiatorEntity extends Monster implements GeoEntity, ArenaFighter {
     // The clips' foot speed matches these modifiers at MOVEMENT_SPEED .27. Change them together.
     private static final double STROLL_SPEED = .68;
     private static final double CHASE_SPEED = 1.2;
@@ -45,6 +51,8 @@ public final class SkeletonGladiatorEntity extends Monster implements GeoEntity 
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private LivingEntity victim;
     private int attackTick;
+    /** The altar whose trial summoned it, or null for a gladiator met anywhere else. */
+    private BlockPos arena;
 
     public SkeletonGladiatorEntity(EntityType<? extends SkeletonGladiatorEntity> type, Level level) {
         super(type, level);
@@ -59,6 +67,48 @@ public final class SkeletonGladiatorEntity extends Monster implements GeoEntity 
                 .add(Attributes.MOVEMENT_SPEED, .27)
                 .add(Attributes.KNOCKBACK_RESISTANCE, .4)
                 .add(Attributes.FOLLOW_RANGE, 24);
+    }
+
+    /** Ties it to a trial. It never despawns, and it leaves as soon as that altar stops counting it. */
+    public void fightFor(BlockPos altar) {
+        arena = altar.immutable();
+        setPersistenceRequired();
+    }
+
+    protected final boolean swinging() { return attackTick > 0; }
+
+    /** Plants the feet for this tick. */
+    protected final void holdGround(LivingEntity watched) {
+        getNavigation().stop();
+        getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0);
+        if (watched != null) getLookControl().setLookAt(watched, 30, 30);
+    }
+
+    /** A trial cut short by a restart leaves its fighters behind, saved with the chunk. */
+    @Override
+    public void tick() {
+        super.tick();
+        if (arena == null || !(level() instanceof ServerLevel level) || tickCount % 40 != 0 || !isAlive() || !level.isLoaded(arena)) return;
+        if (level.getBlockEntity(arena) instanceof ColiseumAltarEntity altar && altar.counts(getUUID())) return;
+        vanish();
+    }
+
+    @Override
+    public void vanish() {
+        if (level() instanceof ServerLevel level) level.sendParticles(ParticleTypes.POOF, getX(), getY(.5), getZ(), 24, .3, .6, .3, .03);
+        discard();
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (arena != null) tag.putLong("Arena", arena.asLong());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("Arena")) fightFor(BlockPos.of(tag.getLong("Arena")));
     }
 
     @Override
@@ -87,10 +137,7 @@ public final class SkeletonGladiatorEntity extends Monster implements GeoEntity 
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (attackTick == 0) return;
-        // Plant the feet during the swing.
-        getNavigation().stop();
-        getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0);
-        if (victim != null) getLookControl().setLookAt(victim, 30, 30);
+        holdGround(victim);
         if (attackTick == IMPACT_TICK) {
             playSound(SoundEvents.PLAYER_ATTACK_SWEEP, .8F, .8F);
             if (victim != null && victim.isAlive() && SpellEffects.canAttack(this)
@@ -117,11 +164,14 @@ public final class SkeletonGladiatorEntity extends Monster implements GeoEntity 
             if (!state.isMoving()) return state.setAndContinue(IDLE);
             return state.setAndContinue(isAggressive() ? RUN : WALK);
         }));
-        controllers.add(new AnimationController<>(this, "combat", 2, state -> PlayState.STOP)
-                .triggerableAnim("attack", ATTACK));
+        controllers.add(combatClips(new AnimationController<>(this, "combat", 2, state -> PlayState.STOP)));
         // Registered last, so the collapse overrides a swing in progress.
         controllers.add(new AnimationController<>(this, "death", 0, state ->
                 isDeadOrDying() ? state.setAndContinue(DEATH) : PlayState.STOP));
+    }
+
+    protected AnimationController<SkeletonGladiatorEntity> combatClips(AnimationController<SkeletonGladiatorEntity> controller) {
+        return controller.triggerableAnim("attack", ATTACK);
     }
 
     @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return animations; }

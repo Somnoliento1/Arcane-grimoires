@@ -1,0 +1,26 @@
+{
+  "parent": "arcane_grimoires:duel",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:rupture_horn"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.rupture_horn.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.rupture_horn.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arcane_grimoires:rupture_horn"
+          }
+        ]
+      }
+    }
+  }
+}

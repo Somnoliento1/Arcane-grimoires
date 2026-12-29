@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:grimoire_ash_flame"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.root.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.root.description"
+    },
+    "background": "minecraft:textures/block/deepslate_tiles.png"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer"
+    }
+  }
+}

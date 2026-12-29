@@ -9,7 +9,7 @@ import net.minecraft.world.phys.Vec3;
 
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
-/** A ball of plasma grows over the caster, is thrown, and ends as a mushroom cloud. */
+/** A ball of plasma grows over the caster, is thrown, and ends as a mushroom cloud simulated in Blender. */
 final class SupernovaView {
     /** The mushroom cloud and the ash rain keep playing after the damage of the blast. */
     private static final int AFTERMATH_TICKS = 74;
@@ -214,24 +214,19 @@ final class SupernovaView {
     }
 
     private void blast(AshFire ash, float age) {
-        double scale = cue.colossal() ? 1 : 12.0 / Supernova.BLAST_RADIUS;
-        double length = cue.duration(), whole = length + AFTERMATH_TICKS;
-        double burst = ease(age / 10), fade = 1 - smooth(age / 17), front = ease(age / length);
+        double scale = scale(), length = cue.duration(), whole = length + AFTERMATH_TICKS;
+        double burst = ease(age / 10), front = ease(age / length);
         double rest = 1 - smooth((age - whole * .52) / (whole * .48));
         Vec3 ground = cue.target();
-        cloud(ash, ground, scale, age, rest);
-        if (age < 18) {
-            Vec3 heart = ground.add(0, (2 + 5 * burst) * scale, 0);
-            ash.star(heart, (3 + 17.5 * burst) * scale, .86, age * 4, .42 * smooth((age - 5) / 9), 1 - .30 * smooth((age - 3) / 12), fade > .97 ? 1 : fade * .97, 24);
-            ash.glow(heart, (12 + 22 * burst) * scale, 1, (1 - smooth(age / 9)));
+        Vec3 heart = ground.add(0, (3 + 6 * burst) * scale, 0);
+        // A shader pack blooms by itself, and there the soft edge of these halos turns into a hard dome.
+        if (!NovaFlipbook.shaderPack()) {
+            ash.glow(heart, (16 + 26 * burst) * scale, 1, 1 - smooth(age / 8));
+            ash.glow(heart, (14 + 16 * burst) * scale, .50, .34 * (1 - smooth((age - 6) / 34)));
         }
         double wave = 1 - smooth(age / length);
-        ash.shock(ground.add(0, .5 * scale, 0), EAST, SOUTH, 1 + (Supernova.BLAST_RADIUS - 1) * scale * front, 6.5 * scale, .76, wave);
-        ash.shock(ground.add(0, 2.2 * scale, 0), EAST, SOUTH, 1 + 24 * scale * front, 4 * scale, .60, wave * .8);
-        ash.shock(ground.add(0, 12 * scale, 0), EAST, SOUTH, 2 + 21 * scale * ease((age - 2) / 16), 3 * scale, .56, (1 - smooth((age - 2) / 17)) * (age > 2 ? .85 : 0));
-        if (wave > .02) {
-            ash.crown(ground, EAST, SOUTH, UP, 1 + 27 * scale * front, 38, 7 * scale * wave, 3.1 * scale * wave, .85, age * 1.2, .90, wave);
-        }
+        ash.shock(ground.add(0, .5 * scale, 0), EAST, SOUTH, 1 + (Supernova.BLAST_RADIUS - 1) * scale * front, 5 * scale, .76, wave * .8);
+        ash.shock(ground.add(0, 13 * scale, 0), EAST, SOUTH, 6 + 22 * scale * ease((age - 2) / 16), 2.2 * scale, .60, (1 - smooth((age - 2) / 15)) * (age > 2 ? .6 : 0));
         for (int i = 0; i < 60; i++) {
             double lift = .75 + .95 * noise(i + 5);
             Vec3 speed = ArcaneMesh.radial(new Vec3(0, lift, 0), EAST, SOUTH, .45 + .95 * noise(i + 90), i * GOLDEN).scale(scale);
@@ -247,31 +242,26 @@ final class SupernovaView {
         ashfall(ash, ground, scale, age, rest);
     }
 
-    /** Rising stem, rolling cap and base surge, lit from inside until they cool to ash. */
-    private static void cloud(AshFire ash, Vec3 ground, double scale, float age, double rest) {
-        double arrive = Math.min(1, age / 5), climb = ease((age - 1) / 46), glow = 1 - smooth((age - 4) / 40);
-        for (int i = 0; i < 40; i++) {
-            double reach = (7 + 23 * ease(age / 34) * (.55 + .45 * noise(i + 2))) * scale;
-            Vec3 at = ArcaneMesh.radial(ground.add(0, (1 + 1.8 * noise(i) + age * .025) * scale, 0), EAST, SOUTH, reach, i * GOLDEN);
-            ash.puff(at, (2.1 + 2.7 * ease(age / 30)) * scale, i, glow * .8, .52 * arrive * rest);
-        }
-        double top = (6 + 25 * climb) * scale;
-        for (int i = 0; i < 26; i++) {
-            double t = i / 25.0, waist = (2.6 + 3.4 * Math.pow(1 - t, 2) + 1.4 * t) * scale;
-            Vec3 at = ArcaneMesh.radial(ground.add(0, top * t, 0), EAST, SOUTH, waist * .62 * noise(i + 4), i * GOLDEN + age * .02);
-            ash.puff(at, waist * (.85 + .3 * noise(i)), i + 60, glow * (1.05 - .3 * t), .74 * arrive * rest);
-        }
-        for (int i = 0; i < 54; i++) {
-            double roll = noise(i + 300) * TURN + age * .055, turn = i * GOLDEN + age * .006;
-            double tube = (2.4 + 2.9 * climb) * scale, ring = (3.2 + 7.2 * climb) * scale;
-            double across = ring + tube * Math.cos(roll);
-            Vec3 at = ArcaneMesh.radial(ground.add(0, top + tube * .85 * Math.sin(roll), 0), EAST, SOUTH, across * (.35 + .65 * Math.sqrt(noise(i + 11))), turn);
-            double under = .5 - .5 * Math.sin(roll);
-            ash.puff(at, (2.2 + 2.3 * climb) * scale * (.8 + .4 * noise(i + 3)), i + 100, glow * (.55 + .55 * under), .80 * arrive * rest);
-        }
-        ash.glow(ground.add(0, top, 0), 13 * scale, .55, .55 * glow * arrive);
-    }
+    private double scale() { return cue.colossal() ? 1 : 12.0 / Supernova.BLAST_RADIUS; }
 
+    /** The simulated mushroom cloud, and the wall of fire and dust that rolls out from its foot. */
+    void film(NovaFlipbook film, Vec3 eye, int tick, float partial) {
+        if (cue.stage() != NovaStage.BLAST || eye.distanceToSqr(cue.target()) >= 128 * 128) { return; }
+        float age = tick - start + partial;
+        double scale = scale(), whole = cue.duration() + AFTERMATH_TICKS, life = Mth.clamp(age / whole, 0, 1);
+        double rest = 1 - smooth((age - whole * .60) / (whole * .40));
+        Vec3 ground = cue.target();
+        film.cloud(ground.add(0, -2.5 * scale, 0), 60 * scale, .93 * (1 - Math.pow(1 - life, 1.75)), rest);
+        for (int i = 0; i < 44; i++) {
+            double late = i < 28 ? 2.5 * noise(i + 70) : 4 + 9 * noise(i + 70), time = age - late;
+            if (time < 0) { continue; }
+            double far = i < 28 ? .72 + .28 * noise(i + 2) : .25 + .45 * noise(i + 2);
+            double reach = (6 + 24 * ease(time / 30) * far) * scale;
+            double size = (7 + 8 * ease(time / 26) + 3 * noise(i + 31)) * scale;
+            Vec3 at = ArcaneMesh.radial(ground.add(0, size * .22 + time * .02 * scale, 0), EAST, SOUTH, reach, i * GOLDEN);
+            film.burst(at, size, time / (62 + 30 * noise(i + 12)), i, rest);
+        }
+    }
     private static void ashfall(AshFire ash, Vec3 ground, double scale, float age, double rest) {
         double arrive = smooth((age - 8) / 16);
         if (arrive < .02) { return; }

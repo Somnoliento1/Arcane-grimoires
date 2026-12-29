@@ -236,10 +236,10 @@ public final class ChronostasisChecks {
         }
         var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
         try{
-            var cd=new com.arcanegrimoires.net.ArcaneNetwork.Cooldowns(new int[16],41,63);
+            var cd=new com.arcanegrimoires.net.ArcaneNetwork.Cooldowns(new int[16],41,63,907);
             com.arcanegrimoires.net.ArcaneNetwork.Cooldowns.CODEC.encode(buffer,cd);
             var decoded=com.arcanegrimoires.net.ArcaneNetwork.Cooldowns.CODEC.decode(buffer);
-            require(decoded.oxygenPersonal()==41&&decoded.oxygenAlly()==63,"Client receives independent oxygen timers");
+            require(decoded.oxygenPersonal()==41&&decoded.oxygenAlly()==63&&decoded.secret()==907,"Client receives independent oxygen and secret technique timers");
         }finally{buffer.release();}
         require(WaterShellView.BODY_WIDTH==1.45F&&WaterShellView.BODY_HEIGHT==1.6F&&WaterShellView.HEAD_SCALE==.62F
                 &&WaterShellView.BODY_COLOR==0x587DD3FC&&WaterShellView.HEAD_COLOR==0x45A5F3FC,"Exact protective bubble scale and colors");
