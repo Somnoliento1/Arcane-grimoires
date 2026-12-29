@@ -26,7 +26,7 @@ En Vuelo Gravitacional cada tramo va de su marcador al que termina en `fin`: `de
 `tiembla`, `cae`, `aterriza`, `desciende` y `posa`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
 En Órbita Defensiva los tramos son `arranca`, `gira`, `tiembla`, `lanza` y `cubre`. El juego espera que `arranca` dure 28 cuadros.
 En Inversión de Gravedad son `levanta` (20 cuadros), `sostiene` (20, se repite), `tira` (24, pega en el 8) y `esquirla`, que es el vuelo de cada proyectil. La altura de `isla` tiene que ser la misma que calcula `RaisedGround.height`.
-En Presión de 100G cada cuerpo tiene `vuela` (se repite), y `choca`, `aguanta` y `suelta` para cuando cae de `frente` y de `espalda`. Los que no pueden quedar estirados contra la pared, como Saber o las arañas, tienen solo los de `frente` y se apoyan con las patas. `aguanta` dura 40 cuadros y termina igual que empieza.
+En Presión de 100G cada cuerpo tiene `vuela` (se repite), y `choca`, `aguanta` y `suelta` para cuando cae de `frente` y de `espalda`. Los que no pueden quedar estirados contra la pared, como los creepers o las arañas, tienen solo los de `frente` y se apoyan con las patas. `aguanta` dura 40 cuadros y termina igual que empieza.
 Los del jugador y la losa son `levanta` (14 cuadros), `aguanta` y `baja` para la losa, y `lanza`, `alza` y `hunde` con sus `aprieta` y `suelta` para la mano, según adónde mande a los enemigos.
 
 ## Armar todo de cero

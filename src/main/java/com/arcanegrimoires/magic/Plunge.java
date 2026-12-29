@@ -1,8 +1,6 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.ArcaneGrimoires;
-import com.arcanegrimoires.book.AbstractGrimoire;
-import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import com.arcanegrimoires.net.PlungeCue;
 import net.minecraft.core.BlockPos;
@@ -22,14 +20,16 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -38,27 +38,25 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Presión de 100G: for a group of enemies, down is wherever the caster looks. They fall sideways until something stops them, and
- * there the weight keeps crushing them. Repeating the key sends them somewhere else. Where there is nothing to fall against, a
- * slab of ground stands up in front of them, which only the clients draw: the blocks of the world are never touched.
+ * Presión de 100G: for a group of enemies, down is wherever the caster looks. They fall sideways, or up to
+ * the ceiling, until something stops them, and there the weight keeps crushing them until the end. Where there is nothing to fall
+ * against, a slab of ground stands up in front of them, which only the clients draw: the blocks of the world are never touched.
  *
- * The whole way of every fall is known from the moment of the order, so the server and all clients move the bodies on their own.
+ * The whole way of every fall is known from the first moment, so the server and all clients move the bodies on their own.
  */
 public final class Plunge {
-    public static final int SLOT = 4, TURNS = 3;
     private static final double RANGE = 27, RADIUS = 7, REACH = 18, CEILING = 16, DEPTH = 40, OPEN_SKY = 10, OVER_THE_EDGE = 14;
     private static final int MOST = 16;
     /** Ticks in which the ground lets go of them, and how fast they fall afterwards, in blocks per tick squared: gravity is .08. */
     public static final int YANK = 4;
     public static final double PULL = .055;
-    /** Ticks that they are crushed, between one bite of the weight and the next, and from one order until the next one is obeyed. */
-    public static final int CRUSH = 40, BEAT = 10, AGAIN = 10;
+    /** Ticks that they are crushed, and between one bite of the weight and the next. */
+    public static final int CRUSH = 100, BEAT = 10;
     /** Ticks that the slab takes to stand up and to lie down again, as in the Blender file. */
     public static final int STAND = 14, LIE = 12;
     private static final int GET_UP = 12;
     /** Blocks between two heights of a way, how high they can be dragged over a step, and how far from the first one the slab stands up. */
     private static final double STRIDE = .5, STEP = 1.25, AHEAD = 6;
-    private static final double STRAIGHT = .95;
     private static final float WEIGHT = 2, CLASH = 3, RUN_OVER = 4, HARDEST = 12;
     private static final ResourceKey<DamageType> DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE, ArcaneGrimoires.id("plunge"));
 
@@ -103,7 +101,6 @@ public final class Plunge {
         public BlockPos cell(int row, int column, double y) { return BlockPos.containing(at(toward, plane + row + .5, column + .5, y)); }
     }
 
-    private static final Map<ServerPlayer, Plunge> ACTIVE = new IdentityHashMap<>();
     private static final Map<Entity, Plunge> CARRIED = new IdentityHashMap<>();
     /** The same for the client that shares this process, or is on its own. */
     private static final Set<Entity> CARRIED_HERE = Collections.newSetFromMap(new WeakHashMap<>());
@@ -117,8 +114,7 @@ public final class Plunge {
     private final Set<Entity> runOver = new HashSet<>();
     private final Map<Entity, Cracks> cracks = new IdentityHashMap<>();
     private long start;
-    private int turn = -1, end;
-    private boolean ordered;
+    private int end;
 
     private Plunge(Cast cast, List<LivingEntity> enemies) {
         this.cast = cast;
@@ -126,7 +122,8 @@ public final class Plunge {
     }
 
     public static void cast(Cast c) {
-        Vec3 center = c.aimGround(RANGE);
+        var roof = roof(c);
+        Vec3 center = roof == null ? c.aimGround(RANGE) : roof;
         var enemies = c.enemies(center, RADIUS).stream().filter(Plunge::free).sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).limit(MOST).toList();
         if (enemies.isEmpty()) { c.fail("message.arcane_grimoires.plunge.target"); return; }
         var plunge = new Plunge(c, enemies);
@@ -135,25 +132,28 @@ public final class Plunge {
             enemy.ejectPassengers();
             CARRIED.put(enemy, plunge);
         }
-        if (c.player != null) { ACTIVE.put(c.player, plunge); }
-        plunge.order(c.look);
-        if (c.player != null) { ArcaneNetwork.tell(c.player, "message.arcane_grimoires.plunge.controls"); }
-        MagicRuntime.scheduleWorld(c.level, (TURNS + 1) * 200, age -> plunge.tick(), plunge::finish);
+        plunge.begin(c.look, roof != null);
+        MagicRuntime.scheduleWorld(c.level, plunge.end + 2, age -> plunge.tick(), plunge::finish);
         c.focusVisual(center);
+    }
+
+    /** Looking at a ceiling is enough to throw them there, even from far away. @return the ground under that point, or null if it is not a ceiling */
+    private static Vec3 roof(Cast c) {
+        if (c.target(RANGE) != null) { return null; }
+        var seen = clip(c, c.eye, c.eye.add(c.look.scale(RANGE)));
+        if (seen.getType() == HitResult.Type.MISS || seen.getDirection() != Direction.DOWN) { return null; }
+        var under = seen.getLocation().add(0, -.1, 0);
+        var ground = clip(c, under, under.add(0, -CEILING - 2, 0));
+        return ground.getType() == HitResult.Type.MISS ? null : ground.getLocation();
+    }
+
+    private static BlockHitResult clip(Cast c, Vec3 from, Vec3 to) {
+        return c.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.caster));
     }
 
     private static boolean free(LivingEntity enemy) {
         return !(enemy instanceof ArmorStand) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker)
                 && !carries(enemy) && !RaisedGround.carries(enemy) && !BubblePrison.active(enemy);
-    }
-
-    /** The key was pressed again. @return whether there is anyone to send somewhere else */
-    public static boolean press(ServerPlayer player, AbstractGrimoire book, int slot) {
-        var plunge = slot == SLOT && "sovereign_gravity".equals(book.id) ? ACTIVE.get(player) : null;
-        if (plunge == null) { return false; }
-        // One press too early waits for its turn.
-        plunge.ordered = plunge.turn < TURNS;
-        return true;
     }
 
     /** Whether nothing else can move this entity. Players too: what their client says about where they are does not count meanwhile. */
@@ -176,27 +176,18 @@ public final class Plunge {
 
     // --- Where they will fall ---
 
-    private void order(Vec3 look) {
-        ordered = false;
-        turn++;
+    private void begin(Vec3 look, boolean roof) {
         start = cast.level.getGameTime();
-        runOver.clear();
-        healAll();
-        var alive = enemies.stream().filter(this::held).toList();
-        Vec3 way = look.y > .75 ? new Vec3(0, 1, 0) : look.y < -.8 ? new Vec3(0, -1, 0) : look.multiply(1, 0, 1).normalize();
+        Vec3 way = roof || look.y > .75 ? new Vec3(0, 1, 0) : look.y < -.8 ? new Vec3(0, -1, 0) : look.multiply(1, 0, 1).normalize();
         var falls = new ArrayList<Body>();
         var raised = new ArrayList<Slab>();
-        if (way.y == 0) {
-            var ways = new HashMap<Vec3, List<LivingEntity>>();
-            for (var enemy : alive) { ways.computeIfAbsent(slide(enemy, way), key -> new ArrayList<>()).add(enemy); }
-            ways.forEach((mine, those) -> sideways(those, mine, falls, raised));
-        }
-        else { for (var enemy : alive) { falls.add(straight(enemy, way)); } }
+        if (way.y == 0) { sideways(enemies, way, falls, raised); }
+        else { for (var enemy : enemies) { falls.add(straight(enemy, way)); } }
         bodies = pile(falls);
         slabs = List.copyOf(raised);
         end = bodies.stream().mapToInt(body -> body.hit() + (body.wall != null ? CRUSH : body.hangs() ? CRUSH / 2 : 0)).max().orElse(0);
-        for (var enemy : alive) { if (cast.player != null) { MagicRuntime.pin(cast.player, enemy, end); } }
-        cast.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), middle(), .9F, turn == 0 ? .6F : .75F);
+        for (var enemy : enemies) { if (cast.player != null) { MagicRuntime.pin(cast.player, enemy, end); } }
+        cast.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), middle(), .9F, .6F);
         cast.sound(SoundEvents.BEACON_DEACTIVATE, middle(), .7F, 1.5F);
         send();
     }
@@ -218,33 +209,19 @@ public final class Plunge {
         return far;
     }
 
-    /** Whoever is already against a wall does not fall into it again: it goes along the wall, unless it is sent straight at it. */
-    private Vec3 slide(LivingEntity enemy, Vec3 way) {
-        boolean x = Math.abs(way.x) < STRAIGHT && against(enemy, Math.signum(way.x), 0), z = Math.abs(way.z) < STRAIGHT && against(enemy, 0, Math.signum(way.z));
-        return x == z ? way : new Vec3(x ? 0 : Math.signum(way.x), 0, x ? Math.signum(way.z) : 0);
-    }
-
-    private boolean against(LivingEntity enemy, double x, double z) {
-        var box = enemy.getBoundingBox().deflate(.01);
-        // Whoever is on top of others is not so close to it.
-        double near = turn == 0 ? .3 : 1.2;
-        for (double up = 0; up <= STEP; up += .25) { if (empty(enemy, box.move(x * near, up, z * near))) { return false; } }
-        return x != 0 || z != 0;
-    }
-
-    private void sideways(List<LivingEntity> alive, Vec3 way, List<Body> falls, List<Slab> raised) {
+    private void sideways(List<LivingEntity> all, Vec3 way, List<Body> falls, List<Slab> raised) {
         var toward = Direction.getNearest(way.x, 0, way.z);
         double slant = way.x * toward.getStepX() + way.z * toward.getStepZ();
         var ways = new IdentityHashMap<LivingEntity, Way>();
         double front = Double.NEGATIVE_INFINITY;
-        for (var enemy : alive) {
+        for (var enemy : all) {
             var found = drag(enemy, way, REACH);
             ways.put(enemy, found);
             if (found.wall == null) { front = Math.max(front, ahead(enemy, toward) + enemy.getBbWidth() / 2); }
         }
         int plane = Mth.ceil(front + AHEAD);
         var stands = new ArrayList<Slab>();
-        for (var enemy : alive) {
+        for (var enemy : all) {
             var found = ways.get(enemy);
             if (found.wall != null) { falls.add(found.body(enemy, way)); continue; }
             double far = (plane - .02 - enemy.getBbWidth() / 2 - ahead(enemy, toward)) / slant;
@@ -391,10 +368,6 @@ public final class Plunge {
             if (age < end) { end = age; send(); }
             return false;
         }
-        if (ordered && age >= AGAIN && cast.player != null) {
-            order(cast.player.getLookAngle());
-            return true;
-        }
         if (age >= end) { return false; }
         for (var body : bodies) {
             if (!(cast.level.getEntity(body.entity) instanceof LivingEntity enemy) || CARRIED.get(enemy) != this || enemy.isRemoved()) { continue; }
@@ -405,7 +378,7 @@ public final class Plunge {
             if (body.wall != null && since > 0 && since % BEAT == 0) {
                 hurt(enemy, WEIGHT);
                 var crack = cracks.get(enemy);
-                if (crack != null) { crack.draw(4 + since / BEAT); }
+                if (crack != null) { crack.draw(4 + since / (2 * BEAT)); }
                 if (since % (2 * BEAT) == 0) { cast.sound(SoundEvents.DEEPSLATE_BREAK, enemy.position(), .7F, .6F); }
             }
             if (since >= 0 && body.wall == null && !body.hangs()) { let(enemy, body.way.scale(.7)); }
@@ -469,7 +442,6 @@ public final class Plunge {
             if (cast.player != null && enemy.isAlive() && body.wall != null) { MagicRuntime.pin(cast.player, enemy, GET_UP); }
         }
         CARRIED.values().removeIf(other -> other == this);
-        if (cast.player != null) { ACTIVE.remove(cast.player, this); }
         healAll();
     }
 
@@ -485,14 +457,13 @@ public final class Plunge {
 
     static void stop(ServerLevel level) {
         CARRIED.values().removeIf(plunge -> plunge.cast.level == level);
-        ACTIVE.values().removeIf(plunge -> plunge.cast.level == level);
     }
 
     private Vec3 middle() {
         return bodies.isEmpty() ? cast.caster.position() : bodies.stream().map(Body::from).reduce(Vec3.ZERO, Vec3::add).scale(1. / bodies.size());
     }
     private int age() { return (int) (cast.level.getGameTime() - start); }
-    private PlungeCue cue() { return new PlungeCue(id, cast.caster.getId(), turn, age(), end, bodies, slabs); }
+    private PlungeCue cue() { return new PlungeCue(id, cast.caster.getId(), age(), end, bodies, slabs); }
     private void send() { ArcaneVisuals.plunge(cast, middle(), cue()); }
 
     /** Cracks drawn over a wall, a floor or a ceiling. The blocks themselves are never touched. */

@@ -29,7 +29,7 @@ CHOCA, CONTACTO, AGUANTE, SUELTA = 16, 7, 40, 16            # when it hits, and 
 OTRA = 84                                                   # where the second landing begins
 GOLPES = (3, 13, 23, 33)                                    # every beat of the weight, counted from `aguanta`
 EMPIEZA = 15                                                # frame of the animation of Pulso de Peso in which the body goes down for good
-TENDIDOS = ('bipedo', 'brazos_cruzados', 'coloso', 'zancudo', 'tunica')     # bodies that can be stretched out against a wall
+TENDIDOS = ('bipedo', 'resiste', 'brazos_cruzados', 'coloso', 'zancudo', 'tunica')     # bodies that are stretched out against a wall
 
 
 def recut(t):
@@ -151,10 +151,10 @@ def stretched(t, start, way, dance, seed):
     t.way = way
     hips = rig.hips.z / t.L
     t.off = -((rig.height - rig.hips.z) / t.L - hips) / 2 * -1      # the middle of the body, over the place where it hits
-    body = [v.y for p, vs in rig.verts.items() for v in vs if p != rig.head and not any(p in l.chain for l in rig.limbs)]
+    body = [v.y for p, vs in rig.verts.items() if t.trunk('m.' + p) for v in vs]
     t.thick, t.sole = max(.12, (max(body) - rig.hips.y if way < 0 else rig.hips.y - min(body)) / t.L), .13
     # The ones that are all chest lie on their back only if it goes into the wall.
-    deep = way < 0 and max(body) - min(body) > .62 * rig.height
+    deep = way < 0 and max(body) - min(body) > .5 * rig.height
     t.lean, sink = (20, .13 * rig.height) if deep else (0, 0)
     flat, free_at, end = start + CONTACTO, start + CONTACTO + AGUANTE, start + CONTACTO + AGUANTE + SUELTA
     legs = 'pie.R' in rig.pose
@@ -242,6 +242,24 @@ def dress(t, last):
             t.key(p, f, tuple(moved / t.L), [math.degrees(a) for a in turn.to_euler('XYZ')], (1 + (1 - low) * .5, 1 + (1 - low) * .8, low), ease='LINEAR')
 
 
+def sword(t, armed=True):
+    """It follows the hand through the air, and against the wall it is pressed flat."""
+    if not armed:
+        t.key('excalibur', 0, scale=(.001, .001, .001))
+        return
+    grip = t.rig.pose[t.rig.tool].constraints['agarre']
+    def held(frame, much):
+        grip.influence = much
+        grip.keyframe_insert('influence', frame=frame)
+    held(0, 0)
+    for start, turn in ((CHOCA, -28), (OTRA, 152)):
+        flat, free_at = start + CONTACTO, start + CONTACTO + AGUANTE
+        held(start, 0); held(start + 3, 1); held(free_at + 1, 1); held(free_at + 8, 0)
+        t.key('herramienta', start, rot=(0, 90, turn - 14)); t.key('herramienta', flat, rot=(0, 90, turn)); t.key('herramienta', free_at - 1, rot=(0, 90, turn))
+        for beat in GOLPES:
+            t.key('herramienta', flat + beat - 1, rot=(-9, 90, turn + 4)); t.key('herramienta', flat + beat + 1, rot=(0, 90, turn))
+
+
 def cuerpo(t, dance, options):
     """The whole timeline of one mob. @return what it has no poses for: only some can also end on their back"""
     kind = dance.__name__
@@ -257,6 +275,8 @@ def cuerpo(t, dance, options):
         stretched(t, OTRA, -1, dance, -1)
         if kind == 'tunica':
             dress(t, OTRA + CONTACTO + AGUANTE + SUELTA)
+        if kind == 'resiste':
+            sword(t, **options)
         return None
     dance(t, **options)
     recut(t)

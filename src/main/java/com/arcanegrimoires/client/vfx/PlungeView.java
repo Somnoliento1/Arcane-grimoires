@@ -57,11 +57,10 @@ public final class PlungeView {
     private final int caster;
     private final List<Fallen> fallen = new ArrayList<>();
     private final List<Stand> stands = new ArrayList<>();
-    private int turn = -1, start, end;
-    private Vec3 middle = Vec3.ZERO, way = Vec3.ZERO;
-    private double radius;
-
-    private PlungeView(int caster) { this.caster = caster; }
+    private final int start;
+    private int end;
+    private final Vec3 middle, way;
+    private final double radius;
 
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(PlungeCue.ID, (cue, context) -> {
@@ -70,31 +69,29 @@ public final class PlungeView {
                 clear();
                 world = context.client().level;
             }
-            if (world != null && !cue.bodies().isEmpty()) { GROUPS.computeIfAbsent(cue.id(), id -> new PlungeView(cue.caster())).accept(cue, ArcaneScene.now()); }
+            if (world != null && !cue.bodies().isEmpty()) {
+                var known = GROUPS.get(cue.id());
+                if (known == null) { GROUPS.put(cue.id(), new PlungeView(cue, ArcaneScene.now())); }
+                else { known.end = Math.min(known.end, cue.end()); }
+            }
         });
     }
 
-    private void accept(PlungeCue cue, int tick) {
-        if (cue.turn() == turn) {
-            end = Math.min(end, cue.end());
-            return;
-        }
-        turn = cue.turn();
+    private PlungeView(PlungeCue cue, int tick) {
+        caster = cue.caster();
         start = tick - cue.age();
         end = cue.end();
         middle = cue.bodies().stream().map(Body::from).reduce(Vec3.ZERO, Vec3::add).scale(1. / cue.bodies().size()).add(0, .9, 0);
         way = cue.bodies().getFirst().way();
         radius = cue.bodies().stream().mapToDouble(body -> across(body.from().add(0, .9, 0).subtract(middle), way) + body.width() / 2).max().orElse(1);
-        for (var stand : stands) { stand.lower(tick); }
         for (var slab : cue.slabs()) { stands.add(new Stand(this, slab, start + OPENS)); }
-        fallen.clear();
         for (var body : cue.bodies()) {
-            var one = FALLEN.computeIfAbsent(body.entity(), Fallen::new);
-            one.order(this, body);
+            var one = new Fallen(this, body);
+            FALLEN.put(one.id, one);
             fallen.add(one);
         }
         if (cue.age() < 3 && world.getEntity(caster) instanceof AbstractClientPlayer player && gesture() != null) {
-            CasterGesture.play(player, new Hold(this, turn, start, way.y > .5 ? "alza" : way.y < -.5 ? "hunde" : "lanza"), start);
+            CasterGesture.play(player, new Hold(this, way.y > .5 ? "alza" : way.y < -.5 ? "hunde" : "lanza"), start);
         }
     }
 
@@ -132,27 +129,18 @@ public final class PlungeView {
 
     private static final class Fallen {
         final int id;
-        PlungeView group;
-        Body body;
-        /** From the pose of its model to how it is turned in the world: before the order, falling, and against the wall. */
-        Quaternionf from = new Quaternionf(), aim, stick;
-        private Step last;
+        final PlungeView group;
+        final Body body;
+        /** From the pose of its model to how it is turned in the world: falling, and against the wall. */
+        Quaternionf aim, stick;
         private float facing;
         private boolean back;
         private int landed = -1;
 
-        Fallen(int id) { this.id = id; }
-
-        void order(PlungeView group, Body body) {
-            if (this.body != null && aim != null) {
-                float age = ArcaneScene.now() - this.group.start;
-                last = step(age);
-                from = turn(age);
-            }
+        Fallen(PlungeView group, Body body) {
+            this.id = body.entity();
             this.group = group;
             this.body = body;
-            aim = null;
-            landed = -1;
         }
 
         private int contact() { return Plunge.YANK + Mth.ceil(Math.sqrt(2 * Math.max(0, body.far() - Math.max(0, axis() - touch())) / Plunge.PULL)); }
@@ -163,12 +151,12 @@ public final class PlungeView {
 
         /** Decides how it is going to land. */
         private void aim(LivingEntity entity) {
-            if (last == null) { facing = entity.yBodyRot; }
+            facing = entity.yBodyRot;
             var down = body.way().toVector3f();
-            aim = swing(from, down.negate(new Vector3f()));
+            aim = swing(new Quaternionf(), down.negate(new Vector3f()));
             var normal = body.wall() == null ? down.negate(new Vector3f()) : body.wall().getOpposite().step();
             stick = swing(aim, normal);
-            var random = new java.util.Random(id * 31L + group.turn);
+            var random = new java.util.Random(id * 31L);
             float sway = (random.nextFloat() - .5F) * .75F;
             back = body.wall() == Direction.UP || body.wall() == Direction.DOWN && random.nextBoolean();
             if (Math.abs(normal.y) > .5) { return; }
@@ -195,19 +183,18 @@ public final class PlungeView {
             return clip == null ? body.height() > body.width() * 1.7 : clip.has("espalda choca");
         }
 
-        /** The shortest way for its head to point there. From one wall to the one in front it goes over its feet. */
+        /** The shortest way for its head to point there. To the ceiling it goes over its feet. */
         private static Quaternionf swing(Quaternionf from, Vector3f to) {
             var up = from.transform(new Vector3f(UP));
             if (up.dot(to) > -.98) { return new Quaternionf().rotationTo(up, to).mul(from); }
-            var axis = Math.abs(up.y) > .9 ? from.transform(new Vector3f(1, 0, 0)) : up.cross(UP, new Vector3f()).normalize();
-            return new Quaternionf().rotationAxis(Mth.PI, axis).mul(from);
+            return new Quaternionf().rotationAxis(Mth.PI, from.transform(new Vector3f(1, 0, 0))).mul(from);
         }
 
         Quaternionf turn(float age) {
-            if (aim == null) { return new Quaternionf(from); }
+            if (aim == null) { return new Quaternionf(); }
             int hit = contact();
             float over = body.wall() == null ? TURN : Mth.clamp(hit - 1, 3, TURN);
-            var now = new Quaternionf(from).slerp(aim, ease((age - 1) / over));
+            var now = new Quaternionf().slerp(aim, ease((age - 1) / over));
             if (body.wall() != null) { now.slerp(stick, ease((age - hit + 4) / 4)); }
             return age <= group.end ? now : now.slerp(new Quaternionf(), ease((age - group.end) / 8));
         }
@@ -222,13 +209,13 @@ public final class PlungeView {
             if (aim == null) { return null; }
             var now = step(age);
             // What it was doing before, and since when it does something else.
-            Step before = last;
+            Step before = null;
             float since = age;
             if (now.phase == Step.CRUSH) { before = fly(contact()); since = now.age * 1.5F; }
             else if (now.phase == Step.STAND) { before = fly(landed); since = now.age; }
             else if (age >= group.end) { before = body.wall() == null ? null : new Step(Step.CRUSH, group.end - contact(), back); since = age - group.end; }
             float rest = before == null ? 0 : 1 - ease(since / 4);
-            float grip = now.phase == Step.STAND ? ease((STAND_UP - now.age) / 6) : last == null ? ease(age / 5) : 1;
+            float grip = now.phase == Step.STAND ? ease((STAND_UP - now.age) / 6) : ease(age / 5);
             return new WeightPose.Sag(now, before == null ? now : before, rest, grip, 0, (id & 1) == 0, FOLDER);
         }
 
@@ -283,8 +270,8 @@ public final class PlungeView {
     }
 
     /** The one who decides where down is. */
-    private record Hold(PlungeView group, int turn, int start, String name) implements CasterGesture.Motion {
-        private int held() { return Math.max(length(name), group.turn == turn ? group.end : ArcaneScene.now() - start); }
+    private record Hold(PlungeView group, String name) implements CasterGesture.Motion {
+        private int held() { return Math.max(length(name), group.end); }
         private int length(String stretch) { return clip().mark(stretch + " fin") - clip().mark(stretch); }
         @Override public BlenderClip clip() { return gesture(); }
         @Override public float frame(float age) {
@@ -294,7 +281,6 @@ public final class PlungeView {
         }
         @Override public float weight(float age) { return ease(age / 2) * (1 - ease((age - held() - length("suelta " + name) + 4) / 4)); }
         @Override public boolean done(float age) { return age > held() + length("suelta " + name); }
-        @Override public boolean mirrored() { return turn % 2 == 1; }
         @Override public float patience(float age) { return Mth.clamp((age - length(name)) / 4, 0, 1); }
     }
 
@@ -391,7 +377,7 @@ public final class PlungeView {
             float out = 0;
             for (var one : hits) {
                 float since = age + start - group.start - one.body.hit();
-                if (one.group == group && one.body.wall() == slab.toward() && since > 0 && since < 14) { out += .1F * Math.min(1.4F, one.body.width()) * (float) Math.exp(-since / 3.4) * Mth.cos(since * .8F); }
+                if (one.body.wall() == slab.toward() && since > 0 && since < 14) { out += .1F * Math.min(1.4F, one.body.width()) * (float) Math.exp(-since / 3.4) * Mth.cos(since * .8F); }
             }
             return Math.min(out, .22F);
         }
@@ -452,7 +438,7 @@ public final class PlungeView {
                 for (var one : hits) {
                     float since = now - one.body.hit();
                     if (one.body.wall() != slab.toward() || since < 0) { continue; }
-                    int stage = (int) (6 + since / Plunge.BEAT - Math.max(0, away(one, piece) - .3) * 5.5);
+                    int stage = (int) (6 + since / (2 * Plunge.BEAT) - Math.max(0, away(one, piece) - .3) * 5.5);
                     worst = Math.max(worst, Math.min(9, stage));
                 }
                 if (worst < 0) { continue; }
@@ -507,7 +493,7 @@ public final class PlungeView {
                 if (own >= TEAR && !stand.lies(own + 1)) { missing.addAll(stand.torn); }
             }
             group.stands.removeIf(stand -> stand.lies(tick - stand.start));
-            for (var one : group.fallen) { if (one.group == group) { group.carry(level, one, age); } }
+            for (var one : group.fallen) { group.carry(level, one, age); }
             return age > group.end + 1 && group.stands.isEmpty();
         });
         FALLEN.values().removeIf(one -> {

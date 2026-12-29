@@ -11,16 +11,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.List;
 
 /**
- * Where everyone falls in Presión de 100G. Sent with every order, and again if they are let go before their time.
+ * Where everyone falls in Presión de 100G. Sent once, and again if they are let go before their time.
  *
- * @param turn how many times they have been sent somewhere else @param age ticks since this order @param end tick in which they are let go
+ * @param age ticks since it was cast @param end tick in which they are let go
  */
-public record PlungeCue(long id, int caster, int turn, int age, int end, List<Body> bodies, List<Slab> slabs) implements CustomPacketPayload {
+public record PlungeCue(long id, int caster, int age, int end, List<Body> bodies, List<Slab> slabs) implements CustomPacketPayload {
     public static final Type<PlungeCue> ID = new Type<>(ArcaneGrimoires.id("plunge_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PlungeCue> CODEC = StreamCodec.of((buf, cue) -> {
         buf.writeVarLong(cue.id);
         buf.writeVarInt(cue.caster);
-        buf.writeVarInt(cue.turn);
         buf.writeVarInt(cue.age);
         buf.writeVarInt(cue.end);
         buf.writeCollection(cue.bodies, (out, body) -> {
@@ -43,7 +42,7 @@ public record PlungeCue(long id, int caster, int turn, int age, int end, List<Bo
             out.writeVarInt(slab.tall());
             out.writeDouble(slab.ground());
         });
-    }, buf -> new PlungeCue(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readList(in -> {
+    }, buf -> new PlungeCue(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readList(in -> {
         int entity = in.readVarInt();
         var from = in.readVec3();
         var way = in.readVec3();

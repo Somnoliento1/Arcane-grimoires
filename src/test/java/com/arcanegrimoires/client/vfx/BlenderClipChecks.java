@@ -125,14 +125,14 @@ public final class BlenderClipChecks {
             for (var side : List.of("frente", "espalda")) {
                 if (side.equals("espalda") && !clip.has("espalda choca")) { continue; }
                 int hit = clip.mark(side + " choca"), hold = clip.mark(side + " aguanta"), rise = clip.mark(side + " suelta");
-                require(hit < hold && rise - hold == Plunge.CRUSH && rise + PlungeView.STAND_UP <= clip.mark("fin"), name + " is against the wall as long as the game expects");
+                require(hit < hold && rise - hold == 4 * Plunge.BEAT && rise + PlungeView.STAND_UP <= clip.mark("fin"), name + " moves with every beat of the weight");
                 // The ones on their feet do it as in Pulso de Peso, and the others need the last frame to land.
                 same(name, clip, hold, clip.has("espalda choca") ? rise - 1 : rise);
                 same(name, clip, 0, rise + PlungeView.STAND_UP);
             }
         });
         OWN.forEach(name -> attached(name, clips.get(name)));
-        require(clips.get("saber").parts().containsKey("excalibur") && !clips.get("saber").has("espalda choca"), "Saber stays on her feet");
+        require(clips.get("saber").parts().containsKey("excalibur") && clips.get("saber").has("espalda choca"), "Saber is crushed like everyone else, with her sword");
 
         var cast = new BlenderClip(read("plunge/plunge"));
         require(cast.mark("levanta fin") - cast.mark("levanta") == Plunge.STAND, "the ground stands up as fast as the game expects");
