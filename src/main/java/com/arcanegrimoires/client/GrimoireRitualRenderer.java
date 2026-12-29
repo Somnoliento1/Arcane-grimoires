@@ -1,12 +1,17 @@
 package com.arcanegrimoires.client;
 
+import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.client.vfx.ArcaneMesh;
 import com.arcanegrimoires.client.vfx.RunicSeal;
 import com.arcanegrimoires.ritual.GrimoireRitualEntity;
 import com.arcanegrimoires.ritual.RitualOrder;
+import com.arcanegrimoires.ritual.RitualSequence;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderStateShard;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -17,7 +22,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import static com.arcanegrimoires.ritual.RitualSequence.*;
+
 final class GrimoireRitualRenderer extends EntityRenderer<GrimoireRitualEntity> {
+    // The beam intersects the book. Test depth against terrain, but never mask the cover or pages.
+    private static final RenderType RITUAL_LIGHT = RenderType.create("arcane_ritual_light",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 65536, false, false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false));
     private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final Vec3 NORTH = new Vec3(0, 0, -1);
     private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -41,67 +57,128 @@ final class GrimoireRitualRenderer extends EntityRenderer<GrimoireRitualEntity> 
     public void render(GrimoireRitualEntity entity, float yaw, float partial, PoseStack stack,
                        MultiBufferSource buffers, int light) {
         float age = entity.age(partial);
-        if (entity.first() == null || age >= GrimoireRitualEntity.DURATION) { return; }
-        renderRunes(entity, stack, buffers, age);
-        float appearance = GrimoireRitualEntity.eased(age / 15);
-        for (int slot = 0; slot < RitualOrder.SIZE; slot++) {
-            int lane = entity.winner(slot);
-            boolean chosen = lane >= 0;
-            float alpha = appearance * (chosen ? 1 : GrimoireRitualEntity.eased((entity.vanishAt(slot) - age) / 8));
-            if (alpha < .02F) { continue; }
-            var book = entity.book(slot);
-            Vec3 pos = entity.bookPosition(slot, age);
-            float reveal = chosen ? GrimoireRitualEntity.eased((age - 132) / 16) : 0;
-            float size = Mth.lerp(reveal, .92F, 1.28F) * (.60F + .40F * appearance);
-            float aim = (float) (Mth.atan2(pos.x, pos.z) * Mth.RAD_TO_DEG);
-            stack.pushPose();
-            stack.translate(pos.x, pos.y - (1 - appearance) * .42F, pos.z);
-            stack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(reveal, aim + age *.31F, -entity.facing())));
-            stack.mulPose(Axis.ZP.rotationDegrees((1 - reveal) * (8 + Mth.sin(age * .13F + slot) * 12)));
-            stack.mulPose(Axis.XP.rotationDegrees(Mth.lerp(reveal, -18, -26)));
-            stack.scale(size, size, size);
-            float pages = Mth.frac(age * Mth.lerp(reveal, .055F, .29F) + slot * .127F);
-            ArcaneBookArt.render(stack, buffers, book, age, pages, Mth.lerp(reveal, 41, 150), alpha);
-            stack.popPose();
+        if (entity.first() == null || age >= entity.duration()) return;
+        var glow = new ArcaneMesh(stack, buffers.getBuffer(RITUAL_LIGHT));
+        float appear = ease(age, 0, 16);
+        boolean extra = entity.second() != null && age >= SURPRISE;
+        float time = age - (extra ? SECOND_REVEAL : REVEAL);
+        var chosen = extra ? entity.second() : entity.first();
+        float fade = appear * (1 - ease(age, entity.duration() - RETURN, RETURN));
+        seal(glow, entity, age, fade, extra);
+        if (time >= (extra ? -15 : 0) && time < DELIVERED)
+            beam(glow, chosen, delivery(entity.front(), extra, time), time, extra);
+
+        int winner = entity.firstSlot();
+        if (age < SURPRISE) {
+            for (int slot = 0; slot < RitualOrder.SIZE; slot++) {
+                float visibility = RitualSequence.visibility(slot, winner, age);
+                if (visibility <= .01F) continue;
+                int hue = entity.book(slot).color;
+                int index = slot;
+                glow.ribbon(t -> entity.bookPosition(index, Math.max(0, age - (float)(6 * (1 - t)))),
+                        5, UP, .084, hue, 0xFFF6DC, appear * visibility * .64F);
+            }
+            for (int slot = 0; slot < RitualOrder.SIZE; slot++) {
+                boolean selected = slot == winner;
+                float visibility = RitualSequence.visibility(slot, winner, age);
+                if (visibility <= .01F) continue;
+                volume(stack, buffers, entity.book(slot), entity.bookPosition(slot, age),
+                        entity.facing(), age, selected ? time : -100, false, appear * visibility);
+            }
+        } else if (extra && time < DELIVERED) {
+            float visibility = ease(time, -12, 13) * (1 - ease(time, 57, 11));
+            volume(stack, buffers, chosen, delivery(entity.front(), true, time),
+                    entity.facing(), age, time, true, visibility);
         }
     }
 
-    private void renderRunes(GrimoireRitualEntity entity, PoseStack stack, MultiBufferSource buffers, float age) {
-        var glow = new ArcaneMesh(stack, buffers.getBuffer(RenderType.lightning()));
-        float visibility = GrimoireRitualEntity.eased(age / 15) * (1 - GrimoireRitualEntity.eased((age - 166) / 14));
-        RunicSeal.ritual(glow, new Vec3(0,.10,0), EAST, NORTH, 4.18, age * 1.5, visibility * .65F);
-        glow.ring(new Vec3(0,.18,0), EAST, NORTH, 2.64, age * -.065, 12,.044, 0xCAA16E, visibility * .68F);
-        float beam = visibility * (1 - GrimoireRitualEntity.eased((age - 120) / 28));
-        for (int strand = 0; strand < 2; strand++) {
-            double phase = strand * Math.PI - age * .07;
-            glow.ribbon(t -> {
-                double turn = phase + t * 8.6;
-                double r = .32 + t * .14;
-                return new Vec3(Math.cos(turn) * r, .04 + t * 7.6, Math.sin(turn) * r);
-            }, 12, EAST, .080, 0xC2A577, 0xEDDDC6, beam * .43F);
-        }
-        for (int i = 0; i < RitualOrder.SIZE; i++) {
-            int lane = i;
-            boolean chosen = entity.winner(i) >= 0;
-            int deadline = entity.vanishAt(i);
-            if (!chosen && age >= deadline) { continue; }
-            int hue = entity.book(i).color;
-            float fade = chosen ? visibility : visibility * GrimoireRitualEntity.eased((deadline - age) / 9);
-            glow.ribbon(t -> entity.bookPosition(lane, Math.max(0, age - (float) (8 * (1 - t)))),
-                    4, UP, chosen ? .105 : .065, hue, hue, fade * .62F);
-        }
-        if (age >= GrimoireRitualEntity.REVEAL) {
-            var first = entity.first();
-            var second = entity.second();
-            float t = (age - GrimoireRitualEntity.REVEAL) / 30;
-            glow.ring(new Vec3(0, .17 + t * .32, 0), EAST, NORTH, .2 + 9.5 * t, age * .10, 75,
-                    .09, first.color, (1 - t) * .85F);
-            RunicSeal.draw(glow, first, new Vec3(0,.27 + t,0), EAST, NORTH, .7 + 4.0 * t, age, (1 - t) * .60F);
-            if (second != null) {
-                RunicSeal.draw(glow, second, new Vec3(0,.42 + t,0), EAST, NORTH, .6 + 3.25 * t, -age, (1 - t) * .65F);
+    private void volume(PoseStack stack, MultiBufferSource buffers, AbstractGrimoire book, Vec3 at,
+                        float facing, float age, float time, boolean extra, float alpha) {
+        if (alpha < .01F) return;
+        float portrait = extra ? 1 : ease(time, -12, 14);
+        float turn = ease(time, 19, 35);
+        float sign = extra ? -1 : 1;
+        float radial = (float)Math.toDegrees(Math.atan2(at.x, at.z));
+        float yaw = Mth.rotLerp(portrait, radial - 90, -facing - sign * (90 + 52 * turn));
+        float size = (.94F + .48F * portrait - .24F * turn) * (float)Math.sqrt(alpha);
+        stack.pushPose();
+        stack.translate(at.x, at.y, at.z);
+        float sway = portrait * (1 - turn) * 14 * Mth.sin(time * .105F);
+        stack.mulPose(Axis.YP.rotationDegrees(yaw + sway));
+        stack.mulPose(Axis.ZP.rotationDegrees((1 - portrait) * (8 + Mth.sin(age * .13F) * 10)));
+        stack.mulPose(Axis.XP.rotationDegrees(-7 - 18 * turn));
+        stack.scale(size, size, size);
+        float opening = 22 * (1 - portrait) + 150 * ease(time, OPEN, 10);
+        ArcaneBookArt.render(stack, buffers, book, age, age * .082F, opening, alpha);
+        stack.popPose();
+    }
+
+    private void seal(ArcaneMesh glow, GrimoireRitualEntity entity, float age, float fade, boolean extra) {
+        Vec3 ground = new Vec3(0,.1,0);
+        float color = ease(age, REVEAL - 5, 12);
+        float shift = extra ? ease(age, SURPRISE, 9) : 0;
+        if (color < 1) RunicSeal.ritual(glow, ground, EAST, NORTH, 4.18, age, fade * (1 - color) * .85F);
+        if (color > 0 && shift < 1) RunicSeal.draw(glow, entity.first(), ground, EAST, NORTH,
+                4.18, age, fade * color * (1 - shift) * .92F);
+        if (extra) {
+            RunicSeal.draw(glow, entity.second(), ground, EAST, NORTH, 4.18, age, fade * shift * .95F);
+            float wave = ease(age, SURPRISE, 17);
+            glow.ring(ground.add(0,.12,0), EAST, NORTH, .2 + 6 * wave, 0, 80, .22, 0xFFF5C7, 1-wave);
+            if (wave < 1) {
+                glow.ring(ground, EAST, NORTH, .25 + 6.4 * wave, 0, 96, .46, 0xFFB32E, .87F*(1-wave));
+                glow.ring(ground.add(0,.22,0), EAST, NORTH, .18 + 5.5 * wave, 0, 80, .09, 0xFFEE84, 1-wave);
             }
+        }
+        int hue = extra ? entity.second().color : entity.first().color;
+        double angle = rotation(age) - age * .018;
+        for (int i = 0; i < 12; i++) {
+            double a = angle + Math.TAU * i / 12;
+            Vec3 p = ArcaneMesh.radial(ground, EAST, NORTH, 3.79, a);
+            glow.line(p, p.add(0,.42 + .23*Math.sin(age*.12 + i),0), EAST, .038,
+                    color > .5 ? hue : 0xFFE2A2, fade*.7F);
+        }
+        glow.ring(ground.add(0,.05,0), EAST, NORTH, 2.65, -angle, 12, .032,
+                color > .5 ? hue : 0xFFE2A2, fade * .7F);
+    }
+
+    private void beam(ArcaneMesh glow, AbstractGrimoire book, Vec3 at, float time, boolean extra) {
+        float power = ease(time, extra ? -15 : 0, 8) * (1 - ease(time, FLIGHT, 21));
+        int edge = book.rarity.color, hue = book.color;
+        Vec3 foot = new Vec3(at.x,.13,at.z);
+        if (power > 0) {
+            RunicSeal.draw(glow, book, foot, EAST, NORTH, .98, -time, power);
+            for (int i = 0; i < 20; i++) {
+                double a = Math.TAU*i/20;
+                Vec3 base = ArcaneMesh.radial(foot, EAST, NORTH, .30, a);
+                Vec3 next = ArcaneMesh.radial(foot, EAST, NORTH, .30, a+Math.TAU/20);
+                glow.quad(base, next, next.add(0,9,0), base.add(0,9,0), hue, .14F*power);
+            }
+            for (int i = 0; i < 3; i++) {
+                double phase = i * Math.TAU/3 - time*.09;
+                glow.ribbon(t -> ArcaneMesh.radial(foot.add(0,t*7,0), EAST,NORTH,
+                        .255+.025*t,phase+t*5), 16, EAST, .025, hue, hue, .58F*power);
+                double rise = Mth.frac(i/3.0 + (time+18)*.021);
+                Vec3 ring = foot.add(0, rise * (at.y - foot.y), 0);
+                float light = power * (float)Math.sin(Math.PI*rise);
+                glow.ring(ring, EAST, NORTH, .39, phase, 32, .019, hue, light);
+                for (int mark = 0; mark < 8; mark++) {
+                    double a = phase + mark * Math.PI/4;
+                    Vec3 p = ArcaneMesh.radial(ring,EAST,NORTH,.39,a);
+                    Vec3 q = ArcaneMesh.radial(ring,EAST,NORTH,.46,a+.09);
+                    glow.line(p, q.add(0,.07,0), UP, .024, hue, light);
+                }
+            }
+            for (int i = 0; i < 26; i++) {
+                double t = Mth.frac(i*.618 + (time+18)*.016);
+                Vec3 spark = ArcaneMesh.radial(foot.add(0,t*(at.y-foot.y),0), EAST,NORTH,.27+(1-t)*(.13+i%4*.11),i*2.4+time*.052);
+                glow.cross(spark, spark.add(0,.11,0), .033, hue, power*(float)Math.sin(Math.PI*t));
+            }
+        }
+        float bloom = ease(time, OPEN, 10) * (1 - ease(time, BURST, 16));
+        if (bloom > 0) {
+            double radius = .35 + 1.95 * ease(time, OPEN, 25);
+            glow.ring(at, EAST, NORTH, radius, 0, 48,.073, hue, bloom);
+            glow.ring(at, EAST, NORTH, radius*.93, 0, 48,.032, edge, bloom);
         }
     }
 }
-
-

@@ -113,7 +113,7 @@ public final class VoidTempest {
         boolean collapse = age >= DURATION - COLLAPSE;
         if (age == DURATION) {
             for (var target : previous.keySet()) {
-                if (!foe(target) || target.distanceToSqr(eye) > RADIUS*RADIUS) continue;
+                if (!foe(target) || target.distanceToSqr(eye) > c.radiusSquared(RADIUS)) continue;
                 Vec3 out = target.position().subtract(eye).multiply(1,0,1).normalize();
                 c.move(target, out.scale(.23).add(0,1.85,0));
             }
@@ -136,8 +136,8 @@ public final class VoidTempest {
             if (offset.lengthSqr() <= 25 && offset.dot(shot.getDeltaMovement()) < 0) deflect(shot);
         }
 
-        var inside = c.level.getEntitiesOfClass(LivingEntity.class, new AABB(eye,eye).inflate(RADIUS),
-                e -> e.distanceToSqr(eye) <= RADIUS*RADIUS && foe(e));
+        var inside = c.level.getEntitiesOfClass(LivingEntity.class, new AABB(eye,eye).inflate(c.radius(RADIUS)),
+                e -> e.distanceToSqr(eye) <= c.radiusSquared(RADIUS) && foe(e));
         for (LivingEntity target : inside) {
             Vec3 delta = eye.subtract(target.position());
             Vec3 inward = delta.multiply(1,0,1).normalize();
