@@ -119,6 +119,7 @@ public final class MechanicsChecks {
     }
 
     public static void verify() {
+        ChannelTrialChecks.verify();
         verifySteel();
         verifyBarrage();
         verifyTempest();

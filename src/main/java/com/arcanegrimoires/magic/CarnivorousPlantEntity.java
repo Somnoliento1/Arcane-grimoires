@@ -73,6 +73,7 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private ServerPlayer caster;
     private Vec3 garden;
+    private Cast gardenCast;
     private long gardenStart;
     private long phaseStarted;
     private long nextAttack;
@@ -99,13 +100,14 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
         data.define(FACING, new Vector3f());
     }
 
-    void configure(ServerPlayer owner, Size size, Vec3 garden, long start) {
-        caster = owner;
+    void configure(Cast cast, Size size, Vec3 garden) {
+        gardenCast = cast;
+        caster = cast.player;
         this.garden = garden;
-        gardenStart = start;
+        gardenStart = cast.visualSequence;
         entityData.set(SIZE, size.ordinal());
         phaseStarted = level().getGameTime();
-        nextAttack = start + EdenGarden.INVOCATION + owner.getRandom().nextInt(6);
+        nextAttack = gardenStart + EdenGarden.INVOCATION + caster.getRandom().nextInt(6);
     }
 
     void plantAt(Vec3 feet) {
@@ -235,14 +237,14 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
     }
 
     private boolean canReach(LivingEntity target) {
-        double range = plantSize().range;
-        return target.position().distanceToSqr(garden) <= EdenGarden.RADIUS * EdenGarden.RADIUS
+        double range = gardenCast.radius(plantSize().range);
+        return target.position().distanceToSqr(garden) <= gardenCast.radiusSquared(EdenGarden.RADIUS)
                 && target.position().distanceToSqr(position()) <= range * range
                 && !caster.isAlliedTo(target) && SpellEffects.validTarget(caster, target);
     }
 
     private List<LivingEntity> targets(ServerLevel level) {
-        return level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(plantSize().range),
+        return level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(gardenCast.radius(plantSize().range)),
                 target -> canReach(target) && clearBite(level, target));
     }
 
@@ -258,7 +260,7 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
         for (LivingEntity target : targets(level)) {
             if (size != Size.GIANT && !target.getUUID().equals(victim)) continue;
             Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1).normalize();
-            if (direction.dot(forward) < -.05 || !target.hurt(source, size.damage)) continue;
+            if (direction.dot(forward) < -.05 || !target.hurt(source, gardenCast.scaledDamage(size.damage))) continue;
             MagicRuntime.pin(caster, target, size.root);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 60), caster);
         }

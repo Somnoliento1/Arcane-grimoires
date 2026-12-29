@@ -139,14 +139,14 @@ public final class EdenGarden {
         boolean triggered = false;
         for (LivingEntity enemy : enemies) {
             if (sites.stream().anyMatch(site -> site.kind() == EdenFlora.Kind.TREE
-                    && site.position().distanceToSqr(enemy.position()) <= EdenFlora.SPORE_RADIUS * EdenFlora.SPORE_RADIUS)) {
+                    && site.position().distanceToSqr(enemy.position()) <= cast.radiusSquared(EdenFlora.SPORE_RADIUS))) {
                 enemy.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 1, true, false, true), cast.player);
             }
         }
         for (var bush : sites) {
             if (bush.kind() != EdenFlora.Kind.BUSH || age < bushReady.getOrDefault(bush, 0)) continue;
             var target = enemies.stream().filter(enemy -> enemy.position().distanceToSqr(bush.position())
-                            <= EdenFlora.SNARE_RADIUS * EdenFlora.SNARE_RADIUS)
+                            <= cast.radiusSquared(EdenFlora.SNARE_RADIUS))
                     .filter(enemy -> roots.stream().noneMatch(root -> root.targetId() == enemy.getId()))
                     .min(Comparator.comparingDouble(enemy -> enemy.position().distanceToSqr(bush.position()))).orElse(null);
             if (target == null) continue;
@@ -163,7 +163,7 @@ public final class EdenGarden {
                                CarnivorousPlantEntity parent) {
         var plant = ArcaneEntities.CARNIVOROUS_PLANT.create(cast.level);
         if (plant == null) return null;
-        plant.configure(cast.player, size, center, cast.visualSequence);
+        plant.configure(cast, size, center);
         double space = Math.max(1.45, plant.getBbWidth() * .5 + .40);
         for (int attempt = 0; attempt < 17; attempt++) {
             double turn = angle + offset(attempt) * .075;
@@ -182,7 +182,7 @@ public final class EdenGarden {
         if (planting.parent() != null && !plants.contains(planting.parent())) return;
         if (!supported(cast, planting.point()) || !cast.canPlace(planting.plant(), planting.point())) return;
         var plant = planting.plant();
-        plant.configure(cast.player, planting.size(), center, cast.visualSequence);
+        plant.configure(cast, planting.size(), center);
         plant.plantAt(planting.point());
         if (cast.level.addFreshEntity(plant)) plants.add(plant);
     }
