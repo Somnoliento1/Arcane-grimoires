@@ -93,6 +93,7 @@ class Limb:
 
 
 SIDE = {'R': -1, 'L': 1}
+FOLDED = 2.6                                             # as far as a joint closes
 
 
 class Rig:
@@ -177,6 +178,11 @@ class Rig:
                 self.segment(limb.upper, hip, knee, 'cuerpo')
                 self.segment(limb.lower, knee, foot, limb.upper)
             self.control(limb.target, foot, 'raiz', .2)
+            if not limb.single:
+                # Where the joint points, a little up for knees and down for elbows, so that it is clear with the limb straight ahead too.
+                long, along = (knee - hip).length + (foot - knee).length, (foot - hip).normalized()
+                self.control(limb.target + '.guia', hip + (along * -.5 * limb.fold - self.edit[limb.upper].z_axis * limb.fold) * 3 * long, 'cuerpo', .1)
+                self.control(limb.target + '.ik', foot, 'raiz', .1)
             if len(limb.chain) > 2:
                 self.control('planta.' + limb.tag, foot, limb.lower, .15)
         for path, part in parts.items():
@@ -251,11 +257,20 @@ class Rig:
         lower = self.pose[limb.lower]
         hold = lower.constraints.new('IK')
         hold.name = 'agarre'
-        hold.target, hold.subtarget, hold.chain_count, hold.iterations = self.object, limb.target, 2, 300
+        hold.target, hold.subtarget, hold.chain_count, hold.iterations = self.object, limb.target + '.ik', 2, 300
+        hold.pole_target, hold.pole_subtarget, hold.pole_angle = self.object, limb.target + '.guia', math.radians(-90 * limb.fold)
         hold.use_stretch = False
+        # A foot too close to the hip would leave the solver guessing on every frame.
+        hand = self.pose[limb.target + '.ik']
+        same = hand.constraints.new('COPY_LOCATION')
+        same.target, same.subtarget = self.object, limb.target
+        a, b = upper.bone.length, lower.bone.length
+        apart = hand.constraints.new('LIMIT_DISTANCE')
+        apart.target, apart.subtarget, apart.limit_mode = self.object, limb.upper, 'LIMITDIST_OUTSIDE'
+        apart.distance = math.sqrt(a * a + b * b - 2 * a * b * math.cos(math.pi - FOLDED)) * 1.01
         lower.lock_ik_y = lower.lock_ik_z = upper.lock_ik_y = True
         lower.use_ik_limit_x = True
-        lower.ik_min_x, lower.ik_max_x = (-.02, 2.75) if limb.fold > 0 else (-2.75, .02)
+        lower.ik_min_x, lower.ik_max_x = (-.02, FOLDED + .05) if limb.fold > 0 else (-FOLDED - .05, .02)
         lower.rotation_euler.x = .35 * limb.fold             # the solver needs to know where the joint goes
         if len(limb.chain) > 2:
             flat = self.pose['planta.' + limb.tag].constraints.new('COPY_ROTATION')
@@ -344,3 +359,17 @@ class Rig:
                                    'dobla': [limb.upper, limb.lower] if bends else None,
                                    'rodilla': ((limb.points[0] - limb.points[1]).length * 16) if bends else 0})
         self.object['arcane'] = json.dumps(info)
+
+
+def tidy_view():
+    """How the file opens: flat colours, playing back at the speed of the game, and every rig in sight."""
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D':
+                    space.shading.type, space.shading.color_type = 'SOLID', 'MATERIAL'
+                    space.clip_end = 1000
+                    corners = [o.matrix_world @ Vector(c) for o in bpy.data.objects if o.type == 'MESH' for c in o.bound_box]
+                    low, high = (Vector(f(c[i] for c in corners) for i in range(3)) for f in (min, max))
+                    space.region_3d.view_location = (low + high) / 2
+                    space.region_3d.view_distance = max(4, (high - low).length * .9)

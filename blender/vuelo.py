@@ -14,6 +14,7 @@ from mathutils import Matrix, Vector
 
 import esqueletos
 from estructuras import Fall, bipedo
+from rig import tidy_view
 
 SIZE, STANCE = .47, .262                # edge of a block, and how far each one is from the middle
 TRAMOS = (('despega', 18), ('quieto', 48), ('avanza', 32), ('retrocede', 32), ('costado', 32), ('sube', 16), ('baja', 24),
@@ -203,4 +204,5 @@ if __name__ == '__main__':
     text = bpy.data.texts.new('exportar.py')
     text.write(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exportar.py')).read())
     scene.frame_set(0)
+    tidy_view()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args[1]), compress=True)

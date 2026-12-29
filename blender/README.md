@@ -10,7 +10,8 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 ## Retocar una animación
 
 1. Abrí el `.blend` (Blender 5.3 o más nuevo). Un cuadro es un tick: 20 por segundo.
-2. Mové los controles: `cuerpo` baja e inclina todo, `cabeza` gira la cabeza, `pie.*` y `mano.*` llevan las patas y los brazos.
+2. Mové los controles: `cuerpo` baja e inclina todo, `cabeza` gira la cabeza, `pie.*` y `mano.*` llevan las patas y los brazos,
+   y los que terminan en `.guia` marcan hacia dónde apunta la rodilla o el codo.
    En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. Los huesos `m.*` son las partes del modelo del juego.
 3. En la pestaña Scripting, abrí `exportar.py` y dale Run Script. Escribe los `.json` en la carpeta `exportado`, al lado del `.blend`.
 4. Copialos a la carpeta del mod. Con el juego abierto alcanza con F3+T para verlos.
