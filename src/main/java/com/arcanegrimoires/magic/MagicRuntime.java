@@ -197,6 +197,7 @@ public final class MagicRuntime {
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
         StoneOrbit.stop(player);
+        GravityWell.stop(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
             data.marks.remove(player.getUUID());

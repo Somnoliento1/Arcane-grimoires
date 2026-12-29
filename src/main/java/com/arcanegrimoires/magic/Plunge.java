@@ -425,8 +425,13 @@ public final class Plunge {
         }
     }
 
+    /** Crushed by its own weight. */
+    static DamageSource source(Cast cast) {
+        return new DamageSource(cast.level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DAMAGE), cast.caster, cast.caster);
+    }
+
     private void hurt(LivingEntity enemy, float amount) {
-        if (cast.validCaster()) { cast.piercingDamage(enemy, amount, new DamageSource(cast.level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DAMAGE), cast.caster, cast.caster)); }
+        if (cast.validCaster()) { cast.piercingDamage(enemy, amount, source(cast)); }
     }
 
     private void let(LivingEntity enemy, Vec3 speed) {

@@ -198,7 +198,7 @@ final class CastChoreography {
             case STALAGMITES, ROOTS -> new Routine(STAMP, SLAM, PALMS, Root.STAMP);
             case ICE_MIRROR -> new Routine(DUEL, CROSS, PALMS, Root.PLANTED);
             case ELECTRIC_CAGE -> new Routine(WHIRL, CROSS, FLOAT, Root.SPIN);
-            case ORBITAL_ROCKS, INVERSION, PLUNGE -> new Routine(NEUTRAL, NEUTRAL, NEUTRAL, Root.FIXED); // OrbitView, RiseView and PlungeView have their own animations.
+            case ORBITAL_ROCKS, INVERSION, PLUNGE, ITEM_ORBIT -> new Routine(NEUTRAL, NEUTRAL, NEUTRAL, Root.FIXED); // OrbitView, RiseView, PlungeView and WellView have their own animations.
             case ORBITAL_BOLT -> new Routine(SKY, SLAM, THRUST, Root.STAMP);
             case SUN_BEAM -> new Routine(SOLAR_GATHER, SOLAR_RELEASE, NEUTRAL, Root.SOLAR);
             case SUPERNOVA -> new Routine(NOVA_LIFT, NOVA_THROW, NEUTRAL, Root.NOVA);
@@ -456,7 +456,8 @@ final class CastChoreography {
 
     static boolean active(ArcaneScene.CastView cast, float time, float partial) {
         if (cast.visual.shape() == SpellVisual.Shape.SURF_WAVE || cast.visual.shape() == SpellVisual.Shape.ORBITAL_ROCKS
-                || cast.visual.shape() == SpellVisual.Shape.INVERSION || cast.visual.shape() == SpellVisual.Shape.PLUNGE) { return false; }
+                || cast.visual.shape() == SpellVisual.Shape.INVERSION || cast.visual.shape() == SpellVisual.Shape.PLUNGE
+                || cast.visual.shape() == SpellVisual.Shape.ITEM_ORBIT) { return false; }
         if (cast.visual.shape() == SpellVisual.Shape.ASTRO_CLOCK) { return time < Chronostasis.DEPLOY_TICKS+8; }
         if (cast.visual.shape() == SpellVisual.Shape.SINGULARITY) { return time < 142; }
         if (cast.visual.shape() == SpellVisual.Shape.ABYSSAL_VORTEX) { return time < 15; }

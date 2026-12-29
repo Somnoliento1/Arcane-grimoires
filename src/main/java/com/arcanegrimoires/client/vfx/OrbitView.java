@@ -259,6 +259,15 @@ public final class OrbitView {
         if (clip() != null) { CasterGesture.play(player, new CasterGesture.Strip(clip(), name, mirrored), tick); }
     }
 
+    /** A block that another technique lets go of. It breaks where it lands. */
+    static void spill(ClientLevel level, BlockState top, BlockState under, BlockPos source, Vec3 at, Quaternionf turn, Vec3 speed, float size, int tick) {
+        if (world != level) {
+            clear();
+            world = level;
+        }
+        RUBBLE.add(new Rubble(new Look(top, under, source), at, turn, speed, size, tick, true));
+    }
+
     // --- Stones on their own ---
 
     /** A stone that left the ring, to stop a hit or to be thrown. */

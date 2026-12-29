@@ -9,11 +9,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.ExperienceOrb;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class GravitySpells {
@@ -100,30 +96,6 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void personal(Cast c) {
-        c.later(360, age -> {
-            Vec3 center = c.player.position().add(0, 0.83, 0);
-            for (var entity : c.level.getEntities(c.player, new AABB(center, center).inflate(15),
-                    entity -> entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
-                Vec3 delta = center.subtract(entity.position());
-                if (delta.lengthSqr() < 225) {
-                    c.move(entity, delta.normalize().scale(Math.min(0.75, 0.07 + delta.length() * 0.12)));
-                }
-            }
-            for (var projectile : c.projectiles(center, 4)) {
-                Vec3 delta = center.subtract(projectile.position());
-                Vec3 tangent = new Vec3(-delta.z, 0, delta.x).normalize();
-                if (delta.lengthSqr() < 5.0) {
-                    c.move(projectile, tangent.scale(0.81).add(delta.normalize().scale(-0.14)).add(0, 0.035, 0));
-                } else {
-                    c.move(projectile, tangent.scale(0.72).add(delta.normalize().scale(0.22)));
-                }
-            }
-            if (age % 4 == 0) { c.ring(center, 1.11, 22, age * 0.31F); }
-            return true;
-        });
     }
 
     public static void planet(Cast c) {

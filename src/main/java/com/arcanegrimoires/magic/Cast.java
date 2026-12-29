@@ -454,6 +454,11 @@ public final class Cast {
             var route = age >= redirectDelay[0] ? SpatialPortals.route(level, from, impact, velocity) : null;
             if (route != null) { impact = route.crossing(); }
             if (IceCrown.intercept(level,from,impact)!=null) return false;
+            Vec3 fallen = GravityWell.catches(this, from, impact);
+            if (fallen != null) {
+                if (trace != null) { trace.draw(age, from, fallen, true); }
+                return false;
+            }
             trail.accept(from.lerp(impact, 0.55));
             for (var contact : projectileContacts(from, impact, width)) {
                 if (damaged.add(contact.entity().getId())) {

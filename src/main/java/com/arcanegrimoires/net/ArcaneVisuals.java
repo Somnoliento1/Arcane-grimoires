@@ -865,6 +865,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
         PayloadTypeRegistry.playS2C().register(OrbitCue.ID, OrbitCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(WellCue.ID, WellCue.CODEC);
         PayloadTypeRegistry.playS2C().register(RiseCue.ID, RiseCue.CODEC);
         PayloadTypeRegistry.playS2C().register(PlungeCue.ID, PlungeCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
@@ -884,6 +885,8 @@ public final class ArcaneVisuals {
                 for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
                 OrbitCue orbit = com.arcanegrimoires.magic.StoneOrbit.snapshot(player);
                 if (orbit != null) { send(viewer, orbit); }
+                WellCue well = com.arcanegrimoires.magic.GravityWell.snapshot(player);
+                if (well != null) { send(viewer, well); }
             }
             RiseCue rise = com.arcanegrimoires.magic.RaisedGround.snapshot(entity);
             if (rise != null) { send(viewer, rise); }
@@ -917,6 +920,7 @@ public final class ArcaneVisuals {
     }
 
     public static void orbit(Cast cast, OrbitCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
+    public static void well(Cast cast, WellCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
     public static void rise(Cast cast, Vec3 point, RiseCue cue) { sendNear(cast, point, 96, cue); }
     public static void plunge(Cast cast, Vec3 point, PlungeCue cue) { sendNear(cast, point, 96, cue); }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }

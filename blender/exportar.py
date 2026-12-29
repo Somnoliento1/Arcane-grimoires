@@ -65,7 +65,7 @@ def read(rig, frames, scene):
                 elif bone == info['cadera']:
                     local = hips
                 euler = before[name] = local.to_quaternion().to_euler('XYZ', before[name])
-                for channel, value in zip(CHANNELS, [*(local @ pivot - pivot), *(math.degrees(a) for a in euler), 1, 1, 1, 0]):
+                for channel, value in zip(CHANNELS, [*(local @ pivot - pivot), *(math.degrees(a) for a in euler), *local.to_scale(), 0]):
                     out[name][channel].append(value)
             ground = (up @ root @ hips @ up.inverted()).inverted()
         for part in parts:

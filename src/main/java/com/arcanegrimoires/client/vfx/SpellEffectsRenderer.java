@@ -151,7 +151,7 @@ final class SpellEffectsRenderer {
             case ORBITAL_ROCKS -> { } // OrbitView draws the stones.
             case INVERSION -> { } // RiseView draws the ground that goes up.
             case PLUNGE -> { } // PlungeView draws the new gravity.
-            case ITEM_ORBIT -> { vortex(feet,2.6,1.7,false,3); for(int i=0;i<10;i++){ crystal(around(start,1.8,i*.628-time*.19,.14*i-.6),.075,.12,4,true); } }
+            case ITEM_ORBIT -> { } // WellView draws the zone.
             case PLANET -> { Vec3 center=travel(.85).add(0, (1-initial(35))*2.3,0); crystal(center,1.5,2.2,7,true); sphere(center,1.82,1); }
             case LENS -> { hole(ground.add(0,8,0),3.2,true); if(phase>.64) { column(ground,6.8,1.4,3,false); wave(ground,12,4); } }
         }

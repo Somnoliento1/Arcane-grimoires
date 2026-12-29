@@ -56,6 +56,11 @@ public final class Weight {
         target.addEffect(new MobEffectInstance(effect, HEAVY, 0, false, false, true), source);
     }
 
+    /** Heavy for a moment, for as long as something keeps doing it. */
+    static void load(LivingEntity target, LivingEntity source) {
+        target.addEffect(new MobEffectInstance(effect, 12, 0, false, false, true), source);
+    }
+
     public static void pulse(Cast c) {
         var hit = c.target(21);
         if (hit == null) { c.fail("message.arcane_grimoires.weight.target"); return; }

@@ -1,5 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.magic.GravityWell;
 import com.arcanegrimoires.magic.Plunge;
 import com.arcanegrimoires.magic.RaisedGround;
 import com.arcanegrimoires.magic.Weight;
@@ -95,6 +96,7 @@ public final class BlenderClipChecks {
                 && Math.abs(RaisedGround.height(12, 12) - RaisedGround.height(12, 1000)) < 1E-9, "it can be told to come down at any moment");
 
         plunge();
+        well();
 
         var places = StoneOrbit.places();
         int left = (1 << StoneOrbit.STONES) - 1;
@@ -111,6 +113,29 @@ public final class BlenderClipChecks {
                 require(Math.abs(closest - Math.TAU / count) < 1E-6, count + " stones share out the ring");
             }
         }
+    }
+
+    /** The blocks that are crushed into a point, and the zone that it opens. */
+    private static void well() {
+        var clip = new BlenderClip(read("singularity/singularidad"));
+        for (var name : List.of("hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "core", "disc")) { require(clip.part(name) != null, "the singularity moves " + name); }
+        require(clip.mark("arranca fin") - clip.mark("arranca") == WellView.RISE && WellView.CRUSHED < GravityWell.OPEN && GravityWell.OPEN < WellView.RISE, "the zone opens once the point is ready");
+        for (int i = 0; i < WellView.STONES; i++) {
+            var stone = clip.part("stone_" + i);
+            require(stone != null && stone.at(BlenderClip.Y, 0) / 16 < -.2F, "block " + i + " starts under the ground");
+            require(stone.at(BlenderClip.SX, WellView.CRUSHED) < .05F, "block " + i + " is crushed when the game stops drawing it");
+        }
+        var core = clip.part("core");
+        for (var loop : List.of("flota", "tiembla", "hunde")) {
+            for (int i = 0; i < 3; i++) { require(Math.abs(core.at(i, clip.mark(loop)) - core.at(i, clip.mark(loop + " fin"))) < .1F, "the point jumps when " + loop + " ends"); }
+        }
+        require(core.at(BlenderClip.SX, clip.mark("apaga fin")) < .05F, "nothing is left of the point");
+        require(GravityWell.reach(GravityWell.OPEN) == 0 && GravityWell.reach(GravityWell.OPEN + GravityWell.SPREAD) == GravityWell.RADIUS, "the zone opens from the caster outwards");
+        var middle = new Vec3(0, 1, 0);
+        require(Math.abs(GravityWell.entry(new Vec3(9, 1, 0), new Vec3(-9, 1, 0), middle, 6) - 1 / 6.) < 1E-9, "what crosses the whole zone in one tick is caught at the edge");
+        require(GravityWell.entry(new Vec3(3, 1, 0), new Vec3(9, 1, 0), middle, 6) == 0, "what is already inside is caught at once");
+        require(GravityWell.entry(new Vec3(9, 1, 0), new Vec3(12, 1, 0), middle, 6) > 1 && GravityWell.entry(new Vec3(9, 1, 7), new Vec3(-9, 1, 7), middle, 6) > 1
+                && GravityWell.entry(new Vec3(12, 1, 0), new Vec3(9, 1, 0), middle, 6) > 1, "what goes away, passes by or is still far is left alone");
     }
 
     /** Every body against the wall, and the caster and the ground that stands up. */
