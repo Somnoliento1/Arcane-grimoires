@@ -13,6 +13,7 @@ import com.arcanegrimoires.magic.AtomicCollapse;
 import com.arcanegrimoires.magic.BlackHole;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import com.arcanegrimoires.magic.SolarPillar;
+import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.BubblePrison;
@@ -24,7 +25,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
     enum Shape {
         FIRE_BOLTS, ROCKET, FIRE_WALL, MAGMA_WHIP, METEORS, PHOENIX, SUN_BEAM, SUPERNOVA,
         WIND_SLASH, REPULSION, SOMERSAULT, TORNADO, WIND_BLADES, PRESSURE_RINGS, DRILL, HURRICANE,
-        ROCK_THROW, SEISMIC, GRANITE, STALAGMITES, STONE_PRISON, GOLEM, HAMMER, FISSURE,
+        STALAGMITES, SEISMIC, ROCK_THROW, GRANITE, STONE_PRISON, GOLEM, HAMMER, FISSURE,
         PRESSURE_JET, SURF_WAVE, WATER_SHIELD, WATER_PRISON, WATER_DRAGON, MIST, ABYSSAL_VORTEX, INVERTED_SEA,
         CHAIN_LIGHTNING, ELECTRIC_BLINK, ELECTRIC_CAGE, THUNDER_SPEARS, ELECTRIC_GRID, THUNDER_BODY, ORBITAL_BOLT, PLASMA,
         THORNS, VINE, PETALS, BARK_ROSES, SPORES, ROOTS, BRANCH_WOLF, WORLD_TREE,
@@ -42,7 +43,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
     private static final Motion[][] MOTIONS = {
             {Motion.STRIKE, Motion.DASH, Motion.STOMP, Motion.SWEEP, Motion.SALVO, Motion.RISE, Motion.HEAVY, Motion.ULTIMATE},
             {Motion.SWEEP, Motion.SPIN, Motion.DIVE, Motion.RISE, Motion.SALVO, Motion.GUARD, Motion.DIVE, Motion.ULTIMATE},
-            {Motion.HEAVY, Motion.DIVE, Motion.GUARD, Motion.STOMP, Motion.STRIKE, Motion.RISE, Motion.HEAVY, Motion.STOMP},
+            {Motion.STOMP, Motion.DIVE, Motion.HEAVY, Motion.GUARD, Motion.STRIKE, Motion.RISE, Motion.HEAVY, Motion.STOMP},
             {Motion.STRIKE, Motion.SURF, Motion.GUARD, Motion.RISE, Motion.SWEEP, Motion.AURA, Motion.HEAVY, Motion.ULTIMATE},
             {Motion.SNAP, Motion.DASH, Motion.GUARD, Motion.SALVO, Motion.STOMP, Motion.RISE, Motion.SNAP, Motion.SPIN},
             {Motion.SALVO, Motion.STRIKE, Motion.GUARD, Motion.AURA, Motion.SWEEP, Motion.STOMP, Motion.HEAVY, Motion.RISE},
@@ -56,7 +57,7 @@ public record SpellVisual(int element, Shape shape, Motion motion, int duration,
     private static final int[][] DURATIONS = {
             {IncendiarySpark.DURATION,ThermalBoost.DURATION,FireSpells.WALL_TICKS + FireSpells.WALL_START_TICKS + EmberWall.CRUMBLE_TICKS,MagmaLashView.DURATION,65,40,
                     SolarPillar.DURATION,Supernova.CHARGE + 16}, {19,26,28,83,38,100,32,com.arcanegrimoires.magic.VoidTempest.DURATION},
-            {28,45,84,39,105,100,47,85}, {24,53,97,BubblePrison.END,LeviathanBite.GESTURE_TICKS,105,AbyssalVortex.DURATION,LeviathanDeluge.DURATION},
+            {39,45,28,84,105,100,StoneHammer.FULL+StoneHammer.FALL+30,85}, {24,53,97,BubblePrison.END,LeviathanBite.GESTURE_TICKS,105,AbyssalVortex.DURATION,LeviathanDeluge.DURATION},
             {20,22,100,35,63,145,43,98}, {19,31,70,100,100,93,100,EdenGarden.INVOCATION + 8},
             {23,95,88,com.arcanegrimoires.magic.Blizzard.TICKS,com.arcanegrimoires.magic.FrostSculpture.ACTIVE_TICKS,com.arcanegrimoires.magic.IceCrown.TICKS,com.arcanegrimoires.magic.GlacialSarcophagus.IMPACT,com.arcanegrimoires.magic.IceAge.DURATION}, {20,25,60,44,40,60,40,60},
             {18,65,85,66,60,120,34,170}, {40,300,125,120,96,240,AtomicCollapse.DURATION,BlackHole.DURATION},

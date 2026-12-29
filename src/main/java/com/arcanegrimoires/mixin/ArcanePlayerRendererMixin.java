@@ -2,6 +2,7 @@ package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.GraniteLayer;
 import com.arcanegrimoires.magic.ThornBeast;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -74,6 +75,12 @@ abstract class ArcanePlayerRendererMixin {
         if (right == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)) {
             ArcaneScene.leviathanArmFoam(player, stack, arm, buffers, right, 0);
         }
+    }
+
+    @Inject(method = "renderHand", at = @At("TAIL"))
+    private void arcane$wearGranite(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                    ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
+        GraniteLayer.hand(player, stack, buffers, light, arm, arm == ((PlayerRenderer) (Object) this).getModel().rightArm);
     }
 }
 

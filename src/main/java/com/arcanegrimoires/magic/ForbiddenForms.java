@@ -107,13 +107,16 @@ public final class ForbiddenForms {
 
     /** After the hammer, two tremors run outwards over whoever keeps their feet on the ground. */
     private static void collapse(Cast c) {
-        Vec3 center = c.aimGround(29);
-        EarthSpells.hammer(c);
-        c.later(48, age -> {
-            if (age != 35 && age != 47) { return true; }
-            double radius = age == 35 ? 8 : 11;
+        StoneHammer.start(c, center -> tremors(c, center));
+    }
+
+    /** The hammer throws everybody up, and the second tremor waits for them to come down. */
+    private static void tremors(Cast c, Vec3 center) {
+        c.later(31, age -> {
+            if (age != 14 && age != 30) { return true; }
+            double radius = age == 14 ? 8 : 11;
             burst(c, center.add(0, .15, 0), radius);
-            c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.2F, age == 35 ? .5F : .42F);
+            c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.2F, age == 14 ? .5F : .42F);
             for (var hit : c.enemies(center, radius)) {
                 if (!hit.onGround()) { continue; }
                 c.damage(hit, 12);
