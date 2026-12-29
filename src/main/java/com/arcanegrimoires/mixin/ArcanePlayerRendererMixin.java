@@ -4,11 +4,15 @@ import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.client.vfx.GraniteLayer;
 import com.arcanegrimoires.magic.ThornBeast;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -36,6 +40,16 @@ abstract class ArcanePlayerRendererMixin {
     private void arcane$hideThornPilotHands(PoseStack stack, MultiBufferSource buffers, int light,
                                            AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
         if (ThornBeast.active(player)) ci.cancel();
+    }
+
+    // Vanilla only straightens the arm's pitch here, so the rest of the standing pose would twist the hand on screen.
+    @WrapOperation(method = "renderHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/model/PlayerModel;setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"))
+    private void arcane$plainHand(PlayerModel<AbstractClientPlayer> model, LivingEntity player, float walk, float strength,
+                                  float age, float yaw, float pitch, Operation<Void> setup) {
+        ProceduralPlayerPose.firstPersonHand = true;
+        try { setup.call(model, player, walk, strength, age, yaw, pitch); }
+        finally { ProceduralPlayerPose.firstPersonHand = false; }
     }
 
     @Inject(method = "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V", at = @At("TAIL"))

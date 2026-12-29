@@ -117,6 +117,11 @@ public final class ArcaneScene {
         int seen = tick;
         Vec3 oldSurface = Vec3.ZERO, surface = Vec3.ZERO;
         float oldVisibility, visibility;
+        /** 1 while standing with the book, 0 while a spell moves the arms. */
+        float oldCalm = 1, calm = 1;
+        /** Stance being left behind after swapping books. */
+        AbstractGrimoire priorBook;
+        int swapped = -100;
         final GrimoireCarry[] carry={new GrimoireCarry(),new GrimoireCarry()};
         CastView cast;
         CastView thermalCast;
@@ -353,9 +358,14 @@ public final class ArcaneScene {
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Appearance.ID, (packet, context) -> {
             selectWorld(context.client().level);
             Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
+            var shown = avatar.book();
             avatar.first = Grimoires.get(packet.first());
             avatar.second = Grimoires.get(packet.second());
             avatar.active = packet.active();
+            if (shown != null && shown != avatar.book()) {
+                avatar.priorBook = shown;
+                avatar.swapped = tick;
+            }
             avatar.open = packet.open();
             avatar.focus = net.minecraft.util.Mth.clamp(packet.focus(),0,2);
             avatar.movement = packet.movement();
@@ -610,7 +620,7 @@ public final class ArcaneScene {
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
             worldFrame++;
             RiftShaders.settle(worldFrame);
-            BangShaders.settle();
+            BangShaders.settle(context);
             WATER_SHELL_HEADS.clear();
             bootCamera = context.world() == world ? context.camera().getPosition() : null;
         });
@@ -942,6 +952,9 @@ public final class ArcaneScene {
                     if (!player.isAlive() || avatar.phoenix.finished(tick)) { avatar.phoenix = null; }
                 }
                 GrimoireCarryLayer.tick(avatar,player);
+                boolean casting = avatar.cast != null && CastChoreography.active(avatar.cast, avatar.cast.poseAge(0), 0);
+                avatar.oldCalm = avatar.calm;
+                avatar.calm = net.minecraft.util.Mth.lerp(.3F, avatar.calm, casting ? 0 : 1);
                 avatar.oldSurface = avatar.surface;
                 avatar.surface = avatar.surface.lerp(ProceduralPlayerPose.surface(player, avatar.movement), .28);
             } else if (tick - avatar.seen > 30) {
@@ -1383,6 +1396,11 @@ public final class ArcaneScene {
         palm.y *= handProjection.m11() / worldScaleY;
         new Matrix4f(view).invert().transformPosition(palm);
         avatar.cast.lash.captureFirstPerson(new Vec3(palm.x, palm.y, palm.z), worldFrame);
+    }
+
+    /** How far the stance of the current book has replaced the one of the previous book. */
+    static float swapBlend(Avatar avatar, float partial) {
+        return avatar.priorBook == null ? 1 : ProceduralPlayerPose.inOutSine((tick - avatar.swapped + partial) / 8);
     }
 
     public static boolean manifested(Entity player) {
