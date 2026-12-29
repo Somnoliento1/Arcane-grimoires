@@ -15,9 +15,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,7 +93,7 @@ public final class VoidTempest {
     }
 
     private boolean foe(LivingEntity entity) {
-        return (entity instanceof Mob || entity instanceof Player p && !p.isCreative())
+        return SpellEffects.combatant(entity)
                 && c.enemy(entity) && !c.allied(entity);
     }
 
@@ -113,7 +111,7 @@ public final class VoidTempest {
         boolean collapse = age >= DURATION - COLLAPSE;
         if (age == DURATION) {
             for (var target : previous.keySet()) {
-                if (!foe(target) || target.distanceToSqr(eye) > RADIUS*RADIUS) continue;
+                if (!foe(target) || target.distanceToSqr(eye) > c.radiusSquared(RADIUS)) continue;
                 Vec3 out = target.position().subtract(eye).multiply(1,0,1).normalize();
                 c.move(target, out.scale(.23).add(0,1.85,0));
             }
@@ -136,8 +134,8 @@ public final class VoidTempest {
             if (offset.lengthSqr() <= 25 && offset.dot(shot.getDeltaMovement()) < 0) deflect(shot);
         }
 
-        var inside = c.level.getEntitiesOfClass(LivingEntity.class, new AABB(eye,eye).inflate(RADIUS),
-                e -> e.distanceToSqr(eye) <= RADIUS*RADIUS && foe(e));
+        var inside = c.level.getEntitiesOfClass(LivingEntity.class, new AABB(eye,eye).inflate(c.radius(RADIUS)),
+                e -> e.distanceToSqr(eye) <= c.radiusSquared(RADIUS) && foe(e));
         for (LivingEntity target : inside) {
             Vec3 delta = eye.subtract(target.position());
             Vec3 inward = delta.multiply(1,0,1).normalize();

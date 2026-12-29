@@ -5,6 +5,7 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.magic.SpellEffects;
 import com.arcanegrimoires.net.ArcaneNetwork;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.phys.Vec3;
@@ -89,18 +90,26 @@ public final class Rituals {
         }
 
         int age = (int) ritual.age(0);
-        if (age >= GrimoireRitualEntity.DURATION) {
+        if (age >= ritual.duration()) {
             ACTIVE.remove(player.getUUID());
             data.binding = false;
             data.manifested = true;
             data.manifestFocus = 0;
             ArcaneNetwork.send(player);
-            ArcaneNetwork.tell(player, data.dual() ? "message.arcane_grimoires.ritual.dual" : "message.arcane_grimoires.ritual.single");
+            if (data.dual()) {
+                var first = Grimoires.get(data.first);
+                var second = Grimoires.get(data.second);
+                ArcaneNetwork.tell(player, "message.arcane_grimoires.ritual.dual",
+                        first.title(), Component.translatable("gui.arcane_grimoires.rarity." + first.rarity.name().toLowerCase(java.util.Locale.ROOT)),
+                        second.title(), Component.translatable("gui.arcane_grimoires.rarity." + second.rarity.name().toLowerCase(java.util.Locale.ROOT)));
+            } else {
+                ArcaneNetwork.tell(player, "message.arcane_grimoires.ritual.single");
+            }
             return;
         }
 
-        float ease = GrimoireRitualEntity.eased(age / 48.0F)
-                * (1 - GrimoireRitualEntity.eased((age - GrimoireRitualEntity.EQUIP) / 15.0F));
+        float ease = RitualSequence.ease(age, 0, 48)
+                * (1 - RitualSequence.ease(age, ritual.duration() - RitualSequence.RETURN, 18));
         Vec3 feet = ritual.position();
         Vec3 desired = feet.add(0, ease, 0);
         if (!player.serverLevel().noBlockCollision(player, player.getBoundingBox().move(desired.subtract(player.position())))) {

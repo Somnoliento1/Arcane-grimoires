@@ -53,11 +53,12 @@ final class GlacierField {
         end = level.getGameTime()+IceAge.DURATION;
         origin = BlockPos.containing(center);
         for (int i=0;i<IceAge.CHANNEL;i++) rings.add(new ArrayList<>());
-        int r = IceAge.RADIUS;
+        double radius = cast.radius(IceAge.RADIUS);
+        int r = (int)Math.ceil(radius);
         for (int x=-r;x<=r;x++) for (int z=-r;z<=r;z++) {
             var p = origin.offset(x,0,z);
             double d = Math.hypot(p.getX()+.5-center.x,p.getZ()+.5-center.z);
-            if (d<=r) rings.get(ring(d)).add(p);
+            if (d<=radius) rings.get(ring(d / cast.radiusScale())).add(p);
         }
         // Golden-angle spacing leaves room for broad footings and a clear beam path.
         double turn = level.random.nextDouble()*Math.PI*2;
@@ -74,7 +75,7 @@ final class GlacierField {
             for (int x=-(width-1)/2;x<=width/2;x++) for (int z=-(width-1)/2;z<=width/2;z++) {
                 var cell = p.offset(x,0,z);
                 bases.add(cell.asLong());
-                start = Math.max(start,ring(Math.hypot(cell.getX()+.5-center.x,cell.getZ()+.5-center.z)));
+                start = Math.max(start,ring(Math.hypot(cell.getX()+.5-center.x,cell.getZ()+.5-center.z) / cast.radiusScale()));
             }
             spires.add(new Spire(p,spireHeight(i),width,start,a));
         }

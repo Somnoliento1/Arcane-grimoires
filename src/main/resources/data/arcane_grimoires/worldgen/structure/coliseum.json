@@ -1,0 +1,9 @@
+{
+  "type": "arcane_grimoires:coliseum",
+  "biomes": "#arcane_grimoires:has_structure/coliseum",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {
+    "monster": { "bounding_box": "full", "spawns": [] }
+  }
+}

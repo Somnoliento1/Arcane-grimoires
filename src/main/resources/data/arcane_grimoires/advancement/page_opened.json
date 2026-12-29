@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:level_100",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:sealed_page"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.page_opened.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.page_opened.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "pages_opened": 1
+      }
+    }
+  }
+}

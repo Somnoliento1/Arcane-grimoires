@@ -34,21 +34,32 @@ public final class ArcaneGrimoires implements ModInitializer {
     @Override
     public void onInitialize() {
         Registry.register(BuiltInRegistries.SOUND_EVENT, CHRONOSTASIS_TICK.getLocation(), CHRONOSTASIS_TICK);
+        ArcaneSounds.register();
         ArcaneEntities.register();
         com.arcanegrimoires.worldgen.GoblinCampWorldgen.register();
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();
+        com.arcanegrimoires.worldgen.YetiCaveStructure.register();
+        com.arcanegrimoires.worldgen.ColiseumStructure.register();
+        com.arcanegrimoires.worldgen.GnomeWorkshopStructure.register();
         com.arcanegrimoires.magic.CorruptedMageRegistration.register();
         com.arcanegrimoires.experimental.WyvernContent.register();
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
+        com.arcanegrimoires.duel.Duels.register();
         com.arcanegrimoires.mob.ArcaneMobs.register();
+        com.arcanegrimoires.coliseum.Coliseum.register();
+        com.arcanegrimoires.workshop.Workshop.register();
+        com.arcanegrimoires.charm.Charms.register();
+        com.arcanegrimoires.magic.RiftHeartItem.register();
+        com.arcanegrimoires.page.SealedPageItem.register();
         com.arcanegrimoires.storage.DimensionalStorageMenu.register();
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.SHADOW,
                 net.minecraft.world.entity.monster.Zombie.createAttributes());
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS,
                 com.arcanegrimoires.magic.TerracottaColossus.createAttributes());
         com.arcanegrimoires.magic.FinaleTunnel.registerRules();
+        com.arcanegrimoires.advancement.Advancements.register();
         ArcaneNetwork.registerServer();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             Rituals.join(handler.player);
@@ -62,6 +73,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.SurfMagic.cancel(handler.player);
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(handler.player);
             com.arcanegrimoires.magic.EdenGarden.cancel(handler.player);
+            com.arcanegrimoires.magic.RealityRift.clear(handler.player);
             ThornBeast.clear(handler.player);
             com.arcanegrimoires.magic.SteelSpells.stop(handler.player);
             SpellEffects.releaseFlight(handler.player);
@@ -69,6 +81,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         });
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
             var data = GrimoireHolder.of(newPlayer);
+            GrimoireHolder.charms(newPlayer).copyFrom(GrimoireHolder.charms(oldPlayer));
             data.load(GrimoireHolder.of(oldPlayer).save());
             GrimoireHolder.storage(newPlayer).copyFrom(GrimoireHolder.storage(oldPlayer));
             com.arcanegrimoires.storage.DimensionalAccess.cancel(oldPlayer);
@@ -87,6 +100,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.SurfMagic.cancel(player);
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
             com.arcanegrimoires.magic.EdenGarden.cancel(player);
+            com.arcanegrimoires.magic.RealityRift.clear(player);
             ThornBeast.clear(player);
             com.arcanegrimoires.magic.SteelSpells.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);

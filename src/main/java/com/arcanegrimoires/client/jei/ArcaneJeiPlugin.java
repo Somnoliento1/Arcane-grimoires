@@ -3,7 +3,11 @@ package com.arcanegrimoires.client.jei;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.client.DimensionalStorageScreen;
 import com.arcanegrimoires.client.IndustrialFurnaceScreen;
+import com.arcanegrimoires.duel.Duels;
+import com.arcanegrimoires.duel.Guardian;
+import com.arcanegrimoires.duel.RelicItem;
 import com.arcanegrimoires.experimental.WyvernVariant;
 import com.arcanegrimoires.metallurgy.Metallurgy;
 import com.arcanegrimoires.metallurgy.Draconic;
@@ -16,6 +20,7 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
@@ -24,6 +29,7 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.registration.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -52,6 +58,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
     private static Item item(String id) { return BuiltInRegistries.ITEM.get(ArcaneGrimoires.id(id)); }
     private static Item egg(WyvernVariant variant) { return item("wyvern_egg_" + variant.id); }
+    /** A cauldron with water has no item of its own. */
+    private static ItemStack altar(Guardian guardian) { return new ItemStack(guardian == Guardian.NEREA ? Items.CAULDRON : guardian.altar); }
     private static Component text(String key, Object... args) {
         return Component.translatable("jei.arcane_grimoires." + key, args);
     }
@@ -137,8 +145,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     if ("thornwood".equals(r.id)) {
                         var font = Minecraft.getInstance().font;
                         for (int slot : new int[]{3, 5}) {
-                            var line = Component.literal(com.arcanegrimoires.book.Spell.REQUIRED_LEVELS[slot] + " · ")
-                                    .append(com.arcanegrimoires.client.ArcaneClient.spellKey(slot))
+                            var line = Component.translatable("gui.arcane_grimoires.level",
+                                    com.arcanegrimoires.book.Spell.REQUIRED_LEVELS[slot])
                                     .append(" · ").append(r.technique(slot));
                             float scale = Math.min(1F, 145F / font.width(line));
                             g.pose().pushPose();
@@ -150,11 +158,19 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     }
                 }
             },
-            new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 89) {
+            new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 98) {
                 @Override public void setRecipe(IRecipeLayoutBuilder b, ItemStack sword, IFocusGroup focus) {
                     b.addSlot(OUTPUT, 123, 7).setOutputSlotBackground().addItemStack(sword);
+                    if (sword.getItem() instanceof RelicItem relic) b.addInvisibleIngredients(CATALYST).addItemStack(altar(relic.guardian));
                 }
                 @Override public void draw(ItemStack sword, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
+                    if (sword.getItem() instanceof RelicItem relic) {
+                        var guardian = relic.guardian;
+                        g.blit(guardian.grimoire().texture, 4, 1, 0, 0, 28, 28, 28, 28);
+                        paragraph(g, text("duel_level", guardian.grimoire().title()), 38, 5, 78);
+                        paragraph(g, text("guardian_help", guardian.altar.getName(), guardian.title()), 3, 34, 146);
+                        return;
+                    }
                     g.blit(Grimoires.get("phantom_steel").texture, 4, 1, 0, 0, 28, 28, 28, 28);
                     paragraph(g, text("steel_book"), 38, 5, 78);
                     paragraph(g, text("duel_help"), 3, 34, 146);
@@ -180,7 +196,10 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                 .getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
                 .map(holder -> holder.value()).filter(InfusionRecipe.class::isInstance).map(InfusionRecipe.class::cast).toList());
         registration.addRecipes(BINDING, Grimoires.ALL);
-        registration.addRecipes(DUEL, List.of(new ItemStack(item("excalibur"))));
+        registration.addRecipes(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(new ItemStack(item("excalibur"))),
+                Arrays.stream(Guardian.values()).map(guardian -> new ItemStack(Duels.relic(guardian)))).toList());
+        for (var guardian : Guardian.values()) registration.addItemStackInfo(new ItemStack(Duels.relic(guardian)),
+                text("relic_help", guardian.title(), guardian.grimoire().title()));
         registration.addRecipes(BROOD, Arrays.asList(WyvernVariant.values()));
 
         for (var armor : WyvernArmor.pieces()) registration.addItemStackInfo(armor.temperedStack(), text("infusion_help"));
@@ -197,7 +216,15 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                         case "brown_wyvern_scale", "red_wyvern_scale", "green_wyvern_scale", "blue_wyvern_scale" -> "scale";
                         case "medium_magic_stone", "high_magic_stone" -> "stone";
                         case "mana_essence", "affinity_essence" -> "essence";
+                        case "yeti_hide", "runic_horn" -> "yeti";
+                        case "gladiator_net" -> "net";
+                        case "gear_grenade", "steam_grapple", "pocket_turret", "mana_condenser" -> path;
+                        case "coliseum_altar" -> "altar";
+                        case "spring_ring", "haste_ring", "thrift_ring" -> "ring";
+                        case "reaper_ring", "resonance_ring", "reserve_amulet" -> path;
+                        case "impetus_amulet", "aegis_amulet" -> "amulet";
                         case "arcane_page" -> "page";
+                        case "sealed_page", "rupture_horn", "relic_heraldo", "rift_heart" -> path;
                         case "excalibur" -> "duel_help";
                         case "coal_coke", "industrial_blast_furnace" -> "furnace";
                         default -> null;
@@ -210,10 +237,14 @@ public final class ArcaneJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(FUSION, Draconic.BLOCK);
         registration.addRecipeCatalysts(INFUSION, Items.CRAFTING_TABLE);
         registration.addRecipeCatalysts(STEEL, Metallurgy.BLOCK);
-        registration.addRecipeCatalysts(DUEL, Items.SMITHING_TABLE);
+        registration.addRecipeCatalysts(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(Items.SMITHING_TABLE),
+                Arrays.stream(Guardian.values()).map(guardian -> altar(guardian).getItem())).toArray(ItemLike[]::new));
     }
 
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGuiContainerHandler(DimensionalStorageScreen.class, new IGuiContainerHandler<DimensionalStorageScreen>() {
+            @Override public List<Rect2i> getGuiExtraAreas(DimensionalStorageScreen screen) { return List.of(screen.charmPanel()); }
+        });
         registration.addRecipeClickArea(com.arcanegrimoires.client.CrucibleScreen.class, 79, 34, 24, 16, FUSION);
         registration.addRecipeClickArea(IndustrialFurnaceScreen.class, 79, 34, 24, 16, STEEL);
     }

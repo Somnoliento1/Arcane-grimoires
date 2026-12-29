@@ -68,7 +68,7 @@ public final class CampLootItems {
                 var data = GrimoireHolder.of(server);
                 if (!data.assigned() || data.binding) return InteractionResultHolder.fail(stack);
                 if (reward == Reward.MANA) {
-                    if (data.mana >= Progression.MAX_MANA) return InteractionResultHolder.fail(stack);
+                    if (data.mana >= data.maxMana()) return InteractionResultHolder.fail(stack);
                     data.restoreMana(amount);
                 } else {
                     if (data.level >= Progression.MAX_LEVEL) return InteractionResultHolder.fail(stack);

@@ -58,7 +58,7 @@ public final class DimensionalAccess {
                 OPENINGS.remove(p);
                 // A personal rewind must never restore items already deposited in this independent container.
                 SpellEffects.invalidateRewindInventory(p);
-                p.openMenu(new SimpleMenuProvider((id,inventory,player)->new DimensionalStorageMenu(id,inventory,GrimoireHolder.storage(player)),
+                p.openMenu(new SimpleMenuProvider((id,inventory,player)->new DimensionalStorageMenu(id,inventory,GrimoireHolder.storage(player),GrimoireHolder.charms(player)),
                         Component.translatable("container.arcane_grimoires.dimensional_storage")));
             }
         }

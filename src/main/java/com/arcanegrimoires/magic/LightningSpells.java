@@ -79,6 +79,7 @@ public final class LightningSpells {
             MagicRuntime.pin(c.player, hit, 60);
             c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 60, 6);
             c.fx(hit.position().add(0, 0.65, 0), 17);
+            ElementalCombos.touch(c, hit);
         });
         c.later(15, age -> { c.ring(center.add(0, 0.17, 0), 0.5 + age * 0.54, 32, 0); return true; });
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, center, 1.05F, 0.75F);
@@ -95,7 +96,7 @@ public final class LightningSpells {
         });
     }
 
-    private static void strike(Cast c, Vec3 at, double radius, float damage) {
+    static void strike(Cast c, Vec3 at, double radius, float damage) {
         c.trace(at, at.add(0, 15, 0), 33);
         c.particles(ParticleTypes.ELECTRIC_SPARK, at.add(0, 1, 0), 47, 0.57, 0.11);
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, at, 1.12F, 0.72F);
@@ -125,7 +126,7 @@ public final class LightningSpells {
             if (age % 4 == 0) { c.ring(center.add(0, 1.02, 0), 1.35, 20, age * 0.15F); }
             if (age % 3 == 0) {
                 double angle = c.player.getRandom().nextDouble() * Math.PI * 2;
-                double radius = 2.1 + c.player.getRandom().nextDouble() * 12;
+                double radius = c.radius(2.1 + c.player.getRandom().nextDouble() * 12);
                 strike(c, c.ground(center.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)), 2.65, 6);
             }
             return true;

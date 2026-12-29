@@ -166,6 +166,7 @@ public final class MechanicsChecks {
                 && ContinentalFault.trace(ground.apply(1), from, ahead, ContinentalFault.LENGTH, 5).getLast().y == 65, "It climbs a step and ends at a wall");
         check(ContinentalFault.half(0, 30, 1.5) < ContinentalFault.half(15, 30, 1.5) && ContinentalFault.half(15, 30, 1.5) == 1.5
                 && ContinentalFault.half(29, 30, 1.5) == ContinentalFault.half(0, 30, 1.5), "It is narrow at both ends");
+        check(ContinentalFault.LONGEST == 37 && ContinentalFault.LONGEST < ContinentalFault.HOLD + ContinentalFault.LENGTH, "A perfect channel opens a longer crack before it shuts");
         check(ContinentalFault.natural(Blocks.GRAVEL.defaultBlockState()) && !ContinentalFault.natural(Blocks.CHEST.defaultBlockState())
                 && !ContinentalFault.natural(Blocks.OAK_PLANKS.defaultBlockState()) && !ContinentalFault.natural(Blocks.BEDROCK.defaultBlockState()),
                 "It never opens under a build");
@@ -186,7 +187,13 @@ public final class MechanicsChecks {
 
     public static void verify() {
         verifyStone();
+        ChannelTrialChecks.verify();
         verifySteel();
+        for (var element : ElementalCombos.Element.values()) {
+            check(element.partner() != element && element.partner().partner() == element && element.partner().combo() == element.combo()
+                            && com.arcanegrimoires.book.Grimoires.get(element.book()) != null,
+                    "Each element belongs to a grimoire and has one partner, whichever of the two lands first");
+        }
         verifyBarrage();
         verifyTempest();
         verifyIceAge();

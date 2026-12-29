@@ -1,0 +1,36 @@
+{
+  "parent": "arcane_grimoires:wyvern_hatch",
+  "display": {
+    "icon": {
+      "id": "minecraft:saddle"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.wyvern_ride.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.wyvern_ride.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "vehicle": {
+                "type": "arcane_grimoires:wyvern"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

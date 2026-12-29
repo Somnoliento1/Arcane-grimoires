@@ -174,9 +174,9 @@ public final class LeviathanDeluge {
     private boolean enemy(LivingEntity target) { return cast.enemy(target) && !allied(target); }
 
     private void impact() {
-        var bounds = new AABB(center, center).inflate(RADIUS);
+        var bounds = new AABB(center, center).inflate(cast.radius(RADIUS));
         for (var target : cast.level.getEntitiesOfClass(LivingEntity.class, bounds, this::enemy)) {
-            if (target.getBoundingBox().distanceToSqr(center) > RADIUS * RADIUS) { continue; }
+            if (target.getBoundingBox().distanceToSqr(center) > cast.radiusSquared(RADIUS)) { continue; }
             cast.magicDamage(target, IMPACT_DAMAGE);
             Vec3 outward = target.position().subtract(center).multiply(1, 0, 1).normalize();
             cast.push(target, outward.scale(.45).add(0, .53, 0));
@@ -189,12 +189,12 @@ public final class LeviathanDeluge {
         var box = target.getBoundingBox();
         double x = Math.clamp(center.x, box.minX, box.maxX) - center.x;
         double z = Math.clamp(center.z, box.minZ, box.maxZ) - center.z;
-        return x*x + z*z <= RADIUS * RADIUS && box.maxY > center.y - .12 && box.minY < center.y + HEIGHT;
+        return x*x + z*z <= cast.radiusSquared(RADIUS) && box.maxY > center.y - .12 && box.minY < center.y + HEIGHT;
     }
 
     private void flood(int elapsed) {
-        var bounds = new AABB(center.x - RADIUS, center.y - .12, center.z - RADIUS,
-                center.x + RADIUS, center.y + HEIGHT, center.z + RADIUS);
+        var bounds = new AABB(center.x - cast.radius(RADIUS), center.y - .12, center.z - cast.radius(RADIUS),
+                center.x + cast.radius(RADIUS), center.y + HEIGHT, center.z + cast.radius(RADIUS));
         int remaining = FLOOD_TICKS - elapsed;
         boolean pulse = elapsed > 0 && elapsed % 20 == 0;
         if (remaining > 0) { grace(cast.caster, remaining); }

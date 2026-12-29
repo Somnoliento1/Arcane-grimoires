@@ -34,6 +34,8 @@ import java.util.Set;
  */
 public final class ContinentalFault {
     public static final int LENGTH = 30, BRANCH = 8, DEPTH = 4;
+    /** The length after a perfect channel, which also widens every crack. */
+    public static final int LONGEST = (int) (LENGTH * ChannelTrial.Result.PERFECT.radius);
     /** When the fist hits, when the first step opens, how long everything stays open, and how long the walls take to meet. */
     public static final int STRIKE = 18, LEAD = 24, HOLD = 36, JAWS = 4;
     /** Steps that close in the same tick. */
@@ -85,13 +87,14 @@ public final class ContinentalFault {
     private ContinentalFault(Cast cast, List<Vec3> path) {
         this.cast = cast;
         trunk = path.size();
-        int shut = LEAD + trunk + HOLD;
-        add(path, cast.forward, HALF, 0, 1, shut);
+        // A longer crack keeps opening while the first stretch waits, so it always shuts at the same moment.
+        int shut = LEAD + Math.min(trunk, LENGTH) + HOLD;
+        add(path, cast.forward, cast.radius(HALF), 0, 1, shut);
     }
 
     public static void cast(Cast c) {
         Vec3 start = c.player.position().add(c.forward.scale(2.2));
-        var path = trace(c.level, start, c.forward, LENGTH, c.visualSequence);
+        var path = trace(c.level, start, c.forward, (int) c.radius(LENGTH), c.visualSequence);
         if (path.size() < SHORTEST) {
             c.fail("message.arcane_grimoires.stone.ground");
             return;
@@ -100,7 +103,7 @@ public final class ContinentalFault {
         var fault = new ContinentalFault(c, path);
         fault.uproot();
         c.sound(SoundEvents.ROOTED_DIRT_STEP, start, 1.2F, .5F);
-        c.schedule(LEAD + LENGTH + HOLD + LENGTH, fault::tick, fault::finish, false);
+        c.schedule(LEAD + LENGTH + HOLD + LONGEST, fault::tick, fault::finish, false);
     }
 
     /** The line it follows over the terrain: never quite straight, and it ends at a cliff or a wall. */
@@ -182,14 +185,17 @@ public final class ContinentalFault {
         cast.sound(SoundEvents.GENERIC_EXPLODE.value(), fist, .8F, .5F);
     }
 
+    /** Cast.enemies widens every reach by itself, and the crack already is as wide as this cast makes it. */
+    private double reach(Step step, double beyond) { return step.half / cast.radiusScale() + beyond; }
+
     private void open(Step step) {
         step.opened = true;
         int index = steps.indexOf(step);
         claim(step);
         if (index < trunk) {
-            for (var pillar : Pillars.near(cast.player, step.at, PILLAR_REACH)) { fork(step, index, pillar); }
+            for (var pillar : Pillars.near(cast.player, step.at, cast.radius(PILLAR_REACH))) { fork(step, index, pillar); }
         }
-        for (var hit : cast.enemies(step.at, step.half + 1.6)) {
+        for (var hit : cast.enemies(step.at, reach(step, 1.6))) {
             if (TectonicPrison.jailed(hit) || !shaken.add(hit.getId())) { continue; }
             cast.damage(hit, OPEN_DAMAGE);
             // The edge gives way towards the middle.
@@ -236,9 +242,9 @@ public final class ContinentalFault {
         for (int side = -1; side <= 1; side += 2) {
             Vec3 way = from.right().scale(side).add(from.heading.scale(.45)).normalize();
             Vec3 start = new Vec3(foot.x, from.at.y, foot.z).add(way.scale(.8));
-            var path = trace(cast.level, start, way, BRANCH, pillar.id * 7 + side);
+            var path = trace(cast.level, start, way, (int) cast.radius(BRANCH), pillar.id * 7 + side);
             if (path.size() < 3) { continue; }
-            add(path, way, BRANCH_HALF, now + 2, 1, from.shut + 1);
+            add(path, way, cast.radius(BRANCH_HALF), now + 2, 1, from.shut + 1);
         }
     }
 
@@ -290,7 +296,7 @@ public final class ContinentalFault {
     private List<Entity> inside(Step step, double above) {
         var found = new ArrayList<Entity>();
         var reach = new AABB(step.at, step.at).inflate(step.half + 2, 0, step.half + 2).expandTowards(0, above, 0).expandTowards(0, -DEPTH - 1.2, 0);
-        for (var body : cast.level.getEntities((Entity) null, reach, e -> !e.isSpectator() && !e.isPassenger())) {
+        for (var body : cast.level.getEntities((Entity) null, reach, e -> !e.isSpectator() && !e.isPassenger() && !e.noPhysics)) {
             var box = body.getBoundingBox();
             for (var column : step.columns.entrySet()) {
                 BlockPos top = column.getKey();
@@ -341,7 +347,7 @@ public final class ContinentalFault {
             }
         }
         if (!slam) { return; }
-        for (var hit : cast.enemies(step.at, step.half + EDGE)) {
+        for (var hit : cast.enemies(step.at, reach(step, EDGE))) {
             if (crushed.contains(hit.getId()) || hit.getY() < step.at.y - .6 || overGap(hit) || TectonicPrison.jailed(hit) || !grazed.add(hit.getId())) { continue; }
             cast.damage(hit, EDGE_DAMAGE);
             cast.push(hit, step.right().scale(step.aside(hit.position()) < 0 ? -.5 : .5).add(0, .4, 0));

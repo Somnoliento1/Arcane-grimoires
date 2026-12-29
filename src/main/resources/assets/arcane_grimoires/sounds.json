@@ -1,4 +1,72 @@
 {
+  "supernova.charge": {
+    "subtitle": "subtitles.arcane_grimoires.supernova.charge",
+    "sounds": ["arcane_grimoires:supernova/charge"]
+  },
+  "supernova.launch": {
+    "subtitle": "subtitles.arcane_grimoires.supernova.launch",
+    "sounds": ["arcane_grimoires:supernova/launch"]
+  },
+  "supernova.pressure": {
+    "subtitle": "subtitles.arcane_grimoires.supernova.pressure",
+    "sounds": ["arcane_grimoires:supernova/pressure"]
+  },
+  "supernova.burst": {
+    "subtitle": "subtitles.arcane_grimoires.supernova.burst",
+    "sounds": ["arcane_grimoires:supernova/burst"]
+  },
+  "supernova.blast": {
+    "subtitle": "subtitles.arcane_grimoires.supernova.blast",
+    "sounds": ["arcane_grimoires:supernova/blast"]
+  },
+  "big_bang.ring": {
+    "subtitle": "subtitles.arcane_grimoires.big_bang.ring",
+    "sounds": ["arcane_grimoires:big_bang/ring"]
+  },
+  "big_bang.surge": {
+    "subtitle": "subtitles.arcane_grimoires.big_bang.surge",
+    "sounds": ["arcane_grimoires:big_bang/surge"]
+  },
+  "big_bang.open": {
+    "subtitle": "subtitles.arcane_grimoires.big_bang.open",
+    "sounds": ["arcane_grimoires:big_bang/open"]
+  },
+  "big_bang.collapse": {
+    "subtitle": "subtitles.arcane_grimoires.big_bang.collapse",
+    "sounds": ["arcane_grimoires:big_bang/collapse"]
+  },
+  "coliseum.altar": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.altar",
+    "sounds": ["arcane_grimoires:coliseum/altar"]
+  },
+  "coliseum.horn": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.horn",
+    "sounds": ["arcane_grimoires:coliseum/horn"]
+  },
+  "coliseum.gate": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.gate",
+    "sounds": ["arcane_grimoires:coliseum/gate"]
+  },
+  "coliseum.crowd": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.crowd",
+    "sounds": ["arcane_grimoires:coliseum/crowd"]
+  },
+  "coliseum.champion_roar": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.champion_roar",
+    "sounds": ["arcane_grimoires:coliseum/champion_roar"]
+  },
+  "coliseum.champion_sweep": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.champion_sweep",
+    "sounds": ["arcane_grimoires:coliseum/champion_sweep"]
+  },
+  "coliseum.net_throw": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.net_throw",
+    "sounds": ["arcane_grimoires:coliseum/net_throw"]
+  },
+  "coliseum.net_catch": {
+    "subtitle": "subtitles.arcane_grimoires.coliseum.net_catch",
+    "sounds": ["arcane_grimoires:coliseum/net_catch"]
+  },
   "chronostasis_tick": {
     "sounds": [
       {
@@ -100,6 +168,14 @@
     "sounds": [
       {
         "name": "arcane_grimoires:agujero_negro_tema",
+        "stream": true
+      }
+    ]
+  },
+  "realidad_partida_tema": {
+    "sounds": [
+      {
+        "name": "arcane_grimoires:realidad_partida_tema",
         "stream": true
       }
     ]

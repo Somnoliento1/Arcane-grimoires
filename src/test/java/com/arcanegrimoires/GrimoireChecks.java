@@ -6,6 +6,7 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.book.Rarity;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.ritual.RitualOrder;
 import com.arcanegrimoires.client.vfx.SpellVisual;
 import net.minecraft.SharedConstants;
@@ -28,14 +29,30 @@ public final class GrimoireChecks {
         verifyCatalogue();
         verifyVisuals();
         verifyRitualOrder();
+        RitualSequenceChecks.verify();
+        verifySpellSets();
         verifyLottery();
         verifyMageArsenal();
         verifyPersistence();
         verifyRebinding();
         verifyManifestFocus();
+        verifySecretTechnique();
         com.arcanegrimoires.magic.MechanicsChecks.verify();
         com.arcanegrimoires.experimental.WyvernFlightChecks.verify();
         com.arcanegrimoires.experimental.WyvernNestChecks.verify();
+        com.arcanegrimoires.worldgen.YetiCaveChecks.verify();
+        com.arcanegrimoires.mob.YetiLootChecks.verify();
+        com.arcanegrimoires.worldgen.ColiseumChecks.verify();
+        com.arcanegrimoires.coliseum.TrialChecks.verify();
+        com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
+        com.arcanegrimoires.workshop.WorkshopChecks.verify();
+        com.arcanegrimoires.charm.CharmChecks.verify();
+        com.arcanegrimoires.mob.MimicChecks.verify();
+        com.arcanegrimoires.page.PageChecks.verify();
+        com.arcanegrimoires.duel.DuelChecks.verify();
+        com.arcanegrimoires.duel.HeraldChecks.verify();
+        com.arcanegrimoires.advancement.AdvancementChecks.verify();
+        com.arcanegrimoires.worldgen.GoblinShamanChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();
         com.arcanegrimoires.client.vfx.ChronostasisChecks.verify();
@@ -250,6 +267,47 @@ public final class GrimoireChecks {
         require(restored.mana == 100, "Mana restoration must saturate even for unusually large refunds");
     }
 
+    private static void verifySpellSets() {
+        var data = new Progression();
+        var a = Grimoires.ALL.get(0);
+        var b = Grimoires.ALL.get(1);
+        data.choose(new Grimoires.Selection(a, b));
+        data.binding = false;
+        var defaults = data.sets();
+        for (int i = 0; i < 8; i++) {
+            require(defaults.at(i) == i, "Default loadout");
+            for (int spell = 0; spell < 8; spell++) {
+                var layout = defaults.assign(i, spell, 100);
+                require(layout.at(i) == spell && layout.active() == 0, "Assignment");
+                for (int j = 0; j < 8; j++) if (j != i) require(layout.at(j) == (j == spell ? -1 : j), "Move without duplicates");
+                require((i < 4 ? layout : layout.toggle()).technique(i % 4) == spell, "Cast resolution");
+            }
+        }
+        require(defaults.assign(1, 7, 99).equals(defaults), "Locked ultimate");
+        data.level = 100;
+        data.cooldowns[7] = 113;
+        data.setLayout(defaults.assign(0, 7, 100).assign(5, 7, 100).toggle());
+        data.active = 1;
+        require(data.sets().equals(defaults), "New grimoire must have default sets");
+        data.setLayout(defaults.assign(2, 6, 100));
+        var restored = new Progression();
+        restored.load(data.save());
+        require(restored.sets().technique(2) == 6 && restored.sets().active() == 0, "Secondary set");
+        restored.active = 0;
+        require(restored.sets().technique(1) == 7 && restored.sets().active() == 1, "Primary set");
+        restored.setLayout(restored.sets().toggle());
+        require(restored.sets().technique(0) == -1 && restored.sets().at(7) == -1
+                && !restored.sets().equipped(-1) && restored.cooldowns[7] == 113, "Empty slots survive reload");
+        restored.setLayout(restored.sets().assign(0, 7, 100));
+        require(restored.sets().technique(0) == 7 && restored.sets().at(5) == -1
+                && restored.cooldowns[7] == 113, "Moving back keeps cooldown");
+        var legacy = new com.arcanegrimoires.data.SpellSets((int)defaults.toggle().packed() | 7);
+        require(legacy.at(0) == -1 && legacy.at(7) == 7, "Prefer active set on migration");
+        restored.choose(new Grimoires.Selection(b, a));
+        require(restored.sets().technique(2) == 6, "Sets follow book identity");
+        System.out.println("Spell sets: verified assignments, unlocks, persistence and shared cooldowns.");
+    }
+
     private static void verifyRebinding() {
         var first = Grimoires.ALL.get(0);
         var second = Grimoires.ALL.get(1);
@@ -301,6 +359,48 @@ public final class GrimoireChecks {
         legacy.remove("manifest_focus");
         restored.load(legacy);
         require(restored.bookManifested(0)&&restored.bookManifested(1),"old saves retain initial dual deployment");
+    }
+
+    private static void verifySecretTechnique() {
+        var stars = Grimoires.get(RealityRift.BOOK);
+        require(stars != null && RealityRift.belongsTo(stars) && !RealityRift.belongsTo(Grimoires.get("ash_flame"))
+                && !RealityRift.belongsTo(null), "Only Stellar Void holds the secret technique");
+        var data = new Progression();
+        data.choose(new Grimoires.Selection(stars, null));
+        var untouched = data.save();
+        untouched.remove("reality_rift");
+        untouched.remove("reality_rift_cooldown");
+        var legacy = new Progression();
+        legacy.load(untouched);
+        require(!legacy.realityRift && legacy.realityRiftCooldown == 0, "Older saves must not know the secret technique");
+        data.realityRift = true;
+        data.realityRiftCooldown = 777;
+        var restored = new Progression();
+        restored.load(data.save());
+        require(restored.realityRift && restored.realityRiftCooldown == 777, "The secret technique and its recharge must survive a save");
+        restored.choose(new Grimoires.Selection(Grimoires.get("ash_flame"), null));
+        require(restored.realityRift, "A new ritual must not erase what the relic taught");
+
+        require(RealityRift.opening(RealityRift.OPEN) == 0 && RealityRift.opening(RealityRift.CLOSED) == 0, "The seam starts and ends shut");
+        require(Math.abs(RealityRift.opening(RealityRift.OPENED) - 1) < 1e-9 && RealityRift.opening(RealityRift.CLOSE - 1) == 1,
+                "The halves must stay fully apart until they close");
+        for (int age = RealityRift.OPEN; age < RealityRift.OPENED; age++) {
+            require(RealityRift.opening(age + 1) >= RealityRift.opening(age), "The halves may only move apart while opening");
+        }
+        for (int age = RealityRift.OPEN; age < RealityRift.CLOSED; age++) {
+            require(RealityRift.sinceBeat(age) < 3 || RealityRift.opening(age) == RealityRift.opening(age + .2)
+                    || RealityRift.beat(age) != RealityRift.beat(age + .2), "The halves may only move on a beat");
+            require(age < RealityRift.OPENED || RealityRift.opening(age + 1) <= RealityRift.opening(age), "The halves may not part again while closing");
+        }
+        for (int step = 0; step <= 100; step++) {
+            double width = RealityRift.profile(step / 100.0);
+            require(width >= 0 && width <= 1, "The strip cannot be wider than its half width");
+        }
+        double widest = RealityRift.NEAR + RealityRift.LENGTH * RealityRift.WIDEST;
+        require(RealityRift.touches(widest, RealityRift.HALF_WIDTH - .1, 0, 1) && !RealityRift.touches(widest, RealityRift.HALF_WIDTH + .5, .3, 1),
+                "Only what stands inside the strip is caught");
+        require(!RealityRift.touches(0, 0, .3, 1) && !RealityRift.touches(-5, 0, .3, 1), "The caster and whoever stands behind are safe");
+        require(!RealityRift.touches(widest, 3, .3, 0) && RealityRift.touches(widest, .2, .3, 0), "A shut seam only catches what stands on it");
     }
 
     private static void require(boolean condition, String message) {

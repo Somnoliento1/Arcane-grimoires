@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.ArcaneSounds;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
@@ -8,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,10 +42,16 @@ public final class Supernova {
     private final Vec3 origin;
     private final int cooldown;
     private final boolean priorGravityOff;
+    private static final int AUTO_RISE = 16;
+    private final int initialCharge;
     private int age;
 
     private Supernova(Cast cast) {
         this.cast = cast;
+        // Nodes decide the tier. Play only the last part of the charge during the ascent.
+        initialCharge = cast.channelResult() == null ? 0
+                : (cast.channelResult() == ChannelTrial.Result.PERFECT ? CHARGE : COLOSSAL_AT / 2) - AUTO_RISE;
+        age = initialCharge;
         origin = cast.player.position();
         cooldown = GrimoireHolder.of(cast.player).active * 8 + SLOT;
         priorGravityOff = cast.player.isNoGravity();
@@ -66,7 +74,7 @@ public final class Supernova {
 
     public static void release(ServerPlayer player, boolean launch) {
         var charge = ACTIVE.get(player);
-        if (charge != null) { charge.finish(launch); }
+        if (charge != null && (!launch || charge.cast.channelResult() == null)) charge.finish(launch);
     }
 
     static void start(Cast cast) {
@@ -80,7 +88,7 @@ public final class Supernova {
         cast.move(cast.player, Vec3.ZERO);
         cast.player.resetFallDistance();
         cast.focusVisual(cast.player.position().add(0, 2.8, 0));
-        cast.sound(SoundEvents.BEACON_ACTIVATE, charge.origin, 1.25F, .52F);
+        cast.sound(ArcaneSounds.NOVA_CHARGE, charge.origin, 3, 1);
         ArcaneVisuals.nova(cast, snapshot(cast.player));
         MagicRuntime.schedule(cast.player, CHARGE, charge::tick, () -> charge.finish(false), false);
     }
@@ -90,8 +98,10 @@ public final class Supernova {
         var data = GrimoireHolder.of(cast.player);
         if (cast.player.isSpectator() || !data.assigned() || data.binding || !isSpell(data.activeBook(), SLOT)
                 || cast.player.isPassenger() || !SpellEffects.canAttack(cast.player)) { return false; }
-        age = scheduledAge + 1;
-        float rise = .5F - .5F * (float) Math.cos(Math.PI * Math.min(1, age / (float) RISE));
+        int elapsed = scheduledAge + 1;
+        boolean automatic = cast.channelResult() != null;
+        age = initialCharge + elapsed;
+        float rise = .5F - .5F * (float) Math.cos(Math.PI * Math.min(1, elapsed / (float) (automatic ? AUTO_RISE : RISE)));
         var player = cast.player;
         double delta = Math.max(0, origin.y + LIFT * rise - player.getY());
         double allowed = Entity.collideBoundingBox(player, new Vec3(0, delta, 0), player.getBoundingBox(), cast.level, List.of()).y;
@@ -101,13 +111,17 @@ public final class Supernova {
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
-        if (age == COLOSSAL_AT) { cast.sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, player.position(), 1, .69F); }
-        if (age == CHARGE) { finish(true); }
-        return age < CHARGE;
+        if (age == COLOSSAL_AT || (automatic && elapsed == 1 && colossal(age))) { cast.sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, player.position(), 1, .69F); }
+        if (elapsed >= (automatic ? AUTO_RISE : CHARGE)) {
+            finish(true);
+            return false;
+        }
+        return true;
     }
 
     private void finish(boolean launch) {
         if (!ACTIVE.remove(cast.player, this)) { return; }
+        if (age < CHARGE) { ArcaneSounds.silence(cast.level, ArcaneSounds.NOVA_CHARGE, SoundSource.PLAYERS); }
         var player = cast.player;
         player.setNoGravity(priorGravityOff);
         player.resetFallDistance();
@@ -129,7 +143,7 @@ public final class Supernova {
         Vec3 contact = new Vec3(ground.getX(), floor.getLocation().y, ground.getZ());
         Vec3 departure = player.position().add(0, 2.8 + chargeRadius(age), 0);
         int flight = Math.clamp((int) (departure.distanceTo(contact) / 2.1), 13, 36);
-        cast.sound(SoundEvents.BLAZE_SHOOT, player.position(), 1.5F, .63F);
+        cast.sound(ArcaneSounds.NOVA_LAUNCH, player.position(), 3, .9F);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.FLIGHT, departure, contact, flight, colossal, List.of()));
         MagicRuntime.scheduleWorld(cast.level, flight, tick -> {
             if (tick + 1 == flight) { arrive(ground, contact, colossal); }
@@ -163,7 +177,7 @@ public final class Supernova {
             return;
         }
         List<Vec3> vents = fissures(contact, true);
-        cast.sound(SoundEvents.GENERIC_EXPLODE.value(), contact, 2.6F, .53F);
+        cast.sound(ArcaneSounds.NOVA_PRESSURE, contact, 6, 1);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.PRESSURE, contact, contact, PRESSURE, true, vents));
         pulse(vents);
         MagicRuntime.scheduleWorld(cast.level, PRESSURE, tick -> {
@@ -199,7 +213,7 @@ public final class Supernova {
                 cast.push(target, impulse.scale(2.1).add(0, .74, 0));
             }
         }
-        cast.sound(SoundEvents.GENERIC_EXPLODE.value(), contact, colossal ? 5 : 2.4F, colossal ? .55F : .88F);
+        cast.sound(colossal ? ArcaneSounds.NOVA_BLAST : ArcaneSounds.NOVA_BURST, contact, colossal ? 8 : 5, 1);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.BLAST, contact, contact, 26, colossal, List.of()));
         SpellCrater.excavate(cast.level, ground, colossal ? COLOSSAL_CRATER : MEDIUM_CRATER);
         if (!colossal) { fissures(contact, false); }

@@ -1,16 +1,16 @@
 # Arcane Grimoires: Chosen by Fate
 
-Mod independiente para Minecraft Java 1.21.1 con Fabric, Fabric API y Java 21. En cada mundo, el servidor sortea el grimorio cuando el jugador acepta su destino.
+Mod independiente para Minecraft Java 1.21.1 con Fabric, Java 21 y estas librerías: Fabric API, GeckoLib 4.8.2, Veil 4.6.2 y Player Animation Library 1.1.7. En cada mundo, el servidor sortea el grimorio cuando el jugador acepta su destino.
 
 ## Jugar y compilar
 
-Instalá el JAR principal junto con Fabric API en la carpeta de mods del cliente. En multijugador, instalá ambos también en el servidor. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
+Instalá el JAR principal junto con esas cuatro librerías en la carpeta de mods del cliente. En multijugador, instalá lo mismo también en el servidor. Si usás Sodium, Veil pide la versión 0.8.14 o una más nueva. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
 
-Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con X y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, pestañas de nivel y un botón por cada tecla. **X** alterna si te eligieron dos grimorios.
+Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con B y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, una pestaña por nivel y los dos sets de técnicas. **B** alterna si te eligieron dos grimorios.
 
-Lanzá las técnicas directamente con **Z, C, V, B, R, F, Y y H**, en el orden de desbloqueo. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. Mientras se ve el grimorio, **F** tiene prioridad para lanzar la sexta técnica. Podés reasignar la técnica para dejar libre el intercambio de mano de Minecraft.
+Cada grimorio tiene **dos sets de cuatro técnicas**. Lanzá las del set activo con **Z, X, C y V** y pasá de un set al otro con **H**. En el Códice, elegí un nivel y después una ranura para armar los sets a tu gusto. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. La técnica definitiva (nivel 100) pide marcar **cuatro números en 3,2 segundos** con las teclas 1 a 4: con los cuatro aciertos hace un 40 % más de daño, con dos o tres sale con retroceso mágico y con menos colapsa. Esa canalización se puede apagar desde el Códice.
 
-El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
+El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles (140 con el Amuleto de la Reserva) y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
 
 ## Los 12 grimorios
 
@@ -22,7 +22,7 @@ El nivel del portador y el maná se comparten entre sus dos grimorios. La reserv
 | Legendario | 5 % | Vacío Estelar, Reloj Eterno y Gravedad Soberana |
 | Anomalía mítica | 1 % | Dos grimorios distintos del catálogo |
 
-Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR 0.3.5 en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
+Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
 - **Cuerpo Etéreo.** Mantené Avanzar mirando hacia una pared de hasta tres bloques. Hace falta un espacio libre detrás.
 - **Vuelo Gravitacional.** Usá el doble salto para volar. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie.
@@ -33,6 +33,210 @@ Las técnicas combinan poses procedurales y geometría 3D con partículas y soni
 
 Los ataques y controles de área incluyen animales, aldeanos, gólems, criaturas neutrales y jugadores válidos. El lanzador y sus invocaciones quedan protegidos de su propia magia. Para golpear a otros jugadores se aplican el PvP del servidor, el fuego amigo de los equipos y las protecciones de Minecraft.
 
+## Combos elementales
+
+Un hechizo deja su elemento durante 6 segundos en cada enemigo que alcanza, y unas partículas lo muestran. Si después llega el elemento que combina, salta el combo. No importa el orden ni quién lanzó cada hechizo: sirve con dos grimorios propios o con un amigo.
+
+| Combo | Grimorios | Efecto |
+| --- | --- | --- |
+| Electrocución | Mareas Abisales y Relámpago Carmesí | Salta entre hasta cinco enemigos y los frena 1 segundo. Hace 10 de daño al primero y a los que tenían agua encima, a los que llega hasta a 8 bloques. Al resto le hace 6 y llega a 6 bloques. |
+| Estallido de vapor | Invierno Eterno y Llama Ceniza | Hace 10 de daño a 4 bloques a la redonda, empuja y ciega 2 segundos. |
+
+El combo gasta los dos elementos, y ese enemigo no recibe otro hasta 3 segundos después. Los números están al principio de `ElementalCombos`.
+
+## Técnica secreta de Vacío Estelar
+
+**Realidad Partida** no ocupa ninguna de las ocho casillas ni aparece en el códice hasta que se aprende. La enseña el **Corazón de la Ruptura** (`arcane_grimoires:rift_heart`): con Vacío Estelar vinculado, el clic derecho lo consume y el portador conserva la técnica para siempre, incluso si después cambia de grimorio y vuelve.
+
+- **O** la lanza con Vacío Estelar activo y los pies en el suelo. Gasta los 100 MP y tarda 300 s en recargar.
+- La mano alzada junta un relámpago, una línea de luz corta el mundo hacia adelante y las dos mitades se separan de a saltos: cada golpe de la música abre la brecha un poco más y, al final, otros cuatro golpes la cierran. La franja llega a 46 bloques de largo y 34 de ancho.
+- Daña al cortar, al abrirse, mientras se está adentro y al cerrarse. No rompe bloques.
+- La cinemática solo la ve quien la lanza. Durante ella no puede actuar ni recibir daño.
+
+El Corazón lo suelta siempre el [Heraldo de la Ruptura](#heraldo-de-la-ruptura). Para probar la técnica sin pelear, `/give @s arcane_grimoires:rift_heart` lo entrega.
+
+La pose es una animación de Player Animation Library (`player_animations/reality_rift.json`), que se puede abrir y retocar en Blockbench. El espacio de adentro, la luz de la mano, el resplandor y la onda que sale con cada golpe son shaders de Veil (`pinwheel/shaders/program/reality_rift` y `pinwheel/post/reality_rift.json`). Con un paquete de shaders de Iris activo la técnica se dibuja sin esos shaders, como antes de la 0.3.30.
+
+## Yeti astado
+
+Vive en cuevas de hielo ocultas bajo los biomas nevados. Se entra cayendo por un agujero tapado con nieve en polvo. Con trucos, `/locate structure arcane_grimoires:yeti_cave` indica la más cercana.
+
+Al morir suelta un cuerno rúnico, de 4 a 6 pieles, una piedra mágica y esencias de maná y de experiencia.
+
+- **Rompeglaciares.** Mazo hecho con el cuerno, una piedra mágica, acero y pieles. El clic derecho gasta 20 MP, salta hacia adelante y golpea a todo lo que haya a 5 bloques.
+- **Manto del yeti.** Pechera de cuero encerado mejorada con pieles y tiras de acero. Evita el congelamiento, permite caminar sobre la nieve en polvo y abarata un 25 % las técnicas de Invierno Eterno.
+
+## Mímico de grimorio
+
+Un libro cerrado en el suelo, con el aspecto de cualquiera de los 12 grimorios, que despierta cuando alguien se acerca a menos de 2,5 bloques. Aparece de a uno, en la oscuridad de casi todos los biomas del mundo normal, y junto a los estantes de las bibliotecas de fortalezas y mansiones. Esto último solo pasa en zonas que todavía no se exploraron.
+
+- **Cómo reconocerlo.** Cada ocho segundos se entreabre y asoma un ojo. Un grimorio de verdad nunca queda tirado en el suelo.
+- **Mordida.** Hace 5 de daño y roba el 15 % del maná máximo (15 MP, o 21 con el Amuleto de la Reserva). Si lo intentan agarrar con clic derecho, la primera mordida roba el 30 %. Se cura con lo que bebe.
+- **Cómo ganarle.** Agachado no se da cuenta de que uno se acerca, y el primer golpe con el libro cerrado hace el doble de daño. Tiene 30 de vida. Al morir devuelve el maná que robó.
+- **Si pierde a su presa,** a los 5 segundos se vuelve a cerrar.
+- **Botín.** De 1 a 3 páginas arcanas, papel o un libro y, si lo derrota un jugador, puede soltar esencia de maná (45 %), un libro encantado (20 %) o una piedra mágica media (10 %).
+
+Los números están al principio de `mob/GrimoireMimicEntity.java`. `scripts/mimic_assets.py` genera el modelo, las animaciones y las texturas a partir de las de los grimorios; hay que volver a ejecutarlo si se repintan.
+
+## Chamán goblin
+
+Vive en el campamento goblin, junto al tótem, y ocupa el lugar de uno de sus ocho guardias. Aparece en los campamentos que todavía no se visitaron. Se queda detrás de los demás y retrocede si alguien se le acerca.
+
+- **Curación.** Cristal verde. Cura 6 de vida a los tres goblins más heridos que vea a 10 bloques, él incluido. Recarga en 6 segundos y la usa también fuera de combate.
+- **Grito de guerra.** Cristal rojo y dos golpes de bastón en el suelo. Da Fuerza I y Velocidad I durante 10 segundos a cuatro goblins que estén peleando. Recarga en 16 segundos.
+- **Cómo ganarle.** Tarda cerca de un segundo en lanzar cada hechizo, y cualquier golpe que reciba en ese momento lo corta y lo deja 3 segundos sin magia. Al morir, los goblins pierden la fuerza que les dio. Tiene 28 de vida y su bastón hace 3 de daño y empuja.
+- **Botín.** Una o dos esencias de maná, huesos, plumas o esmeraldas y, si lo derrota un jugador, puede soltar esencia de afinidad (40 %) o una piedra mágica media (15 %).
+
+Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts/shaman_assets.py` genera el modelo, las animaciones y la textura a partir del goblin; hay que volver a ejecutarlo si cambia el goblin.
+
+## Coliseo en ruinas
+
+Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
+
+- **La prueba.** El clic derecho en el altar del centro la inicia. Son tres oleadas: cuatro esqueletos gladiadores, el Campeón con dos gladiadores, y el Coloso. En las dos primeras sale uno más por cada compañero. Si no queda nadie adentro durante 20 segundos, se cancela y se puede empezar de nuevo. Después de una victoria el altar descansa 60 minutos.
+- **Campeón del Coliseo.** Tiene 160 de vida, y 50 más por cada jugador extra. De lejos lanza su red y, con menos de media vida o rodeado, gira con la espada.
+- **Coloso del Coliseo.** Un esqueleto romano gigante que rompe el suelo y queda enterrado hasta la cintura. Tiene 400 de vida, y 130 más por cada jugador extra. Su entrada es una escena de 9 segundos que se salta agachándose.
+  - Ataques: puñetazo (deja el puño clavado en la arena), barrido, roca arrojada y golpe doble con una onda que se esquiva saltando.
+  - Brazos: cada uno aguanta 60 de daño. Al romper los dos queda noqueado 9 segundos, abre las costillas y el núcleo recibe el 150 % del daño. El resto del cuerpo casi no lo siente (12 %, y la cabeza 50 %). Después se levanta con los brazos enteros y ataca más seguido.
+  - Roca: un golpe en el aire se la devuelve, le quita 34 de vida y lo deja aturdido con las dos manos al alcance.
+  - Ningún golpe le saca más del 12 % de la vida.
+- **Red del Gladiador.** La suelta siempre el Campeón. El clic derecho la lanza: retiene 4 segundos a una criatura, 2 a un jugador y 1,5 a un jefe. Recarga en 15 segundos, no gasta maná y se repara con hilo en el yunque.
+
+`scripts/coliseum_assets.py` genera el modelo, las animaciones y las texturas del Campeón, la red y el altar. `scripts/colossus_assets.py` genera el Coloso. Sus movimientos se calculan en `coliseum/ColossusPose.java`, que usan tanto el dibujo como las zonas de golpe.
+
+## Taller del gnomo
+
+Una casita con techo de cobre y chimenea humeante que aparece en bosques, taigas y arboledas de cerezos. Ahí vive el gnomo ingeniero. `/locate structure arcane_grimoires:gnome_workshop` la encuentra. Clic derecho sobre el gnomo abre los intercambios:
+
+| Pide | Entrega | Existencias |
+| --- | --- | --- |
+| 2 aceros | 4 granadas de engranajes | 8 |
+| 10 aceros + 1 piedra media | Garfio de vapor | 1 |
+| 12 aceros + 6 escamas de Wyvern | Torreta de bolsillo | 1 |
+| 8 aceros + 1 piedra alta | Condensador de maná | 1 |
+| 3 piedras medias | 1 piedra alta | 2 |
+
+Pide las escamas del color que más lleve el jugador. Repone todo 24 000 ticks después de la primera venta. Los precios están en `workshop/GnomeTrades.java`, la casa en `worldgen/GnomeWorkshopShape.java` y los modelos e íconos salen de `scripts/workshop_assets.py`.
+
+## Anillos y amuletos
+
+Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con clic derecho o en el panel a la izquierda del Almacén Dimensional (mantener **G**), que también sirve para sacarlos. Se conservan al morir. El Códice muestra el coste y la recarga con lo que se lleva puesto.
+
+| Objeto | Efecto | Cómo se consigue |
+| --- | --- | --- |
+| Anillo del Manantial | El maná se regenera un 25 % más rápido | Mesa de trabajo: piedra mágica, 3 lingotes de oro y esencia de maná |
+| Anillo de Presteza | Las técnicas recargan un 12 % antes | Igual, con un reloj en el centro |
+| Anillo de Mesura | Las técnicas cuestan un 10 % menos | Igual, con un bloque de lapislázuli en el centro |
+| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y mago corrupto (5 %) |
+| Anillo de Resonancia | Los combos hacen un 50 % más de daño y los elementos duran 4 s más | Cofres del Coliseo (15 %) y de los campamentos goblin (5 %) |
+| Amuleto de la Reserva | +40 de maná máximo | Coloso o yeti astado (20 %) |
+| Amuleto del Ímpetu | Las técnicas hacen un 20 % más de daño y cuestan un 15 % más | Coloso |
+| Amuleto de la Égida | Absorbe un 25 % del daño recibido, a 2 MP por punto | Coloso |
+
+El Coloso suelta siempre uno de los tres amuletos al azar. Ninguna técnica pasa de 100 MP por culpa del Ímpetu. Sincronía y las burbujas de oxígeno tienen recarga fija, así que Presteza no las cambia. Los números están en `charm/Charm.java`. `scripts/charm_assets.py` dibuja los íconos y escribe las recetas.
+
+## Páginas prohibidas
+
+Una **Página sellada** reescribe una técnica del grimorio activo. Solo se abre con el portador en nivel 100, con clic derecho. Hay una por grimorio y no se pierde al morir ni al volver a sortear.
+
+Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los monstruos, no los animales ni los jugadores, y un jefe vale por cinco. Leer otra página durante la prueba suma diez. Al terminarla, el Códice (**K**) muestra un botón para alternar entre la forma original y la prohibida. La forma prohibida gasta el mismo maná y la misma recarga, y además cobra vida (2 puntos son un corazón). El precio nunca mata: si no alcanza la vida, la técnica no sale.
+
+| Grimorio | Técnica | Forma prohibida | Enemigos | Vida |
+| --- | --- | --- | ---: | ---: |
+| Llama Ceniza | Chispa Incendiaria | **Chispa Voraz:** cada chispa estalla a su alrededor | 40 | 2 |
+| Vendaval Cortante | Filo de Aire | **Filo de Ida y Vuelta:** atraviesa a todos y vuelve más fuerte | 40 | 2 |
+| Roca Primordial | Martillo de Montaña | **Martillo del Derrumbe:** dos temblores más, cada uno más ancho, para quien siga en el suelo | 20 | 6 |
+| Mareas Abisales | Ráfaga Abisal | **Torrente Abisal:** ocho chorros seguidos | 40 | 2 |
+| Relámpago Carmesí | Juicio Celestial | **Sentencia Múltiple:** hasta cinco rayos más sobre los enemigos cercanos | 20 | 6 |
+| Bosque Espinado | Dardos de Espina | **Semilla Voraz:** la semilla brota un segundo después, envenena y te cura | 40 | 2 |
+| Invierno Eterno | Estaca Glacial | **Estaca Astillada:** al clavarse se parte en seis astillas | 40 | 2 |
+| Acero Fantasmal | Guillotina Espectral | **Guillotina Insaciable:** remata a quien tenga 30 % de vida o menos y busca hasta cuatro víctimas más. No remata jefes ni jugadores | 25 | 4 |
+| Eclipse Sombrío | Dimensión Cortante | **Herida Abierta:** el corte queda abierto 5 segundos, arrastra y lastima | 20 | 6 |
+| Vacío Estelar | Destierro Breve | **Destierro Colectivo:** se lleva hasta ocho enemigos juntos | 25 | 4 |
+| Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
+| Gravedad Soberana | Lanzamiento Planetario | **Planeta Moribundo:** al caer atrae a todos y vuelve a estallar | 20 | 6 |
+
+La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
+
+La técnica de cada página, los enemigos que pide y la vida que cobra están en `page/ForbiddenPage.java`. Lo que hace cada forma está en `magic/ForbiddenForms.java`. `scripts/page_assets.py` dibuja el ícono.
+
+## Duelos de grimorio
+
+Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. Acero Fantasmal conserva el duelo con Saber en la mesa de herrería.
+
+| Grimorio | Altar | Guardián | Cómo se le gana | Reliquia (clic derecho) |
+| --- | --- | --- | --- | --- |
+| Llama Ceniza | Fogata | **Ignar** | Al 25 % de vida se rehace: hay que romperle la coraza antes | **Rescoldo:** tres caminos de fuego |
+| Vendaval Cortante | Campana | **Céfira** | Desvía los proyectiles, así que hay que ir cuerpo a cuerpo | **Filo de Céfira:** embestida que corta |
+| Roca Primordial | Cortapiedras | **Tectus** | Recibe la mitad del daño, salvo cuando el martillo se le clava en el suelo | **Puño de Tectus:** golpe y onda |
+| Mareas Abisales | Caldero con agua | **Nerea** | Se encierra en una burbuja que la cura si no se rompe | **Tridente de Nerea:** tres corrientes y absorción |
+| Relámpago Carmesí | Pararrayos | **Volkar** | Un golpe cuerpo a cuerpo mientras alza la lanza lo deja aturdido | **Sentencia:** rayos sobre cinco enemigos |
+| Bosque Espinado | Compostera | **Sylvara** | Planta tres semillas que la curan: hay que pisarlas | **Vara de Sylvara:** raíces que curan |
+| Invierno Eterno | Hielo azul | **Hiela** | Su tormenta alcanza todo menos el lugar a su lado, donde además es vulnerable | **Aguja del Invierno:** anillo de hielo |
+| Eclipse Sombrío | Sensor de luz solar | **Umbra** | Se divide en cuatro: la verdadera lleva la guadaña en la mano derecha | **Guadaña de Umbra:** aparece detrás y corta |
+| Vacío Estelar | Cofre de ender | **Astrael** | Al tocarlo de cerca se va y deja una estrella que estalla | **Cetro de Astrael:** agujero que arrastra y estalla |
+| Reloj Eterno | Repetidor | **Eón** | Al 35 % de vida retrocede el tiempo, salvo que se rompa el cristal | **Manecilla de Eón:** agujas giratorias y prisa |
+| Gravedad Soberana | Yunque | **Magna** | Tres lunas detienen un golpe cada una; sin ellas queda aturdida | **Maza de Magna:** levanta y estrella |
+
+Los ataques con zona se avisan en el suelo: el dibujo se llena y golpea cuando el relleno llega al borde. Las ondas se saltan. Por debajo de la mitad de la vida, cada guardián suma un ataque nuevo y descansa menos. Hay un tope al daño de cada golpe, para que ninguna técnica termine el duelo sola. Las estrellas sobre la cabeza indican que recibe un 50 % más de daño.
+
+Si el retador muere o se aleja más de 48 bloques durante 15 segundos, el guardián se va y no hay premio. Suelta su reliquia en cada victoria. Las reliquias no gastan maná: solo tienen recarga, de 25 a 60 segundos. El Códice (**K**) muestra a nivel 100 el altar que corresponde y si el duelo ya se ganó.
+
+La vida, la velocidad, el altar y la reliquia de cada guardián están en `duel/Guardian.java`. Sus ataques están en `duel/GuardianMoves.java` y su truco en `duel/GuardianEntity.java`. `scripts/guardian_assets.py` genera los modelos, las texturas, las animaciones y las reliquias.
+
+## Heraldo de la Ruptura
+
+Es el jefe final del mod y el que suelta el **Corazón de la Ruptura**. Se lo llama con el **Cuerno de la Ruptura** (`arcane_grimoires:rupture_horn`), que se arma en la mesa de trabajo:
+
+| | | |
+| --- | --- | --- |
+| Obsidiana llorosa | Ojo de ender | Obsidiana llorosa |
+| Reliquia de un duelo o Excalibur | Cuerno rúnico del yeti | Red del Gladiador, del campeón del coliseo |
+| Obsidiana llorosa | Piedra mágica de nivel alto | Obsidiana llorosa |
+
+El clic derecho lo toca y lo gasta. Hace falta lugar enfrente y una dificultad que no sea Pacífico, y solo puede haber un Heraldo cada 128 bloques. Si nadie queda en pie o cerca durante 20 segundos, se va y deja el cuerno para volver a intentarlo.
+
+Pelea contra todos los que estén en su círculo, de 24 bloques de radio, y solo se lo puede lastimar desde adentro. Tiene 900 de vida, atraviesa las paredes y no rompe bloques. Cada compañero de más reduce el daño que recibe, cada golpe tiene un tope y los aturdimientos lo retienen poco tiempo.
+
+| Fase | Ataque | Qué hacer |
+| --- | --- | --- |
+| 1 | **Tajo:** dos barridos con la guja y un corte hacia adelante | Alejarse y salir de la línea |
+| 1 | **Horizonte:** un corte largo en línea que se vuelve a abrir más ancho | Salir de la línea y no volver enseguida |
+| 1 | **Grietas:** cortes cruzados bajo cada jugador y una onda | Moverse y saltar la onda |
+| 1 | **Caída:** salta y golpea donde estaba su objetivo | Salir del círculo marcado |
+| 1 | **Umbral:** aparece detrás y corta | Seguir caminando |
+| 1 | **Proclama:** copia la magia del grimorio activo de cada jugador | Depende de cada grimorio |
+| 2 | **Mitades:** parte el círculo y golpea una mitad y después la otra | Cruzar la línea a tiempo |
+| 2 | **Puertas:** siete grietas que disparan proyectiles | No quedarse quieto |
+| 3 | **Borde:** golpea todo el borde y después el centro | Entrar y volver a salir |
+| 3 | **Costura:** dos cortes que giran desde el centro | Saltarlos o girar con ellos |
+
+Al llegar a dos tercios y a un tercio de la vida abre entre tres y cinco grietas, según cuántos jugadores haya, y nada lo lastima. Hay 14 segundos para pararse un momento sobre cada una. Si se cierran todas, queda aturdido y recibe un 50 % más de daño. Por cada una que quede abierta, golpea a todos y se cura un 4 %.
+
+Al vencerlo suelta siempre el Corazón de la Ruptura, la **Guja de la Ruptura** (`arcane_grimoires:relic_heraldo`), 2 páginas selladas, de 3 a 5 piedras mágicas de nivel alto, de 6 a 10 esencias de maná y de 6 a 10 de afinidad. Nada de eso se quema ni desaparece. El clic derecho de la guja abre un corte de 18 bloques que se repite, sin gastar maná y con 40 segundos de recarga.
+
+La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.java` y el cuerno y la guja en `duel/HeraldCall.java`. `scripts/herald_assets.py` genera el modelo, las texturas y las animaciones.
+
+## Logros
+
+La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al vincular el primer grimorio. Son 25, y cada uno explica dónde está lo que pide. El tronco lleva de un jefe al siguiente:
+
+1. **Arcane Grimoires:** vincular un grimorio.
+2. **Silencio en el campamento:** derrotar a un chamán goblin.
+3. **El favorito del público:** derrotar al Campeón del Coliseo.
+4. **Más dura será la caída:** derrotar al Coloso.
+5. **Lo que duerme bajo la nieve:** derrotar al yeti astado.
+6. **El último capítulo:** llegar al nivel 100.
+7. **Frente al guardián:** ganar un duelo de grimorio.
+8. **Algo responde al otro lado:** armar el Cuerno de la Ruptura.
+9. **El fin de la Ruptura:** derrotar al Heraldo.
+
+Las ramas premian los niveles 10 y 50, los combos, los anillos y amuletos, las páginas selladas, los doce duelos, el mímico, el acero, el gnomo y los Wyverns. Dos están ocultos hasta conseguirlos: portar dos grimorios y aprender Realidad Partida. El orden es una guía: ningún logro bloquea al siguiente. Los más difíciles dan de 50 a 500 puntos de experiencia de Minecraft.
+
+El Campeón, el Coloso, el yeti y el Heraldo cuentan para quien da el último golpe y para los jugadores vivos a menos de 48 bloques. En mundos ya empezados se reconocen solos el grimorio, el nivel, los duelos, las páginas y las joyas puestas. Los jefes derrotados antes de la 0.3.47 no quedaron anotados y hay que volver a vencerlos.
+
+El árbol está en `data/arcane_grimoires/advancement` y sus textos en `lang`. Además de las condiciones de Minecraft usa dos propias, en `advancement/`: `bearer` mira el progreso del portador y `deed` avisa de un hecho puntual. Para probar, `/advancement grant @s only arcane_grimoires:yeti` da uno y `/advancement revoke @s from arcane_grimoires:root` los quita todos; los que dependen del progreso vuelven al segundo.
+
 ## Estructura
 
 ```text
@@ -42,6 +246,9 @@ src/main/java/com/arcanegrimoires/
   net/       intenciones del cliente y estado validado por el servidor
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
+  page/      páginas prohibidas, su prueba y su guardado
+  advancement/ condiciones propias de los logros
+  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -63,6 +270,9 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios vincular ash_flame` elige Llama Ceniza e inicia su ritual. Pulsá **Tab** después de `vincular` para ver los identificadores.
 - `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
+- `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
+- `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
+- `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.
@@ -74,4 +284,18 @@ El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las
 
 Los comandos `grimorios-prueba` solo se registran en el entorno de desarrollo.
 
+## Explosión de la Supernova
 
+Desde la 0.3.31, el hongo y el polvo de la Supernova de Ceniza son una simulación de fuego y humo hecha en Blender 5.3 y pasada a dos texturas animadas (`textures/effect/supernova_smoke.png` y `supernova_fire.png`). Para rehacerla, ejecutá con Blender `scripts/supernova_sim.py` (simula y renderiza `hero` y `burst`), `scripts/supernova_atlas.py` (arma las grillas) y `scripts/supernova_merge.py` (deja las texturas finales). `NovaFlipbook` las reproduce en el juego. Desde la 0.3.32, con un paquete de shaders de Iris activo el humo se dibuja más oscuro y el destello sin halos, porque el paquete ya suma su propio brillo.
+
+## Fin del Espacio: agujero negro y Big Bang
+
+Desde la 0.3.34, el agujero negro de la técnica de nivel 100 de Vacío Estelar es un shader de Veil (`pinwheel/post/big_bang.json` y `pinwheel/shaders/program/big_bang/screen.fsh`) que sigue cada rayo de luz alrededor del agujero: por eso el paisaje se curva y el disco se ve también por arriba y por abajo. `BangShaders` le pasa el centro, el tamaño y el momento. La explosión es una simulación sin gravedad hecha en Blender 5.3 y guardada en `textures/effect/big_bang.png`; `BangFlipbook` la reproduce con otro giro en cada lanzamiento. La pose es `player_animations/big_bang.json`. El daño, los tiempos y la música no cambiaron.
+
+Para rehacer la explosión, ejecutá con Blender `scripts/bigbang_sim.py` (la textura actual usa resolución 184, 1024 píxeles y 40 muestras) y después `scripts/bigbang_atlas.py` con 8 columnas y celdas de 512. Los cuadros usados son del 1 al 20 y después los pares del 22 al 60.
+
+Con un paquete de shaders de Iris activo no corre el shader de Veil: el agujero se dibuja con la geometría anterior y la explosión de Blender se mantiene, con menos brillo.
+
+## Sonidos grabados
+
+Desde la 0.3.37, la Supernova de Ceniza, el Fin del Espacio y el Coliseo usan grabaciones de Freesound y Kenney con licencia CC0. Autores y enlaces: `assets/arcane_grimoires/sounds/credits.txt`. Los eventos se registran en `ArcaneSounds` y los archivos se rehacen con `scripts/sounds.ps1`, que necesita ffmpeg y los originales. La carga de la Supernova se corta si se suelta antes de tiempo. La música del agujero negro no cambió.

@@ -3,6 +3,7 @@ package com.arcanegrimoires.ritual;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
+import com.arcanegrimoires.page.ForbiddenPage;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -49,6 +50,20 @@ public final class GrimoireCommands {
                 .then(reroll)
                 .then(bind)
                 .then(experience)
+                .then(Commands.literal("pagina")
+                        .then(Commands.literal("dominar").executes(ctx -> page(ctx, true)))
+                        .then(Commands.literal("olvidar").executes(ctx -> page(ctx, false))))
+                .then(Commands.literal("duelo")
+                        .executes(ctx -> duel(ctx, ""))
+                        .then(Commands.argument("grimorio", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(com.arcanegrimoires.duel.Guardian.values()).map(guardian -> guardian.book), builder))
+                                .executes(ctx -> duel(ctx, StringArgumentType.getString(ctx, "grimorio")))))
+                .then(Commands.literal("heraldo")
+                        .executes(GrimoireCommands::herald)
+                        .then(Commands.argument("ataque", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.HeraldCall.moves(), builder))
+                                .executes(GrimoireCommands::heraldMove)))
                 .then(Commands.literal("enfriamientos")
                         .then(cooldownAction("omitir", CooldownAction.OMIT))
                         .then(cooldownAction("restaurar", CooldownAction.RESTORE))
@@ -114,6 +129,57 @@ public final class GrimoireCommands {
         }
         source.sendSuccess(() -> Component.translatable("message.arcane_grimoires.ritual.started", player.getDisplayName()), false);
         return 1;
+    }
+
+    /** For testing: masters or forgets the forbidden page of the active grimoire. */
+    private static int page(CommandContext<CommandSourceStack> ctx, boolean master) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var data = GrimoireHolder.of(player);
+        var page = ForbiddenPage.of(data.activeBook());
+        if (page == null || data.binding) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.page.unbound"));
+            return 0;
+        }
+        data.pages.forget(page);
+        if (master) {
+            data.pages.open(page);
+            data.pages.advance(page, page.feats);
+        }
+        ArcaneNetwork.send(player);
+        ctx.getSource().sendSuccess(() -> Component.translatable(master ? "message.arcane_grimoires.page.mastered"
+                : "message.arcane_grimoires.page.forgotten", page.title()), false);
+        return 1;
+    }
+
+    /** For testing: calls a guardian at any level and without its altar. Saber keeps her own command. */
+    private static int duel(CommandContext<CommandSourceStack> ctx, String book) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var guardian = com.arcanegrimoires.duel.Guardian.of(book.isEmpty() ? GrimoireHolder.of(player).activeBook() : Grimoires.get(book));
+        if (guardian == null || com.arcanegrimoires.duel.Duels.busy(player) || !com.arcanegrimoires.duel.Duels.summon(player, guardian)) {
+            ctx.getSource().sendFailure(Component.translatable(guardian == null ? "message.arcane_grimoires.duel.unknown"
+                    : com.arcanegrimoires.duel.Duels.busy(player) ? "message.arcane_grimoires.duel.busy" : "message.arcane_grimoires.duel.no_space",
+                    guardian == null ? "" : guardian.shortName()));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable("message.arcane_grimoires.duel.summoned", guardian.title()), false);
+        return 1;
+    }
+
+    /** For testing: calls the Herald of the Rupture without its horn. */
+    private static int herald(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String trouble = com.arcanegrimoires.duel.HeraldCall.summon(ctx.getSource().getPlayerOrException());
+        if (trouble != null) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald." + trouble));
+            return 0;
+        }
+        return 1;
+    }
+
+    /** For testing: makes the Herald in front start one of its attacks. */
+    private static int heraldMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        if (com.arcanegrimoires.duel.HeraldCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald.not_now"));
+        return 0;
     }
 
     private static int awardExperience(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

@@ -1,5 +1,8 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.ritual.GrimoireRitualEntity;
+import com.arcanegrimoires.ritual.RitualSequence;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.model.HumanoidModel;
@@ -32,7 +35,50 @@ public final class ProceduralPlayerPose {
 
     private ProceduralPlayerPose() {}
 
+    // Synced owner and second choice arrive after the entity enters the client world.
+    private static final java.util.Set<GrimoireRitualEntity> rituals = new java.util.HashSet<>();
+
+    public static void trackRituals() {
+        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof GrimoireRitualEntity ritual) rituals.add(ritual);
+        });
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof GrimoireRitualEntity ritual) rituals.remove(ritual);
+        });
+    }
+
+    private static GrimoireRitualEntity surprise(Player player, float partial) {
+        for (var ritual : rituals) {
+            if (ritual.level() != player.level() || ritual.ownerId() != player.getId() || ritual.second() == null) continue;
+            float age = ritual.age(partial);
+            if (age >= RitualSequence.SURPRISE && age < RitualSequence.SECOND_REVEAL + RitualSequence.BURST) return ritual;
+        }
+        return null;
+    }
+
+    private static float reaction(float t) {
+        return RitualSequence.ease(t, 0, 6) * (1 - RitualSequence.ease(t,
+                RitualSequence.SECOND_REVEAL - RitualSequence.SURPRISE + RitualSequence.FLIGHT, 25));
+    }
+
     public static void apply(HumanoidModel<?> model, Player player, float walk, float strength, float partial) {
+        var ritual = surprise(player, partial);
+        if (ritual != null) {
+            float t = ritual.age(partial) - RitualSequence.SURPRISE;
+            float weight = reaction(t);
+            float jump = Mth.sin(Math.min(1, t/11) * Mth.PI);
+            model.head.yRot = Mth.lerp(weight, model.head.yRot, -.14F);
+            model.head.xRot = Mth.lerp(weight, model.head.xRot, .43F * (1 - RitualSequence.ease(t, 5, 13)) - .16F*jump);
+            model.body.xRot -= .15F*jump;
+            float lift = -.72F - .37F*jump;
+            model.rightArm.xRot = Mth.lerp(weight, model.rightArm.xRot, lift);
+            model.leftArm.xRot = Mth.lerp(weight, model.leftArm.xRot, lift);
+            model.rightArm.zRot += weight*.69F;
+            model.leftArm.zRot -= weight*.69F;
+            model.rightLeg.xRot += .28F*jump;
+            model.leftLeg.xRot -= .31F*jump;
+            return;
+        }
         if (IceAgeView.pose(model,player,partial) || FaultCinema.pose(model, player, partial)) return;
         if (GaleView.spinning(player)) {
             model.body.setRotation(0,0,0);
@@ -86,7 +132,8 @@ public final class ProceduralPlayerPose {
             add(model.leftArm, base.left * (1 - moving * .35F) - sprint * step * .19F, -base.twist * .35F, -base.spread, weight);
         add(model.rightLeg, base.rightLeg * (1 - moving) + sprint * .18F, .035F * (element - 5), .03F, weight);
         add(model.leftLeg, base.leftLeg * (1 - moving) + sprint * .18F, -.035F * (element - 5), -.03F, weight);
-        if (casting) {
+        // Fin del Espacio moves with its own animation, see SpellPose.
+        if (casting && cast.visual.shape() != SpellVisual.Shape.BIG_BANG) {
             CastChoreography.paint(model, cast, poseAge, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
                     moving, !player.onGround(), partial);
         }
@@ -118,6 +165,15 @@ public final class ProceduralPlayerPose {
     }
 
     public static void root(Player player, PoseStack stack, float yaw, float partial) {
+        var ritual = surprise(player, partial);
+        if (ritual != null) {
+            float t = ritual.age(partial) - RitualSequence.SURPRISE;
+            float jump = Mth.sin(Math.min(1, t/11) * Mth.PI);
+            float turn = Mth.wrapDegrees(yaw - ritual.facing() + 31);
+            stack.mulPose(Axis.YP.rotationDegrees(turn * reaction(t)));
+            stack.translate(0, .22 * jump, .16 * jump);
+            return;
+        }
         if (FaultCinema.root(player, stack, yaw, partial)) { return; }
         if (GaleView.spinning(player)) {
             // Riptide silhouette without the vanilla collision attack or rolling the camera.

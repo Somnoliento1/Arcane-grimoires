@@ -1,0 +1,10 @@
+{
+  "structures": [{ "structure": "arcane_grimoires:yeti_cave", "weight": 1 }],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 16,
+    "separation": 8,
+    "salt": 730264519,
+    "exclusion_zone": { "other_set": "minecraft:villages", "chunk_count": 6 }
+  }
+}

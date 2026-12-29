@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.level.ClipContext;
@@ -84,13 +83,14 @@ public final class GlacialSarcophagus {
     }
 
     private boolean foe(LivingEntity e) {
-        return (e instanceof Mob || e instanceof ServerPlayer player && !player.isCreative())
+        return SpellEffects.combatant(e)
                 && cast.enemy(e) && !cast.allied(e);
     }
 
     private void gather(int age) {
         for (var e : cast.enemies(center,RADIUS)) {
-            if (!foe(e) || caught.containsKey(e) || HELD.containsKey(e)) continue;
+            // The colossus is too big for the claw: only the final blast reaches it.
+            if (e instanceof com.arcanegrimoires.coliseum.ColossusPartEntity || !foe(e) || caught.containsKey(e) || HELD.containsKey(e)) continue;
             e.stopRiding();
             // Preserve the approach angle and a little space between captured bodies.
             Vec3 offset = e.position().subtract(center).multiply(1,0,1);

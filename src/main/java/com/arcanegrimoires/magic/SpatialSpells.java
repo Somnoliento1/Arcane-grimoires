@@ -74,6 +74,10 @@ public final class SpatialSpells {
         if (hit == null) { return; }
         if (SpellEffects.has(hit, SpellEffects.Mark.FROZEN)) { c.fail("message.arcane_grimoires.stasis.active"); return; }
         c.focusVisual(hit.getBoundingBox().getCenter());
+        banish(c, hit);
+    }
+
+    static void banish(Cast c, LivingEntity hit) {
         boolean invisible = hit.isInvisible();
         Vec3 at = hit.position();
         hit.setInvisible(true);

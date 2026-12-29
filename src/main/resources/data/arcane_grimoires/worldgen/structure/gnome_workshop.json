@@ -1,0 +1,9 @@
+{
+  "type": "arcane_grimoires:gnome_workshop",
+  "biomes": "#arcane_grimoires:has_structure/gnome_workshop",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {
+    "monster": { "bounding_box": "full", "spawns": [] }
+  }
+}

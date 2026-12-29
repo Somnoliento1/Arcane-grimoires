@@ -8,6 +8,8 @@ interface CinemaScript {
 
     float age(float var1);
 
+    default int cameraEntry() { return 0; }
+
     int cameraReturn();
 
     int cameraEnd();

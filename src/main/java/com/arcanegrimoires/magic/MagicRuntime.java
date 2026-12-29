@@ -63,7 +63,7 @@ public final class MagicRuntime {
         scheduleWorld(level, ticks, job, () -> {});
     }
 
-    static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
+    public static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
         world(level).jobs.add(new Job(null, level.getGameTime() + 1, ticks, job, finish, false));
     }
 
@@ -84,6 +84,7 @@ public final class MagicRuntime {
         MistCurtain.tick(level);
         Pillars.tick(level);
         SpellEffects.tick(level);
+        ElementalCombos.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
         var effects = WORLDS.get(level);
         if (effects == null) {
@@ -175,13 +176,16 @@ public final class MagicRuntime {
             }
         });
         WORLDS.keySet().removeIf(level -> level.getServer() == server);
+        RealityRift.stop();
         SpellEffects.stop(server);
         Pillars.stop(server);
+        ElementalCombos.stop(server);
     }
 
     public static void clearPlayerEffects(ServerPlayer player) {
         ThornBeast.clear(player);
         EdenGarden.cancel(player);
+        RealityRift.clear(player);
         WaterShell.clear(player);
         MistCurtain.clearOwner(player);
         SurfMagic.cancel(player);
@@ -192,6 +196,7 @@ public final class MagicRuntime {
         TerracottaColossus.dismiss(player);
         Pillars.clear(player);
         SpellEffects.clear(player);
+        ElementalCombos.clear(player);
         WORLDS.values().forEach(data -> {
             data.marks.remove(player.getUUID());
             data.windSteps.remove(player.getUUID());
@@ -271,9 +276,12 @@ public final class MagicRuntime {
     }
 
     public static boolean actionsBlocked(LivingEntity entity) {
-        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player))
+        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
+                        || RealityRift.invoking(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
-                || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity);
+                || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
+                // A net roots a player but leaves the hands free.
+                || !(entity instanceof net.minecraft.world.entity.player.Player) && SpellEffects.has(entity, SpellEffects.Mark.NETTED);
     }
 
     public static float adjustDamage(LivingEntity entity, DamageSource source, float amount) {
@@ -294,6 +302,8 @@ public final class MagicRuntime {
     public static float effectiveArmor(DamageSource source, float armor) { return SteelDamage.effectiveArmor(source, armor); }
 
     public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        // Resolve the channel cost even if the ultimate just granted cinematic immunity.
+        if (source.is(com.arcanegrimoires.net.UltimateChannel.BACKLASH)) return true;
         var direct = source.getDirectEntity();
         var attacker = source.getEntity();
         if (SpellEffects.frozenBeforeAction(direct) || attacker != direct && SpellEffects.frozenBeforeAction(attacker)
@@ -309,7 +319,8 @@ public final class MagicRuntime {
                         && projectile.getTags().contains(SpellEffects.REDIRECTED_PROJECTILE)
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
-                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player))
+                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
+                        || RealityRift.invoking(player))
                         && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
@@ -327,6 +338,8 @@ public final class MagicRuntime {
         var progression = GrimoireHolder.of(player);
         if (progression.assigned() && !progression.binding) {
             progression.award(4);
+            com.arcanegrimoires.charm.Charms.reap(player, entity);
+            Cast.felled(player, entity);
             ArcaneNetwork.send(player);
         }
     }

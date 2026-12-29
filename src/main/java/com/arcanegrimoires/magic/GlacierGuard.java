@@ -2,13 +2,11 @@ package com.arcanegrimoires.magic;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
@@ -74,9 +72,9 @@ public final class GlacierGuard extends SnowGolem {
 
     private boolean hostile(LivingEntity target) {
         if (!cast.enemy(target) || cast.allied(target) || target.isAlliedTo(cast.player)
-                || !(target instanceof Mob || target instanceof ServerPlayer p && !p.isCreative())) return false;
+                || !SpellEffects.combatant(target)) return false;
         double x = target.getX()-center.x, z = target.getZ()-center.z;
-        return x*x+z*z<=IceAge.RADIUS*IceAge.RADIUS;
+        return x*x+z*z<=cast.radiusSquared(IceAge.RADIUS);
     }
 
     @Override public void setTarget(LivingEntity target) {
