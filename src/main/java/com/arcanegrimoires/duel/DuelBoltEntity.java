@@ -40,7 +40,7 @@ public final class DuelBoltEntity extends Projectile {
         setOwner(magic.caster);
         setPos(from);
         setDeltaMovement(speed);
-        entityData.set(STYLE, magic.style.ordinal());
+        entityData.set(STYLE, magic.ink());
         entityData.set(SIZE, size);
     }
 
@@ -50,7 +50,9 @@ public final class DuelBoltEntity extends Projectile {
         builder.define(SIZE, .45F);
     }
 
-    public Guardian style() { return Guardian.at(entityData.get(STYLE)); }
+    /** Null for the ones that the Herald throws. */
+    public Guardian style() { return ink() == DuelCue.RUPTURE ? null : Guardian.at(ink()); }
+    public int ink() { return entityData.get(STYLE); }
     public float size() { return entityData.get(SIZE); }
 
     @Override

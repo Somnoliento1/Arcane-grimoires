@@ -25,8 +25,14 @@ public record DuelCue(Shape shape, int caster, int guardian, Vec3 at, Vec3 end, 
         /** end is the way it faces. */ SWEEP,
         /** Drags towards its middle during its whole life. */ PULL,
         BLINK, SEED,
-        /** Something broke: a shell, a reflection, a moon, a seed. */ SHATTER
+        /** Something broke: a shell, a reflection, a moon, a seed. */ SHATTER,
+        /** Half of a disc of that radius; end looks towards the half that is struck. */ HALF,
+        /** An oval door in the air; end is the way it faces. */ GATE,
+        /** A crack that has to be closed by standing on it; end.x is its number. */ SEAM
     }
+
+    /** The colours of the Herald come after those of the guardians. */
+    public static final int RUPTURE = Guardian.values().length;
 
     private static final Shape[] SHAPES = Shape.values();
     public static final Type<DuelCue> ID = new Type<>(ArcaneGrimoires.id("duel_cue"));

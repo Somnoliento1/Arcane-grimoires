@@ -53,7 +53,7 @@ El combo gasta los dos elementos, y ese enemigo no recibe otro hasta 3 segundos 
 - Daña al cortar, al abrirse, mientras se está adentro y al cerrarse. No rompe bloques.
 - La cinemática solo la ve quien la lanza. Durante ella no puede actuar ni recibir daño.
 
-El Corazón todavía no se consigue en supervivencia: lo va a soltar un jefe futuro, que solo tiene que nombrarlo en su tabla de botín. Mientras tanto, `/give @s arcane_grimoires:rift_heart` lo entrega.
+El Corazón lo suelta siempre el [Heraldo de la Ruptura](#heraldo-de-la-ruptura). Para probar la técnica sin pelear, `/give @s arcane_grimoires:rift_heart` lo entrega.
 
 La pose es una animación de Player Animation Library (`player_animations/reality_rift.json`), que se puede abrir y retocar en Blockbench. El espacio de adentro, la luz de la mano, el resplandor y la onda que sale con cada golpe son shaders de Veil (`pinwheel/shaders/program/reality_rift` y `pinwheel/post/reality_rift.json`). Con un paquete de shaders de Iris activo la técnica se dibuja sin esos shaders, como antes de la 0.3.30.
 
@@ -184,6 +184,39 @@ Si el retador muere o se aleja más de 48 bloques durante 15 segundos, el guardi
 
 La vida, la velocidad, el altar y la reliquia de cada guardián están en `duel/Guardian.java`. Sus ataques están en `duel/GuardianMoves.java` y su truco en `duel/GuardianEntity.java`. `scripts/guardian_assets.py` genera los modelos, las texturas, las animaciones y las reliquias.
 
+## Heraldo de la Ruptura
+
+Es el jefe final del mod y el que suelta el **Corazón de la Ruptura**. Se lo llama con el **Cuerno de la Ruptura** (`arcane_grimoires:rupture_horn`), que se arma en la mesa de trabajo:
+
+| | | |
+| --- | --- | --- |
+| Obsidiana llorosa | Ojo de ender | Obsidiana llorosa |
+| Reliquia de un duelo o Excalibur | Cuerno rúnico del yeti | Red del Gladiador, del campeón del coliseo |
+| Obsidiana llorosa | Piedra mágica de nivel alto | Obsidiana llorosa |
+
+El clic derecho lo toca y lo gasta. Hace falta lugar enfrente y una dificultad que no sea Pacífico, y solo puede haber un Heraldo cada 128 bloques. Si nadie queda en pie o cerca durante 20 segundos, se va y deja el cuerno para volver a intentarlo.
+
+Pelea contra todos los que estén en su círculo, de 24 bloques de radio, y solo se lo puede lastimar desde adentro. Tiene 900 de vida, atraviesa las paredes y no rompe bloques. Cada compañero de más reduce el daño que recibe, cada golpe tiene un tope y los aturdimientos lo retienen poco tiempo.
+
+| Fase | Ataque | Qué hacer |
+| --- | --- | --- |
+| 1 | **Tajo:** dos barridos con la guja y un corte hacia adelante | Alejarse y salir de la línea |
+| 1 | **Horizonte:** un corte largo en línea que se vuelve a abrir más ancho | Salir de la línea y no volver enseguida |
+| 1 | **Grietas:** cortes cruzados bajo cada jugador y una onda | Moverse y saltar la onda |
+| 1 | **Caída:** salta y golpea donde estaba su objetivo | Salir del círculo marcado |
+| 1 | **Umbral:** aparece detrás y corta | Seguir caminando |
+| 1 | **Proclama:** copia la magia del grimorio activo de cada jugador | Depende de cada grimorio |
+| 2 | **Mitades:** parte el círculo y golpea una mitad y después la otra | Cruzar la línea a tiempo |
+| 2 | **Puertas:** siete grietas que disparan proyectiles | No quedarse quieto |
+| 3 | **Borde:** golpea todo el borde y después el centro | Entrar y volver a salir |
+| 3 | **Costura:** dos cortes que giran desde el centro | Saltarlos o girar con ellos |
+
+Al llegar a dos tercios y a un tercio de la vida abre entre tres y cinco grietas, según cuántos jugadores haya, y nada lo lastima. Hay 14 segundos para pararse un momento sobre cada una. Si se cierran todas, queda aturdido y recibe un 50 % más de daño. Por cada una que quede abierta, golpea a todos y se cura un 4 %.
+
+Al vencerlo suelta siempre el Corazón de la Ruptura, la **Guja de la Ruptura** (`arcane_grimoires:relic_heraldo`), 2 páginas selladas, de 3 a 5 piedras mágicas de nivel alto, de 6 a 10 esencias de maná y de 6 a 10 de afinidad. Nada de eso se quema ni desaparece. El clic derecho de la guja abre un corte de 18 bloques que se repite, sin gastar maná y con 40 segundos de recarga.
+
+La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.java` y el cuerno y la guja en `duel/HeraldCall.java`. `scripts/herald_assets.py` genera el modelo, las texturas y las animaciones.
+
 ## Estructura
 
 ```text
@@ -194,7 +227,7 @@ src/main/java/com/arcanegrimoires/
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
   page/      páginas prohibidas, su prueba y su guardado
-  duel/      guardianes de los grimorios, sus ataques y sus reliquias
+  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -218,6 +251,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
+- `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.

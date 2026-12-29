@@ -39,6 +39,7 @@ public final class Duels {
         for (Guardian guardian : Guardian.values()) {
             RELICS.put(guardian, Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(guardian.relic()), new RelicItem(guardian)));
         }
+        HeraldCall.register();
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> RELICS.values().forEach(entries::accept));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
             if (!(player instanceof ServerPlayer bearer) || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()

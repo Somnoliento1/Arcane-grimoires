@@ -104,6 +104,11 @@ public final class ArcaneEntities {
                     .sized(.8F, 2.3F).eyeHeight(2).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":guardian"));
 
+    public static final EntityType<com.arcanegrimoires.duel.HeraldEntity> RUPTURE_HERALD = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("rupture_herald"), EntityType.Builder.of(com.arcanegrimoires.duel.HeraldEntity::new, MobCategory.MONSTER)
+                    .sized(1.7F, 4.8F).eyeHeight(4.1F).fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":rupture_herald"));
+
     public static final EntityType<com.arcanegrimoires.duel.DuelBoltEntity> DUEL_BOLT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("duel_bolt"), EntityType.Builder.<com.arcanegrimoires.duel.DuelBoltEntity>of(com.arcanegrimoires.duel.DuelBoltEntity::new, MobCategory.MISC)
                     .sized(.4F, .4F).noSave().noSummon().fireImmune().clientTrackingRange(8).updateInterval(1)

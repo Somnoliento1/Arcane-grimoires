@@ -41,7 +41,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /** The guardian of a grimoire. It only fights whoever challenged it, and it leaves with the duel. */
-public final class GuardianEntity extends Monster implements GeoEntity {
+public final class GuardianEntity extends Monster implements GeoEntity, Duelist {
     /** No blow takes more than this share of its health, so that no single technique ends the duel. */
     private static final float HARDEST_BLOW = .10F;
     private static final int LEAVE_AFTER = 300, REST = 14, LATE_REST = 7;

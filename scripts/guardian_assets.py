@@ -599,5 +599,6 @@ def build(name, make):
     print(f"{name}: {sum(len(b.get('cubes', [])) for b in bones)} cubes, sheet used to row {sheet.used}")
 
 
-for name, make in GUARDIANS.items():
-    build(name, make)
+if __name__ == "__main__":
+    for name, make in GUARDIANS.items():
+        build(name, make)

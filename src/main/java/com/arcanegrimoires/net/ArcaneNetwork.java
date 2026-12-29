@@ -483,6 +483,7 @@ public final class ArcaneNetwork {
         data.excaliburReadyAt = 0;
         player.getCooldowns().removeCooldown(BuiltInRegistries.ITEM.get(ArcaneGrimoires.id("excalibur")));
         for (var guardian : com.arcanegrimoires.duel.Guardian.values()) { player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.Duels.relic(guardian)); }
+        player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.HeraldCall.GLAIVE);
         send(player);
     }
 

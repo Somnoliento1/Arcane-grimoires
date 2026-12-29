@@ -48,6 +48,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.mob.MimicChecks.verify();
         com.arcanegrimoires.page.PageChecks.verify();
         com.arcanegrimoires.duel.DuelChecks.verify();
+        com.arcanegrimoires.duel.HeraldChecks.verify();
         com.arcanegrimoires.worldgen.GoblinShamanChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();
         com.arcanegrimoires.client.vfx.CarryChecks.verify();

@@ -59,6 +59,11 @@ public final class GrimoireCommands {
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         java.util.Arrays.stream(com.arcanegrimoires.duel.Guardian.values()).map(guardian -> guardian.book), builder))
                                 .executes(ctx -> duel(ctx, StringArgumentType.getString(ctx, "grimorio")))))
+                .then(Commands.literal("heraldo")
+                        .executes(GrimoireCommands::herald)
+                        .then(Commands.argument("ataque", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.HeraldCall.moves(), builder))
+                                .executes(GrimoireCommands::heraldMove)))
                 .then(Commands.literal("enfriamientos")
                         .then(cooldownAction("omitir", CooldownAction.OMIT))
                         .then(cooldownAction("restaurar", CooldownAction.RESTORE))
@@ -158,6 +163,23 @@ public final class GrimoireCommands {
         }
         ctx.getSource().sendSuccess(() -> Component.translatable("message.arcane_grimoires.duel.summoned", guardian.title()), false);
         return 1;
+    }
+
+    /** For testing: calls the Herald of the Rupture without its horn. */
+    private static int herald(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String trouble = com.arcanegrimoires.duel.HeraldCall.summon(ctx.getSource().getPlayerOrException());
+        if (trouble != null) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald." + trouble));
+            return 0;
+        }
+        return 1;
+    }
+
+    /** For testing: makes the Herald in front start one of its attacks. */
+    private static int heraldMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        if (com.arcanegrimoires.duel.HeraldCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald.not_now"));
+        return 0;
     }
 
     private static int awardExperience(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

@@ -31,9 +31,12 @@ public final class DuelMagic {
     private static final double WAVE_HEIGHT = .55, WAVE_DEPTH = 1.1;
     private static final double HAND_WIDTH = .55, HAND_HEIGHT = 1.0;
     private static final int ZONE_BEAT = 10;
+    /** Whoever stands on the dividing line is spared. */
+    private static final double EDGE = .25;
 
     final LivingEntity caster;
     final ServerLevel level;
+    /** Null when it is the magic of the Herald. */
     final Guardian style;
     private final Predicate<LivingEntity> foe;
     private int breath;
@@ -85,6 +88,34 @@ public final class DuelMagic {
                 double margin = hit.getBbWidth() * .5;
                 if (along > -margin && along < length + margin && across <= halfWidth + margin) { strike(hit, damage, hit.position().subtract(axis)); }
             }
+        });
+    }
+
+    /** A line that opens again, wider, over its own scar. */
+    void wound(Vec3 from, Vec3 to, double halfWidth, int delay, float damage) {
+        line(from, to, halfWidth, delay, damage);
+        after(delay + 6, () -> line(from, to, halfWidth * 2.1, 20, damage));
+    }
+
+    /** Everything on one side of a middle, as far as a radius. {@code way} looks towards the side that is lost. */
+    void half(Vec3 at, Vec3 way, double radius, int delay, float damage) {
+        Vec3 spot = ground(at);
+        cue(Shape.HALF, spot, way, radius, 0, delay, 22);
+        after(delay, () -> {
+            boom(spot, radius);
+            for (LivingEntity hit : around(spot, radius)) {
+                if (hit.position().subtract(spot).dot(way) > EDGE) { strike(hit, damage, hit.position().subtract(way)); }
+            }
+        });
+    }
+
+    /** A door that stays open for a while and lets one bolt through. */
+    void gate(Vec3 at, Vec3 towards, int delay, double speed, float damage, LivingEntity target) {
+        Vec3 way = towards.subtract(at).normalize();
+        cue(Shape.GATE, at, way, 1.5, 0, 0, delay + 12);
+        after(delay, () -> {
+            bolt(at, way, speed, .015, 60, .7F, damage, 0, target);
+            sound(voice(), at, 1.2F, 1.3F);
         });
     }
 
@@ -182,8 +213,11 @@ public final class DuelMagic {
         sound(SoundEvents.GLASS_BREAK, at, 1.4F, .7F);
     }
 
+    /** Which colours the client paints it with. */
+    int ink() { return style == null ? DuelCue.RUPTURE : style.ordinal(); }
+
     void cue(Shape shape, Vec3 at, Vec3 end, double radius, double inner, int delay, int life) {
-        new DuelCue(shape, caster.getId(), style.ordinal(), at, end, (float) radius, (float) inner, delay, life).send(level);
+        new DuelCue(shape, caster.getId(), ink(), at, end, (float) radius, (float) inner, delay, life).send(level);
     }
 
     // ---------- blows ----------
@@ -201,6 +235,7 @@ public final class DuelMagic {
     /** What the magic of each grimoire leaves on its victim. */
     private void touch(LivingEntity victim, Vec3 from) {
         Vec3 away = victim.position().subtract(from).multiply(1, 0, 1).normalize();
+        if (style == null) { shove(victim, away.scale(.35).add(0, .15, 0)); return; }
         switch (style) {
             case IGNAR -> victim.igniteForSeconds(3);
             case CEFIRA -> shove(victim, away.scale(.75).add(0, .32, 0));
@@ -235,7 +270,7 @@ public final class DuelMagic {
 
     boolean valid() {
         return caster.isAlive() && !caster.isRemoved() && caster.level() == level && SpellEffects.canAttack(caster)
-                && !(caster instanceof GuardianEntity guardian && guardian.act() == Act.DEFEAT);
+                && !(caster instanceof Duelist duelist && duelist.act() == Act.DEFEAT);
     }
 
     void run(int ticks, IntPredicate step) {
@@ -305,6 +340,7 @@ public final class DuelMagic {
     private void boom(Vec3 at, double radius) { sound(landing(), at, (float) Math.min(2, .9 + radius * .12), (float) Math.max(.6, 1.15 - radius * .05)); }
 
     SoundEvent landing() {
+        if (style == null) { return SoundEvents.WARDEN_ATTACK_IMPACT; }
         return switch (style) {
             case IGNAR -> SoundEvents.FIRECHARGE_USE;
             case CEFIRA -> SoundEvents.WIND_CHARGE_BURST.value();
@@ -322,6 +358,7 @@ public final class DuelMagic {
 
     /** The sound of its magic leaving the hand. */
     SoundEvent voice() {
+        if (style == null) { return SoundEvents.ILLUSIONER_CAST_SPELL; }
         return switch (style) {
             case IGNAR -> SoundEvents.BLAZE_SHOOT;
             case CEFIRA -> SoundEvents.BREEZE_SHOOT;
@@ -338,6 +375,7 @@ public final class DuelMagic {
     }
 
     private SoundEvent blinkSound() {
+        if (style == null) { return SoundEvents.ENDERMAN_TELEPORT; }
         return switch (style) {
             case CEFIRA -> SoundEvents.BREEZE_JUMP;
             case VOLKAR -> SoundEvents.TRIDENT_RIPTIDE_3.value();

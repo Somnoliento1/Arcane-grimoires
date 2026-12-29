@@ -24,8 +24,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
 /**
- * The relic that teaches Realidad Partida to a bearer of Stellar Void, and is spent doing it. Nothing drops it yet:
- * the boss that will guard it only has to name {@code arcane_grimoires:rift_heart} in its loot table.
+ * The relic that teaches Realidad Partida to a bearer of Stellar Void, and is spent doing it. The Herald of the
+ * Rupture always leaves one.
  */
 public final class RiftHeartItem extends Item {
     public static final String NAME = "rift_heart";
