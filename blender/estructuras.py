@@ -148,6 +148,59 @@ def bipedo(t, both=True):
     t.tremble('cabeza', 'rotation_euler', 2, 2.0, CAE, VUELTA, 11)
 
 
+def resiste(t, armed=True):
+    """Someone who can bear it. It never touches the ground: it takes the blow in a lunge, stands up against the weight and shakes it off."""
+    t.still('cuerpo', 'cabeza', 'pie.R', 'pie.L')
+    t.key('pie.L', 1, (0, 0, 0)); t.key('pie.L', 3, (.04, -.34, .12)); t.key('pie.L', 5, (.10, -.52, 0)); t.key('pie.L', VUELTA + 10, (.10, -.52, 0))
+    t.key('pie.R', 2, (0, 0, 0)); t.key('pie.R', 5, (-.06, .52, .05)); t.key('pie.R', VUELTA + 8, (-.06, .52, .05))
+    low, high = (-.44, 25), (-.20, 11)
+    for f, y, (z, lean), side in ((2, 0, (-.08, 6), 0), (5, -.04, (-.42, 24), -5), (10, -.06, (-.25, 12), -3), (CEDE, -.06, (-.28, 14), -3), (SUELO, -.05, (-.50, 31), -6), (CAE, -.05, low, -5),
+                                  (27, -.06, (-.36, 20), -4), (33, -.08, high, -2), (39, -.07, (-.27, 15), -4), (45, -.08, (-.18, 9), -2), (52, -.08, (-.19, 10), -2)):
+        t.body(f, y, z, (lean, 0, side), ease='BACK' if f == 5 else None, way='EASE_OUT' if f == 5 else 'AUTO')
+    # The eyes stay on the enemy.
+    for f, nod in ((1, 2), (4, 26), (9, -12), (CEDE, -14), (SUELO, 6), (CAE, -16), (33, -17), (39, -10), (45, -18), (52, -17)):
+        t.head(f, nod, 0, 4 if f in (4, SUELO, 39) else 0)
+    grip = t.rig.pose[t.rig.tool].constraints['agarre']
+
+    def sword(frame, tilt, turn=0, held=1):
+        """@param tilt how far the tip points down @param held 0 while it only follows the hand"""
+        t.key('herramienta', frame, rot=(tilt, 0, turn))
+        grip.influence = held
+        grip.keyframe_insert('influence', frame=frame)
+
+    up = VUELTA
+    if armed:
+        # The sword goes into the ground and both hands hold on to it.
+        right, left = (-.10, -.80, 1.52), (.10, -.62, 1.66)
+        sword(0, 0, held=0); sword(1, 0, held=0); sword(4, -34); sword(7, 50); sword(up + 6, 50); sword(up + 9, 22, -10); sword(up + 13, 6, -104); sword(up + 17, 12, -70, held=.7); sword(FIN, 0, held=0)
+        t.arm('R', 0, 0); t.arm('R', 1, 4, 6, 6); t.arm('R', 4, 62, 4, 62); t.arm('L', 0, 0); t.arm('L', 1, 4, 6, 6); t.arm('L', 4, 50, -10, 50)
+        for f in (7, up + 6):
+            t.plant('R', f, *right, bend=70); t.plant('L', f, *left, bend=70)
+        t.arm('R', up + 9, 48, 6, 40); t.arm('R', up + 13, 24, 72, 8); t.arm('R', up + 17, 10, 34, 12)
+        t.arm('L', up + 9, 30, 0, 50); t.arm('L', up + 13, -18, 30, 26); t.arm('L', up + 17, -6, 14, 16)
+    else:
+        # One hand pushes on the knee until it can do without.
+        t.key('excalibur', 0, scale=(.001, .001, .001))
+        for f, swing, out, bend in ((0, 0, 0, 0), (2, -12, 16, 12), (5, -26, 34, 34), (10, 6, 28, 78), (CEDE, 8, 28, 84), (SUELO, -10, 40, 60), (CAE, -4, 34, 74), (33, 10, 26, 92), (39, 2, 30, 84), (45, 12, 25, 96), (52, 10, 26, 92),
+                                    (up + 6, 20, 24, 104), (up + 11, -22, 62, 16), (up + 16, -8, 22, 14)):
+            t.arm('R', f, swing, out, bend)
+        t.arm('L', 0, 0); t.arm('L', 2, 8, 12, 14)
+        for f in (6, CEDE, SUELO, CAE):
+            t.plant('L', f, .30, -.56, .70, bend=60)
+        for f, swing, out, bend in ((31, 12, 24, 88), (39, 6, 28, 82), (45, 14, 24, 96), (52, 10, 26, 90)):
+            t.arm('L', f, swing, out, bend)
+        t.plant('L', 58, .30, -.56, .70, bend=60)
+    t.loop()
+    if not armed:
+        t.arm('L', up + 6, 20, 24, 100); t.arm('L', up + 11, -22, 62, 16); t.arm('L', up + 16, -8, 22, 14)
+    t.body(up + 2, -.05, -.36, (19, 0, -4)); t.body(up + 6, -.06, -.15, (11, 0, -3)); t.body(up + 11, 0, -.02, (-7, 0, -14 if armed else 0), ease='BACK', way='EASE_OUT'); t.body(up + 17, 0, -.03, (2, 0, -4 if armed else 0))
+    t.head(up + 2, -14); t.head(up + 6, -17); t.head(up + 11, -6, 0, 10 if armed else 0); t.head(up + 17, 0, 0, 2)
+    t.key('pie.R', up + 14, (-.02, .20, .10)); t.key('pie.R', up + 17, (0, 0, 0)); t.key('pie.L', up + 15, (.05, -.24, .09)); t.key('pie.L', up + 19, (0, 0, 0))
+    t.rest()
+    t.tremble('cuerpo', 'rotation_euler', 0, .9, 6, 17, 4); t.tremble('cuerpo', 'rotation_euler', 0, 1.0, CAE, VUELTA, 14); t.tremble('cuerpo', 'rotation_euler', 1, .8, CAE, VUELTA, 9)
+    t.tremble('cabeza', 'rotation_euler', 2, 1.2, CAE, VUELTA, 12)
+
+
 def brazos_cruzados(t):
     """Without free hands: both knees, and then the forehead against the ground over the folded arms."""
     t.still('cuerpo', 'cabeza', 'pie.R', 'pie.L', 'arms')
@@ -694,7 +747,7 @@ def tunica(t):
 
 def wyvern(t):
     """The wyvern: the legs give in, it props itself on its wings, and the neck and the tail whip the ground."""
-    neck = ['neck_base', 'neck_1', 'neck_2', 'neck_3']
+    neck = [f'cuello.{i}' for i in range(1, 5)]
     tail = [f'tail_{i}' for i in range(1, 10)]
     wings = [p for p in t.rig.parts if re.fullmatch(r'wing_[rl]_(upper|fore|hand|tip)', p)]
     t.still('cuerpo', 'cabeza', 'jaw', *neck, *tail, *wings, *(l.target for l in t.rig.limbs))
@@ -703,12 +756,16 @@ def wyvern(t):
     t.body(30, 0, -drop + .12, (-5, 4, 0)); t.body(36, 0, -drop + .12, (-5, -4, 0)); t.body(41, 0, -drop, (2, 0, 0), ease='BOUNCE', way='EASE_OUT')
     for limb in t.rig.limbs:
         t.key(limb.target, 2, (0, 0, 0)); t.key(limb.target, 6, (limb.side * .16, -.05, 0)); t.key(limb.target, CEDE, (limb.side * .16, -.05, 0)); t.key(limb.target, SUELO, (limb.side * .42, -.28, 0)); t.key(limb.target, VUELTA, (limb.side * .42, -.28, 0))
+    # The neck bends in an S: down from the shoulders and flat again before the head, which carries on from its last joint.
+    down, up_ = (34, 20, -8, -20), VUELTA + 9
     for i, b in enumerate(neck):
-        for f, a in ((3, -4), (6, 14), (11, -9), (CEDE, 2), (SUELO + 2, 19), (CAE + 1, 16), (30, -4), (36, -6), (43, 18), (50, 16)):
-            t.key(b, f + i * .5, rot=(a, 0, 5 if f == 30 else -5 if f == 36 else 0))
-    for f, a in ((4, 10), (7, 24), (12, -26), (CEDE + 1, -10), (SUELO + 3, -34), (CAE, -40), (31, -34), (37, -30), (44, -38)):
+        for f, bend in ((3, (-4, -4, -4, -4)), (6, (12, 11, 9, 5)), (11, (-10, -10, -8, -4)), (CEDE, (4, 2, 0, 0)), (SUELO + 1, (36, 21, -8, -21)),
+                        (30, (10, -6, -14, -8)), (36, (14, -2, -12, -6)), (43, (37, 21, -8, -21)), (50, down), (up_, (6, -4, -10, -4)), (up_ + 7, (-4, -4, -2, 0))):
+            t.key(b, f + i * .5, rot=(bend[i], 0, 5 if f == 30 else -5 if f == 36 else 0))
+        t.key(b, CAE, rot=(down[i], 0, 0))
+    for f, a in ((4, 12), (7, -24), (12, 6), (CEDE, -10), (SUELO, -34), (CAE, -24), (31, -14), (37, -16), (43, -32), (50, -24), (up_ + 2, -4), (up_ + 8, 6)):
         t.head(f, a, 0, 8 if f == 31 else -8 if f == 37 else 0)
-    for f, a in ((4, 0), (10, 26), (CEDE, 14), (SUELO, 32), (CAE, 8), (27, 6), (31, 34), (38, 30), (43, 6)):
+    for f, a in ((4, 0), (10, 26), (CEDE, 20), (SUELO, 4), (CAE, 6), (27, 6), (31, 34), (38, 30), (43, 4)):
         t.key('jaw', f, rot=(a, 0, 0))
     for i, b in enumerate(tail):
         for f, a in ((4, -7), (8, 6), (13, -5), (SUELO, -8), (CAE, 2.5), (30, -4), (36, 3), (40, -5), (45, 2.5)):
@@ -723,7 +780,7 @@ def wyvern(t):
     t.loop()
     t.settle((SUELO, CAE, 41, VUELTA), only=lambda g: g in ('m.body', 'm.chest_flex', 'm.hips_flex'))
     up = VUELTA
-    t.body(up + 10, 0, -.30, (-3, 3, 0)); t.body(up + 16, 0, -.06, (2, 0, 0)); t.head(up + 9, -14)
+    t.body(up + 10, 0, -.30, (-3, 3, 0)); t.body(up + 16, 0, -.06, (2, 0, 0))
     for limb in t.rig.limbs:
         t.key(limb.target, up + 8 + 2 * (limb.side > 0), (0, 0, 0))
     t.rest()
@@ -770,8 +827,10 @@ GEO_RIGS = {
                                             (['brazo_der', 'antebrazo_der'], ['brazo_izq', 'antebrazo_izq'])), head='cabeza'),
     'mago_corrupto': dict(limbs=person((), (['right-arm2', 'right-forearm'], ['left-arm', 'left-forearm'])), head='head', hips=(0, .04, 9.9 / 16),
                           follow={'skirt': 'raiz', 'skirt2': 'raiz', 'right-leg': 'raiz', 'left-leg': 'raiz'}),
-    'saber': dict(limbs=person((['right-leg', 'right-knee'], ['left-leg', 'left-knee']), (['right-arm', 'right-forearm'], ['left-arm', 'left-forearm'])), head='head'),
+    'saber': dict(limbs=person((['right-leg', 'right-knee'], ['left-leg', 'left-knee']), (['right-arm', 'right-forearm'], ['left-arm', 'left-forearm'])), head='head', tool='excalibur'),
     'horned_yeti': dict(limbs=person((['pierna_der', 'canilla_der', 'pie_der'], ['pierna_izq', 'canilla_izq', 'pie_izq']),
                                      (['brazo_der', 'antebrazo_der', 'mano_der'], ['brazo_izq', 'antebrazo_izq', 'mano_izq'])), head='cabeza'),
-    'wyvern': dict(limbs=person((['leg_r_thigh', 'leg_r_shin', 'leg_r_foot'], ['leg_l_thigh', 'leg_l_shin', 'leg_l_foot']), ()), head='head'),
+    'wyvern': dict(limbs=person((['leg_r_thigh', 'leg_r_shin', 'leg_r_foot'], ['leg_l_thigh', 'leg_l_shin', 'leg_l_foot']), ()), head='head',
+                   neck=('neck_base', 'neck_1', 'neck_2', 'neck_3')),
 }
+GEO_RIGS['saber_desarmada'] = dict(GEO_RIGS['saber'], file='saber')

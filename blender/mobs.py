@@ -33,7 +33,7 @@ VANILLA = {
     'shulker': ('shulker', shulker, {}), 'snow_golem': ('snow_golem', golem_nieve, {}),
 }
 PROPIOS = {
-    'goblin': ('', bipedo, {}), 'gnome_engineer': ('', bipedo, {}), 'skeleton_gladiator': ('', bipedo, {}), 'saber': ('', bipedo, {}),
+    'goblin': ('', bipedo, {}), 'gnome_engineer': ('', bipedo, {}), 'skeleton_gladiator': ('', bipedo, {}), 'saber': ('', resiste, {}), 'saber_desarmada': ('', resiste, dict(armed=False)),
     'mago_corrupto': ('', tunica, {}), 'horned_yeti': ('', coloso, {}), 'wyvern': ('', wyvern, {}),
 }
 

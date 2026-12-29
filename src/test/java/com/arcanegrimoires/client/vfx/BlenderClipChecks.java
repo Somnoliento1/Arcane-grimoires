@@ -15,7 +15,7 @@ public final class BlenderClipChecks {
     /** Pixels or radians that nobody notices when an animation starts again. */
     private static final float SMALL = .03F;
     /** Each one with a renderer that asks for it by name. */
-    private static final List<String> OWN = List.of("goblin", "mago_corrupto", "saber", "gnome_engineer", "skeleton_gladiator", "horned_yeti", "wyvern");
+    private static final List<String> OWN = List.of("goblin", "mago_corrupto", "saber", "saber_desarmada", "gnome_engineer", "skeleton_gladiator", "horned_yeti", "wyvern");
 
     private BlenderClipChecks() {}
 
@@ -38,6 +38,8 @@ public final class BlenderClipChecks {
             require(most > .2F, name + " shows the weight");
         });
 
+        OWN.forEach(name -> attached(name, clips.get(name)));
+
         var flight = new BlenderClip(read("flight/vuelo"));
         for (var name : List.of("root", "hips", "right_block", "left_block", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm")) {
             require(flight.part(name) != null, "the flight moves " + name);
@@ -47,6 +49,24 @@ public final class BlenderClipChecks {
             same(loop, flight, flight.mark(loop), flight.mark(loop + " fin"));
         }
         for (var leg : List.of("right_leg", "left_leg")) { require(flight.part(leg).knee() > 0, leg + " has a knee"); }
+    }
+
+    /** Bones turn around their joints. Only what hangs straight from the root may move away, like a skirt that stays on the ground. */
+    private static void attached(String name, BlenderClip clip) {
+        var parents = new HashMap<String, String>();
+        read("geo/" + name.replace("_desarmada", "") + ".geo").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> {
+            var parent = bone.getAsJsonObject().get("parent");
+            if (parent != null) { parents.put(bone.getAsJsonObject().get("name").getAsString(), parent.getAsString()); }
+        });
+        clip.parts().forEach((part, track) -> {
+            if (!parents.containsKey(parents.get(part))) { return; }
+            for (int frame = 0; frame <= clip.mark("fin"); frame++) {
+                for (int i = BlenderClip.X; i <= BlenderClip.Z; i++) {
+                    float gap = Math.abs(track.at(i, frame));
+                    require(gap < .5F, name + ": " + part + " comes off " + parents.get(part) + " by " + gap + " on frame " + frame);
+                }
+            }
+        });
     }
 
     private static void same(String name, BlenderClip clip, int first, int second) {

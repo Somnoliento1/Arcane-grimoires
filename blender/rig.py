@@ -97,7 +97,9 @@ FOLDED = 2.6                                             # as far as a joint clo
 
 
 class Rig:
-    def __init__(self, name, parts, space, limbs, head=None, neck=(), hips=None, color=None, follow=None, floor=0):
+    def __init__(self, name, parts, space, limbs, head=None, neck=(), hips=None, color=None, follow=None, floor=0, tool=None):
+        """@param neck the parts between the body and the head, from the body up
+        @param tool something in a hand that can also be held against the ground"""
         self.name, self.parts, self.space, self.limbs = name, parts, space, limbs
         self.floor = floor / 16
         self.bones = {}
@@ -184,12 +186,12 @@ class Rig:
                 self.control(limb.target + '.guia', hip + (along * -.5 * limb.fold - self.edit[limb.upper].z_axis * limb.fold) * 3 * long, 'cuerpo', .1)
                 self.control(limb.target + '.ik', foot, 'raiz', .1)
             if len(limb.chain) > 2:
-                self.control('planta.' + limb.tag, foot, limb.lower, .15)
+                self.control('planta.' + limb.target, foot, limb.lower, .15)
         for path, part in parts.items():
             limb = held.get(path)
             if limb and path in limb.chain:
                 i = limb.chain.index(path)
-                holder = (limb.upper, limb.lower, 'planta.' + limb.tag)[i]
+                holder = (limb.upper, limb.lower, 'planta.' + limb.target)[i]
             elif limb:
                 holder = limb.upper
             elif path == head:
@@ -204,6 +206,8 @@ class Rig:
                 holder = 'cuerpo'
             self.control('m.' + path, spots[path], holder, .1)
             self.bones[path] = holder
+        if tool:
+            self.control('herramienta', spots[tool], 'raiz', .3)
         # Joint at rest, to tell the bend apart.
         bpy.ops.object.mode_set(mode='OBJECT')
         self.pose = self.object.pose.bones
@@ -211,6 +215,10 @@ class Rig:
             bone.rotation_mode = 'XYZ'
         for limb in limbs:
             self.solve(limb)
+        if tool:
+            hold = self.pose['m.' + tool].constraints.new('COPY_ROTATION')
+            hold.target, hold.subtarget, hold.name, hold.influence = self.object, 'herramienta', 'agarre', 0
+            self.tool = 'm.' + tool
         self.skin(color)
         self.annotate(held)
 
@@ -273,7 +281,7 @@ class Rig:
         lower.ik_min_x, lower.ik_max_x = (-.02, FOLDED + .05) if limb.fold > 0 else (-FOLDED - .05, .02)
         lower.rotation_euler.x = .35 * limb.fold             # the solver needs to know where the joint goes
         if len(limb.chain) > 2:
-            flat = self.pose['planta.' + limb.tag].constraints.new('COPY_ROTATION')
+            flat = self.pose['planta.' + limb.target].constraints.new('COPY_ROTATION')
             flat.target, flat.subtarget = self.object, limb.target
             flat.name = 'plana'
             flat.influence = 0 if limb.hand else 1

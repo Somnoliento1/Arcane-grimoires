@@ -117,7 +117,7 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
                 }
                 bone.setHidden(!saber.isArmed() || bone.getScaleX() < .005F);
             });
-            WeightRig.apply("saber", saber, this, state.getPartialTick());
+            WeightRig.apply(saber.isArmed() ? "saber" : "saber_desarmada", saber, this, state.getPartialTick());
         }
     }
 }
