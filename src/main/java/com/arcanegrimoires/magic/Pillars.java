@@ -213,24 +213,31 @@ public final class Pillars {
         }
     }
 
+    private static final int WORN = 0, BROKEN = 1, UPROOTED = 2;
+
     /** Takes the pillar away. Whoever breaks it on purpose decides what the blast does. */
-    private static boolean remove(Pillar m, boolean detonated) {
+    private static boolean remove(Pillar m, int how) {
         if (!ACTIVE.remove(m)) { return false; }
         var leases = TerrainLeases.of(m.cast.level);
         for (int i = 0; i < m.raised; i++) { leases.release(m.cast.level, m.base.above(i), BODY); }
-        StoneCue.send(m.cast, Kind.SHATTER, m.id, m.foot(), Vec3.ZERO, m.stone, Math.max(1, m.raised), detonated ? 1 : 0);
+        StoneCue.send(m.cast, Kind.SHATTER, m.id, m.foot(), Vec3.ZERO, m.stone, Math.max(1, m.raised), how);
         return true;
     }
 
     static void crumble(Pillar m) {
-        if (!remove(m, false)) { return; }
+        if (!remove(m, WORN)) { return; }
         dust(m.cast.level, m.stone, m.foot().add(0, 1, 0), 30, .5);
         m.cast.sound(SoundEvents.DEEPSLATE_BREAK, m.foot(), .8F, .8F);
     }
 
+    static boolean standing(Pillar m) { return ACTIVE.contains(m); }
+
+    /** Pulls a pillar out whole. What becomes of it is up to whoever holds it. */
+    static void uproot(Pillar m) { remove(m, UPROOTED); }
+
     /** Breaks a pillar and hurts the enemies around it. */
     static void detonate(Cast c, Pillar m, float damage, double radius) {
-        if (!remove(m, true)) { return; }
+        if (!remove(m, BROKEN)) { return; }
         Vec3 heart = m.foot().add(0, m.height * .5, 0);
         dust(c.level, m.stone, heart, 90, .8);
         c.sound(SoundEvents.GENERIC_EXPLODE.value(), heart, 1, .85F);

@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
  * One synchronized moment of a Roca Primordial ability. The meaning of a and b depends on the kind:
  * <ul>
  * <li>PILLAR: bottom center, nothing, height, remaining ticks.</li>
- * <li>SHATTER: bottom center, nothing, height, 1 when a technique broke it and 0 when it wore out.</li>
+ * <li>SHATTER: bottom center, nothing, height, 0 when it wore out, 1 when something broke it and 2 when it was pulled out whole.</li>
  * <li>SPIKE: ground, heading, index in the line.</li>
  * <li>ROCK: from, to, step (-1 while it is being torn off), 1 if it struck something.</li>
  * <li>HAMMER: ground, (heading x, power, heading z), phase, ticks in that phase.</li>
@@ -23,12 +23,13 @@ import net.minecraft.world.phys.Vec3;
  * <li>SKIN: wearer, (how cracked, 0, 0), remaining ticks or 0 when it falls off, 1 after a blow.</li>
  * <li>CAGE: ground, (width, height, 1 when it was crushed), phase, ticks in that phase.</li>
  * <li>VEIN: foot of the pillar, the cage it feeds on, ticks it lasts.</li>
+ * <li>LANCE: from, to, step of a pillar in the air, 1 if it struck something.</li>
  * </ul>
  * The state is the local rock the piece is made of.
  */
 public record StoneCue(Kind kind, int player, long id, Vec3 point, Vec3 other, BlockState stone, int a, int b)
         implements CustomPacketPayload {
-    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN, CAGE, VEIN }
+    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN, CAGE, VEIN, LANCE }
 
     public static final Type<StoneCue> ID = new Type<>(ArcaneGrimoires.id("stone_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StoneCue> CODEC = StreamCodec.of((buf, cue) -> {

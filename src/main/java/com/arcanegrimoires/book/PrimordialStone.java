@@ -14,7 +14,7 @@ final class PrimordialStone extends AbstractGrimoire {
                 spell("Proyectil de Esquisto", 10, 3, EarthSpells::shale),
                 spell("Piel de Granito", 19, 18, GraniteSkin::cast),
                 spell("Prisión Tectónica", 32, 26, TectonicPrison::cast),
-                spell("Coloso de Terracota", 43, 45, EarthSpells::golem),
+                spell("Coloso de Terracota", 43, 45, EarthSpells::colossus),
                 spell("Martillo de Montaña", 55, 38, EarthSpells::hammer),
                 spell("Falla Continental", 80, 95, EarthSpells::fault));
     }

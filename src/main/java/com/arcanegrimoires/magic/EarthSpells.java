@@ -7,7 +7,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -151,35 +150,8 @@ public final class EarthSpells {
         });
     }
 
-    public static void golem(Cast c) {
-        Vec3 at = c.ground(c.player.position().add(c.forward.scale(3.2)));
-        var golem = EntityType.IRON_GOLEM.create(c.level);
-        if (golem == null) {
-            c.fail("message.arcane_grimoires.colossus.failed");
-            return;
-        }
-        golem.moveTo(at);
-        SpellEffects.ownSummon(c.player, golem);
-        if (!c.level.noCollision(golem) || !c.level.addFreshEntity(golem)) {
-            c.fail("message.arcane_grimoires.colossus.space");
-            return;
-        }
-        golem.setPlayerCreated(true);
-        golem.setCustomName(net.minecraft.network.chat.Component.translatable("message.arcane_grimoires.colossus.name"));
-        c.particles(SHARDS, at.add(0, 0.9, 0), 85, 0.65, 0.17);
-        c.sound(SoundEvents.IRON_GOLEM_REPAIR, at, 1, 0.71F);
-        MagicRuntime.schedule(c.player, 600, age -> {
-            if (!golem.isAlive()) { return false; }
-            if (age % 10 == 0) {
-                var targets = c.enemies(c.player.position(), 17);
-                golem.setTarget(targets.stream().min(java.util.Comparator.comparingDouble(golem::distanceToSqr)).orElse(null));
-                if (golem.getTarget() == null && golem.distanceToSqr(c.player) > 16) {
-                    golem.getNavigation().moveTo(c.player, 1);
-                }
-                c.fx(golem.position().add(0, 1.1, 0), 6);
-            }
-            return true;
-        }, golem::discard);
+    public static void colossus(Cast c) {
+        TerracottaColossus.cast(c);
     }
 
     public static void hammer(Cast c) {

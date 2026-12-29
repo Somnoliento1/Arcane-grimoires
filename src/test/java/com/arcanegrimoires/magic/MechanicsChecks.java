@@ -135,6 +135,18 @@ public final class MechanicsChecks {
                 && TectonicPrison.reach(1, .6F) == 1 && TectonicPrison.reach(3, .6F) == 2 && TectonicPrison.reach(1, 1.4F) == 2
                 && TectonicPrison.room(1, 1.95F) == 2 && TectonicPrison.room(2, .9F) == 3 && TectonicPrison.room(1, 2.9F) == 3, "Prison sizes and bites");
         check(Pillars.LIMIT == 3 && Pillars.LIFE == 240, "Pillar limits");
+        for (Vec3 way : new Vec3[]{new Vec3(3, 0, 0), new Vec3(14, -2.5, 6), new Vec3(-20, 5, 19)}) {
+            int flight = TerracottaColossus.flight(way.length());
+            Vec3 at = Vec3.ZERO, speed = TerracottaColossus.launch(way, flight);
+            for (int i = 0; i < flight; i++) {
+                at = at.add(speed);
+                speed = speed.add(0, -TerracottaColossus.FALL, 0);
+            }
+            check(at.distanceTo(way) < 1.0E-6 && flight < 50, "A thrown pillar lands where it was aimed: " + way);
+        }
+        check(TerracottaColossus.PUNCH > 15 && TerracottaColossus.LANCE > TerracottaColossus.PUNCH && TerracottaColossus.BLAST < TerracottaColossus.LANCE
+                && TerracottaColossus.Move.UPROOT.key < TerracottaColossus.Move.UPROOT.ticks
+                && TerracottaColossus.Move.THROW.key < TerracottaColossus.Move.THROW.ticks, "The colossus outhits the iron golem");
         check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
                 && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)
                 && Pillars.rockOf(Blocks.DIAMOND_BLOCK.defaultBlockState()) == null

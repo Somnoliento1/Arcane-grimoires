@@ -96,6 +96,7 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS, com.arcanegrimoires.client.vfx.TerracottaColossusRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
             if (state != null && (!state.first().isEmpty() || state.binding())
                     && packet.first().isEmpty() && !packet.binding()) {

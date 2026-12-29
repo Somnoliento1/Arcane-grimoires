@@ -46,6 +46,8 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.storage.DimensionalStorageMenu.register();
         net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.SHADOW,
                 net.minecraft.world.entity.monster.Zombie.createAttributes());
+        net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS,
+                com.arcanegrimoires.magic.TerracottaColossus.createAttributes());
         com.arcanegrimoires.magic.FinaleTunnel.registerRules();
         ArcaneNetwork.registerServer();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {

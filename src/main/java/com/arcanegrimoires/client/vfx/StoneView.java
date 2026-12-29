@@ -102,6 +102,43 @@ final class StoneView {
     /** What a pillar gave: it runs along the ground until it reaches the cage. */
     private record Vein(List<Vec3> path, int start, int life) {}
 
+    /** A pillar out of the ground, in the hands of a colossus or in the air. */
+    static final class Loose {
+        private final StoneProp prop;
+        private final int height;
+        /** How far the pillar was turned about itself where it stood. */
+        private final float yaw;
+        /** Where it stood, until whoever pulled it out is seen holding it. */
+        private Vec3 foot;
+        private Vec3 from, to;
+        private int seen = tick;
+        private float twist = Float.NaN;
+
+        private Loose(StoneProp prop, int height, float yaw) {
+            this.prop = prop;
+            this.height = height;
+            this.yaw = yaw;
+        }
+
+        /** Standing on the current origin, as it stood on the ground before a body with this heading took it. */
+        void held(PoseStack stack, MultiBufferSource buffers, float bodyYaw, float time, int light) {
+            seen = tick;
+            foot = null;
+            if (Float.isNaN(twist)) { twist = yaw + (bodyYaw - 180) * Mth.DEG_TO_RAD; }
+            draw(stack, buffers, time, light);
+        }
+
+        private void draw(PoseStack stack, MultiBufferSource buffers, float time, int light) {
+            stack.pushPose();
+            stack.mulPose(Axis.YP.rotation(Float.isNaN(twist) ? 0 : twist));
+            stack.scale(1, height / (float) Pillars.HEIGHT, 1);
+            prop.crack = 0;
+            prop.heat = (float) (.8 + .2 * Math.sin(time * .4));
+            prop.play("rise", false, 0).render(stack, buffers, time, light);
+            stack.popPose();
+        }
+    }
+
     private static final class Rock {
         Vec3 from, to;
         StoneProp prop;
@@ -130,6 +167,7 @@ final class StoneView {
     private static final Map<Integer, Skin> SKINS = new HashMap<>();
     private static final Map<Integer, Cage> CAGES = new HashMap<>();
     private static final List<Vein> VEINS = new ArrayList<>();
+    private static final Map<Long, Loose> LOOSE = new LinkedHashMap<>();
     private static int tick;
 
     private StoneView() {}
@@ -159,6 +197,16 @@ final class StoneView {
             }
             case SHATTER -> {
                 var broken = PILLARS.remove(cue.id());
+                if (cue.b() == 2) {
+                    if (broken != null) {
+                        var loose = new Loose(broken.prop, broken.height, turn(broken.foot));
+                        loose.foot = broken.foot;
+                        LOOSE.put(cue.id(), loose);
+                    }
+                    add(BURSTS, new Burst(cue.point(), cue.stone(), 1, broken != null ? broken.layers : List.of(cue.stone()), null, true, tick));
+                    return;
+                }
+                LOOSE.remove(cue.id());
                 add(BURSTS, new Burst(cue.point(), cue.stone(), Mth.clamp(cue.a(), 1, Pillars.HEIGHT),
                         broken != null ? broken.layers : List.of(cue.stone()), broken != null ? broken.prop : null, cue.b() == 1, tick));
             }
@@ -200,6 +248,12 @@ final class StoneView {
                     add(VEINS, new Vein(vein(cue.point(), cue.other()), tick, cue.a()));
                 }
             }
+            case LANCE -> {
+                var lance = loose(cue.id(), cue.point());
+                lance.from = cue.point();
+                lance.to = cue.other();
+                lance.seen = tick;
+            }
             case ROCK -> {
                 var rock = ROCKS.computeIfAbsent(new Key(cue.player(), cue.id()), key -> {
                     var fresh = new Rock();
@@ -216,6 +270,17 @@ final class StoneView {
             case HAMMER -> swing(cue);
         }
     }
+
+    /** A pillar that was already out of the ground when it came into view wears whatever is below. */
+    static Loose loose(long id, Vec3 near) {
+        return LOOSE.computeIfAbsent(id, key -> {
+            BlockPos ground = BlockPos.containing(near).below();
+            return new Loose(StoneProp.ground(StoneProp.Shape.PILLAR, Pillars.column(Minecraft.getInstance().level, ground, Pillars.HEIGHT), ground.above()),
+                    Pillars.HEIGHT, 0);
+        });
+    }
+
+    private static float turn(Vec3 foot) { return (float) (noise((int) (foot.x * 13 + foot.z * 29)) * Math.PI * 2); }
 
     private static void cage(StoneCue cue) {
         double width = cue.other().x, height = cue.other().y;
@@ -291,7 +356,7 @@ final class StoneView {
 
     static boolean visible() {
         return !(PILLARS.isEmpty() && ROCKS.isEmpty() && HAMMERS.isEmpty() && SPIKES.isEmpty() && BURSTS.isEmpty() && ECHOES.isEmpty()
-                && WAVES.isEmpty() && QUAKES.isEmpty() && CAGES.isEmpty() && VEINS.isEmpty());
+                && WAVES.isEmpty() && QUAKES.isEmpty() && CAGES.isEmpty() && VEINS.isEmpty() && LOOSE.isEmpty());
     }
 
     static void clear() {
@@ -306,6 +371,7 @@ final class StoneView {
         SKINS.clear();
         CAGES.clear();
         VEINS.clear();
+        LOOSE.clear();
     }
 
     static void update(ClientLevel level, int now) {
@@ -319,6 +385,8 @@ final class StoneView {
         SKINS.values().removeIf(skin -> skin.fell >= 0 ? tick - skin.fell >= SKIN_FALL : tick > skin.end + 20);
         CAGES.values().removeIf(cage -> cage.phase == TectonicPrison.OPEN ? tick - cage.changed >= CAGE_OPEN : tick - cage.seen > 45);
         VEINS.removeIf(vein -> tick - vein.start >= vein.life);
+        // In the air every tick brings a cue; in someone's hands, every frame.
+        LOOSE.values().removeIf(loose -> tick - loose.seen > (loose.to == null ? 200 : 3));
         WAVES.removeIf(wave -> tick - wave.start >= WAVE_LIFE);
         QUAKES.values().removeIf(quake -> tick - quake.end >= QUAKE_SETTLE);
         HAMMERS.values().removeIf(hammer -> {
@@ -351,6 +419,10 @@ final class StoneView {
         for (var echo : ECHOES) { if (near(echo.center, eye)) { shock(glow, echo.center, echo.radius, (time - echo.start) / ECHO_LIFE); } }
         for (var cage : CAGES.values()) { if (near(cage.center, eye)) { cage(stack, buffers, glow, cage, time); } }
         for (var vein : VEINS) { if (near(vein.path.getFirst(), eye)) { vein(glow, vein, time); } }
+        for (var loose : LOOSE.values()) {
+            if (loose.to != null && near(loose.to, eye)) { lance(stack, buffers, glow, loose, time); }
+            else if (loose.foot != null && tick - loose.seen < 4 && near(loose.foot, eye)) { crag(stack, buffers, loose.foot, loose.height, loose.prop, time); }
+        }
         for (var wave : WAVES) { if (near(wave.center, eye)) { wave(stack, buffers, glow, wave, time); } }
         for (var quake : QUAKES.values()) { if (near(quake.center, eye)) { quake(stack, buffers, glow, quake, time); } }
         for (var hammer : HAMMERS.values()) { if (near(hammer.center, eye)) { hammer(stack, buffers, glow, hammer, time, partial); } }
@@ -417,7 +489,7 @@ final class StoneView {
     private static void crag(PoseStack stack, MultiBufferSource buffers, Vec3 foot, int height, StoneProp prop, float time) {
         stack.pushPose();
         stack.translate(foot.x, foot.y, foot.z);
-        stack.mulPose(Axis.YP.rotation((float) (noise((int) (foot.x * 13 + foot.z * 29)) * Math.PI * 2)));
+        stack.mulPose(Axis.YP.rotation(turn(foot)));
         stack.scale(1, height / (float) Pillars.HEIGHT, 1);
         prop.render(stack, buffers, time, lightAt(foot.add(0, 1, 0)));
         stack.popPose();
@@ -455,6 +527,25 @@ final class StoneView {
         glow.circle(pillar.foot.add(0, .04, 0), 1.1 * rise, time * .02, 28, OCHRE, .5F * pulse);
         glow.circle(pillar.foot.add(0, .05, 0), .92 * rise, -time * .03, 7, AMBER, .42F * pulse);
         if (age < 16) { shock(glow, pillar.foot, 2, age / 16); }
+    }
+
+    /** A thrown pillar flies tip first, held by the middle. */
+    private static void lance(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Loose lance, float time) {
+        Vec3 at = lance.from.lerp(lance.to, Mth.clamp(time - lance.seen, 0, 1)), heading = lance.to.subtract(lance.from);
+        if (heading.lengthSqr() < 1.0E-6) { return; }
+        heading = heading.normalize();
+        stack.pushPose();
+        stack.translate(at.x, at.y, at.z);
+        stack.mulPose(new org.joml.Quaternionf().rotationTo(0, 1, 0, (float) heading.x, (float) heading.y, (float) heading.z));
+        stack.mulPose(Axis.YP.rotation(time * .35F));
+        stack.scale(.8F, .8F, .8F);
+        stack.translate(0, -1.6, 0);
+        lance.draw(stack, buffers, time, lightAt(at));
+        stack.popPose();
+        for (int i = 0; i < 6; i++) {
+            Vec3 offset = new Vec3((noise(i) - .5) * 1.3, (noise(i + 4) - .5) * 1.3, (noise(i + 8) - .5) * 1.3);
+            glow.cross(at.add(offset).subtract(heading.scale(3 + 2 * noise(i + 12))), at.add(offset), .05, i % 2 == 0 ? AMBER : OCHRE, .5F);
+        }
     }
 
     private static void rock(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Rock rock, float time) {

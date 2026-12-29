@@ -198,6 +198,7 @@ public final class MagicRuntime {
         SteelSpells.stop(player);
         StoneHammer.stop(player);
         TectonicPrison.stop(player);
+        TerracottaColossus.dismiss(player);
         Pillars.clear(player);
         SpellEffects.clear(player);
         WORLDS.values().forEach(data -> {
