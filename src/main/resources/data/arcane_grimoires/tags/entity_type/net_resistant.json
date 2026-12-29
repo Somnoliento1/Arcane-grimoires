@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "arcane_grimoires:colossus",
+    "arcane_grimoires:colossus_part",
+    "arcane_grimoires:gladiator_champion",
+    "arcane_grimoires:horned_yeti",
+    "arcane_grimoires:saber",
+    "minecraft:elder_guardian",
+    "minecraft:ender_dragon",
+    "minecraft:warden",
+    "minecraft:wither",
+    { "id": "#c:bosses", "required": false }
+  ]
+}

@@ -4,9 +4,12 @@ import com.arcanegrimoires.magic.SpellEffects;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -52,6 +55,9 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     private static final double REACH = 2;
     /** The collapse lasts 44 ticks. The body stays on the ground for 16 more. */
     private static final int DEATH_TICKS = 60;
+    private static final int LAIR_RADIUS = 28;
+    /** Falling this far below its spot means the moat, which it could never climb out of. */
+    private static final int LAIR_DROP = 6;
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.horned_yeti.idle");
     private static final RawAnimation WALK = RawAnimation.begin().thenLoop("animation.horned_yeti.walk");
     private static final RawAnimation RUN = RawAnimation.begin().thenLoop("animation.horned_yeti.run");
@@ -82,6 +88,8 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     /** Ticks since the current move began, counted on both sides to place whoever is in the hand. */
     private int moveTick;
     private HornedYetiMoves moves;
+    /** Where it stands in its cave, or null for a yeti met anywhere else. */
+    private BlockPos lair;
 
     public HornedYetiEntity(EntityType<? extends HornedYetiEntity> type, Level level) {
         super(type, level);
@@ -142,6 +150,50 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
+    /** Makes it the permanent boss of a cave: it never despawns and always finds its way back. */
+    public void guardLair(BlockPos spot) {
+        lair = spot.immutable();
+        restrictTo(lair, LAIR_RADIUS);
+        setPersistenceRequired();
+    }
+
+    /** Whether this spot of its cave has no floor within reach. */
+    boolean overDrop(Vec3 spot) {
+        if (lair == null) return false;
+        BlockPos.MutableBlockPos pos = BlockPos.containing(spot.x, getY() + 1, spot.z).mutable();
+        for (int i = 0; i <= LAIR_DROP; i++, pos.move(0, -1, 0)) if (level().getBlockState(pos).blocksMotion()) return false;
+        return true;
+    }
+
+    private void returnToLair(ServerLevel level) {
+        ejectPassengers();
+        getNavigation().stop();
+        level.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY() + 2, getZ(), 80, 1.4, 2, 1.4, .1);
+        Vec3 spot = Vec3.atBottomCenterOf(lair);
+        // Whatever players built on the spot, come out above it.
+        for (int i = 0; i < 12 && !level.noCollision(this, getType().getDimensions().makeBoundingBox(spot)); i++) spot = spot.add(0, 1, 0);
+        teleportTo(spot.x, spot.y, spot.z);
+        setDeltaMovement(Vec3.ZERO);
+        resetFallDistance();
+        level.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY() + 2, getZ(), 80, 1.4, 2, 1.4, .1);
+        playSound(SoundEvents.RAVAGER_ROAR, 1.6F, .7F);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (lair != null) tag.putLong("Lair", lair.asLong());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("Lair")) guardLair(BlockPos.of(tag.getLong("Lair")));
+    }
+
+    /** Nothing would bring a cave's boss back after a while in Peaceful. */
+    @Override protected boolean shouldDespawnInPeaceful() { return lair == null; }
+
     @Override
     protected AABB getAttackBoundingBox() {
         return getBoundingBox().inflate(REACH, 0, REACH);
@@ -160,6 +212,7 @@ public final class HornedYetiEntity extends Monster implements GeoEntity {
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
+        if (lair != null && getY() < lair.getY() - LAIR_DROP) returnToLair((ServerLevel) level());
         if (attackTick == 0) return;
         // Plant the feet during the swing.
         getNavigation().stop();

@@ -125,7 +125,7 @@ public final class UltimateChannel {
     private void resolve(ServerPlayer p) {
         var data = GrimoireHolder.of(p);
         int index = lane * 8 + SLOT;
-        int cost = book.spells.get(SLOT).mana();
+        int cost = com.arcanegrimoires.mob.YetiMantle.manaCost(p, book, book.spells.get(SLOT));
         var level = p.serverLevel();
         var result = trial.result();
         if (result == ChannelTrial.Result.COLLAPSE) {

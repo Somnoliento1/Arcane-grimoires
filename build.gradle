@@ -8,12 +8,20 @@ version = project.mod_version
 repositories {
     maven {
         url = "https://maven.blamejared.com"
-        content { includeGroup "mezz.jei" }
+        content {
+            includeGroup "mezz.jei"
+            includeGroup "gg.moonflower"
+            includeGroup "io.github.ocelot"
+        }
     }
     maven {
         name = "Modrinth"
         url = "https://api.modrinth.com/maven"
         content { includeGroup "maven.modrinth" }
+    }
+    maven {
+        url = "https://repo.redlance.org/public"
+        content { includeGroup "com.zigythebird" }
     }
 }
 
@@ -26,6 +34,15 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:0.116.18+1.21.1"
     // GeckoLib 4.8.2, Fabric 1.21.1 (the version ID pins the loader-specific artifact).
     modImplementation "maven.modrinth:geckolib:fHBvu50G"
+    // Veil 4.6.2: shaders, bloom and post-processing.
+    modImplementation "maven.modrinth:veil:uogTK1lq"
+    // Player Animation Library 1.1.7: player poses exported from Blockbench.
+    modImplementation "maven.modrinth:player-animation-library:J4pRCc2n"
+    // Both jars carry these inside; the development client needs them on its own classpath.
+    implementation("gg.moonflower:molang-compiler:3.1.1.19") { transitive = false }
+    implementation("io.github.ocelot:glsl-processor:0.3.2") { transitive = false }
+    implementation("com.zigythebird:mochafloats:4.1.0") { transitive = false }
+    implementation("org.javassist:javassist:3.30.2-GA") { transitive = false }
 }
 
 java {

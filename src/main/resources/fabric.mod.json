@@ -16,6 +16,8 @@
     "java": ">=21",
     "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "geckolib": ">=4.8.2 <5"
+    "geckolib": ">=4.8.2 <5",
+    "veil": ">=4.6.2 <5",
+    "player_animation_library": ">=1.1.7 <2"
   }
 }

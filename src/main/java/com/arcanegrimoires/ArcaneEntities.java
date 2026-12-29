@@ -64,6 +64,52 @@ public final class ArcaneEntities {
                     .sized(2.8F, 4.4F).eyeHeight(3).immuneTo(net.minecraft.world.level.block.Blocks.POWDER_SNOW).clientTrackingRange(10)
                     .build(ArcaneGrimoires.ID + ":horned_yeti"));
 
+    public static final EntityType<com.arcanegrimoires.mob.GladiatorChampionEntity> GLADIATOR_CHAMPION = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("gladiator_champion"), EntityType.Builder.of(com.arcanegrimoires.mob.GladiatorChampionEntity::new, MobCategory.MONSTER)
+                    .sized(.9F, 2.8F).eyeHeight(2.4F).clientTrackingRange(10)
+                    .build(ArcaneGrimoires.ID + ":gladiator_champion"));
+
+    public static final EntityType<com.arcanegrimoires.coliseum.GladiatorNetEntity> GLADIATOR_NET = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("gladiator_net"),
+            EntityType.Builder.<com.arcanegrimoires.coliseum.GladiatorNetEntity>of(com.arcanegrimoires.coliseum.GladiatorNetEntity::new, MobCategory.MISC)
+                    .sized(.8F, .5F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":gladiator_net"));
+
+    public static final EntityType<com.arcanegrimoires.workshop.GearGrenadeEntity> GEAR_GRENADE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("gear_grenade"),
+            EntityType.Builder.<com.arcanegrimoires.workshop.GearGrenadeEntity>of(com.arcanegrimoires.workshop.GearGrenadeEntity::new, MobCategory.MISC)
+                    .sized(.3F, .3F).noSave().noSummon().clientTrackingRange(4).updateInterval(10)
+                    .build(ArcaneGrimoires.ID + ":gear_grenade"));
+
+    public static final EntityType<com.arcanegrimoires.workshop.GrappleHookEntity> GRAPPLE_HOOK = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("grapple_hook"),
+            EntityType.Builder.<com.arcanegrimoires.workshop.GrappleHookEntity>of(com.arcanegrimoires.workshop.GrappleHookEntity::new, MobCategory.MISC)
+                    .sized(.3F, .3F).noSave().noSummon().clientTrackingRange(6).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":grapple_hook"));
+
+    public static final EntityType<com.arcanegrimoires.workshop.PocketTurretEntity> POCKET_TURRET = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("pocket_turret"),
+            EntityType.Builder.<com.arcanegrimoires.workshop.PocketTurretEntity>of(com.arcanegrimoires.workshop.PocketTurretEntity::new, MobCategory.MISC)
+                    .sized(.7F, 1.1F).eyeHeight(.84F).noSave().noSummon().clientTrackingRange(6).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":pocket_turret"));
+
+    public static final EntityType<com.arcanegrimoires.coliseum.ColossusEntity> COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("colossus"), EntityType.Builder.of(com.arcanegrimoires.coliseum.ColossusEntity::new, MobCategory.MONSTER)
+                    .sized(3.8F, 7).eyeHeight(5).fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":colossus"));
+
+    public static final EntityType<com.arcanegrimoires.coliseum.ColossusPartEntity> COLOSSUS_PART = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("colossus_part"),
+            EntityType.Builder.<com.arcanegrimoires.coliseum.ColossusPartEntity>of(com.arcanegrimoires.coliseum.ColossusPartEntity::new, MobCategory.MISC)
+                    .sized(2.5F, 2.3F).fireImmune().noSave().noSummon().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":colossus_part"));
+
+    public static final EntityType<com.arcanegrimoires.coliseum.ColossusBoulderEntity> COLOSSUS_BOULDER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("colossus_boulder"),
+            EntityType.Builder.<com.arcanegrimoires.coliseum.ColossusBoulderEntity>of(com.arcanegrimoires.coliseum.ColossusBoulderEntity::new, MobCategory.MISC)
+                    .sized(1.7F, 1.7F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":colossus_boulder"));
+
     private ArcaneEntities() {}
 
     static void register() {

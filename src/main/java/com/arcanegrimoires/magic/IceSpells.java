@@ -58,6 +58,7 @@ public final class IceSpells {
         hit.setTicksFrozen(Math.max(hit.getTicksFrozen(), 140));
         c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, ticks, freeze ? 6 : 2);
         if (freeze) { SpellEffects.mark(hit, SpellEffects.Mark.FROZEN, ticks); }
+        ElementalCombos.touch(c, hit);
     }
 
     public static final int NOVA_RADIUS = 9, WAVE_TICKS = 21;

@@ -30,6 +30,9 @@ public final class Progression {
     /** Separate from the sixteen ordinary spell slots, including personal rewind. */
     public int synchronyCooldown;
     public int oxygenPersonalCooldown, oxygenAllyCooldown;
+    /** Learned once from its relic and kept through any later ritual. */
+    public boolean realityRift;
+    public int realityRiftCooldown;
     public long excaliburReadyAt;
     public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
@@ -134,6 +137,8 @@ public final class Progression {
         tag.putInt("synchrony_cooldown", synchronyCooldown);
         tag.putInt("oxygen_personal_cooldown", oxygenPersonalCooldown);
         tag.putInt("oxygen_ally_cooldown", oxygenAllyCooldown);
+        tag.putBoolean("reality_rift", realityRift);
+        tag.putInt("reality_rift_cooldown", realityRiftCooldown);
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
         tag.putBoolean("cooldown_bypass", cooldownBypass);
         return tag;
@@ -166,6 +171,8 @@ public final class Progression {
                 com.arcanegrimoires.magic.TimeSpells.SYNCHRONY_COOLDOWN_TICKS);
         oxygenPersonalCooldown=Mth.clamp(tag.getInt("oxygen_personal_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
         oxygenAllyCooldown=Mth.clamp(tag.getInt("oxygen_ally_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
+        realityRift = tag.getBoolean("reality_rift");
+        realityRiftCooldown = Mth.clamp(tag.getInt("reality_rift_cooldown"), 0, com.arcanegrimoires.magic.RealityRift.COOLDOWN);
         excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
         cooldownBypass = tag.getBoolean("cooldown_bypass");
         phoenixStartedAt = -1;

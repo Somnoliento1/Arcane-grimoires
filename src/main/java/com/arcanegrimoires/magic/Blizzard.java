@@ -47,7 +47,7 @@ public final class Blizzard {
         Vec3 center = origin.add(cast.forward.scale(travel));
         var bounds = new AABB(center,center).inflate(5,3,5);
         for (var e : cast.level.getEntitiesOfClass(LivingEntity.class,bounds)) {
-            if (!(e instanceof Mob || e instanceof ServerPlayer p && !p.isCreative())
+            if (!SpellEffects.combatant(e)
                     || !cast.enemy(e) || cast.allied(e)) continue;
             Vec3 offset = e.position().subtract(center);
             double along = offset.dot(cast.forward);

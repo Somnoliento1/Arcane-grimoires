@@ -610,6 +610,18 @@ public final class ArcaneVisuals {
         @Override public Type<BlackHoleState> type() { return ID; }
     }
 
+    public record RealityRiftState(int player, long sequence, Vec3 origin, float yaw, int age) implements CustomPacketPayload {
+        public static final Type<RealityRiftState> ID = new Type<>(ArcaneGrimoires.id("stellar_reality_rift"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RealityRiftState> CODEC = StreamCodec.of((buf, state) -> {
+            buf.writeVarInt(state.player);
+            buf.writeVarLong(state.sequence);
+            writeVec(buf, state.origin);
+            buf.writeFloat(state.yaw);
+            buf.writeVarInt(state.age);
+        }, buf -> new RealityRiftState(buf.readVarInt(), buf.readVarLong(), readVec(buf), buf.readFloat(), buf.readVarInt()));
+        @Override public Type<RealityRiftState> type() { return ID; }
+    }
+
     public record LoopAnchor(long id, int target, int caster, LoopStage stage, int age, Vec3 anchor, Vec3 endpoint)
             implements CustomPacketPayload {
         public static final Type<LoopAnchor> ID = new Type<>(ArcaneGrimoires.id("temporal_loop"));
@@ -852,6 +864,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(VortexState.ID, VortexState.CODEC);
         PayloadTypeRegistry.playS2C().register(BlackHoleState.ID, BlackHoleState.CODEC);
         PayloadTypeRegistry.playS2C().register(AtomicState.ID, AtomicState.CODEC);
+        PayloadTypeRegistry.playS2C().register(RealityRiftState.ID, RealityRiftState.CODEC);
         PayloadTypeRegistry.playS2C().register(Acceleration.ID, Acceleration.CODEC);
         PayloadTypeRegistry.playS2C().register(Paradox.ID, Paradox.CODEC);
         PayloadTypeRegistry.playS2C().register(ForesightOrbit.ID, ForesightOrbit.CODEC);
@@ -864,6 +877,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(NovaCue.ID, NovaCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(ComboCue.ID, ComboCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
         EntityTrackingEvents.START_TRACKING.register((entity, viewer) -> {
             Chronostasis.tracking(entity, viewer);
@@ -907,6 +921,7 @@ public final class ArcaneVisuals {
         sendNear(cast, point, 96, new SolarState(cast.player.getId(), cast.visualSequence, point, age));
     }
 
+    public static void combo(Cast cast, ComboCue cue) { sendNear(cast, cue.points().getFirst(), 80, cue); }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
     public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {
         sendNear(cast, blades.getFirst().point(), 90, new SteelCue.Flock(cast.player.getId(), cast.visualSequence, blades));
@@ -972,6 +987,11 @@ public final class ArcaneVisuals {
     public static void blackHole(Cast cast, Vec3 center, int age) {
         sendNear(cast, center, com.arcanegrimoires.magic.BlackHole.VISUAL_RANGE,
                 new BlackHoleState(cast.player.getId(), cast.visualSequence, center, age));
+    }
+
+    public static void realityRift(Cast cast, Vec3 origin, float yaw, int age) {
+        sendNear(cast, origin, com.arcanegrimoires.magic.RealityRift.VISUAL_RANGE,
+                new RealityRiftState(cast.player.getId(), cast.visualSequence, origin, yaw, age));
     }
 
     public static void vortexState(Cast cast, Vec3 center, int age) {

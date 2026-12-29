@@ -6,6 +6,7 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.client.vfx.SpellVisual;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -91,7 +92,7 @@ final class GrimoireHudOverlay {
         COOLDOWNS.clear();
     }
 
-    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly) {
+    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly,int secret) {
         if (state == null || state.binding()) {
             clearCooldowns();
             return;
@@ -106,6 +107,8 @@ final class GrimoireHudOverlay {
             updateExtra(water,SLOTS,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.self"),oxygenPersonal);
             updateExtra(water,SLOTS+1,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.ally"),oxygenAlly);
         }
+        var stars = Grimoires.get(RealityRift.BOOK);
+        if (first == stars || second == stars) { updateExtra(stars, SLOTS, RealityRift.NAME.getString(), secret); }
     }
 
     private static void updateExtra(AbstractGrimoire book,int slot,String name,int remaining){

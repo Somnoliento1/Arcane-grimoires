@@ -5,6 +5,9 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.magic.ElementalCombos;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -220,7 +223,15 @@ final class GrimoireBookScreen extends Screen {
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.cost",spell.mana(),spell.cooldownSeconds()),
                 x, costY, span, FADED_INK);
-
+        if (ElementalCombos.Element.of(book) != null) {
+            var element = ElementalCombos.Element.of(book);
+            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.combo", Grimoires.get(element.partner().book()).title().getString(),
+                    element.combo().title().getString()),
+                    x, costY + 10, span, 0xFF1F5B66);
+        } else if (ArcaneClient.knowsSecret()) {
+            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", RealityRift.NAME.getString(),
+                    ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 10, span, 0xFF5B2C86);
+        }
     }
 
     private void print(GuiGraphics g, String value, int x, int y, int span, int color) {
