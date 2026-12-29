@@ -160,6 +160,30 @@ La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (
 
 La técnica de cada página, los enemigos que pide y la vida que cobra están en `page/ForbiddenPage.java`. Lo que hace cada forma está en `magic/ForbiddenForms.java`. `scripts/page_assets.py` dibuja el ícono.
 
+## Duelos de grimorio
+
+Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. Acero Fantasmal conserva el duelo con Saber en la mesa de herrería.
+
+| Grimorio | Altar | Guardián | Cómo se le gana | Reliquia (clic derecho) |
+| --- | --- | --- | --- | --- |
+| Llama Ceniza | Fogata | **Ignar** | Al 25 % de vida se rehace: hay que romperle la coraza antes | **Rescoldo:** tres caminos de fuego |
+| Vendaval Cortante | Campana | **Céfira** | Desvía los proyectiles, así que hay que ir cuerpo a cuerpo | **Filo de Céfira:** embestida que corta |
+| Roca Primordial | Cortapiedras | **Tectus** | Recibe la mitad del daño, salvo cuando el martillo se le clava en el suelo | **Puño de Tectus:** golpe y onda |
+| Mareas Abisales | Caldero con agua | **Nerea** | Se encierra en una burbuja que la cura si no se rompe | **Tridente de Nerea:** tres corrientes y absorción |
+| Relámpago Carmesí | Pararrayos | **Volkar** | Un golpe cuerpo a cuerpo mientras alza la lanza lo deja aturdido | **Sentencia:** rayos sobre cinco enemigos |
+| Bosque Espinado | Compostera | **Sylvara** | Planta tres semillas que la curan: hay que pisarlas | **Vara de Sylvara:** raíces que curan |
+| Invierno Eterno | Hielo azul | **Hiela** | Su tormenta alcanza todo menos el lugar a su lado, donde además es vulnerable | **Aguja del Invierno:** anillo de hielo |
+| Eclipse Sombrío | Sensor de luz solar | **Umbra** | Se divide en cuatro: la verdadera lleva la guadaña en la mano derecha | **Guadaña de Umbra:** aparece detrás y corta |
+| Vacío Estelar | Cofre de ender | **Astrael** | Al tocarlo de cerca se va y deja una estrella que estalla | **Cetro de Astrael:** agujero que arrastra y estalla |
+| Reloj Eterno | Repetidor | **Eón** | Al 35 % de vida retrocede el tiempo, salvo que se rompa el cristal | **Manecilla de Eón:** agujas giratorias y prisa |
+| Gravedad Soberana | Yunque | **Magna** | Tres lunas detienen un golpe cada una; sin ellas queda aturdida | **Maza de Magna:** levanta y estrella |
+
+Los ataques con zona se avisan en el suelo: el dibujo se llena y golpea cuando el relleno llega al borde. Las ondas se saltan. Por debajo de la mitad de la vida, cada guardián suma un ataque nuevo y descansa menos. Hay un tope al daño de cada golpe, para que ninguna técnica termine el duelo sola. Las estrellas sobre la cabeza indican que recibe un 50 % más de daño.
+
+Si el retador muere o se aleja más de 48 bloques durante 15 segundos, el guardián se va y no hay premio. Suelta su reliquia en cada victoria. Las reliquias no gastan maná: solo tienen recarga, de 25 a 60 segundos. El Códice (**K**) muestra a nivel 100 el altar que corresponde y si el duelo ya se ganó.
+
+La vida, la velocidad, el altar y la reliquia de cada guardián están en `duel/Guardian.java`. Sus ataques están en `duel/GuardianMoves.java` y su truco en `duel/GuardianEntity.java`. `scripts/guardian_assets.py` genera los modelos, las texturas, las animaciones y las reliquias.
+
 ## Estructura
 
 ```text
@@ -170,6 +194,7 @@ src/main/java/com/arcanegrimoires/
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
   page/      páginas prohibidas, su prueba y su guardado
+  duel/      guardianes de los grimorios, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -192,6 +217,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
+- `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.

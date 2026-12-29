@@ -55,7 +55,7 @@ public final class ArcaneNetwork {
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
                         boolean binding, int movementFlags, int[] cooldowns, boolean secret, int charms,
-                        PageLedger.Stage page, int feats) implements CustomPacketPayload {
+                        PageLedger.Stage page, int feats, boolean duelWon) implements CustomPacketPayload {
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeUtf(value.first, 40);
@@ -74,6 +74,7 @@ public final class ArcaneNetwork {
             buf.writeVarInt(value.charms);
             buf.writeEnum(value.page);
             buf.writeVarInt(value.feats);
+            buf.writeBoolean(value.duelWon);
         }, buf -> {
             String first = buf.readUtf(40), second = buf.readUtf(40);
             int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
@@ -85,7 +86,7 @@ public final class ArcaneNetwork {
                 cooldowns[i] = buf.readVarInt();
             }
             return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, buf.readBoolean(), buf.readVarInt(),
-                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt());
+                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean());
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -467,7 +468,8 @@ public final class ArcaneNetwork {
         var page = ForbiddenPage.of(data.binding ? null : data.activeBook());
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
                 data.maxMana(), data.binding, SpellEffects.movementFlags(player), cooldowns,
-                data.realityRift, data.charms(), data.pages.stage(page), data.pages.feats(page)));
+                data.realityRift, data.charms(), data.pages.stage(page), data.pages.feats(page),
+                data.assigned() && data.duelsWon.contains(data.activeBook().id)));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);
@@ -480,6 +482,7 @@ public final class ArcaneNetwork {
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), WindBarrage.heldCooldown(player));
         data.excaliburReadyAt = 0;
         player.getCooldowns().removeCooldown(BuiltInRegistries.ITEM.get(ArcaneGrimoires.id("excalibur")));
+        for (var guardian : com.arcanegrimoires.duel.Guardian.values()) { player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.Duels.relic(guardian)); }
         send(player);
     }
 

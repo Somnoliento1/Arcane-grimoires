@@ -222,10 +222,15 @@ final class GrimoireBookScreen extends Screen {
         print(g, book.title().getString(), x + 13, top + 11, half - 33, INK);
         String status = state.level() >= 100 ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level",100) + "  ·  " + goal(book, state) : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level", state.level()) + "  ·  XP " + state.xp() + "/" + Progression.nextLevelXp(state.level());
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.rarity." + book.rarity.name().toLowerCase(java.util.Locale.ROOT)) + "  ·  " + status, x, top + 25, half - 21, FADED_INK);
-        int space = panelHeight - 128;
+        int space = panelHeight - 128, used = 0;
+        if (state.level() >= Progression.MAX_LEVEL && space >= 21) {
+            print(g, duel(book, state), x, top + 37, half - 22, state.duelWon() ? 0xFF8A5A12 : INK);
+            used = 10;
+        }
+        space -= used;
         if (space >= 21) {
             float age = minecraft.level == null ? 0 : (minecraft.level.getGameTime() % 2000L) + partial;
-            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + space / 2, Math.min(48, space * .64F), age);
+            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + used + space / 2, Math.min(48, space * .64F), age);
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.key"), x, top + panelHeight - 94, half - 22, FADED_INK);
     }
@@ -237,6 +242,15 @@ final class GrimoireBookScreen extends Screen {
             case TRIAL -> net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.trial", state.feats(), ForbiddenPage.of(book).feats);
             default -> net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.page.done");
         };
+    }
+
+    /** Where its guardian waits, or that it was already defeated. Phantom Steel has Saber. */
+    private static String duel(AbstractGrimoire book, ArcaneNetwork.State state) {
+        var guardian = com.arcanegrimoires.duel.Guardian.of(book);
+        var altar = guardian == null ? net.minecraft.world.level.block.Blocks.SMITHING_TABLE : guardian.altar;
+        return state.duelWon() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.won",
+                (guardian == null ? com.arcanegrimoires.ArcaneEntities.SABER.getDescription() : guardian.shortName()).getString())
+                : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.call", altar.getName().getString());
     }
 
     private void rightPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state) {

@@ -1,0 +1,788 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.arcanegrimoires.duel.Act;
+import com.arcanegrimoires.duel.DuelBoltEntity;
+import com.arcanegrimoires.duel.DuelCue;
+import com.arcanegrimoires.duel.DuelCue.Shape;
+import com.arcanegrimoires.duel.Guardian;
+import com.arcanegrimoires.duel.GuardianEntity;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.DoubleFunction;
+
+import static com.arcanegrimoires.client.vfx.AshFire.*;
+
+/**
+ * Every stroke of a duel: first its warning, laid over the ground and filling up until the blow, and then the blow in the
+ * element of its guardian. It also draws the loose bolts and the shells.
+ */
+final class DuelView {
+    private static final double FAR = 80 * 80, LIFT = .035;
+    private static final int WHITE = 0xFFFFFF;
+
+    private record Ink(int dark, int main, int light) {}
+
+    private static final Ink[] INKS = {
+            new Ink(0x3A0D06, 0xFF5A12, 0xFFD070), new Ink(0x1F6F5C, 0x5FE0B8, 0xEFFFF8), new Ink(0x3B2C20, 0xD08C38, 0xFFD58A),
+            new Ink(0x06324F, 0x1C9BD6, 0xC8F6FF), new Ink(0x3A0410, 0xF0203C, 0xFFC2CC), new Ink(0x16300F, 0x74C832, 0xE2FF9A),
+            new Ink(0x2F6090, 0x8CD6FF, 0xFFFFFF), new Ink(0x0C0616, 0x8238DC, 0xD9A8FF), new Ink(0x120B33, 0x7C5CFF, 0xFFE9A8),
+            new Ink(0x3B2508, 0xE6A82C, 0xFFF0B0), new Ink(0x1E0F2E, 0xB04BE0, 0xF5C0FF)};
+
+    private static final class Mark {
+        final DuelCue cue;
+        final int start, seed;
+        final Guardian style;
+        final Ink ink;
+        final Map<Long, Float> floors = new HashMap<>();
+        boolean seen;
+
+        Mark(DuelCue cue, int start, int seed) {
+            this.cue = cue;
+            this.start = start;
+            this.seed = seed;
+            style = Guardian.at(cue.guardian());
+            ink = INKS[style.ordinal()];
+        }
+
+        /** The same point on the floor below it, however uneven it is. */
+        Vec3 lay(double x, double z, double lift) {
+            int column = Mth.floor(x), row = Mth.floor(z);
+            float y = floors.computeIfAbsent(BlockPos.asLong(column, 0, row), key -> {
+                double base = cue.at().y;
+                if (world == null) { return (float) base; }
+                var pos = new BlockPos.MutableBlockPos();
+                for (int level = Mth.floor(base + 1.6); level >= Mth.floor(base) - 4; level--) {
+                    var state = world.getBlockState(pos.set(column, level, row));
+                    var shape = state.getCollisionShape(world, pos);
+                    if (!shape.isEmpty()) { return (float) (level + shape.max(net.minecraft.core.Direction.Axis.Y)); }
+                }
+                return (float) base;
+            });
+            return new Vec3(x, y + lift, z);
+        }
+
+        Vec3 lay(Vec3 at, double lift) { return lay(at.x, at.z, lift); }
+        Vec3 polar(double radius, double angle, double lift) { return lay(cue.at().x + Math.cos(angle) * radius, cue.at().z + Math.sin(angle) * radius, lift); }
+    }
+
+    private static final List<Mark> MARKS = new ArrayList<>();
+    private static ClientLevel world;
+    private static int tick;
+    private static MultiBufferSource.BufferSource solids, inks, lights;
+    private static ArcaneMesh solid, ink, light;
+    private static Vec3 eye = Vec3.ZERO;
+
+    private DuelView() {}
+
+    static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(DuelCue.ID, (cue, context) -> {
+            select(context.client().level);
+            if (world == null || !(cue.radius() > 0 && cue.radius() <= 48) || cue.life() <= 0) { return; }
+            if (MARKS.size() >= 160) { MARKS.removeFirst(); }
+            MARKS.add(new Mark(cue, tick, world.random.nextInt(10000)));
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            select(client.level);
+            if (world == null || client.isPaused()) { return; }
+            tick++;
+            MARKS.removeIf(mark -> tick - mark.start >= mark.cue.delay() + mark.cue.life() || abandoned(mark));
+        });
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(DuelView::render);
+    }
+
+    /** What had not landed yet dies with whoever cast it. */
+    private static boolean abandoned(Mark mark) {
+        if (mark.cue.shape() == Shape.SHATTER || mark.cue.shape() == Shape.BLINK) { return false; }
+        Entity caster = world.getEntity(mark.cue.caster());
+        if (caster != null) { mark.seen = true; }
+        if (caster instanceof GuardianEntity guardian && guardian.act() == Act.STAGGER && mark.cue.shape() != Shape.SEED && mark.start < tick - guardian.actAge(0)) {
+            return tick - mark.start < mark.cue.delay() || switch (mark.cue.shape()) { case WAVE, ZONE, HANDS, PULL -> true; default -> false; };
+        }
+        return mark.seen && (caster == null || caster instanceof GuardianEntity guardian && guardian.act() == Act.DEFEAT);
+    }
+
+    private static void select(ClientLevel level) {
+        if (world != level) { MARKS.clear(); world = level; tick = 0; }
+    }
+
+    private static void render(WorldRenderContext context) {
+        if (world == null || context.world() != world || context.matrixStack() == null) { return; }
+        List<GuardianEntity> guardians = new ArrayList<>();
+        List<DuelBoltEntity> bolts = new ArrayList<>();
+        for (Entity entity : world.entitiesForRendering()) {
+            if (entity instanceof GuardianEntity guardian) { guardians.add(guardian); }
+            else if (entity instanceof DuelBoltEntity bolt) { bolts.add(bolt); }
+        }
+        if (MARKS.isEmpty() && guardians.isEmpty() && bolts.isEmpty()) { return; }
+        if (solids == null) {
+            solids = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
+            inks = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
+            lights = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
+        }
+        eye = context.camera().getPosition();
+        float partial = context.tickCounter().getGameTimeDeltaPartialTick(true);
+        PoseStack stack = context.matrixStack();
+        stack.pushPose();
+        stack.translate(-eye.x, -eye.y, -eye.z);
+        solid = new ArcaneMesh(stack, solids.getBuffer(RenderType.debugQuads()));
+        ink = new ArcaneMesh(stack, inks.getBuffer(PIGMENT));
+        light = new ArcaneMesh(stack, lights.getBuffer(LIGHT));
+        for (Mark mark : MARKS) { if (mark.cue.at().distanceToSqr(eye) < FAR) { draw(mark, tick - mark.start + partial); } }
+        for (DuelBoltEntity bolt : bolts) { bolt(bolt, partial); }
+        for (GuardianEntity guardian : guardians) { ward(guardian, partial); }
+        solids.endBatch();
+        inks.endBatch();
+        lights.endBatch();
+        solid = ink = light = null;
+        stack.popPose();
+    }
+
+    private static void draw(Mark mark, double age) {
+        DuelCue cue = mark.cue;
+        double since = age - cue.delay(), full = cue.delay() == 0 ? 1 : Math.clamp(age / cue.delay(), 0, 1);
+        double t = Math.clamp(since / cue.life(), 0, 1);
+        switch (cue.shape()) {
+            case CIRCLE -> { if (since < 0) { warnRing(mark, 0, full, age); omen(mark, -since); } else { circle(mark, since, t); } }
+            case DONUT -> { if (since < 0) { warnRing(mark, cue.inner(), full, age); } else { donut(mark, since, t); } }
+            case LINE -> { if (since < 0) { warnLine(mark, full, age); } else { line(mark, since, t); } }
+            case WAVE -> { if (since < 0) { rim(mark, .6 + .8 * full, .16, mark.ink.main, .9F); } else { wave(mark, since, t); } }
+            case ZONE -> { if (since < 0) { warnRing(mark, 0, full, age); } else { zone(mark, since, cue.life() - since); } }
+            case HANDS -> hands(mark, since, full, cue.life() - since);
+            case SWEEP -> sweep(mark, since);
+            case PULL -> pull(mark, since, cue.life() - since);
+            case BLINK -> { vanish(mark, cue.at(), t, 0); vanish(mark, cue.end(), t, 1); }
+            case SEED -> seed(mark, since, t);
+            case SHATTER -> shatter(mark, since, t);
+        }
+    }
+
+    // ---------- warnings ----------
+
+    /** A tinted floor with a hard edge; the brighter part reaches the edge when the blow lands. */
+    private static void warnRing(Mark mark, double inner, double full, double age) {
+        double outer = mark.cue.radius(), edge = inner + (outer - inner) * full;
+        float open = (float) Math.min(1, age / 3), urge = (float) smooth((full - .7) / .3), pulse = (float) (.5 + .5 * Math.sin(age * (.5 + full)));
+        floor(mark, inner, outer, mark.ink.main, .24F * open, .30F * open);
+        floor(mark, inner, edge, mark.ink.main, .10F * open, (.34F + .22F * urge) * open);
+        rim(mark, outer + .06, .26, mark.ink.dark, .75F * open);
+        rim(mark, outer, .13, VolumeMesh.blend(mark.ink.main, mark.ink.light, .3 + .7 * urge * pulse), open);
+        rim(mark, edge, .07, mark.ink.light, .85F * open);
+        if (inner > 0) {
+            rim(mark, inner, .16, mark.ink.light, open);
+            rim(mark, inner - .12, .16, mark.ink.dark, .7F * open);
+        }
+        for (int i = 0, runes = Math.max(6, (int) (outer * 3)); i < runes; i++) {
+            double angle = TURN * i / runes + age * .015, size = i % 3 == 0 ? .34 : .18;
+            Vec3 a = mark.polar(outer - .12, angle, LIFT + .012), b = mark.polar(outer - .12 - size, angle + signed(mark.seed + i) * .3 / outer, LIFT + .012);
+            ink.line(a, b, UP, .06, mark.ink.light, .8F * open);
+        }
+    }
+
+    private static void warnLine(Mark mark, double full, double age) {
+        Vec3 from = mark.cue.at(), way = mark.cue.end().subtract(from).multiply(1, 0, 1), axis = way.normalize();
+        double length = way.length(), half = mark.cue.radius();
+        float open = (float) Math.min(1, age / 3), urge = (float) smooth((full - .7) / .3), pulse = (float) (.5 + .5 * Math.sin(age * (.5 + full)));
+        strip(mark, 0, length, -half, half, mark.ink.main, .27F * open);
+        strip(mark, 0, length, -half * full, half * full, mark.ink.main, (.22F + .22F * urge) * open);
+        int edge = VolumeMesh.blend(mark.ink.main, mark.ink.light, .3 + .7 * urge * pulse);
+        for (int side = -1; side <= 1; side += 2) {
+            strip(mark, 0, length, side * half - .09, side * half + .09, mark.ink.dark, .7F * open);
+            strip(mark, 0, length, side * half - .05, side * half + .05, edge, open);
+        }
+        Vec3 across = new Vec3(-axis.z, 0, axis.x);
+        for (double at = (age * .35) % 1.6; at < length; at += 1.6) {          // Chevrons run the way it will go.
+            Vec3 tip = mark.lay(from.add(axis.scale(at)), LIFT + .012);
+            for (int side = -1; side <= 1; side += 2) {
+                ink.line(tip, mark.lay(from.add(axis.scale(at - half * .45)).add(across.scale(side * half * .7)), LIFT + .012), UP, .07, mark.ink.light, .7F * open);
+            }
+        }
+    }
+
+    /** What can be seen coming from above during the last ticks. */
+    private static void omen(Mark mark, double left) {
+        double radius = mark.cue.radius();
+        if (mark.style == Guardian.ASTRAEL && left < 9) {
+            Vec3 head = mark.cue.at().add(left * .5, left * 1.7 + .3, left * .3), back = new Vec3(.27, .92, .16);
+            streak(head, head.add(back.scale(3.2)), .34 + radius * .06, mark.ink.light, mark.ink.main, 1);
+            star(head, .5 + radius * .1, left, mark.ink.light, 1);
+        } else if (mark.style == Guardian.MAGNA && left < 10) {
+            double height = left * left * .12 + .4;
+            for (int i = 0; i < 4; i++) {
+                double angle = GOLDEN * i + mark.seed, reach = radius * .5 * Math.sqrt(i / 4.0);
+                rock(mark.polar(reach, angle, height + noise(mark.seed + i) * .8), .3 + radius * .10, left * .2 + i, 0x7B6250, 0x5B4356);
+            }
+        } else if (mark.style == Guardian.IGNAR && left < 10 && radius < 3) {
+            Vec3 head = mark.cue.at().add(left * .35, left * 1.5 + .2, -left * .2);
+            streak(head, head.add(.5, 2.2, -.3), .5, mark.ink.light, mark.ink.main, 1);
+            rock(head, .32, left * .3, 0x3A1A12, 0xFF7A1E);
+        }
+    }
+
+    // ---------- blows ----------
+
+    private static void circle(Mark mark, double since, double t) {
+        double radius = mark.cue.radius();
+        scar(mark, 0, radius, since, t);
+        if (mark.style == Guardian.VOLKAR) {
+            if (since < 9) {
+                int seed = mark.seed + (int) (since / 2) * 37;
+                Vec3 from = mark.cue.at().add(signed(seed) * 3, 17, signed(seed + 1) * 3);
+                bolt(from, mark.cue.at(), seed, .16, mark.ink, (float) (1 - since / 10));
+                bolt(from, mark.cue.at().add(signed(seed + 2) * .5, 0, signed(seed + 3) * .5), seed + 90, .07, mark.ink, (float) (1 - since / 10));
+            }
+        } else if (mark.style == Guardian.ASTRAEL) {
+            star(mark.cue.at().add(0, .7, 0), radius * .95 * Math.sqrt(t + .15), mark.seed, mark.ink.light, (float) (1 - t));
+        }
+        int count = Math.clamp((int) (radius * radius * 1.25), 5, 34);
+        for (int i = 0; i < count; i++) {
+            Vec3 at = mark.polar(radius * .92 * Math.sqrt((i + .5) / count), i * GOLDEN + mark.seed, 0);
+            unit(mark, at, at.subtract(mark.cue.at()), (.75 + .65 * noise(mark.seed + i)) * (.8 + radius * .10), since - noise(mark.seed + i * 3) * 1.5, mark.cue.life(), mark.seed + i * 17);
+        }
+    }
+
+    private static void donut(Mark mark, double since, double t) {
+        double inner = mark.cue.inner(), outer = mark.cue.radius();
+        scar(mark, inner, outer, since, t);
+        for (int i = 0; i < 74; i++) {
+            double reach = Math.sqrt(Mth.lerp((i + .5) / 74, (inner + .5) * (inner + .5), outer * outer));
+            Vec3 at = mark.polar(reach, i * GOLDEN + mark.seed, 0);
+            unit(mark, at, at.subtract(mark.cue.at()), 1.2 + .9 * noise(mark.seed + i), since - (reach - inner) * .16, mark.cue.life(), mark.seed + i * 17);
+        }
+    }
+
+    private static void line(Mark mark, double since, double t) {
+        Vec3 from = mark.cue.at(), way = mark.cue.end().subtract(from).multiply(1, 0, 1), axis = way.normalize(), across = new Vec3(-axis.z, 0, axis.x);
+        double length = way.length(), half = mark.cue.radius();
+        float fade = (float) (1 - smooth(t));
+        strip(mark, 0, length, -half, half, mark.ink.dark, .5F * fade);
+        strip(mark, 0, length, -half * fade, half * fade, mark.ink.light, .8F * (float) Math.max(0, 1 - since / 5));
+        if (mark.style == Guardian.VOLKAR || mark.style == Guardian.ASTRAEL) {
+            if (since < 9) {
+                Vec3 a = mark.lay(from, .9), b = mark.lay(mark.cue.end(), .9);
+                float power = (float) (1 - since / 10);
+                if (mark.style == Guardian.VOLKAR) { for (int i = 0; i < 3; i++) { bolt(a, b, mark.seed + (int) (since / 2) * 37 + i * 91, i == 0 ? .14 : .06, mark.ink, power); } }
+                else { beam(a, b, .45 * power, mark.ink, power); }
+            }
+        } else if (mark.style == Guardian.UMBRA || mark.style == Guardian.CEFIRA) {
+            crescent(mark, from, axis, length, since, fade);
+        }
+        int rows = Math.max(1, (int) Math.round(half / .75)), steps = Math.max(2, (int) (length / 1.05));
+        for (int row = 0; row < rows; row++) {
+            double side = rows == 1 ? 0 : Mth.lerp(row / (rows - 1.0), -half * .8, half * .8);
+            for (int i = 0; i < steps; i++) {
+                int seed = mark.seed + i * 17 + row * 131;
+                Vec3 at = mark.lay(from.add(axis.scale(length * (i + .5) / steps)).add(across.scale(side + signed(seed) * .25)), 0);
+                unit(mark, at, axis.add(across.scale(signed(seed + 1) * .8)), .75 + half * .28 + .4 * noise(seed + 2), since - 2.5 * i / steps, mark.cue.life(), seed);
+            }
+        }
+    }
+
+    /** A ring that runs along the floor, as high as the jump that clears it. */
+    private static void wave(Mark mark, double since, double t) {
+        double front = Math.min(mark.cue.radius(), (since + 1) * .55), fade = 1 - smooth((t - .86) / .14);
+        int sides = Math.clamp((int) (front * 8), 18, 110);
+        for (int i = 0; i < sides; i++) {
+            double a = TURN * i / sides, b = TURN * (i + 1) / sides, high = .5 + .14 * Math.sin(i * 1.7 + since * .8), next = .5 + .14 * Math.sin((i + 1) % sides * 1.7 + since * .8);
+            Vec3 lowA = mark.polar(front, a, LIFT), lowB = mark.polar(front, b, LIFT), backA = mark.polar(Math.max(0, front - 1.1), a, LIFT), backB = mark.polar(Math.max(0, front - 1.1), b, LIFT);
+            Vec3 topA = lowA.add(-Math.cos(a) * .12, high, -Math.sin(a) * .12), topB = lowB.add(-Math.cos(b) * .12, next, -Math.sin(b) * .12);
+            ink.shaded(lowA, mark.ink.main, .9F * (float) fade, lowB, mark.ink.main, .9F * (float) fade, topB, mark.ink.light, .75F * (float) fade, topA, mark.ink.light, .75F * (float) fade);
+            ink.shaded(topA, mark.ink.light, .7F * (float) fade, topB, mark.ink.light, .7F * (float) fade, backB, mark.ink.main, 0, backA, mark.ink.main, 0);
+            ink.shaded(lowA, mark.ink.dark, .7F * (float) fade, lowB, mark.ink.dark, .7F * (float) fade, backB, mark.ink.dark, 0, backA, mark.ink.dark, 0);
+        }
+        int count = Math.clamp((int) (front * 3.4), 6, 40);
+        for (int i = 0; i < count; i++) {
+            int seed = mark.seed + i * 17;
+            Vec3 at = mark.polar(Math.max(.2, front - .25), TURN * (i + .5 * noise(seed)) / count, 0);
+            unit(mark, at, at.subtract(mark.cue.at()), .55 * fade, 2.5 + 2 * noise(seed + (int) since), 12, seed);
+        }
+    }
+
+    private static void zone(Mark mark, double since, double left) {
+        double radius = mark.cue.radius();
+        float open = (float) (Math.min(1, since / 5) * Math.min(1, left / 10)), beat = (float) Math.max(0, 1 - since % 10 / 5);
+        floor(mark, 0, radius, mark.ink.dark, .55F * open, .42F * open);
+        floor(mark, 0, radius, mark.ink.main, (.2F + .15F * beat) * open, .4F * open);
+        rim(mark, radius + .05, .2, mark.ink.dark, .7F * open);
+        rim(mark, radius, .1, mark.ink.light, .9F * open);
+        int count = Math.max(4, (int) (radius * radius * 1.3));
+        for (int i = 0; i < count; i++) {
+            double clock = since * .06 + noise(mark.seed + i * 5), cycle = clock - Math.floor(clock);
+            int seed = mark.seed + i * 17 + (int) Math.floor(clock) * 101;
+            Vec3 at = mark.polar(radius * .9 * Math.sqrt(noise(seed)), noise(seed + 1) * TURN, 0);
+            unit(mark, at, at.subtract(mark.cue.at()), .55 * open + .1, cycle * 14, 14, seed);
+        }
+        if (mark.style == Guardian.ASTRAEL) { hole(mark.cue.at().add(0, 1.3, 0), .85 * open, since, mark.ink, open); }
+    }
+
+    /** The dial of a clock on the floor and the blades of its hands. */
+    private static void hands(Mark mark, double since, double full, double left) {
+        double length = mark.cue.radius(), first = mark.cue.end().x, turn = mark.cue.end().y, now = first + turn * Math.max(0, since);
+        int count = Math.max(1, (int) Math.round(mark.cue.end().z));
+        float open = (float) (full * Math.min(1, left / 6));
+        floor(mark, 0, length, mark.ink.dark, .16F * open, .34F * open);
+        rim(mark, length, .16, mark.ink.main, open);
+        rim(mark, length * .82, .06, mark.ink.light, .7F * open);
+        rim(mark, .6, .12, mark.ink.light, open);
+        for (int i = 0; i < 12; i++) {
+            double angle = TURN * i / 12;
+            ink.line(mark.polar(length * .84, angle, LIFT + .01), mark.polar(length * .97, angle, LIFT + .01), UP, i % 3 == 0 ? .3 : .13, mark.ink.light, .9F * open);
+        }
+        for (int hand = 0; hand < count; hand++) {
+            double angle = now + TURN * hand / count, sign = Math.signum(turn);
+            Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle)), across = new Vec3(-out.z, 0, out.x);
+            // The trail says which way it turns.
+            for (int i = 0; i < 5; i++) {
+                double a = angle - sign * i * .06, b = angle - sign * (i + 1) * .06;
+                float alpha = .30F * open * (1 - i / 5F);
+                for (double r = .5; r < length - .1; r += 1.5) {
+                    double end = Math.min(length, r + 1.5);
+                    ink.quad(mark.polar(r, a, LIFT + .02), mark.polar(end, a, LIFT + .02), mark.polar(end, b, LIFT + .02), mark.polar(r, b, LIFT + .02), mark.ink.main, alpha);
+                }
+            }
+            if (since < 0) { continue; }
+            Vec3 hub = mark.cue.at().add(0, .5, 0), tip = hub.add(out.scale(length)), waist = hub.add(out.scale(length * .78));
+            for (int side = -1; side <= 1; side += 2) {
+                Vec3 edge = across.scale(side * .42);
+                solid.quad(hub, waist.add(edge), tip, hub.add(0, .22, 0), side > 0 ? mark.ink.main : VolumeMesh.blend(mark.ink.main, mark.ink.dark, .4), open);
+                solid.quad(hub, waist.add(edge), tip, hub.add(0, -.22, 0), VolumeMesh.blend(mark.ink.main, mark.ink.dark, .6), open);
+            }
+            light.cross(hub, tip, .12, mark.ink.light, .8F * open);
+        }
+    }
+
+    /** The weapon's own cut, in the air. */
+    private static void sweep(Mark mark, double since) {
+        Vec3 aim = mark.cue.end();
+        double reach = mark.cue.radius(), facing = Math.atan2(aim.z, aim.x), t = since / mark.cue.life(), side = mark.seed % 2 == 0 ? 1 : -1;
+        double head = ease(Math.min(1, since / 4.5)) * 2.5, tail = smooth((since - 1.5) / 5.5) * 2.5;
+        for (int i = 0; i < 16; i++) {
+            double a = Mth.lerp(i / 16.0, tail, head), b = Mth.lerp((i + 1) / 16.0, tail, head);
+            float alphaA = (float) ((1 - t) * i / 16.0), alphaB = (float) ((1 - t) * (i + 1) / 16.0);
+            Vec3[] p = new Vec3[6];
+            for (int k = 0; k < 6; k++) {
+                double angle = facing + side * ((k < 3 ? a : b) - 1.25), radius = reach * (k % 3 == 0 ? .5 : k % 3 == 1 ? .86 : 1);
+                p[k] = mark.cue.at().add(Math.cos(angle) * radius, .22 * Math.sin((angle - facing) * 1.1) * side, Math.sin(angle) * radius);
+            }
+            ink.shaded(p[0], mark.ink.dark, 0, p[1], mark.ink.main, alphaA * .85F, p[4], mark.ink.main, alphaB * .85F, p[3], mark.ink.dark, 0);
+            ink.shaded(p[1], mark.ink.main, alphaA * .85F, p[2], mark.ink.light, alphaA, p[5], mark.ink.light, alphaB, p[4], mark.ink.main, alphaB * .85F);
+            light.shaded(p[1], mark.ink.main, 0, p[2], mark.ink.light, alphaA * .7F, p[5], mark.ink.light, alphaB * .7F, p[4], mark.ink.main, 0);
+        }
+    }
+
+    private static void pull(Mark mark, double since, double left) {
+        double radius = mark.cue.radius();
+        float open = (float) (Math.min(1, since / 6) * Math.min(1, left / 8));
+        floor(mark, 0, radius, mark.ink.dark, .5F * open, 0);
+        for (int i = 0; i < 3; i++) {
+            double cycle = 1 - (since * .035 + i / 3.0) % 1;
+            rim(mark, radius * cycle, .1, mark.ink.main, open * (float) (.75 * (1 - cycle)));
+        }
+        for (int i = 0; i < 26; i++) {
+            double cycle = (since * .045 + noise(mark.seed + i)) % 1, start = noise(mark.seed + i * 7) * TURN, height = .15 + noise(mark.seed + i * 3) * 1.6;
+            Vec3 before = null;
+            for (int k = 0; k <= 5; k++) {
+                double at = Math.clamp(cycle - k * .035, 0, 1), reach = radius * (1 - at);
+                Vec3 p = mark.cue.at().add(Math.cos(start + at * 3.4) * reach, height, Math.sin(start + at * 3.4) * reach);
+                if (before != null) { ink.cross(before, p, .10 * (1 - k / 6.0), k < 3 ? mark.ink.light : mark.ink.main, open * (float) (Math.sin(Math.PI * cycle) * (1 - k / 6.0))); }
+                before = p;
+            }
+        }
+    }
+
+    private static void vanish(Mark mark, Vec3 feet, double t, int which) {
+        float fade = (float) (1 - t);
+        Vec3 floor = feet.add(0, LIFT, 0);
+        ink.ring(floor, EAST, SOUTH, .4 + 1.5 * ease(t), 0, 26, .14 * fade, mark.ink.main, fade);
+        ink.glowDisc(floor, EAST, SOUTH, 1.5, mark.ink.dark, .7F * fade);
+        for (int i = 0; i < 16; i++) {
+            int seed = mark.seed + i * 23 + which * 700;
+            double angle = noise(seed) * TURN, reach = (.15 + .55 * noise(seed + 1)) * (which == 0 ? 1 - t * .6 : .4 + t), low = noise(seed + 2) * 1.6 + t * 1.1, tall = (.4 + .7 * noise(seed + 3)) * fade;
+            Vec3 at = feet.add(Math.cos(angle) * reach, low, Math.sin(angle) * reach);
+            streak(at.add(0, tall, 0), at, .13 * fade, i % 3 == 0 ? mark.ink.light : mark.ink.main, mark.ink.dark, fade);
+        }
+    }
+
+    /** A bulb that swells: whoever steps on it stops it. */
+    private static void seed(Mark mark, double since, double t) {
+        double grow = ease(since / 10), swell = (.35 + .55 * t) * grow, beat = 1 + .07 * Math.sin(since * (.25 + t * .5));
+        rim(mark, mark.cue.radius(), .1, mark.ink.light, .9F);
+        rim(mark, mark.cue.radius() * (1 - since * .02 % 1), .05, 0xFF7AB8, .8F);
+        Vec3 root = mark.cue.at();
+        for (int i = 0; i < 6; i++) {
+            double angle = TURN * i / 6 + mark.seed, lean = .55 + .35 * t;
+            Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            VolumeMesh.crystal(solid, light, root.add(out.scale(.1)), root.add(out.scale(swell * lean * 1.5)).add(0, swell * (1.5 - .4 * t), 0), swell * .34 * beat, 4, angle, 0x4E9A2A, 0xB6F05A, 1);
+        }
+        VolumeMesh.crystal(solid, light, root, root.add(0, swell * 1.7, 0), swell * .42 * beat, 6, since * .02, 0xD84C93, 0xFFD0E8, 1);
+        light.glowDisc(root.add(0, swell, 0), view(root.add(0, swell, 0)), UP, swell * 1.6, 0xFF7AB8, (float) (.25 + .35 * t));
+    }
+
+    private static void shatter(Mark mark, double since, double t) {
+        double radius = mark.cue.radius();
+        float fade = (float) (1 - t * t);
+        int count = (int) (6 + radius * 7);
+        for (int i = 0; i < count; i++) {
+            int seed = mark.seed + i * 29;
+            Vec3 way = new Vec3(signed(seed), signed(seed + 1) * .8 + .35, signed(seed + 2)).normalize();
+            Vec3 at = fall(mark.cue.at().add(way.scale(radius * .25)), way.scale(radius * (.10 + .10 * noise(seed + 3))), since, .012);
+            double size = (.05 + .09 * radius * noise(seed + 4)) * (1 - t * .6), spin = since * .3 + seed;
+            Vec3 u = new Vec3(Math.cos(spin), Math.sin(spin * .7) * .6, Math.sin(spin)).normalize().scale(size), v = perpendicular(u.normalize()).scale(size * 1.5);
+            ink.quad(at.subtract(u), at.add(v), at.add(u), at.subtract(v.scale(.5)), i % 3 == 0 ? mark.ink.light : mark.ink.main, fade);
+        }
+        Vec3 u = view(mark.cue.at());
+        ink.ring(mark.cue.at(), u, UP, radius * (.3 + .9 * ease(t)), 0, 28, .10 * fade, mark.ink.light, fade);
+        light.glowDisc(mark.cue.at(), u, UP, radius * (1 - t * .5), mark.ink.main, .7F * fade);
+    }
+
+    // ---------- the matter of each one ----------
+
+    /** One piece of the element of a guardian, which bursts out of the floor and goes away. */
+    private static void unit(Mark mark, Vec3 at, Vec3 way, double size, double age, double life, int seed) {
+        if (age <= 0 || age >= life || size < .05) { return; }
+        double t = age / life, rise = ease(age / 3.2) * (1 - smooth((t - .4) / .6));
+        float fade = (float) (1 - smooth((t - .55) / .45));
+        Vec3 out = way.multiply(1, 0, 1).normalize();
+        Ink c = mark.ink;
+        switch (mark.style) {
+            case IGNAR -> tongue(at, out.scale(.25).add(UP), size * 1.5 * rise, size * .62, seed, age, c.dark, c.main, c.light, fade);
+            case UMBRA -> {
+                tongue(at, out.scale(.35).add(UP), size * 1.6 * rise, size * .55, seed, age * .8, 0x05020A, 0x1C0C30, c.main, fade);
+                if (seed % 3 == 0) { streak(at.add(0, size * (1 + t), 0), at.add(0, size * .4, 0), .07, c.light, c.main, fade); }
+            }
+            case CEFIRA -> {
+                Vec3 before = null;
+                for (int i = 0; i <= 9; i++) {
+                    double k = i / 9.0, angle = seed + k * 6 + age * .55, reach = size * (.15 + .42 * k);
+                    Vec3 p = at.add(Math.cos(angle) * reach, k * size * 1.6 * rise + .05, Math.sin(angle) * reach);
+                    if (before != null) { ink.cross(before, p, .10 * size, i % 4 < 2 ? c.light : c.main, fade * (float) (.25 + .75 * Math.sin(Math.PI * k))); }
+                    before = p;
+                }
+            }
+            case TECTUS -> {
+                Vec3 lean = UP.add(out.scale(.35 * noise(seed))).add(signed(seed + 1) * .2, 0, signed(seed + 2) * .2).normalize();
+                spike(at.subtract(0, .1, 0), lean, size * 1.35 * rise, size * .34, seed, VolumeMesh.blend(0x6E5D4C, 0x8D8172, noise(seed + 4)), 0xB59A72, 1);
+                if (seed % 4 == 0) { rock(fall(at.add(0, .3, 0), out.scale(.09).add(0, .25, 0), age, .014), .14 * size, age * .3 + seed, 0x7D6B58, 0x54663A); }
+            }
+            case NEREA -> {
+                double tall = size * 1.9 * rise;
+                Vec3 side = view(at).scale(size * .36), top = at.add(0, tall, 0), middle = at.add(0, tall * .45, 0);
+                ink.shaded(at.subtract(side), c.main, .25F * fade, at.add(side), c.main, .25F * fade, middle.add(side.scale(.75)), c.main, .85F * fade, middle.subtract(side.scale(.75)), c.main, .85F * fade);
+                ink.shaded(middle.subtract(side.scale(.75)), c.main, .85F * fade, middle.add(side.scale(.75)), c.main, .85F * fade, top.add(side.scale(.4)), c.light, .9F * fade, top.subtract(side.scale(.4)), c.light, .9F * fade);
+                for (int i = 0; i < 3; i++) {
+                    Vec3 drop = fall(at.add(0, size, 0), new Vec3(signed(seed + i) * .09, .12 + .1 * noise(seed + i + 5), signed(seed + i + 9) * .09).add(out.scale(.05)), age, .017);
+                    dot(drop, .055 * size + .02, i == 0 ? WHITE : c.light, fade);
+                }
+            }
+            case VOLKAR -> {
+                if (seed % 2 == 0 && age < 10) {
+                    int flicker = seed + (int) (age / 2) * 31;
+                    VolumeMesh.arc(ink, at.add(0, .05, 0), at.add(signed(flicker) * size, size * noise(flicker + 1), signed(flicker + 2) * size), flicker, .05, c.main, c.light, fade);
+                }
+                dot(fall(at.add(0, .1, 0), out.scale(.06).add(0, .16, 0), age, .012), .05, c.light, fade);
+            }
+            case SYLVARA -> {
+                double curl = signed(seed) * 1.6;
+                Vec3 side = new Vec3(-out.z, 0, out.x);
+                VolumeMesh.tube(solid, light, k -> at.add(UP.scale(size * 1.7 * rise * Math.sin(k * 1.9) / .95)).add(out.scale(size * .7 * k * k * rise)).add(side.scale(curl * k * k * size * .35)), 6,
+                        size * .15 * Math.min(1, rise * 2), 0x7A5A34, 0x9BE04A, 1);
+                if (seed % 3 == 0) { dot(at.add(out.scale(size * .5)).add(0, size * 1.5 * rise, 0), .09 * size, 0xFF6FB0, fade); }
+            }
+            case HIELA -> {
+                Vec3 lean = UP.add(out.scale(.45)).add(signed(seed + 1) * .3, 0, signed(seed + 2) * .3).normalize();
+                spike(at.subtract(0, .1, 0), lean, size * 1.7 * rise, size * .22, seed, 0x9ADAFF, 0xFFFFFF, .92F);
+                spike(at, lean.add(signed(seed + 5) * .9, 0, signed(seed + 6) * .9).normalize(), size * .9 * rise, size * .15, seed + 1, 0xBFE8FF, 0xFFFFFF, .92F);
+            }
+            case ASTRAEL -> {
+                Vec3 spark = at.add(out.scale(size * .8 * ease(t))).add(0, size * (.3 + 1.2 * noise(seed)) * ease(t), 0);
+                streak(spark, spark.subtract(out.scale(.5 * size)).subtract(0, .3 * size, 0), .10 * size, c.light, c.main, fade);
+                if (seed % 3 == 0) { star(spark, .3 * size, seed, c.light, fade); }
+            }
+            case EON -> {
+                Vec3 center = at.add(0, .1 + size * (.4 + .8 * noise(seed)) * ease(t), 0), u = new Vec3(Math.cos(seed + age * .12), 0, Math.sin(seed + age * .12));
+                if (seed % 2 == 0) { gear(center, u, UP, size * .34 * Math.min(1, age / 2), age * .2 * (seed % 4 - 1), c, fade); }
+                else { streak(center.add(0, size * .5, 0), center, .08 * size, c.light, c.main, fade); }
+            }
+            case MAGNA -> {
+                Vec3 chunk = fall(at.add(0, .2, 0), out.scale(.07).add(0, .13 + .1 * noise(seed), 0), age, .011);
+                rock(chunk, .17 * size + .04, age * .25 + seed, 0x6E5548, c.main);
+                double press = 1 - ease(t);
+                streak(at.add(0, .05, 0), at.add(0, size * 2.4 * press + .1, 0), .10 * size, c.light, c.main, fade * .8F);
+            }
+        }
+    }
+
+    /** What stays on the floor after a blow. */
+    private static void scar(Mark mark, double inner, double outer, double since, double t) {
+        float fade = (float) (1 - smooth(t)), flash = (float) Math.max(0, 1 - since / 4);
+        floor(mark, inner, outer, mark.ink.dark, .6F * fade, .35F * fade);
+        floor(mark, inner, outer, mark.ink.light, .85F * flash, .55F * flash);
+        rim(mark, inner + (outer - inner) * Math.min(1.08, .55 + since * .13), .3 * fade, mark.ink.light, fade);
+    }
+
+    /** A blade of air or of shadow that crosses the line. */
+    private static void crescent(Mark mark, Vec3 from, Vec3 axis, double length, double since, float fade) {
+        Vec3 across = new Vec3(-axis.z, 0, axis.x), at = mark.lay(from.add(axis.scale(length * Math.min(1, since / 4))), 1);
+        if (since > 7) { return; }
+        for (int i = 0; i < 12; i++) {
+            double a = (i / 12.0 - .5) * 2.6, b = ((i + 1) / 12.0 - .5) * 2.6, wide = mark.cue.radius() * 1.25;
+            Vec3 pa = at.add(across.scale(Math.sin(a) * wide)).add(axis.scale(Math.cos(a) * 1.3)).add(0, Math.sin(a) * .5, 0), pb = at.add(across.scale(Math.sin(b) * wide)).add(axis.scale(Math.cos(b) * 1.3)).add(0, Math.sin(b) * .5, 0);
+            Vec3 qa = pa.subtract(axis.scale(1.4 * Math.cos(a * .6))), qb = pb.subtract(axis.scale(1.4 * Math.cos(b * .6)));
+            ink.shaded(pa, mark.ink.light, fade, pb, mark.ink.light, fade, qb, mark.ink.main, 0, qa, mark.ink.main, 0);
+            light.line(pa, pb, UP, .09, mark.ink.light, fade * .7F);
+        }
+    }
+
+    // ---------- bolts and shells ----------
+
+    private static void bolt(DuelBoltEntity bolt, float partial) {
+        Vec3 at = bolt.getPosition(partial).add(0, bolt.getBbHeight() * .5, 0), way = bolt.getDeltaMovement();
+        if (at.distanceToSqr(eye) > FAR) { return; }
+        Guardian style = bolt.style();
+        Ink c = INKS[style.ordinal()];
+        double size = bolt.size(), age = bolt.tickCount + partial, speed = way.length();
+        Vec3 axis = speed < .01 ? UP : way.scale(1 / speed), tail = at.subtract(axis.scale(size * (1.2 + speed * 2.2)));
+        light.glowDisc(at, view(at), UP, size * 1.3, c.main, .55F);
+        switch (style) {
+            case CEFIRA -> {
+                if (size > 1) {                                  // A whirlwind that follows.
+                    for (int i = 0; i < 9; i++) {
+                        double k = i / 8.0, reach = size * (.25 + .6 * k);
+                        ink.ring(at.add(Math.sin(age * .4 + k * 4) * .12, (k - .6) * 2.6, Math.cos(age * .4 + k * 4) * .12), EAST, SOUTH, reach, age * .5 + k * 5, 11, .13, i % 2 == 0 ? c.light : c.main, .75F);
+                    }
+                    return;
+                }
+                Vec3 side = axis.cross(UP).normalize();
+                for (int i = -4; i < 4; i++) {
+                    Vec3 a = at.add(side.scale(i * size * .32)).subtract(axis.scale(i * i * size * .055)), b = at.add(side.scale((i + 1) * size * .32)).subtract(axis.scale((i + 1) * (i + 1) * size * .055));
+                    ink.shaded(a, c.light, 1, b, c.light, 1, b.subtract(axis.scale(size * .9)), c.main, 0, a.subtract(axis.scale(size * .9)), c.main, 0);
+                }
+            }
+            case HIELA -> { VolumeMesh.crystal(solid, light, at.subtract(axis.scale(size * 1.4)), at.add(axis.scale(size * 1.4)), size * .34, 5, age * .2, 0x9ADAFF, WHITE, 1); streak(at, tail, size * .4, c.light, c.main, .7F); }
+            case SYLVARA -> { VolumeMesh.crystal(solid, light, at.subtract(axis.scale(size)), at.add(axis.scale(size * 1.3)), size * .24, 4, age * .3, 0x7A5A34, 0x9BE04A, 1); streak(at, tail, size * .3, c.main, c.dark, .7F); }
+            case NEREA -> { orb(at, size * (.85 + .08 * Math.sin(age * .7)), 0x1C7FC0, c.light); streak(at, tail, size * .9, c.main, c.dark, .6F); }
+            case MAGNA -> { rock(at, size * .8, age * .15, 0x7B6250, c.main); ink.ring(at, EAST, new Vec3(0, Math.sin(age * .1), Math.cos(age * .1)), size * 1.35, age * .2, 20, .07, c.light, .9F); streak(at, tail, size * .7, c.main, c.dark, .5F); }
+            case UMBRA -> { orb(at, size * .8, 0x0A0412, c.main); streak(at, tail, size, 0x1C0C30, c.main, .85F); }
+            case IGNAR -> { rock(at, size * .7, age * .3, 0x3A1A12, c.main); streak(at, tail, size * 1.2, c.light, c.main, .95F); }
+            case EON -> { gear(at, view(at), UP, size * .8, age * .3, c, 1); streak(at, tail, size * .5, c.light, c.main, .7F); }
+            default -> { star(at, size * 1.25, age, c.light, 1); streak(at, tail, size * .7, c.light, c.main, .9F); }
+        }
+    }
+
+    private static void ward(GuardianEntity guardian, float partial) {
+        Vec3 feet = guardian.getPosition(partial);
+        if (feet.distanceToSqr(eye) > FAR || guardian.isInvisible()) { return; }
+        Ink c = INKS[guardian.kind().ordinal()];
+        double age = guardian.tickCount + partial;
+        if (guardian.shield() > 0 && guardian.kind() != Guardian.MAGNA) {
+            Vec3 center = feet.add(0, 1.35, 0);
+            double radius = 1.75 + .04 * Math.sin(age * .2), worn = 1 - guardian.shield();
+            int rows = 8, sides = 18;
+            for (int row = 0; row < rows; row++) {
+                for (int k = 0; k < sides; k++) {
+                    int id = row * 31 + k * 7;
+                    if (noise(id) < worn * .75) { continue; }                                    // Missing plates tell how much it has taken.
+                    Vec3 a = globe(center, radius, row, k, rows, sides), b = globe(center, radius, row, k + 1, rows, sides), d = globe(center, radius, row + 1, k, rows, sides), e = globe(center, radius, row + 1, k + 1, rows, sides);
+                    Vec3 out = a.add(e).scale(.5).subtract(center).normalize();
+                    float facing = 1 - (float) Math.abs(out.dot(eye.subtract(center).normalize()));
+                    float alpha = (float) (.10 + .5 * facing * facing + .12 * Math.max(0, Math.sin(age * .15 + row)));
+                    ink.quad(a, b, e, d, noise(id + 5) > .7 ? c.light : c.main, alpha);
+                    light.line(a, b, out, .03, c.light, .45F + .4F * facing);
+                    light.line(a, d, out, .03, c.light, .35F + .3F * facing);
+                }
+            }
+        }
+        if (guardian.exposed()) {                                  // Broken ring overhead: now it hurts more.
+            Vec3 center = feet.add(0, 3.05, 0);
+            for (int i = 0; i < 6; i++) {
+                double angle = TURN * i / 6 + age * .09;
+                ink.line(ArcaneMesh.radial(center, EAST, SOUTH, .52, angle), ArcaneMesh.radial(center, EAST, SOUTH, .52, angle + .6), UP, .11, 0xFFE27A, 1);
+                star(ArcaneMesh.radial(center, EAST, SOUTH, .52, angle + .8), .16, age, 0xFFF3C0, 1);
+            }
+        }
+    }
+
+    // ---------- brushes ----------
+
+    private static Vec3 globe(Vec3 center, double radius, int row, int k, int rows, int sides) {
+        double latitude = Math.PI * row / rows - Math.PI / 2, turn = TURN * k / sides;
+        return center.add(radius * Math.cos(latitude) * Math.cos(turn), radius * 1.05 * Math.sin(latitude), radius * Math.cos(latitude) * Math.sin(turn));
+    }
+
+    /** The horizontal axis that faces the viewer. */
+    private static Vec3 view(Vec3 at) {
+        Vec3 way = eye.subtract(at).multiply(1, 0, 1);
+        return way.lengthSqr() < 1.0E-4 ? EAST : new Vec3(-way.z, 0, way.x).normalize();
+    }
+
+    /** Lays a ring of floor. The first opacity is the one of the middle. */
+    private static void floor(Mark mark, double inner, double outer, int color, float from, float to) {
+        if (outer - inner < .02 || from < .01F && to < .01F) { return; }
+        int sides = Math.clamp((int) (outer * 9), 20, 84), steps = Math.max(1, (int) Math.ceil((outer - inner) / 1.1));
+        for (int step = 0; step < steps; step++) {
+            double a = step / (double) steps, b = (step + 1.0) / steps, near = Mth.lerp(a, inner, outer), far = Mth.lerp(b, inner, outer);
+            float alphaA = (float) Mth.lerp(a, from, to), alphaB = (float) Mth.lerp(b, from, to);
+            for (int i = 0; i < sides; i++) {
+                double u = TURN * i / sides, v = TURN * (i + 1) / sides;
+                ink.shaded(mark.polar(near, u, LIFT), color, alphaA, mark.polar(near, v, LIFT), color, alphaA, mark.polar(far, v, LIFT), color, alphaB, mark.polar(far, u, LIFT), color, alphaB);
+            }
+        }
+    }
+
+    private static void rim(Mark mark, double radius, double width, int color, float alpha) {
+        if (radius < .03 || alpha < .01F) { return; }
+        int sides = Math.clamp((int) (radius * 11), 20, 110);
+        for (int i = 0; i < sides; i++) {
+            double u = TURN * i / sides, v = TURN * (i + 1) / sides, a = Math.max(0, radius - width / 2), b = radius + width / 2;
+            ink.quad(mark.polar(a, u, LIFT + .008), mark.polar(a, v, LIFT + .008), mark.polar(b, v, LIFT + .008), mark.polar(b, u, LIFT + .008), color, alpha);
+        }
+    }
+
+    /** Lays a band of floor along the line of the cue, between two distances and two sides. */
+    private static void strip(Mark mark, double from, double to, double left, double right, int color, float alpha) {
+        if (alpha < .01F || right - left < .01) { return; }
+        Vec3 start = mark.cue.at(), axis = mark.cue.end().subtract(start).multiply(1, 0, 1).normalize(), across = new Vec3(-axis.z, 0, axis.x);
+        int steps = Math.max(1, (int) Math.ceil((to - from) / .9)), lanes = Math.max(1, (int) Math.ceil((right - left) / 1.1));
+        for (int i = 0; i < steps; i++) {
+            Vec3 a = start.add(axis.scale(Mth.lerp(i / (double) steps, from, to))), b = start.add(axis.scale(Mth.lerp((i + 1.0) / steps, from, to)));
+            for (int lane = 0; lane < lanes; lane++) {
+                Vec3 l = across.scale(Mth.lerp(lane / (double) lanes, left, right)), r = across.scale(Mth.lerp((lane + 1.0) / lanes, left, right));
+                double lift = right - left < .3 ? LIFT + .008 : LIFT;
+                ink.quad(mark.lay(a.add(l), lift), mark.lay(a.add(r), lift), mark.lay(b.add(r), lift), mark.lay(b.add(l), lift), color, alpha);
+            }
+        }
+    }
+
+    /** A flame that sways and thins out. */
+    private static void tongue(Vec3 base, Vec3 way, double tall, double wide, int seed, double time, int dark, int main, int tip, float alpha) {
+        if (tall < .04 || alpha < .01F) { return; }
+        Vec3 axis = way.normalize(), side = view(base);
+        DoubleFunction<Vec3> path = k -> base.add(axis.scale(tall * k)).add(side.scale(tall * .13 * k * Math.sin(k * 4 - time * .6 + seed)));
+        Vec3 before = path.apply(0);
+        double last = wide * .5;
+        for (int i = 1; i <= 6; i++) {
+            double k = i / 6.0, half = wide * .5 * Math.pow(1 - k, .7) * (.8 + .6 * k), was = (i - 1) / 6.0;
+            Vec3 next = path.apply(k), a = side.scale(last), b = side.scale(half);
+            int low = VolumeMesh.blend(main, dark, was * .5), high = VolumeMesh.blend(main, dark, k * .5);
+            ink.shaded(before.subtract(a), low, 0, before, low, alpha, next, high, alpha, next.subtract(b), high, 0);
+            ink.shaded(before, low, alpha, before.add(a), low, 0, next.add(b), high, 0, next, high, alpha);
+            ink.quad(before.subtract(a.scale(.6)), before.add(a.scale(.6)), next.add(b.scale(.6)), next.subtract(b.scale(.6)), low, alpha * .85F);
+            light.shaded(before.subtract(a.scale(.5)), tip, 0, before, tip, alpha * (float) (1 - was) * .8F, next, tip, alpha * (float) (1 - k) * .8F, next.subtract(b.scale(.5)), tip, 0);
+            light.shaded(before, tip, alpha * (float) (1 - was) * .8F, before.add(a.scale(.5)), tip, 0, next.add(b.scale(.5)), tip, 0, next, tip, alpha * (float) (1 - k) * .8F);
+            before = next;
+            last = half;
+        }
+    }
+
+    /** A drop of light with a tail, always facing the viewer. */
+    private static void streak(Vec3 head, Vec3 tail, double wide, int core, int edge, float alpha) {
+        Vec3 way = head.subtract(tail), side = way.cross(eye.subtract(head));
+        if (side.lengthSqr() < 1.0E-7 || alpha < .01F) { return; }
+        side = side.normalize().scale(wide * .5);
+        ink.shaded(head.subtract(side), edge, alpha, head.add(side), edge, alpha, tail, edge, 0, tail, edge, 0);
+        Vec3 nose = head.add(way.normalize().scale(wide * .5)), thin = side.scale(.5);
+        ink.quad(head.subtract(side), nose, head.add(side), head, edge, alpha);
+        light.shaded(head.subtract(thin), core, alpha, head.add(thin), core, alpha, tail, core, 0, tail, core, 0);
+    }
+
+    private static void star(Vec3 at, double size, double turn, int color, float alpha) {
+        if (size < .02 || alpha < .01F) { return; }
+        Vec3 look = eye.subtract(at).normalize(), u = perpendicular(look), v = look.cross(u);
+        for (int i = 0; i < 4; i++) {
+            double angle = TURN * i / 4 + turn * .03;
+            Vec3 tip = ArcaneMesh.radial(at, u, v, size, angle), a = ArcaneMesh.radial(at, u, v, size * .2, angle - .78), b = ArcaneMesh.radial(at, u, v, size * .2, angle + .78);
+            ink.quad(at, a, tip, b, color, alpha);
+        }
+        light.glowDisc(at, u, v, size * .8, color, alpha * .6F);
+    }
+
+    private static void dot(Vec3 at, double size, int color, float alpha) {
+        Vec3 look = eye.subtract(at).normalize(), u = perpendicular(look).scale(size), v = look.cross(u);
+        ink.quad(at.subtract(u).subtract(v), at.add(u).subtract(v), at.add(u).add(v), at.subtract(u).add(v), color, alpha);
+    }
+
+    private static void spike(Vec3 base, Vec3 way, double tall, double wide, int seed, int color, int accent, float alpha) {
+        if (tall > .06) { VolumeMesh.crystal(solid, light, base, base.add(way.scale(tall)), wide, 5, seed, color, accent, alpha); }
+    }
+
+    private static void rock(Vec3 at, double half, double spin, int stone, int vein) {
+        Vec3 x = new Vec3(Math.cos(spin), 0, Math.sin(spin)), y = new Vec3(-Math.sin(spin) * Math.sin(spin * .7), Math.cos(spin * .7), Math.cos(spin) * Math.sin(spin * .7)), z = x.cross(y);
+        Vec3[] axes = {x.scale(half), y.scale(half), z.scale(half)};
+        for (int face = 0; face < 6; face++) {
+            Vec3 out = axes[face / 2].scale(face % 2 == 0 ? 1 : -1), u = axes[(face / 2 + 1) % 3], v = axes[(face / 2 + 2) % 3], middle = at.add(out);
+            if (out.dot(eye.subtract(middle)) <= 0) { continue; }
+            int shade = VolumeMesh.blend(0x120E10, stone, .7 + .3 * out.y / half);
+            solid.quad(middle.subtract(u).subtract(v), middle.add(u).subtract(v), middle.add(u).add(v), middle.subtract(u).add(v), shade, 1);
+            Vec3 lift = out.scale(.02);
+            solid.quad(middle.add(lift).subtract(u.scale(.5)).subtract(v), middle.add(lift).add(u.scale(.1)).subtract(v), middle.add(lift).add(u.scale(.6)).add(v.scale(.3)), middle.add(lift).add(u.scale(.1)).add(v.scale(.3)), vein, 1);
+        }
+    }
+
+    private static void orb(Vec3 at, double radius, int core, int edge) {
+        Vec3 look = eye.subtract(at).normalize(), u = perpendicular(look), v = look.cross(u);
+        for (int i = 0; i < 16; i++) {
+            double a = TURN * i / 16, b = TURN * (i + 1) / 16;
+            Vec3 innerA = ArcaneMesh.radial(at, u, v, radius * .8, a), innerB = ArcaneMesh.radial(at, u, v, radius * .8, b);
+            ink.shaded(at, core, .95F, innerA, core, .95F, innerB, core, .95F, at, core, .95F);
+            ink.shaded(innerA, core, .95F, ArcaneMesh.radial(at, u, v, radius, a), edge, 1, ArcaneMesh.radial(at, u, v, radius, b), edge, 1, innerB, core, .95F);
+        }
+        dot(at.add(u.scale(radius * .3)).subtract(v.scale(radius * .35)), radius * .13, WHITE, .9F);
+    }
+
+    /** The hole that swallows the light around it. */
+    private static void hole(Vec3 at, double radius, double age, Ink c, float alpha) {
+        if (radius < .05) { return; }
+        light.glowDisc(at, view(at), UP, radius * 2.6, c.main, .6F * alpha);
+        orb(at, radius, 0x03010A, c.light);
+        Vec3 tilt = new Vec3(0, .35, .94);
+        for (int i = 0; i < 4; i++) { ink.ring(at, EAST, tilt, radius * (1.5 + i * .28), age * (.12 - i * .02), 30, .13 - i * .02, i % 2 == 0 ? c.light : c.main, alpha * (.9F - i * .17F)); }
+    }
+
+    private static void gear(Vec3 at, Vec3 u, Vec3 v, double radius, double turn, Ink c, float alpha) {
+        if (radius < .04) { return; }
+        ink.ring(at, u, v, radius * .8, turn, 16, radius * .34, c.main, alpha);
+        ink.ring(at, u, v, radius * .62, turn, 16, radius * .08, c.dark, alpha);
+        for (int i = 0; i < 8; i++) {
+            double angle = turn + TURN * i / 8;
+            ink.line(ArcaneMesh.radial(at, u, v, radius * .9, angle), ArcaneMesh.radial(at, u, v, radius * 1.22, angle), u.cross(v), radius * .26, c.main, alpha);
+            if (i % 2 == 0) { ink.line(at, ArcaneMesh.radial(at, u, v, radius * .7, angle), u.cross(v), radius * .12, c.light, alpha); }
+        }
+    }
+
+    private static void bolt(Vec3 from, Vec3 to, int seed, double width, Ink c, float power) {
+        Vec3 before = from, way = to.subtract(from), side = perpendicular(way.normalize()), other = way.normalize().cross(side);
+        int steps = Math.clamp((int) (way.length() * .9), 6, 26);
+        for (int i = 1; i <= steps; i++) {
+            double k = i / (double) steps, loose = i == steps ? 0 : .75;
+            Vec3 next = from.add(way.scale(k)).add(side.scale(signed(seed + i * 11) * loose)).add(other.scale(signed(seed + i * 19) * loose));
+            Vec3 normal = eye.subtract(next).normalize();
+            ink.line(before, next, normal, width * 3.2, c.dark, .45F * power);
+            ink.line(before, next, normal, width * 1.9, c.main, power);
+            light.line(before, next, normal, width, c.light, power);
+            if (i % 4 == 2) { VolumeMesh.arc(ink, next, next.add(signed(seed + i) * 2, -1.2 * noise(seed + i + 3), signed(seed + i + 7) * 2), seed + i, width * .35, c.main, c.light, power * .8F); }
+            before = next;
+        }
+    }
+
+    private static void beam(Vec3 from, Vec3 to, double half, Ink c, float power) {
+        Vec3 side = to.subtract(from).cross(eye.subtract(from)).normalize();
+        ink.quad(from.subtract(side.scale(half)), from.add(side.scale(half)), to.add(side.scale(half)), to.subtract(side.scale(half)), c.main, .85F * power);
+        ink.quad(from.subtract(side.scale(half * .5)), from.add(side.scale(half * .5)), to.add(side.scale(half * .5)), to.subtract(side.scale(half * .5)), c.light, power);
+        light.quad(from.subtract(side.scale(half * 1.4)), from.add(side.scale(half * 1.4)), to.add(side.scale(half * 1.4)), to.subtract(side.scale(half * 1.4)), c.main, .4F * power);
+    }
+}

@@ -5,6 +5,9 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.client.DimensionalStorageScreen;
 import com.arcanegrimoires.client.IndustrialFurnaceScreen;
+import com.arcanegrimoires.duel.Duels;
+import com.arcanegrimoires.duel.Guardian;
+import com.arcanegrimoires.duel.RelicItem;
 import com.arcanegrimoires.experimental.WyvernVariant;
 import com.arcanegrimoires.metallurgy.Metallurgy;
 import com.arcanegrimoires.metallurgy.Draconic;
@@ -55,6 +58,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
     private static Item item(String id) { return BuiltInRegistries.ITEM.get(ArcaneGrimoires.id(id)); }
     private static Item egg(WyvernVariant variant) { return item("wyvern_egg_" + variant.id); }
+    /** A cauldron with water has no item of its own. */
+    private static ItemStack altar(Guardian guardian) { return new ItemStack(guardian == Guardian.NEREA ? Items.CAULDRON : guardian.altar); }
     private static Component text(String key, Object... args) {
         return Component.translatable("jei.arcane_grimoires." + key, args);
     }
@@ -153,11 +158,19 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     }
                 }
             },
-            new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 89) {
+            new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 98) {
                 @Override public void setRecipe(IRecipeLayoutBuilder b, ItemStack sword, IFocusGroup focus) {
                     b.addSlot(OUTPUT, 123, 7).setOutputSlotBackground().addItemStack(sword);
+                    if (sword.getItem() instanceof RelicItem relic) b.addInvisibleIngredients(CATALYST).addItemStack(altar(relic.guardian));
                 }
                 @Override public void draw(ItemStack sword, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
+                    if (sword.getItem() instanceof RelicItem relic) {
+                        var guardian = relic.guardian;
+                        g.blit(guardian.grimoire().texture, 4, 1, 0, 0, 28, 28, 28, 28);
+                        paragraph(g, text("duel_level", guardian.grimoire().title()), 38, 5, 78);
+                        paragraph(g, text("guardian_help", guardian.altar.getName(), guardian.title()), 3, 34, 146);
+                        return;
+                    }
                     g.blit(Grimoires.get("phantom_steel").texture, 4, 1, 0, 0, 28, 28, 28, 28);
                     paragraph(g, text("steel_book"), 38, 5, 78);
                     paragraph(g, text("duel_help"), 3, 34, 146);
@@ -183,7 +196,10 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                 .getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
                 .map(holder -> holder.value()).filter(InfusionRecipe.class::isInstance).map(InfusionRecipe.class::cast).toList());
         registration.addRecipes(BINDING, Grimoires.ALL);
-        registration.addRecipes(DUEL, List.of(new ItemStack(item("excalibur"))));
+        registration.addRecipes(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(new ItemStack(item("excalibur"))),
+                Arrays.stream(Guardian.values()).map(guardian -> new ItemStack(Duels.relic(guardian)))).toList());
+        for (var guardian : Guardian.values()) registration.addItemStackInfo(new ItemStack(Duels.relic(guardian)),
+                text("relic_help", guardian.title(), guardian.grimoire().title()));
         registration.addRecipes(BROOD, Arrays.asList(WyvernVariant.values()));
 
         for (var armor : WyvernArmor.pieces()) registration.addItemStackInfo(armor.temperedStack(), text("infusion_help"));
@@ -221,7 +237,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(FUSION, Draconic.BLOCK);
         registration.addRecipeCatalysts(INFUSION, Items.CRAFTING_TABLE);
         registration.addRecipeCatalysts(STEEL, Metallurgy.BLOCK);
-        registration.addRecipeCatalysts(DUEL, Items.SMITHING_TABLE);
+        registration.addRecipeCatalysts(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(Items.SMITHING_TABLE),
+                Arrays.stream(Guardian.values()).map(guardian -> altar(guardian).getItem())).toArray(ItemLike[]::new));
     }
 
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {

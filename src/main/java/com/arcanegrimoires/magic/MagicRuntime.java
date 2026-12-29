@@ -63,7 +63,7 @@ public final class MagicRuntime {
         scheduleWorld(level, ticks, job, () -> {});
     }
 
-    static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
+    public static void scheduleWorld(ServerLevel level, int ticks, IntPredicate job, Runnable finish) {
         world(level).jobs.add(new Job(null, level.getGameTime() + 1, ticks, job, finish, false));
     }
 

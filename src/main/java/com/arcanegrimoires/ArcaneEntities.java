@@ -98,6 +98,17 @@ public final class ArcaneEntities {
                     .sized(.7F, 1.1F).eyeHeight(.84F).noSave().noSummon().clientTrackingRange(6).updateInterval(2)
                     .build(ArcaneGrimoires.ID + ":pocket_turret"));
 
+    /** A guardian belongs to its duel: it is not saved, and without a challenger it leaves. */
+    public static final EntityType<com.arcanegrimoires.duel.GuardianEntity> GUARDIAN = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("guardian"), EntityType.Builder.<com.arcanegrimoires.duel.GuardianEntity>of(com.arcanegrimoires.duel.GuardianEntity::new, MobCategory.MONSTER)
+                    .sized(.8F, 2.3F).eyeHeight(2).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":guardian"));
+
+    public static final EntityType<com.arcanegrimoires.duel.DuelBoltEntity> DUEL_BOLT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("duel_bolt"), EntityType.Builder.<com.arcanegrimoires.duel.DuelBoltEntity>of(com.arcanegrimoires.duel.DuelBoltEntity::new, MobCategory.MISC)
+                    .sized(.4F, .4F).noSave().noSummon().fireImmune().clientTrackingRange(8).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":duel_bolt"));
+
     public static final EntityType<com.arcanegrimoires.coliseum.ColossusEntity> COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("colossus"), EntityType.Builder.of(com.arcanegrimoires.coliseum.ColossusEntity::new, MobCategory.MONSTER)
                     .sized(3.8F, 7).eyeHeight(5).fireImmune().clientTrackingRange(10).updateInterval(1)

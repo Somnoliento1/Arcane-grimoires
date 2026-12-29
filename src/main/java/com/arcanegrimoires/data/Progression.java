@@ -38,6 +38,8 @@ public final class Progression {
     public boolean realityRift;
     public int realityRiftCooldown;
     public final com.arcanegrimoires.page.PageLedger pages = new com.arcanegrimoires.page.PageLedger();
+    /** Grimoires whose guardian, or Saber, this bearer has defeated. */
+    public final java.util.Set<String> duelsWon = new java.util.TreeSet<>();
     public long excaliburReadyAt;
     public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
@@ -149,6 +151,7 @@ public final class Progression {
         tag.putBoolean("reality_rift", realityRift);
         tag.putInt("reality_rift_cooldown", realityRiftCooldown);
         tag.put("forbidden_pages", pages.save());
+        tag.putString("duels_won", String.join(",", duelsWon));
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
         tag.putBoolean("cooldown_bypass", cooldownBypass);
         return tag;
@@ -167,6 +170,8 @@ public final class Progression {
         mana = (savedMana * maxMana() + savedMax / 2) / savedMax;
         binding = assigned() && tag.getBoolean("binding_pending");
         manifested = assigned() && tag.getBoolean("manifested");
+        duelsWon.clear();
+        for (String book : tag.getString("duels_won").split(",")) { if (Grimoires.get(book) != null) { duelsWon.add(book); } }
         phantomSteelMaxAffinity = tag.getBoolean("phantom_steel_max_affinity");
         manifestFocus = manifested && dual() && !binding ? Mth.clamp(tag.getInt("manifest_focus"), 0, 2) : 0;
         flightLease = tag.getBoolean("spell_flight");

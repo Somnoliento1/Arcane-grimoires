@@ -53,6 +53,12 @@ public final class GrimoireCommands {
                 .then(Commands.literal("pagina")
                         .then(Commands.literal("dominar").executes(ctx -> page(ctx, true)))
                         .then(Commands.literal("olvidar").executes(ctx -> page(ctx, false))))
+                .then(Commands.literal("duelo")
+                        .executes(ctx -> duel(ctx, ""))
+                        .then(Commands.argument("grimorio", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(com.arcanegrimoires.duel.Guardian.values()).map(guardian -> guardian.book), builder))
+                                .executes(ctx -> duel(ctx, StringArgumentType.getString(ctx, "grimorio")))))
                 .then(Commands.literal("enfriamientos")
                         .then(cooldownAction("omitir", CooldownAction.OMIT))
                         .then(cooldownAction("restaurar", CooldownAction.RESTORE))
@@ -137,6 +143,20 @@ public final class GrimoireCommands {
         ArcaneNetwork.send(player);
         ctx.getSource().sendSuccess(() -> Component.translatable(master ? "message.arcane_grimoires.page.mastered"
                 : "message.arcane_grimoires.page.forgotten", page.title()), false);
+        return 1;
+    }
+
+    /** For testing: calls a guardian at any level and without its altar. Saber keeps her own command. */
+    private static int duel(CommandContext<CommandSourceStack> ctx, String book) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var guardian = com.arcanegrimoires.duel.Guardian.of(book.isEmpty() ? GrimoireHolder.of(player).activeBook() : Grimoires.get(book));
+        if (guardian == null || com.arcanegrimoires.duel.Duels.busy(player) || !com.arcanegrimoires.duel.Duels.summon(player, guardian)) {
+            ctx.getSource().sendFailure(Component.translatable(guardian == null ? "message.arcane_grimoires.duel.unknown"
+                    : com.arcanegrimoires.duel.Duels.busy(player) ? "message.arcane_grimoires.duel.busy" : "message.arcane_grimoires.duel.no_space",
+                    guardian == null ? "" : guardian.shortName()));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.translatable("message.arcane_grimoires.duel.summoned", guardian.title()), false);
         return 1;
     }
 
