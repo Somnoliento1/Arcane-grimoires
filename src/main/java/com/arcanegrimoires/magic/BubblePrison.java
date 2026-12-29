@@ -52,7 +52,7 @@ public final class BubblePrison {
                         &&e.getBoundingBox().distanceToSqr(c.eye)<=REACH*REACH)
                 .findFirst().orElse(null);
         if(target==null){c.fail("message.arcane_grimoires.bubble.range");return;}
-        if(ACTIVE.containsKey(target)||Plunge.carries(target)||RaisedGround.carries(target)){c.fail("message.arcane_grimoires.bubble.trapped");return;}
+        if(ACTIVE.containsKey(target)||Plunge.carries(target)||GravityCollapse.carries(target)||RaisedGround.carries(target)){c.fail("message.arcane_grimoires.bubble.trapped");return;}
         var bubble=new BubblePrison(c,target);
         ACTIVE.put(target,bubble);
         c.focusVisual(target.getBoundingBox().getCenter());

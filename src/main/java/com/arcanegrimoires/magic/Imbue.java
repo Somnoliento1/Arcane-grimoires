@@ -172,7 +172,7 @@ public final class Imbue {
 
     private static boolean movable(LivingEntity victim) {
         return !(victim instanceof ArmorStand) && !(victim instanceof EnderDragon) && !(victim instanceof Shulker)
-                && !RaisedGround.carries(victim) && !Plunge.carries(victim) && !BubblePrison.active(victim);
+                && !RaisedGround.carries(victim) && !Plunge.carries(victim) && !GravityCollapse.carries(victim) && !BubblePrison.active(victim);
     }
 
     private static void bring(LivingEntity victim, Vec3 at) {
@@ -201,7 +201,7 @@ public final class Imbue {
         }
         MagicRuntime.scheduleWorld(c.level, DAZED, age -> {
             if (!enemy.isAlive() || enemy.isRemoved() || enemy.level() != c.level) { return false; }
-            if (stuck && age < NAILED && !RaisedGround.carries(enemy) && !Plunge.carries(enemy)) { bring(enemy, at); }
+            if (stuck && age < NAILED && !RaisedGround.carries(enemy) && !Plunge.carries(enemy) && !GravityCollapse.carries(enemy)) { bring(enemy, at); }
             if (enemy instanceof Mob mob && mob.getTarget() != null && blind(mob, mob.getTarget())) {
                 mob.setTarget(null);
                 mob.getNavigation().stop();

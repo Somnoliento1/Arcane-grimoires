@@ -31,6 +31,14 @@ abstract class ArcanePlayerRendererMixin {
         model.leftPants.visible = false;
     }
 
+    /** Seen through its own eyes, with the hands in front. */
+    @Inject(method = "setModelProperties", at = @At("TAIL"))
+    private void arcane$hideOwnHead(AbstractClientPlayer player, CallbackInfo ci) {
+        if (!com.arcanegrimoires.client.vfx.CollapseView.headless(player)) { return; }
+        var model = ((PlayerRenderer) (Object) this).getModel();
+        model.head.visible = model.hat.visible = false;
+    }
+
     @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
     private void arcane$hideThornPilotHands(PoseStack stack, MultiBufferSource buffers, int light,
                                            AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, CallbackInfo ci) {

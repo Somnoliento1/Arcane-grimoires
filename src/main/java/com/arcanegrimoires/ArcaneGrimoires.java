@@ -66,6 +66,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.StoneOrbit.stop(handler.player);
             com.arcanegrimoires.magic.GravityWell.stop(handler.player);
             com.arcanegrimoires.magic.Imbue.stop(handler.player);
+            com.arcanegrimoires.magic.GravityCollapse.stop(handler.player);
             SpellEffects.releaseFlight(handler.player);
             SpellEffects.clear(handler.player);
         });
@@ -94,6 +95,7 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.StoneOrbit.stop(player);
             com.arcanegrimoires.magic.GravityWell.stop(player);
             com.arcanegrimoires.magic.Imbue.stop(player);
+            com.arcanegrimoires.magic.GravityCollapse.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);
         });
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);

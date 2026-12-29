@@ -31,6 +31,7 @@ final class PlayerFootLayer {
                         boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
                         ArcaneScene.leviathanArmFoam(player, stack, right ? model.rightArm : model.leftArm, buffers, right, partial);
                         ImbueView.fist(player, stack, right ? model.rightArm : model.leftArm, buffers, right, light);
+                        CollapseView.hands(player, stack, model, buffers);
                     }
                 });
             }

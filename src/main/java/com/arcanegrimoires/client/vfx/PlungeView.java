@@ -112,7 +112,7 @@ public final class PlungeView {
     // --- The bodies ---
 
     /** Where in the clip of its body someone is. @param back whether it lies on its back */
-    private record Step(int phase, float age, boolean back) implements WeightPose.Moment {
+    record Step(int phase, float age, boolean back) implements WeightPose.Moment {
         static final int FLY = 0, CRUSH = 1, STAND = 2;
 
         @Override public float frame(BlenderClip clip) {

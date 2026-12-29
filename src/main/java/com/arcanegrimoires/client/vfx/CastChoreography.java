@@ -198,7 +198,7 @@ final class CastChoreography {
             case STALAGMITES, ROOTS -> new Routine(STAMP, SLAM, PALMS, Root.STAMP);
             case ICE_MIRROR -> new Routine(DUEL, CROSS, PALMS, Root.PLANTED);
             case ELECTRIC_CAGE -> new Routine(WHIRL, CROSS, FLOAT, Root.SPIN);
-            case ORBITAL_ROCKS, INVERSION, PLUNGE, ITEM_ORBIT, PLANET -> new Routine(NEUTRAL, NEUTRAL, NEUTRAL, Root.FIXED); // OrbitView, RiseView, PlungeView, WellView and ImbueView have their own animations.
+            case ORBITAL_ROCKS, INVERSION, PLUNGE, ITEM_ORBIT, PLANET, LENS -> new Routine(NEUTRAL, NEUTRAL, NEUTRAL, Root.FIXED); // OrbitView, RiseView, PlungeView, WellView, ImbueView and CollapseView have their own animations.
             case ORBITAL_BOLT -> new Routine(SKY, SLAM, THRUST, Root.STAMP);
             case SUN_BEAM -> new Routine(SOLAR_GATHER, SOLAR_RELEASE, NEUTRAL, Root.SOLAR);
             case SUPERNOVA -> new Routine(NOVA_LIFT, NOVA_THROW, NEUTRAL, Root.NOVA);
@@ -211,7 +211,6 @@ final class CastChoreography {
             case INVERTED_SEA -> new Routine(DELUGE_RISE, DELUGE_HOLD, DELUGE_RELEASE, Root.FIXED);
             case ABYSSAL_VORTEX -> new Routine(VORTEX_DRAW, VORTEX_RELEASE, NEUTRAL, Root.FIXED);
             case TEMPORAL_LOOP -> new Routine(ANCHOR_READY, ANCHOR_DROP, NEUTRAL, Root.FIXED);
-            case LENS -> new Routine(SKY, FLOAT, CROSS, Root.HOVER);
             case SINGULARITY -> new Routine(BLADE_RAISE, BLADE_SLASH, BLADE_POINT, Root.ATOMIC);
             case SPACE_ORB -> new Routine(TEAR_READY, TEAR_CUT, NEUTRAL, Root.PLANTED);
             case PORTALS -> new Routine(GATE_JOIN, GATE_PART, NEUTRAL, Root.PLANTED);

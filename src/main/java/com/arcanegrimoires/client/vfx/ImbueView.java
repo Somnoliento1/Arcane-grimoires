@@ -48,7 +48,6 @@ public final class ImbueView {
     private static final Map<Integer, Blow> BLOWS = new HashMap<>();
     private static final Map<Integer, Nail> NAILS = new HashMap<>();
     private static final List<Wave> WAVES = new ArrayList<>();
-    private static final List<Crack> CRACKS = new ArrayList<>();
     private static final int VIOLET = 0xAE78ED, PALE = 0xE6D2FF, SHADE = 0x150A24;
     private static final Vec3 EAST = new Vec3(1, 0, 0), NORTH = new Vec3(0, 0, -1), UP = new Vec3(0, 1, 0);
     /** As in the Blender file: how far away the enemy is and how tall, and where the caster stops. */
@@ -59,13 +58,10 @@ public final class ImbueView {
     private static final float[][] LIFT = {{0, 0, 0, 0, 0, 0}, {3, .16F, .13F, .02F, 10, 8}, {5, .22F, .2F, -.02F, 14, 12}, {6.6F, .24F, .02F, -.06F, -5, 10}, {7.3F, .24F, .06F, -.06F, -3, 12}, {9, .24F, .05F, -.06F, -4, 11},
             {9.8F, .25F, -.02F, -.05F, -8, 8}, {10.8F, .25F, .03F, -.05F, -5, 10}, {11.8F, .25F, .02F, -.05F, -5, 10}, {12.5F, .26F, -.07F, -.04F, -10, 7}, {13.8F, .26F, -.02F, -.04F, -8, 8},
             {18, .24F, .22F, 0, 20, 18}, {19.4F, .22F, .14F, .02F, 14, 14}, {21.5F, .22F, .16F, .01F, 15, 15}, {26, 0, 0, 0, 0, 0}};
-    private static final int FIRST_CRACK = 0x5B000000;
     private static ClientLevel world;
-    private static int nextCrack = FIRST_CRACK;
 
     private record Look(BlockState top, BlockState under, BlockPos source, double ground) {}
     private record Wave(Vec3 at, float radius, int start) {}
-    private record Crack(int id, BlockPos pos, int until) {}
 
     private ImbueView() {}
 
@@ -121,8 +117,6 @@ public final class ImbueView {
         NAILS.clear();
         WAVES.clear();
         ForceView.clear();
-        CRACKS.forEach(crack -> Minecraft.getInstance().levelRenderer.destroyBlockProgress(crack.id, crack.pos, -1));
-        CRACKS.clear();
         Hollow.tear(ImbueView.class, null, LongSets.EMPTY_SET);
         world = null;
     }
@@ -142,19 +136,6 @@ public final class ImbueView {
         });
         Hollow.tear(ImbueView.class, level, missing);
         WAVES.removeIf(wave -> tick - wave.start > 16);
-        CRACKS.removeIf(crack -> {
-            if (tick < crack.until) { return false; }
-            Minecraft.getInstance().levelRenderer.destroyBlockProgress(crack.id, crack.pos, -1);
-            return true;
-        });
-    }
-
-    /** The same cracks that the game draws. The blocks themselves are never touched. */
-    private static void crack(BlockPos pos, int depth, int until) {
-        if (depth < 0 || world.getBlockState(pos).isAir()) { return; }
-        if (++nextCrack > FIRST_CRACK + 0xFFFFFF) { nextCrack = FIRST_CRACK; }
-        Minecraft.getInstance().levelRenderer.destroyBlockProgress(nextCrack, pos, Math.min(depth, 9));
-        CRACKS.add(new Crack(nextCrack, pos, until));
     }
 
     private static Look look(double x, double z, double feet) {
@@ -215,6 +196,9 @@ public final class ImbueView {
             return fist != null ? fist : player.position().add(0, player.getBbHeight() * .6, 0);
         }
     }
+
+    /** Whether this hand of the player is full of gravity. */
+    static boolean fills(AbstractClientPlayer player, boolean right) { return CHARGES.containsKey(player.getId()) && player.level() == world && right != left(player); }
 
     /** What covers the hand, in the space of the arm. Also through the eyes of the player. */
     public static void fist(AbstractClientPlayer player, PoseStack stack, ModelPart arm, MultiBufferSource buffers, boolean right, int light) {
@@ -619,7 +603,7 @@ public final class ImbueView {
                 for (var hole : holes) { LiftView.dust(world, hole.top, hole.under, new Vec3(hole.source.getX() + .5, hole.ground + .1, hole.source.getZ() + .5), 16, .22); }
                 for (var piece : rim) { LiftView.dust(world, piece.look.top, piece.look.under, piece.at.add(0, .1, 0), 4, .16); }
                 if (!holes.isEmpty()) { LiftView.sound(world, spot, holes.getFirst().top.getSoundType().getBreakSound(), 1.5F, .5F); }
-                for (var piece : hop) { if (piece.delay < 2) { crack(piece.look.source, 6 - (int) (piece.delay * 2.4F) + (int) (2 * noise(piece.seed)), start + 56); } }
+                for (var piece : hop) { if (piece.delay < 2) { GroundCracks.add(world, piece.look.source, 6 - (int) (piece.delay * 2.4F) + (int) (2 * noise(piece.seed)), start + 56); } }
             }
             if (!holes.isEmpty()) {
                 var hole = holes.get(world.random.nextInt(holes.size()));

@@ -158,7 +158,7 @@ public final class Plunge {
 
     private static boolean free(LivingEntity enemy) {
         return !(enemy instanceof ArmorStand) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker)
-                && !carries(enemy) && !RaisedGround.carries(enemy) && !BubblePrison.active(enemy);
+                && !carries(enemy) && !GravityCollapse.carries(enemy) && !RaisedGround.carries(enemy) && !BubblePrison.active(enemy);
     }
 
     /** Whether nothing else can move this entity. Players too: what their client says about where they are does not count meanwhile. */

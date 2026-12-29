@@ -4,9 +4,7 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -94,39 +92,5 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void collapse(Cast c) {
-        Vec3 ground = c.aimGround(33);
-        c.focusVisual(ground);
-        Vec3 core = ground.add(0, 8, 0);
-        var caught = new java.util.HashSet<Integer>();
-        c.later(126, age -> {
-            if (age % 9 == 0) {
-                c.particles(ParticleTypes.SQUID_INK, core, 8, .48, .033);
-            }
-            if (age < 88) {
-                for (var target : c.enemies(ground, 24)) {
-                    caught.add(target.getId());
-                    Vec3 delta = core.subtract(target.position().add(0, 0.43, 0));
-                    c.move(target, delta.normalize().scale(Math.min(delta.length() * 0.31, 1.24)));
-                }
-            } else if (age == 88) {
-                caught.forEach(id -> {
-                    if (c.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity target && c.enemy(target)) {
-                        c.move(target, new Vec3(0, -2.05, 0));
-                    }
-                });
-            } else if (age == 111) {
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), ground, 2.0F, 0.53F);
-                c.ring(ground, 12, 49, 0);
-                caught.forEach(id -> {
-                    if (c.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity target && c.enemy(target)) {
-                        c.magicDamage(target, 31);
-                    }
-                });
-            }
-            return true;
-        });
     }
 }

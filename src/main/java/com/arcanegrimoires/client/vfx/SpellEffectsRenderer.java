@@ -153,7 +153,7 @@ final class SpellEffectsRenderer {
             case PLUNGE -> { } // PlungeView draws the new gravity.
             case ITEM_ORBIT -> { } // WellView draws the zone.
             case PLANET -> { } // ImbueView draws the fist and the blow.
-            case LENS -> { hole(ground.add(0,8,0),3.2,true); if(phase>.64) { column(ground,6.8,1.4,3,false); wave(ground,12,4); } }
+            case LENS -> { } // CollapseView draws the two halves and the blow.
         }
     }
 

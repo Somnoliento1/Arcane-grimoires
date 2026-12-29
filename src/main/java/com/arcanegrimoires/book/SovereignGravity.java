@@ -1,5 +1,6 @@
 package com.arcanegrimoires.book;
 
+import com.arcanegrimoires.magic.GravityCollapse;
 import com.arcanegrimoires.magic.GravitySpells;
 import com.arcanegrimoires.magic.GravityWell;
 import com.arcanegrimoires.magic.Imbue;
@@ -19,6 +20,6 @@ final class SovereignGravity extends AbstractGrimoire {
                 spell("Presión de 100G", 32, 26, Plunge::cast),
                 spell("Singularidad Personal", 43, 45, GravityWell::start),
                 spell("Puño Soberano", 55, 38, Imbue::start),
-                spell("Colapso Gravitacional Supremo", 80, 95, GravitySpells::collapse));
+                spell("Colapso Gravitacional Supremo", 80, 95, GravityCollapse::cast));
     }
 }

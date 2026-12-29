@@ -220,6 +220,7 @@ public final class ArcaneScene {
         OrbitView.register();
         WellView.register();
         ImbueView.register();
+        CollapseView.register();
         ForceView.register();
         RiseView.register();
         PlungeView.register();
@@ -623,7 +624,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || WeightView.visible() || OrbitView.visible() || WellView.visible() || ImbueView.visible() || RiseView.visible() || PlungeView.visible() || lifted || phoenix) {
+                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || WeightView.visible() || OrbitView.visible() || WellView.visible() || ImbueView.visible() || CollapseView.visible() || RiseView.visible() || PlungeView.visible() || lifted || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -825,6 +826,7 @@ public final class ArcaneScene {
                 OrbitView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 WellView.render(stack, effectBuffers, saberMesh, dark, world, eye, tick, partial);
                 ImbueView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                CollapseView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 RiseView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 PlungeView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 WeightView.render(saberMesh, dark.twoSided(), world, context.camera().isDetached() ? null : context.camera().getEntity(), eye, partial);
@@ -914,6 +916,8 @@ public final class ArcaneScene {
         });
         ritual = RitualCinema.update(ritual, client, tick);
         ImbueView.tick(world, tick);
+        CollapseView.tick(world, tick);
+        GroundCracks.tick(tick);
         updateSpellCamera(client);
         CasterGesture.tick(tick);
         OrbitView.tick(world, tick);
@@ -996,6 +1000,8 @@ public final class ArcaneScene {
         OrbitView.clear();
         WellView.clear();
         ImbueView.clear();
+        CollapseView.clear();
+        GroundCracks.clear();
         RiseView.clear();
         PlungeView.clear();
     }
@@ -1053,6 +1059,10 @@ public final class ArcaneScene {
             }
 
             for (CinemaScript script : ImbueView.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            for (CinemaScript script : CollapseView.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
@@ -1393,6 +1403,7 @@ public final class ArcaneScene {
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
         novaShake = novaShake.add(WellView.shake(position, tick + partial));
         novaShake = novaShake.add(ImbueView.shake(position, tick + partial));
+        novaShake = novaShake.add(CollapseView.shake(position, tick + partial));
         novaShake = novaShake.add(RiseView.shake(position, tick + partial));
         novaShake = novaShake.add(PlungeView.shake(position, tick + partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial));

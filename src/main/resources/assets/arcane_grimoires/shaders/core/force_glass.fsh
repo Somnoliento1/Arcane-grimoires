@@ -1,7 +1,8 @@
 #version 150
 
-// The gauntlet that cannot be seen: it shows what is behind it, bent, and only its edges take a bit of color.
-// uv goes around and down the arm, in blocks. tint: whether it is an edge, how recently it closed, and how much of it there is.
+// Something that cannot be seen: it shows what is behind it, bent, and only its edges take a bit of color.
+// uv goes around and down the arm, in blocks. tint: whether it is an edge, how recently it closed, how big it is (nothing for a
+// gauntlet, 1 for something six blocks wide), and how much of it there is.
 uniform sampler2D Sampler0;
 uniform vec2 ScreenSize;
 uniform float GameTime;
@@ -28,8 +29,9 @@ void main() {
     float run = uv.y * 9.0 - time * 0.28;
     float beat = smoothstep(0.35, 1.0, sin(run));
     vec2 here = gl_FragCoord.xy / ScreenSize;
-    vec2 push = (out_.xy * (0.17 + 0.16 * rim) + vec2(sin(run * 3.0 + view.x * 30.0), cos(run * 3.0 + view.y * 30.0)) * 0.011) * block * tint.a;
-    vec3 seen = vec3(texture(Sampler0, inside(here + push)).r, texture(Sampler0, inside(here + push * 1.1)).g, texture(Sampler0, inside(here + push * 1.2)).b);
+    float size = 1.0 + 9.0 * tint.b;
+    vec2 push = size * (out_.xy * (0.17 + 0.16 * rim) + vec2(sin(run * 3.0 + view.x * 30.0), cos(run * 3.0 + view.y * 30.0)) * 0.011) * block * tint.a;
+    vec3 seen = vec3(texture(Sampler0, inside(here + push)).r, texture(Sampler0, inside(here + push * (1.0 + 0.1 / size))).g, texture(Sampler0, inside(here + push * (1.0 + 0.2 / size))).b);
 
     // Thin veins that wander over it.
     vec2 p = uv * 15.0;

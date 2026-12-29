@@ -40,8 +40,9 @@ import org.lwjgl.opengl.GL30;
 import org.slf4j.LoggerFactory;
 
 /**
- * Gravity that cannot be seen, only what it does to what is behind it: the gauntlet of Puño Soberano and the waves of its
- * blow. The gauntlet was modelled in Blender (planet/guantelete.json). Everything here waits until the rest of the world, or the
+ * Gravity that cannot be seen, only what it does to what is behind it: the gauntlet of Puño Soberano, the two halves of
+ * Colapso Gravitacional Supremo that close around the enemies, and the waves of their blows. The gauntlet and the half were modelled
+ * in Blender (planet/guantelete.json, collapse/valva.json). Everything here waits until the rest of the world, or the
  * hand, has been drawn, because it bends a copy of that picture. With a shader pack there is no such picture, and only the edges
  * of the gauntlet are drawn.
  */
@@ -52,6 +53,9 @@ public final class ForceView {
     }
     /** @param age since the gauntlet began to close @param gone from 0 to 1, how much of it has left @param burst whether it leaves in the blow */
     private record Held(Matrix4f pose, Matrix3f normal, float side, float slim, float age, float gone, boolean burst) {}
+    /** One of the halves. @param pose from the file to the world @param size blocks that its radius measures @param tense from 0 to 1, how much it is pressing */
+    private record Half(Matrix4f pose, Matrix3f normal, float size, float age, float gone, float tense) {}
+    private record Lens(Vec3 at, float radius, float strength) {}
     private record Wave(Vec3 at, float radius, float life, float strength, int start) {}
     private enum Stage { NONE, WORLD, HAND }
 
@@ -61,8 +65,10 @@ public final class ForceView {
     /** Ticks that a piece takes to close. */
     private static final float CLOSE = 2.6F;
     private static final List<Held> HELD = new ArrayList<>();
+    private static final List<Half> HALVES = new ArrayList<>();
+    private static final List<Lens> LENSES = new ArrayList<>();
     private static final List<Wave> WAVES = new ArrayList<>();
-    private static List<Piece> pieces;
+    private static List<Piece> pieces, plates;
     private static ShaderInstance glass, lens;
     private static RenderTarget seen;
     private static Stage stage = Stage.NONE;
@@ -76,14 +82,14 @@ public final class ForceView {
             context.register(ArcaneGrimoires.id("force_lens"), DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, shader -> lens = shader);
         });
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
-            HELD.clear();
+            forgetFrame();
             stage = bends() ? Stage.WORLD : Stage.NONE;
         });
         WorldRenderEvents.LAST.register(context -> {
             var eye = context.camera().getPosition();
             float now = ArcaneScene.now() + context.tickCounter().getGameTimeDeltaPartialTick(true);
             WAVES.removeIf(wave -> now - wave.start > wave.life || wave.start - now > 40);
-            if (stage == Stage.WORLD && (!HELD.isEmpty() || !WAVES.isEmpty())) {
+            if (stage == Stage.WORLD && (!HELD.isEmpty() || !HALVES.isEmpty() || !LENSES.isEmpty() || !WAVES.isEmpty())) {
                 // With fabulous graphics everything has been put together in a picture without depth, which is still where the water was drawn.
                 var water = context.worldRenderer().getTranslucentTarget();
                 if (water != null) {
@@ -99,7 +105,7 @@ public final class ForceView {
 
     /** Around the drawing of what the player has in its hands. */
     public static void hands(Runnable draw) {
-        HELD.clear();
+        forgetFrame();
         stage = bends() ? Stage.HAND : Stage.NONE;
         try {
             draw.run();
@@ -110,7 +116,13 @@ public final class ForceView {
     /** Whether what is being drawn now is in the world, and not in a hand or in a menu. */
     static boolean inWorld() { return stage == Stage.WORLD && !ChronostasisGrade.capturing(); }
 
-    static void forget() { pieces = null; }
+    private static void forgetFrame() {
+        HELD.clear();
+        HALVES.clear();
+        LENSES.clear();
+    }
+
+    static void forget() { pieces = plates = null; }
     static void clear() { WAVES.clear(); }
 
     /** The air gives way from here outwards. @param radius in blocks @param life in ticks */
@@ -138,16 +150,24 @@ public final class ForceView {
     }
 
     static List<Piece> pieces() {
-        if (pieces == null) {
-            pieces = Minecraft.getInstance().getResourceManager().getResource(ArcaneGrimoires.id("planet/guantelete.json")).map(file -> {
-                try (var reader = file.openAsReader()) { return read(reader); }
-                catch (IOException | RuntimeException broken) {
-                    LoggerFactory.getLogger(ForceView.class).error("Could not read the gauntlet", broken);
-                    return List.<Piece>of();
-                }
-            }).orElse(List.of());
-        }
+        if (pieces == null) { pieces = load("planet/guantelete.json"); }
         return pieces;
+    }
+
+    /** One half of Colapso Gravitacional Supremo, the one on the -x side, with y backwards and z up, and a radius of 1. */
+    static List<Piece> plates() {
+        if (plates == null) { plates = load("collapse/valva.json"); }
+        return plates;
+    }
+
+    private static List<Piece> load(String path) {
+        return Minecraft.getInstance().getResourceManager().getResource(ArcaneGrimoires.id(path)).map(file -> {
+            try (var reader = file.openAsReader()) { return read(reader); }
+            catch (IOException | RuntimeException broken) {
+                LoggerFactory.getLogger(ForceView.class).error("Could not read {}", path, broken);
+                return List.<Piece>of();
+            }
+        }).orElse(List.of());
     }
 
     static List<Piece> read(Reader reader) {
@@ -205,10 +225,53 @@ public final class ForceView {
         }
     }
 
+    /**
+     * One of the two halves of gravity.
+     * @param aside to where its back is, `ahead` and `up` the other two sides of it, as long as it is in each direction
+     * @param age since it began to appear @param gone from 0 to 1, how much of it has flown apart @param tense from 0 to 1
+     */
+    static void half(PoseStack stack, MultiBufferSource buffers, Vec3 middle, Vec3 aside, Vec3 ahead, Vec3 up, float age, float gone, float tense) {
+        if (ChronostasisGrade.capturing() || gone >= 1) { return; }
+        var last = stack.last();
+        var turn = new Matrix3f(aside.scale(-1 / aside.length()).toVector3f(), ahead.scale(-1 / ahead.length()).toVector3f(), up.normalize().toVector3f());
+        var pose = new Matrix4f(last.pose()).translate((float) middle.x, (float) middle.y, (float) middle.z).mul(new Matrix4f(turn)).scale((float) aside.length(), (float) ahead.length(), (float) up.length());
+        var half = new Half(pose, new Matrix3f(last.normal()).mul(turn), (float) up.length(), age, gone, tense);
+        if (stage != Stage.NONE) { HALVES.add(half); return; }
+        var out = buffers.getBuffer(RenderType.lightning());
+        each(half, (corner, i, at, normal, there, flash) -> {
+            var eye = new Vector3f(at).negate();
+            float rim = eye.lengthSquared() < 1E-6F ? 0 : 1 - Math.abs(eye.normalize().dot(normal));
+            float alpha = there * Math.min(1, (.04F + .4F * rim * rim + corner[i + 6] * (.15F + .5F * tense)) * (1 + flash));
+            int color = corner[i + 6] > .5F ? PALE : VIOLET;
+            for (int n = i / Piece.SIZE % 3 == 2 ? 2 : 1; n > 0; n--) { out.addVertex(at.x, at.y, at.z).setColor(color >> 16 & 255, color >> 8 & 255, color & 255, (int) (alpha * 255)); }
+        });
+    }
+
+    /** What is always pulling towards a point, for this frame. */
+    static void lens(Vec3 at, float radius, float strength) { if (stage == Stage.WORLD && !ChronostasisGrade.capturing()) { LENSES.add(new Lens(at, radius, strength)); } }
+
+    private static void each(Half half, Corner out) {
+        var at = new Vector3f();
+        var normal = new Vector3f();
+        for (var piece : plates()) {
+            float closed = Mth.clamp((half.age - piece.from) / 4, 0, 1);
+            if (closed <= 0) { continue; }
+            // The plates arrive from behind, and in the end everyone goes its own way.
+            float leave = half.gone * (2 - half.gone), open = (1 - closed) * (1 - closed), size = 1 + .35F * open + 1.1F * leave;
+            float there = closed * (1 - half.gone), flash = Math.max(0, 1 - Math.abs(half.age - piece.from - 3) / 3) * .5F;
+            var v = piece.corners;
+            for (int i = 0; i < v.length; i += Piece.SIZE) {
+                at.set(v[i] * size - .5F * open, v[i + 1] * size, v[i + 2] * size).mulPosition(half.pose);
+                normal.set(v[i + 3], v[i + 4], v[i + 5]).mul(half.normal).normalize();
+                out.put(v, i, at, normal, there, flash);
+            }
+        }
+    }
+
     // --- Through a copy of what has been drawn ---
 
     private static void flush(List<Wave> waves, Vec3 eye, float now) {
-        if (HELD.isEmpty() && waves.isEmpty()) { return; }
+        if (HELD.isEmpty() && HALVES.isEmpty() && LENSES.isEmpty() && waves.isEmpty()) { return; }
         RenderSystem.disableBlend();
         RenderSystem.disableCull();
         RenderSystem.enableDepthTest();
@@ -221,14 +284,22 @@ public final class ForceView {
             float tight = 1 + .06F * Mth.sin(held.age * .21F);
             disc(out, new Vector3f(0, FIST, 0).mulPosition(held.pose), AROUND * tight, there * .5F, 0);
         }
+        for (var one : LENSES) { disc(out, one.at.subtract(eye).toVector3f(), one.radius, one.strength, 0); }
         draw(out, lens);
-        if (!HELD.isEmpty()) {
+        if (!HELD.isEmpty() || !HALVES.isEmpty()) {
             RenderSystem.depthMask(true);
             var shell = begin(VertexFormat.Mode.TRIANGLES);
             for (var held : HELD) {
                 each(held, (corner, i, at, normal, there, flash) -> {
                     shell.addVertex(at.x, at.y, at.z).setUv((corner[i] - corner[i + 2]) / 16, corner[i + 1] / 16)
                             .setColor(corner[i + 6], flash, 0, there).setNormal(normal.x, normal.y, normal.z);
+                });
+            }
+            for (var half : HALVES) {
+                each(half, (corner, i, at, normal, there, flash) -> {
+                    float out_ = Mth.sqrt(corner[i + 1] * corner[i + 1] + corner[i + 2] * corner[i + 2]);
+                    shell.addVertex(at.x, at.y, at.z).setUv((float) Mth.atan2(corner[i + 2], corner[i + 1]) * .4F, -out_ * 1.5F)
+                            .setColor(corner[i + 6], Math.min(1, flash + .12F * half.tense), Math.min(1, half.size / 6), there).setNormal(normal.x, normal.y, normal.z);
                 });
             }
             draw(shell, glass);
@@ -246,7 +317,7 @@ public final class ForceView {
         }
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
-        HELD.clear();
+        forgetFrame();
     }
 
     private static BufferBuilder begin(VertexFormat.Mode mode) { return Tesselator.getInstance().begin(mode, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL); }

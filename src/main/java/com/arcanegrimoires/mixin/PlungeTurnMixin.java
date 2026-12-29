@@ -1,5 +1,6 @@
 package com.arcanegrimoires.mixin;
 
+import com.arcanegrimoires.client.vfx.CollapseView;
 import com.arcanegrimoires.client.vfx.ImbueView;
 import com.arcanegrimoires.client.vfx.PlungeView;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -19,9 +20,9 @@ abstract class PlungeTurnMixin {
     @WrapOperation(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void arcane$turn(EntityRenderer<Entity> renderer, Entity entity, float yaw, float partial, PoseStack stack, MultiBufferSource buffers, int light, Operation<Void> render) {
-        if (ImbueView.inside(entity)) { return; }
+        if (ImbueView.inside(entity) || CollapseView.inside(entity)) { return; }
         stack.pushPose();
-        boolean turned = PlungeView.turn(entity, stack, partial) || ImbueView.move(entity, stack, partial);
+        boolean turned = CollapseView.turn(entity, stack, partial) || PlungeView.turn(entity, stack, partial) || ImbueView.move(entity, stack, partial);
         var dying = turned && entity instanceof LivingEntity living && living.deathTime > 0 ? living : null;
         int death = dying == null ? 0 : dying.deathTime;
         if (dying != null) {
@@ -37,6 +38,6 @@ abstract class PlungeTurnMixin {
     /** The shadow stays under the place where the game believes that the entity is. */
     @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;getShadowRadius(Lnet/minecraft/world/entity/Entity;)F"))
     private float arcane$shadow(EntityRenderer<Entity> renderer, Entity entity, Operation<Float> radius) {
-        return ImbueView.away(entity) ? 0 : radius.call(renderer, entity);
+        return ImbueView.away(entity) || CollapseView.away(entity) ? 0 : radius.call(renderer, entity);
     }
 }
