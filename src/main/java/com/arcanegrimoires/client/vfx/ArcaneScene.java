@@ -100,6 +100,7 @@ public final class ArcaneScene {
     private static int noticeStart;
     private static ClientLevel world;
     private static int tick;
+    private static RitualCinema ritual;
     private static int worldFrame;
     private static Vec3 bootCamera;
     private static float worldScaleX, worldScaleY;
@@ -921,6 +922,7 @@ public final class ArcaneScene {
             rift.update(world, tick);
             return rift.finished(tick);
         });
+        ritual = RitualCinema.update(ritual, client, tick);
         updateSpellCamera(client);
         for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
@@ -946,6 +948,7 @@ public final class ArcaneScene {
     public static void clear() {
         world = null;
         tick = 0;
+        ritual = null;
         worldFrame = 0;
         bootCamera = null;
         worldScaleX = worldScaleY = 0;
@@ -1037,7 +1040,7 @@ public final class ArcaneScene {
     }
     private static CinemaScript ownCinema(Minecraft client, float partial, int phase) {
         if (client.player != null && client.getCameraEntity() == client.player) {
-            CinemaScript found = null;
+            CinemaScript found = ritual == null ? null : pick(null, ritual, client.player.getId(), partial, phase);
 
             for (CinemaScript script : IceAgeView.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
@@ -1120,6 +1123,7 @@ public final class ArcaneScene {
             CinemaScript script = ownCinema(client, partial, AT_END);
             if (script != null) {
                 SpellCinema.bars(graphics, script, script.age(tick + partial));
+                if (script instanceof RitualCinema choice) choice.overlay(graphics, choice.age(tick + partial));
             }
         }
     }
