@@ -8,7 +8,6 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -17,8 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 
 public final class EarthSpells {
-    private static final BlockParticleOption SHARDS = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.TUFF.defaultBlockState());
-
     private EarthSpells() {}
 
     static final int LIFT_TICKS = 6;
@@ -159,31 +156,6 @@ public final class EarthSpells {
     }
 
     public static void fault(Cast c) {
-        Vec3 start = c.player.position().add(c.forward.scale(1.1));
-        c.sound(SoundEvents.GENERIC_EXPLODE.value(), start, 1.45F, 0.52F);
-        c.later(79, age -> {
-            if (age < 30) {
-                Vec3 center = c.ground(start.add(c.forward.scale(age)));
-                MagicRuntime.fracture(c.level, BlockPos.containing(center).below(), 140);
-                for (int side = -1; side <= 1; side++) {
-                    Vec3 point = center.add(c.right.scale(side * 0.76));
-                    c.particles(SHARDS, point, 18, 0.42, 0.31);
-                    c.particles(ParticleTypes.LAVA, point, 8, 0.2, 0.07);
-                    c.particles(ParticleTypes.LARGE_SMOKE, point, 5, 0.23, 0.032);
-                }
-                c.enemies(center, 2.8).forEach(hit -> {
-                    c.magicDamage(hit, 20);
-                    c.ignite(hit, 6);
-                    c.push(hit, new Vec3(0, 0.58, 0));
-                });
-            } else if (age % 8 == 0) {
-                for (int step = 0; step < 30; step += 2) {
-                    Vec3 point = c.ground(start.add(c.forward.scale(step)));
-                    c.particles(ParticleTypes.LAVA, point, 3, 0.26, 0.008);
-                    c.particles(ParticleTypes.SMOKE, point, 4, 0.35, 0.025);
-                }
-            }
-            return true;
-        });
+        ContinentalFault.cast(c);
     }
 }

@@ -79,8 +79,7 @@ final class SpellEffectsRenderer {
             case WIND_BLADES -> { } // GaleView draws the five-blade fans.
             case DRILL -> helix(start, .92, 6, 3.8, 3, true);
             case HURRICANE -> { } // TempestView follows the moving eye.
-            case STALAGMITES, ROCK_THROW, SEISMIC, GRANITE, STONE_PRISON, GOLEM, HAMMER -> { } // StoneView follows the server cues.
-            case FISSURE -> { fissure(feet, 30, 19, .44); wave(ground, 7, 3); }
+            case STALAGMITES, ROCK_THROW, SEISMIC, GRANITE, STONE_PRISON, GOLEM, HAMMER, FISSURE -> { } // StoneView follows the server cues.
             case PRESSURE_JET -> { } // Individual server-synchronized jets are rendered by PressureBurstView.
             case SURF_WAVE -> waterWall(feet.add(forward.scale(initial(18) * 3)), 3.7, 1.45, 3);
             case WATER_SHIELD -> { }
@@ -347,18 +346,6 @@ final class SpellEffectsRenderer {
                 m.cross(a,a.add(0,2*height,0),.072,light,alpha);
                 for(int j=1;j<5;j++){ Vec3 p=a.lerp(b,j*.2); m.cross(p,p.add(0,2*height,0),.018,color,alpha*.39F); }
             }
-        }
-    }
-    private void fissure(Vec3 base,double range,int nodes,double height){
-        Vec3 prev=base;
-        for(int i=1;i<=nodes;i++){
-            double dist=range*i/nodes;
-            if(dist>range*initial(9+nodes*1.2)){return;}
-            Vec3 p=base.add(forward.scale(dist)).add(side.scale((noise(i)-.5)*1.50));
-            m.line(prev,p,UP,.19,light,alpha);
-            if(height>.55 || i%3==0){ crystal(p.add(0,height*.36,0),.35+noise(i)*.18,height*(.6+noise(i)),5,false); }
-            if(height<=.55){ m.line(p,p.add(side.scale((i%2==0?1:-1)*1.4)).subtract(forward.scale(.8)),UP,.10,color,alpha); }
-            prev=p;
         }
     }
     private void weapon(Vec3 p,Vec3 direction,double length,double width,boolean guard){

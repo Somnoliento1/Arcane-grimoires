@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public final class MechanicsChecks {
@@ -147,6 +148,28 @@ public final class MechanicsChecks {
         check(TerracottaColossus.PUNCH > 15 && TerracottaColossus.LANCE > TerracottaColossus.PUNCH && TerracottaColossus.BLAST < TerracottaColossus.LANCE
                 && TerracottaColossus.Move.UPROOT.key < TerracottaColossus.Move.UPROOT.ticks
                 && TerracottaColossus.Move.THROW.key < TerracottaColossus.Move.THROW.ticks, "The colossus outhits the iron golem");
+        // Flat ground whose surface is at 64, with a wall of the given height across the way from z = 12 on.
+        java.util.function.IntFunction<net.minecraft.world.level.BlockGetter> ground = wall -> new net.minecraft.world.level.BlockGetter() {
+            @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
+            @Override public BlockState getBlockState(BlockPos pos) {
+                return (pos.getY() < 64 || pos.getZ() >= 12 && pos.getY() < 64 + wall ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+            }
+            @Override public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+            @Override public int getHeight() { return 384; }
+            @Override public int getMinBuildHeight() { return -64; }
+        };
+        Vec3 ahead = new Vec3(0, 0, 1), from = new Vec3(.5, 64, 2.2);
+        var open = ContinentalFault.trace(ground.apply(0), from, ahead, ContinentalFault.LENGTH, 5);
+        check(open.size() == ContinentalFault.LENGTH && open.getFirst().distanceTo(from) < 1.0E-6
+                && open.stream().allMatch(step -> step.y == 64 && Math.abs(step.x - .5) < 2.3), "The fault runs its whole length over flat ground");
+        check(ContinentalFault.trace(ground.apply(20), from, ahead, ContinentalFault.LENGTH, 5).size() == 10
+                && ContinentalFault.trace(ground.apply(1), from, ahead, ContinentalFault.LENGTH, 5).getLast().y == 65, "It climbs a step and ends at a wall");
+        check(ContinentalFault.half(0, 30, 1.5) < ContinentalFault.half(15, 30, 1.5) && ContinentalFault.half(15, 30, 1.5) == 1.5
+                && ContinentalFault.half(29, 30, 1.5) == ContinentalFault.half(0, 30, 1.5), "It is narrow at both ends");
+        check(ContinentalFault.natural(Blocks.GRAVEL.defaultBlockState()) && !ContinentalFault.natural(Blocks.CHEST.defaultBlockState())
+                && !ContinentalFault.natural(Blocks.OAK_PLANKS.defaultBlockState()) && !ContinentalFault.natural(Blocks.BEDROCK.defaultBlockState()),
+                "It never opens under a build");
+        check(ContinentalFault.HOLD > 20 && ContinentalFault.CRUSH_DAMAGE > ContinentalFault.EDGE_DAMAGE + ContinentalFault.OPEN_DAMAGE, "Falling in is what hurts");
         check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
                 && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)
                 && Pillars.rockOf(Blocks.DIAMOND_BLOCK.defaultBlockState()) == null

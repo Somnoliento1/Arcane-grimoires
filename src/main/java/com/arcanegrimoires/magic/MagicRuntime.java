@@ -139,15 +139,6 @@ public final class MagicRuntime {
         return !leases.breakThawingWall(level, pos, current) && !leases.contains(pos, current);
     }
 
-    public static void fracture(ServerLevel level, BlockPos pos, int duration) {
-        if (level.hasChunkAt(pos)) {
-            BlockState current = level.getBlockState(pos);
-            if (current.is(BlockTags.BASE_STONE_OVERWORLD) || current.is(BlockTags.DIRT) || current.is(BlockTags.SAND)) {
-                lease(level, pos, Blocks.MAGMA_BLOCK.defaultBlockState(), duration, true);
-            }
-        }
-    }
-
     public static void frost(ServerLevel level, BlockPos pos, int duration) {
         if (level.hasChunkAt(pos)) {
             BlockState current = level.getBlockState(pos);

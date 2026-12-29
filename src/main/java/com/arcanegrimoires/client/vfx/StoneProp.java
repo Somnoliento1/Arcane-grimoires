@@ -45,7 +45,7 @@ import java.util.Map;
 final class StoneProp implements GeoAnimatable {
     enum Shape {
         HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar"),
-        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor"), CAGE("ground_cage");
+        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor"), CAGE("ground_cage"), LIP("fault_lip");
 
         private final ResourceLocation model, texture, animations;
 
@@ -56,7 +56,7 @@ final class StoneProp implements GeoAnimatable {
         }
 
         /** Dressed in the blocks of the ground instead of a texture of its own. */
-        boolean ground() { return this == PILLAR || this == WAVE || this == SLAB || this == CAGE; }
+        boolean ground() { return this == PILLAR || this == WAVE || this == SLAB || this == CAGE || this == LIP; }
     }
 
     private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
@@ -226,6 +226,7 @@ final class StoneProp implements GeoAnimatable {
         @Override
         public void renderRecursively(PoseStack stack, StoneProp prop, GeoBone bone, RenderType type, MultiBufferSource buffers,
                                       VertexConsumer vertices, boolean reRender, float partial, int light, int overlay, int color) {
+            if (bone.getScaleX() == 0 && bone.getScaleY() == 0) { return; }
             if (prop.joint != null && bone.getParent() == null && !bone.getName().equals(prop.joint)) { return; }
             if (prop.skins != null && bone.getName().startsWith("layer_")) {
                 layer = Math.min(bone.getName().charAt(6) - '0', prop.skins.length - 1);

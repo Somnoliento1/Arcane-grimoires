@@ -23,13 +23,15 @@ import net.minecraft.world.phys.Vec3;
  * <li>SKIN: wearer, (how cracked, 0, 0), remaining ticks or 0 when it falls off, 1 after a blow.</li>
  * <li>CAGE: ground, (width, height, 1 when it was crushed), phase, ticks in that phase.</li>
  * <li>VEIN: foot of the pillar, the cage it feeds on, ticks it lasts.</li>
+ * <li>RIFT: middle of one step of the crack, (heading x, half its width, heading z), ticks until it opens, ticks until it shuts.
+ *     For the whole fault at once: -1 to close it, or -2 and the ticks since it began.</li>
  * <li>LANCE: from, to, step of a pillar in the air, 1 if it struck something.</li>
  * </ul>
  * The state is the local rock the piece is made of.
  */
 public record StoneCue(Kind kind, int player, long id, Vec3 point, Vec3 other, BlockState stone, int a, int b)
         implements CustomPacketPayload {
-    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN, CAGE, VEIN, LANCE }
+    public enum Kind { PILLAR, SHATTER, SPIKE, ROCK, HAMMER, ECHO, WAVE, QUAKE, SKIN, CAGE, VEIN, LANCE, RIFT }
 
     public static final Type<StoneCue> ID = new Type<>(ArcaneGrimoires.id("stone_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StoneCue> CODEC = StreamCodec.of((buf, cue) -> {
