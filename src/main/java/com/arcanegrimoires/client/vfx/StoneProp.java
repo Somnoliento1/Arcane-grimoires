@@ -45,7 +45,7 @@ import java.util.Map;
 final class StoneProp implements GeoAnimatable {
     enum Shape {
         HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar"),
-        WAVE("earth_wave"), SLAB("quake_slab");
+        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor");
 
         private final ResourceLocation model, texture, animations;
 
@@ -61,6 +61,8 @@ final class StoneProp implements GeoAnimatable {
 
     private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
             ArcaneGrimoires.id("block/stone/pillar_cracks_2"), ArcaneGrimoires.id("block/stone/pillar_cracks_3")};
+    private static final ResourceLocation[] ARMOR_WEAR = {ArcaneGrimoires.id("textures/entity/stone/granite_armor.png"),
+            ArcaneGrimoires.id("textures/entity/stone/granite_armor_worn_1.png"), ArcaneGrimoires.id("textures/entity/stone/granite_armor_worn_2.png")};
     private static final Map<Shape, Renderer> RENDERERS = new EnumMap<>(Shape.class);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -71,6 +73,9 @@ final class StoneProp implements GeoAnimatable {
     /** Stage of the glowing cracks, or -1, and how bright they are. */
     int crack = -1;
     float heat = 1;
+    /** For the armour: the only limb being drawn, and how cracked its plates are. */
+    String joint;
+    int wear;
     private RawAnimation animation;
     private String playing = "";
     private int blend;
@@ -127,6 +132,13 @@ final class StoneProp implements GeoAnimatable {
         int color = stone.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
         int r = Math.min(255, (color >> 16 & 255) * 3 / 2), g = Math.min(255, (color >> 8 & 255) * 3 / 2), b = Math.min(255, (color & 255) * 3 / 2);
         return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /** Starts a movement over even if it was the last one played. */
+    StoneProp replay(String name) {
+        playing = "";
+        getAnimatableInstanceCache().getManagerForId(0).getAnimationControllers().values().forEach(AnimationController::forceAnimationReset);
+        return play(name, false, 0);
     }
 
     StoneProp play(String name, boolean loop, int blend) {
@@ -212,6 +224,7 @@ final class StoneProp implements GeoAnimatable {
         @Override
         public void renderRecursively(PoseStack stack, StoneProp prop, GeoBone bone, RenderType type, MultiBufferSource buffers,
                                       VertexConsumer vertices, boolean reRender, float partial, int light, int overlay, int color) {
+            if (prop.joint != null && bone.getParent() == null && !bone.getName().equals(prop.joint)) { return; }
             if (prop.skins != null && bone.getName().startsWith("layer_")) {
                 layer = Math.min(bone.getName().charAt(6) - '0', prop.skins.length - 1);
             }
@@ -255,7 +268,7 @@ final class StoneProp implements GeoAnimatable {
 
         @Override public ResourceLocation getModelResource(StoneProp prop) { return shape.model; }
         @Override public ResourceLocation getTextureResource(StoneProp prop) {
-            return shape.ground() ? InventoryMenu.BLOCK_ATLAS : shape.texture;
+            return shape.ground() ? InventoryMenu.BLOCK_ATLAS : shape == Shape.ARMOR ? ARMOR_WEAR[prop.wear] : shape.texture;
         }
         @Override public ResourceLocation getAnimationResource(StoneProp prop) { return shape.animations; }
 

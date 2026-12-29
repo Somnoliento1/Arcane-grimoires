@@ -7,8 +7,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -53,21 +51,6 @@ public final class EarthSpells {
                 if (pillar != null) { Pillars.detonate(c, pillar, SHARD_DAMAGE, SHARD_RADIUS); }
             });
             return false;
-        });
-    }
-
-    public static void skin(Cast c) {
-        c.buff(new MobEffectInstance(MobEffects.ABSORPTION, 200, 3));
-        c.buff(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
-        MagicRuntime.granite(c.player, 200);
-        c.sound(SoundEvents.STONE_PLACE, c.player.position(), 0.9F, 0.62F);
-        c.later(200, age -> {
-            if (age % 6 == 0) {
-                Vec3 chest = c.player.position().add(0, 1.18, 0);
-                c.ring(chest, 0.69, 10, age * 0.05F);
-                c.particles(SHARDS, chest, 9, 0.29, 0.01);
-            }
-            return true;
         });
     }
 

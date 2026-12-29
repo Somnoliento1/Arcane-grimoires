@@ -200,6 +200,7 @@ public final class ArcaneScene {
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         IronwoodLayer.register();
+        GraniteLayer.register();
         GaleLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.GaleVolley.ID, (cue, context) -> {
             selectWorld(context.client().level);

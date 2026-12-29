@@ -1,5 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.magic.GraniteSkin;
 import com.arcanegrimoires.magic.Pillars;
 import com.arcanegrimoires.magic.SeismicLeap;
 import com.arcanegrimoires.magic.StoneHammer;
@@ -33,7 +34,7 @@ import java.util.Map;
 final class StoneView {
     private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145;
     private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9,
-            WAVE_LIFE = SeismicLeap.STEPS + 9, QUAKE_SETTLE = 11;
+            WAVE_LIFE = SeismicLeap.STEPS + 9, QUAKE_SETTLE = 11, SKIN_FALL = 16, SKIN_HIT = 7;
 
     private record Key(int player, long id) {}
     private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers, StoneProp prop) {
@@ -62,6 +63,24 @@ final class StoneView {
         Quake(Vec3 center) { this.center = center; }
     }
 
+    /** Granite plates on a player's body. {@link GraniteLayer} draws them limb by limb. */
+    static final class Skin {
+        private final long id;
+        private final StoneProp prop = new StoneProp(StoneProp.Shape.ARMOR, 0xFFFFFFFF);
+        private final int born = tick;
+        private int end, hit = tick, fell = -1;
+
+        private Skin(long id, boolean fresh) {
+            this.id = id;
+            prop.play(fresh ? "assemble" : "worn", !fresh, 0);
+        }
+
+        void render(PoseStack stack, MultiBufferSource buffers, String joint, float time, int light) {
+            prop.joint = joint;
+            prop.render(stack, buffers, time, light);
+        }
+    }
+
     private static final class Rock {
         Vec3 from, to;
         StoneProp prop;
@@ -87,6 +106,7 @@ final class StoneView {
     private static final List<Echo> ECHOES = new ArrayList<>();
     private static final List<Wave> WAVES = new ArrayList<>();
     private static final Map<Long, Quake> QUAKES = new LinkedHashMap<>();
+    private static final Map<Integer, Skin> SKINS = new HashMap<>();
     private static int tick;
 
     private StoneView() {}
@@ -130,6 +150,25 @@ final class StoneView {
                 var quake = QUAKES.computeIfAbsent(cue.id(), id -> breakGround(cue.point(), Mth.clamp(cue.other().x, 1, 8)));
                 quake.end = tick + cue.a();
                 quake.jolt = tick;
+            }
+            case SKIN -> {
+                var skin = SKINS.get(cue.player());
+                if (cue.a() < 0 || cue.a() > GraniteSkin.DURATION || cue.a() == 0 && (skin == null || skin.id != cue.id())) { return; }
+                if (cue.a() == 0) {
+                    if (skin.fell < 0) { skin.fell = tick; }
+                    skin.prop.play("crumble", false, 0);
+                    return;
+                }
+                if (skin == null || skin.id != cue.id()) {
+                    skin = new Skin(cue.id(), cue.a() > GraniteSkin.DURATION - 10);
+                    SKINS.put(cue.player(), skin);
+                }
+                skin.end = tick + cue.a();
+                skin.prop.wear = Mth.clamp((int) cue.other().x, 0, 2);
+                if (cue.b() == 1 && skin.fell < 0 && tick - skin.hit >= SKIN_HIT && tick - skin.born > 22) {
+                    skin.hit = tick;
+                    skin.prop.replay("hit");
+                }
             }
             case ROCK -> {
                 var rock = ROCKS.computeIfAbsent(new Key(cue.player(), cue.id()), key -> {
@@ -179,6 +218,10 @@ final class StoneView {
         if (list.size() > LIMIT) { list.removeFirst(); }
     }
 
+    static Skin skin(int player) { return SKINS.get(player); }
+
+    static float time(float partial) { return tick + partial; }
+
     static boolean visible() {
         return !(PILLARS.isEmpty() && ROCKS.isEmpty() && HAMMERS.isEmpty() && SPIKES.isEmpty() && BURSTS.isEmpty() && ECHOES.isEmpty()
                 && WAVES.isEmpty() && QUAKES.isEmpty());
@@ -193,6 +236,7 @@ final class StoneView {
         ECHOES.clear();
         WAVES.clear();
         QUAKES.clear();
+        SKINS.clear();
     }
 
     static void update(ClientLevel level, int now) {
@@ -202,6 +246,8 @@ final class StoneView {
         SPIKES.removeIf(spike -> tick - spike.start >= SPIKE_LIFE);
         BURSTS.removeIf(burst -> tick - burst.start >= BURST_LIFE);
         ECHOES.removeIf(echo -> tick - echo.start >= ECHO_LIFE);
+        // A cue that never came, because the wearer went out of range, must not leave the plates on.
+        SKINS.values().removeIf(skin -> skin.fell >= 0 ? tick - skin.fell >= SKIN_FALL : tick > skin.end + 20);
         WAVES.removeIf(wave -> tick - wave.start >= WAVE_LIFE);
         QUAKES.values().removeIf(quake -> tick - quake.end >= QUAKE_SETTLE);
         HAMMERS.values().removeIf(hammer -> {
