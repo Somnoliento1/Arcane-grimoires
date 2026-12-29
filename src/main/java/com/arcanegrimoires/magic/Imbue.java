@@ -91,10 +91,12 @@ public final class Imbue {
     private boolean tick(int age) {
         if (ACTIVE.get(cast.player) != this || cast.player.isSpectator()) { return false; }
         if (target != null) { return strike(since()); }
-        if (age == 6) { cast.sound(SoundEvents.MACE_SMASH_GROUND, cast.player.position(), .7F, .75F); }
+        // Something heavy lands on the hand, and closes around it piece by piece.
+        if (age == 1) { cast.sound(SoundEvents.CONDUIT_ACTIVATE, cast.player.position(), .5F, .6F); }
+        if (age == 6) { cast.sound(SoundEvents.MACE_SMASH_AIR, cast.player.position(), .8F, .55F); }
+        if (age == 7 || age == 9 || age == 12) { cast.sound(SoundEvents.HEAVY_CORE_PLACE, cast.player.position(), 1, .5F + .05F * age / 3); }
         if (age == TAKE) {
             cast.sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, cast.player.position(), .7F, .6F);
-            cast.sound(SoundEvents.DEEPSLATE_BREAK, cast.player.position(), .9F, .6F);
         }
         return age < TAKE + DURATION;
     }

@@ -220,6 +220,7 @@ public final class ArcaneScene {
         OrbitView.register();
         WellView.register();
         ImbueView.register();
+        ForceView.register();
         RiseView.register();
         PlungeView.register();
         GrimoireCarryLayer.register();

@@ -192,6 +192,11 @@ public final class BlenderClipChecks {
     }
 
     /** The fist that is pulled out of the ground, the blow and how the enemy goes in and out. */
+    private static List<ForceView.Piece> gauntlet() {
+        try (var reader = new java.io.InputStreamReader(BlenderClipChecks.class.getResourceAsStream("/assets/arcane_grimoires/planet/guantelete.json"), java.nio.charset.StandardCharsets.UTF_8)) { return ForceView.read(reader); }
+        catch (java.io.IOException broken) { throw new java.io.UncheckedIOException(broken); }
+    }
+
     private static void planet() {
         var clip = new BlenderClip(read("planet/planetario"));
         for (var name : List.of("root", "hips", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm", "victim", "camera", "aim")) { require(clip.part(name) != null, "the blow moves " + name); }
@@ -199,11 +204,9 @@ public final class BlenderClipChecks {
         for (var name : List.of("body", "right_arm", "left_leg")) {
             for (int i = 0; i <= BlenderClip.RZ; i++) { require(Math.abs(clip.part(name).at(i, clip.mark("imbuye")) - clip.part(name).at(i, clip.mark("imbuye fin"))) < 4 * SMALL, "the caster ends as it began: " + name); }
         }
-        for (int i = 0; i < ImbueView.STONES; i++) {
-            var stone = clip.part("stone_" + i);
-            require(stone != null && stone.at(BlenderClip.Y, clip.mark("imbuye")) < 0, "stone " + i + " starts under the ground");
-            require(stone.at(BlenderClip.SX, clip.mark("imbuye") + Imbue.TAKE) < .06F, "stone " + i + " is on the fist when the game stops drawing it");
-        }
+        var gauntlet = gauntlet();
+        require(gauntlet.stream().allMatch(piece -> piece.corners().length > 0 && piece.corners().length % (3 * ForceView.Piece.SIZE) == 0), "the gauntlet is made of triangles");
+        require(gauntlet.stream().allMatch(piece -> ForceView.CLOSING.containsKey(piece.from()) && piece.from() < Imbue.TAKE), "every piece closes when the game says, before the first blow");
         var root = clip.part("root");
         for (var way : List.of("golpe", "golpe bajo")) {
             int first = clip.mark(way), blow = first + Imbue.BLOW;

@@ -18,11 +18,9 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
@@ -40,10 +38,10 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Lanzamiento Planetario: the caster pulls a fist covered in stone out of the ground, and the next blow is a scene in which the
- * enemy is driven into the ground. The caster, the stones, the camera and how the enemy goes in and out were animated in Blender
- * (assets/arcane_grimoires/planet). Imbue decides who is hit. The blocks of the world are never touched: every client leaves out of
- * its own terrain the ones that the enemy went through.
+ * Lanzamiento Planetario: gravity closes around a fist of the caster like a gauntlet that cannot be seen (ForceView), and the next
+ * blow is a scene in which the enemy is driven into the ground. The caster, the camera and how the enemy goes in and out were
+ * animated in Blender (assets/arcane_grimoires/planet). Imbue decides who is hit. The blocks of the world are never touched: every
+ * client leaves out of its own terrain the ones that the enemy went through.
  */
 public final class ImbueView {
     private static final Map<Integer, Charge> CHARGES = new HashMap<>();
@@ -53,15 +51,14 @@ public final class ImbueView {
     private static final List<Crack> CRACKS = new ArrayList<>();
     private static final int VIOLET = 0xAE78ED, PALE = 0xE6D2FF, SHADE = 0x150A24;
     private static final Vec3 EAST = new Vec3(1, 0, 0), NORTH = new Vec3(0, 0, -1), UP = new Vec3(0, 1, 0);
-    /** As in the Blender file: how many stones the fist takes, where it touches the ground, how far away the enemy is and how tall, and where the caster stops. */
-    static final int STONES = 5;
-    private static final double FIST_SIDE = -.28, FIST_AHEAD = .62, APART = 2.4, TALL = 1.95, STOP = 1.55;
-    private static final float[] SIZES = {.34F, .28F, .4F, .3F, .36F};
+    /** As in the Blender file: how far away the enemy is and how tall, and where the caster stops. */
+    private static final double APART = 2.4, TALL = 1.95, STOP = 1.55;
     /** The ticks of the blow in which the camera jumps to another place. */
     private static final int[] CUTS = {0, 9, 21};
-    /** What covers the fist: where each stone is, from its middle, and its size, in pixels. */
-    private static final float[][] SHELL = {{0, 2.4F, 0, 4.3F}, {-2.3F, .5F, .6F, 3.2F}, {2.3F, .3F, -.5F, 3.3F}, {.4F, .1F, -2.4F, 3.2F}, {-.4F, .4F, 2.4F, 3.3F},
-            {1.5F, -2.5F, 1.6F, 2.4F}, {-1.6F, -2.6F, -1.5F, 2.5F}};
+    /** Where the hand of the player goes through its own eyes: tick, how far towards the middle, up and closer, and how much it leans up and turns in. */
+    private static final float[][] LIFT = {{0, 0, 0, 0, 0, 0}, {3, .16F, .13F, .02F, 10, 8}, {5, .22F, .2F, -.02F, 14, 12}, {6.6F, .24F, .02F, -.06F, -5, 10}, {7.3F, .24F, .06F, -.06F, -3, 12}, {9, .24F, .05F, -.06F, -4, 11},
+            {9.8F, .25F, -.02F, -.05F, -8, 8}, {10.8F, .25F, .03F, -.05F, -5, 10}, {11.8F, .25F, .02F, -.05F, -5, 10}, {12.5F, .26F, -.07F, -.04F, -10, 7}, {13.8F, .26F, -.02F, -.04F, -8, 8},
+            {18, .24F, .22F, 0, 20, 18}, {19.4F, .22F, .14F, .02F, 14, 14}, {21.5F, .22F, .16F, .01F, 15, 15}, {26, 0, 0, 0, 0, 0}};
     private static final int FIRST_CRACK = 0x5B000000;
     private static ClientLevel world;
     private static int nextCrack = FIRST_CRACK;
@@ -123,6 +120,7 @@ public final class ImbueView {
         CHARGES.clear();
         NAILS.clear();
         WAVES.clear();
+        ForceView.clear();
         CRACKS.forEach(crack -> Minecraft.getInstance().levelRenderer.destroyBlockProgress(crack.id, crack.pos, -1));
         CRACKS.clear();
         Hollow.tear(ImbueView.class, null, LongSets.EMPTY_SET);
@@ -181,76 +179,40 @@ public final class ImbueView {
     // --- The fist ---
 
     private static final class Charge {
+        /** Ticks that the gauntlet takes to leave. */
+        private static final int LEAVE = 8;
         final int start;
-        final Vec3 origin;
-        final float yaw;
         final boolean left;
-        final Look[] looks = new Look[STONES];
+        /** Where the fist was the last time that it was drawn. */
+        Vec3 fist;
         int end = -1;
         boolean spent;
 
         Charge(AbstractClientPlayer player, int start) {
             this.start = start;
-            origin = player.position();
-            yaw = player.yBodyRot;
             left = left(player);
-            for (int i = 0; i < STONES; i++) {
-                var at = world(place(i));
-                looks[i] = look(at.x, at.z, origin.y);
-            }
         }
 
-        /** Where a stone comes from, around the fist. */
-        private Vec3 place(int i) {
-            double angle = Math.TAU * (i + .3) / STONES, out = .62 + .16 * (i % 2);
-            return new Vec3(-FIST_SIDE + Math.sin(angle) * out, 0, -FIST_AHEAD - Math.cos(angle) * out);
-        }
-
-        private Vec3 world(Vec3 at) { return (left ? at.multiply(-1, 1, 1) : at).yRot(-(yaw - 180) * Mth.DEG_TO_RAD).add(origin); }
-
-        /** From 0 to 1, how much of the shell there is. */
-        float grown(float now) {
-            float age = now - start, t = Mth.clamp((age - 10.5F) / 4, 0, 1);
-            float in = t <= 0 ? 0 : 1 + 2.7F * (t - 1) * (t - 1) * (t - 1) + 1.7F * (t - 1) * (t - 1);
-            return end < 0 ? in : in * (1 - ease((now - end) / 6));
-        }
+        float gone(float now) { return end < 0 ? 0 : Mth.clamp((now - end) / (spent ? LEAVE - 2 : LEAVE), 0, 1); }
 
         boolean update(AbstractClientPlayer player, int tick) {
             int age = tick - start;
             // The server says when it ends. This is only for the ones that never heard.
             if (end < 0 && age > Imbue.TAKE + Imbue.DURATION + Imbue.SCENE + 20) { end = tick; }
-            if (!player.isAlive() || player.isSpectator() || end >= 0 && tick - end > 8) { return false; }
-            if (age == 6) {
-                var fist = world(new Vec3(-FIST_SIDE, 0, -FIST_AHEAD));
-                var look = look(fist.x, fist.z, origin.y);
-                if (Math.abs(look.ground - origin.y) < 1.2 && player.onGround()) {
-                    LiftView.dust(world, look.top, look.under, new Vec3(fist.x, look.ground + .1, fist.z), 26, .16);
-                    LiftView.sound(world, fist, look.top.getSoundType().getBreakSound(), 1, .6F);
-                    for (int x = -1; x <= 1; x++) {
-                        for (int z = -1; z <= 1; z++) { crack(look.source.offset(x, 0, z), 7 - 3 * (Math.abs(x) + Math.abs(z)) + (int) (noise(x * 7 + z) * 2), tick + 40); }
-                    }
-                }
-            }
-            if (end == tick - 1 && age > Imbue.TAKE) {
-                // What does not go into the blow falls off.
-                var hand = player.position().add(0, player.getBbHeight() * .5, 0).add(Vec3.directionFromRotation(0, player.yBodyRot).yRot(left ? .9F : -.9F).scale(.45));
-                for (int i = 0; i < (spent ? 3 : STONES); i++) { LiftView.dust(world, looks[i].top, looks[i].under, hand, 3, .06); }
-            }
+            if (!player.isAlive() || player.isSpectator() || end >= 0 && tick - end > LEAVE) { return false; }
+            // All the weight at once, and then every piece that closes.
+            if (age == 6 || age == 9 || age == 12) { ForceView.wave(hand(player), age == 12 ? 2.2F : 1.4F, age == 12 ? 10 : 7, age == 12 ? .4F : .28F); }
             return true;
         }
 
-        void render(PoseStack stack, MultiBufferSource buffers, float age) {
-            if (age > Imbue.TAKE || age < 5 || end >= 0) { return; }
-            var clip = clip();
-            var to = new float[BlenderClip.CHANNELS];
-            int light = LevelRenderer.getLightColor(world, BlockPos.containing(origin.add(0, .5, 0)));
-            for (int i = 0; i < STONES; i++) {
-                clip.part("stone_" + i).sample(clip.mark("imbuye") + age, to);
-                if (to[BlenderClip.SX] < .06F) { continue; }
-                var at = world(place(i).add(to[BlenderClip.X] / 16, 0, to[BlenderClip.Z] / 16));
-                LiftView.block(stack, buffers, world, looks[i].top, looks[i].source, new Vec3(at.x, looks[i].ground + to[BlenderClip.Y] / 16, at.z),
-                        facing(yaw).mul(turn(to)), new Vector3f(SIZES[i] * to[BlenderClip.SX]), light);
+        private Vec3 hand(AbstractClientPlayer player) {
+            var client = Minecraft.getInstance();
+            if (player == client.player && !client.gameRenderer.getMainCamera().isDetached()) {
+                var look = player.getLookAngle();
+                var side = look.cross(UP).normalize();
+                return player.getEyePosition().add(look.scale(.9)).add(side.scale(left ? -.3 : .3)).add(side.cross(look).scale(-.4));
             }
+            return fist != null ? fist : player.position().add(0, player.getBbHeight() * .6, 0);
         }
     }
 
@@ -258,59 +220,50 @@ public final class ImbueView {
     public static void fist(AbstractClientPlayer player, PoseStack stack, ModelPart arm, MultiBufferSource buffers, boolean right, int light) {
         var charge = CHARGES.get(player.getId());
         if (charge == null || player.level() != world || right == left(player) || player.isInvisible()) { return; }
-        float now = ArcaneScene.now() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true), grown = charge.grown(now);
-        if (grown <= .02F) { return; }
-        float middle = player.getSkin().model() == PlayerSkin.Model.SLIM ? .5F : 1;
+        float now = ArcaneScene.now() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
+        boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+        float middle = slim ? .5F : 1;
         stack.pushPose();
         arm.translateAndRotate(stack);
         BentLimb.of(arm).arcane$fold(stack);
-        stack.translate((right ? -middle : middle) / 16, 8.6F / 16, 0);
-        shell(stack, buffers, charge, grown, now, light);
+        stack.translate((right ? -middle : middle) / 16, 0, 0);
+        if (ForceView.inWorld()) { charge.fist = new Vec3(stack.last().pose().transformPosition(0, ForceView.FIST, 0, new Vector3f())).add(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()); }
+        shell(stack, buffers, charge, right, slim, now);
         stack.popPose();
     }
 
-    private static void shell(PoseStack stack, MultiBufferSource buffers, Charge charge, float grown, float now, int light) {
-        float burst = charge.end >= 0 && charge.spent ? 1 + .8F * Math.min(1, (now - charge.end) / 5) : 1, pulse = .35F + .35F * Mth.sin(now * .16F);
-        for (int i = 0; i < SHELL.length; i++) {
-            var look = charge.looks[i % STONES];
-            var one = SHELL[i];
-            // They do not hold still: the gravity between them pulls and lets go.
-            float away = (1 + (.05F * pulse + .012F * Mth.sin(now * 1.9F + i * 2)) * 2) * burst;
-            LiftView.block(stack, buffers, world, i % 2 == 0 ? look.under : look.top, look.source, new Vec3(one[0], one[1], one[2]).scale(away / 16),
-                    LiftView.tumble(i * 1.9F + .05F * Mth.sin(now * .3F + i), i * .8F + .3F), one[3] / 16 * grown, light);
-        }
-        for (int i = 0; i < 4; i++) {
-            double angle = now * .21 + i * Math.TAU / 4, out = (.34 + .04 * Math.sin(now * .13 + i * 2)) * burst;
-            var look = charge.looks[i];
-            LiftView.block(stack, buffers, world, look.under, look.source, new Vec3(Math.cos(angle) * out, .05 + Math.sin(angle + .7) * .12, Math.sin(angle) * out),
-                    LiftView.tumble(now * .2F + i, now * .15F), (.05F + .02F * (i % 2)) * grown, light);
-        }
-        var mesh = new ArcaneMesh(stack, buffers.getBuffer(RenderType.debugQuads()));
-        var tilt = new Vec3(0, .33, 1).normalize();
-        mesh.ring(new Vec3(0, .05, 0), EAST, tilt, .3 * burst, now * .12, 20, .045, VIOLET, .85F * grown);
-        mesh.ring(new Vec3(0, .05, 0), EAST, tilt, (.3 - .07 * pulse) * burst, -now * .1, 20, .018, PALE, .9F * grown);
-        var other = new Vec3(1, -.42, 0).normalize();
-        mesh.ring(new Vec3(0, -.04, 0), other, NORTH, .26 * burst, -now * .17, 18, .025, VIOLET, .6F * grown);
+    private static void shell(PoseStack stack, MultiBufferSource buffers, Charge charge, boolean right, boolean slim, float now) {
+        float age = now - charge.start, gone = charge.gone(now);
+        ForceView.gauntlet(stack, buffers, right, slim, age, gone, charge.spent);
+        ForceView.pull(stack, buffers, age, (1 - gone) * Mth.clamp(age / 3, 0, 1));
     }
 
-    /** Lowers the hand to the ground and brings it back full. With something in the hand the arm is not drawn, so the stones go around that. */
+    /** Lifts the fist, and the weight takes it down until the player manages to raise it. With something in the hand the arm is not drawn, so the gauntlet goes around that. */
     public static void firstPerson(AbstractClientPlayer player, PoseStack stack, MultiBufferSource buffers, int light, boolean item, boolean right, float swing, float equip, float partial) {
         var charge = CHARGES.get(player.getId());
         if (charge == null || player.level() != world) { return; }
         float now = ArcaneScene.now() + partial, age = now - charge.start;
-        if (age < 22) {
-            float wind = ease(age / 4) * (1 - ease((age - 4) / 2.5F)), down = ease((age - 4) / 2.5F) * (1 - ease((age - Imbue.TAKE) / 3.5F)), back = ease((age - Imbue.TAKE) / 3) * (1 - ease((age - 17) / 5));
-            float shake = down * (age > 7 ? .014F * Mth.sin(age * 5) : 0);
-            stack.translate(shake, .22F * wind - .62F * down + .1F * back, .12F * wind - .1F * back);
-            stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(14 * wind - 34 * down + 7 * back));
-        }
-        float grown = item ? charge.grown(now) : 0;
-        if (grown <= .02F) { return; }
         int side = right ? 1 : -1;
+        if (age < LIFT[LIFT.length - 1][0]) {
+            int next = 1;
+            while (LIFT[next][0] < age) { next++; }
+            float[] a = LIFT[next - 1], b = LIFT[next];
+            float t = ease((age - a[0]) / (b[0] - a[0])), strain = ease((age - 6) / .6F) * (1 - ease((age - 17) / 4));
+            stack.translate(-side * Mth.lerp(t, a[1], b[1]) + strain * .008F * Mth.sin(age * 5.3F), Mth.lerp(t, a[2], b[2]) + strain * .009F * Mth.sin(age * 4.1F), Mth.lerp(t, a[3], b[3]));
+            stack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(Mth.lerp(t, a[4], b[4])));
+            stack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * Mth.lerp(t, a[5], b[5])));
+        } else {
+            // So much weight does not let the hand be still.
+            float there = 1 - charge.gone(now);
+            stack.translate(there * .003F * Mth.sin(age * 1.9F), there * (.004F * Mth.sin(age * 2.3F) + .012F * Mth.sin(age * .16F)), 0);
+        }
+        if (!item) { return; }
         stack.pushPose();
-        stack.translate(side * (.56F - .4F * Mth.sin(Mth.sqrt(swing) * Mth.PI)), -.54F - .6F * equip + .2F * Mth.sin(Mth.sqrt(swing) * Mth.TWO_PI), -.72F - .2F * Mth.sin(swing * Mth.PI));
-        stack.scale(.62F, .62F, .62F);
-        shell(stack, buffers, charge, grown, now, light);
+        stack.translate(side * (.6F - .4F * Mth.sin(Mth.sqrt(swing) * Mth.PI)), -.49F - .6F * equip + .2F * Mth.sin(Mth.sqrt(swing) * Mth.TWO_PI), -.72F - .2F * Mth.sin(swing * Mth.PI));
+        stack.mulPose(new Quaternionf().rotationTo(0, 1, 0, -side * .28F, .5F, -.82F));
+        stack.scale(.8F, .8F, .8F);
+        stack.translate(0, -ForceView.FIST, 0);
+        shell(stack, buffers, charge, right, player.getSkin().model() == PlayerSkin.Model.SLIM, now);
         stack.popPose();
     }
 
@@ -432,14 +385,7 @@ public final class ImbueView {
                 var charge = CHARGES.get(player.getId());
                 if (charge != null && charge.end < 0) { charge.end = tick; charge.spent = true; }
                 nail(target, spot, yaw, start + Imbue.BLOW);
-                if (charge != null) {
-                    var hand = spot.add(way.scale(-.1)).add(0, Math.max(.4, target.getBbHeight() - .6), 0);
-                    for (int i = 0; i < STONES; i++) {
-                        double angle = Math.TAU * (i + noise(i + tick)) / STONES, speed = .1 + .08 * noise(i + 9);
-                        OrbitView.spill(world, charge.looks[i].top, charge.looks[i].under, charge.looks[i].source, hand, LiftView.tumble(i * 1.7F, i * .9F),
-                                new Vec3(Math.sin(angle) * speed, .16 + .1 * noise(i + 3), Math.cos(angle) * speed), .2F, tick);
-                    }
-                }
+                ForceView.wave(spot.add(way.scale(-.1)).add(0, Math.max(.4, target.getBbHeight() - .6), 0), 7, 14, 1);
             }
             return true;
         }
@@ -731,7 +677,6 @@ public final class ImbueView {
     /** @param mesh draws both sides */
     static void render(PoseStack stack, MultiBufferSource buffers, ArcaneMesh mesh, ClientLevel level, Vec3 eye, int tick, float partial) {
         if (level != world || clip() == null) { return; }
-        for (var charge : CHARGES.values()) { if (charge.origin.distanceToSqr(eye) < 64 * 64) { charge.render(stack, buffers, tick - charge.start + partial); } }
         for (var blow : BLOWS.values()) { if (blow.spot.distanceToSqr(eye) < 96 * 96) { blow.render(mesh, tick - blow.start + partial); } }
         for (var nail : NAILS.values()) { if (nail.spot.distanceToSqr(eye) < 96 * 96) { nail.render(stack, buffers, mesh, tick - nail.start + partial); } }
         for (var wave : WAVES) {

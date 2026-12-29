@@ -134,5 +134,6 @@ public final class BlenderClip {
     public static void forget() {
         LOADED.clear();
         INDEXES.clear();
+        ForceView.forget();
     }
 }

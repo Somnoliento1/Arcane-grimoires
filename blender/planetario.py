@@ -1,9 +1,10 @@
 """blender --background --python planetario.py -- mobs.json lanzamiento-planetario.blend
 
-Lanzamiento Planetario: the player sinks a fist into the ground and pulls it out covered in stone. The next plain blow is a
-scene of its own: a leap, a hammer blow on the head, and the enemy is driven into the ground like a nail. Every stretch of the
+Lanzamiento Planetario: gravity closes around the fist of the player like a gauntlet that cannot be seen, only what it bends. The
+next plain blow is a scene of its own: a leap, a hammer blow on the head, and the enemy is driven into the ground like a nail. Every stretch of the
 timeline is one animation, from the marker with its name to the one that ends in "fin". The camera of the scene is here too.
 The zombie is only there to be hit: the game gives what happens to `enemigo` to whoever it is.
+It also writes the shape of the gauntlet, which is the same that the game draws, next to the .blend file: guantelete.json.
 """
 import json
 import math
@@ -12,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
+import bmesh
 from mathutils import Matrix
 
 import esqueletos
@@ -21,50 +23,93 @@ from rig import tidy_view
 
 # In "golpe bajo" the fist ends on the ground, for those who are not tall enough to be hit on the head.
 TRAMOS = (('imbuye', 26), ('golpe', 46), ('golpe bajo', 46), ('clavado', 60))
-# As in Imbue: the tick in which the fist takes the stone, the one of the blow, how far away the enemy is and how tall, in blocks.
+# As in Imbue: the tick in which the gauntlet is whole, the one of the blow, how far away the enemy is and how tall, in blocks.
 TOMA, GOLPE, LEJOS, TALLA = 13, 22, 2.4, 1.95
 # Where each shot of the camera starts, in ticks of the blow.
 CORTES = (0, 9, 21)
-TROZOS = 5
-SIZES = (.34, .28, .4, .3, .36)
-PUNO = (-.28, -.62, .16)                    # where the fist touches the ground
+# When each piece of the gauntlet closes around the arm, in ticks of the first stretch.
+CIERRA = {'puño': 7, 'muñeca': 9.5, 'antebrazo': 12}
 
 
-def place(i):
-    """Where a stone comes from, around the fist."""
-    a = 2 * math.pi * (i + .3) / TROZOS
-    out = .62 + .16 * (i % 2)
-    return PUNO[0] - math.sin(a) * out, PUNO[1] - math.cos(a) * out
+def gauntlet():
+    """
+    The pieces, in pixels of the arm: x away from the body, y down from the shoulder and z backwards, as in the game.
+    @return name, piece and where it is cut from below to above: how wide, how deep and where its middle is
+    """
+    yield 'puño', 'puño', ((7.3, 2.75, 2.75, 0, 0), (8.1, 3.15, 3.15, 0, 0), (10.6, 3.2, 3.2, 0, 0), (11.5, 2.6, 2.6, 0, 0))
+    # Over the back of the hand, and the knuckles below it.
+    yield 'dorso', 'puño', ((7.6, .5, 2.1, 3.2, 0), (8.4, .75, 2.5, 3.35, 0), (10.2, .75, 2.4, 3.35, 0), (10.9, .5, 1.9, 3.1, 0))
+    for i in range(4):
+        z = -2.4 + i * 1.6
+        yield f'nudillo {i}', 'puño', ((10.5, .9, .62, 2.35, z), (11.2, 1.05, .7, 2.3, z), (12.1, .75, .5, 2.0, z))
+    yield 'pulgar', 'puño', ((8.0, .8, .6, -1.0, -3.2), (8.8, 1.0, .85, -.8, -3.45), (10.3, .95, .8, -.3, -3.4), (10.9, .6, .5, -.1, -3.1))
+    yield 'muñeca', 'muñeca', ((5.9, 2.7, 2.7, 0, 0), (6.3, 3.1, 3.1, 0, 0), (7.0, 3.1, 3.1, 0, 0), (7.4, 2.7, 2.7, 0, 0))
+    yield 'antebrazo', 'antebrazo', ((3.7, 3.5, 3.5, 0, 0), (4.1, 3.7, 3.7, 0, 0), (5.9, 3.05, 3.05, 0, 0), (6.2, 2.7, 2.7, 0, 0))
+
+
+def forge(rig):
+    """The gauntlet of the right arm: in the file, and next to it as the game reads it."""
+    limb = rig.limbs[[(l.tag, l.hand) for l in rig.limbs].index(('R', True))]
+    glass = bpy.data.materials.new('fuerza')
+    glass.diffuse_color = (.68, .47, .93, .35)
+    out = []
+    for name, piece, cuts in gauntlet():
+        shape = bmesh.new()
+        # An octagon at every cut: the corners of the arm, without their edge.
+        rings = []
+        for y, wide, deep, x, z in cuts:
+            c = .34 * min(wide, deep)
+            rings.append([shape.verts.new((x + p, y, z + q)) for p, q in ((-wide + c, -deep), (wide - c, -deep), (wide, -deep + c), (wide, deep - c), (wide - c, deep), (-wide + c, deep), (-wide, deep - c), (-wide, -deep + c))])
+        shape.faces.new(rings[0])
+        shape.faces.new(list(reversed(rings[-1])))
+        for a, b in zip(rings, rings[1:]):
+            for i in range(8):
+                shape.faces.new((a[i], b[i], b[(i + 1) % 8], a[(i + 1) % 8]))
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        flat = set(shape.faces)
+        edges = [e for e in shape.edges if e.calc_face_angle(0) > .3]
+        made = bmesh.ops.bevel(shape, geom=edges, offset=.13, offset_type='OFFSET', segments=1, profile=.5, affect='EDGES', clamp_overlap=True)
+        thin = set(made['faces'])
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        shape.normal_update()
+        soft = {v: sum((f.normal * f.calc_area() for f in v.link_faces if f not in thin), v.normal * 1e-4).normalized() for v in shape.verts}
+        faces = []
+        for face in shape.faces:
+            corners = [[*v.co, *(soft[v].lerp(face.normal, .25 if face not in thin else 0).normalized()), 1 if face in thin else 0] for v in face.verts]
+            for i in range(1, len(corners) - 1):
+                faces += corners[0] + corners[i] + corners[i + 1]
+        out.append({'n': name, 'pieza': piece, 'desde': CIERRA[piece], 'v': [round(x, 2) for x in faces]})
+        # The same one on the arm of the file. The model has y down and x to the left of whoever wears it.
+        for v in shape.verts:
+            v.co = ((-6 - v.co.x) / 16, v.co.z / 16, (22 - v.co.y) / 16)
+        bmesh.ops.reverse_faces(shape, faces=shape.faces)
+        mesh = bpy.data.meshes.new(name)
+        shape.to_mesh(mesh)
+        shape.free()
+        mesh.materials.append(glass)
+        thing = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(thing)
+        thing.vertex_groups.new(name=limb.lower).add(range(len(mesh.vertices)), 1, 'REPLACE')
+        thing.parent = rig.object
+        thing.modifiers.new('esqueleto', 'ARMATURE').object = rig.object
+        # It closes from further away.
+        for frame, size in ((0, 0), (CIERRA[piece] - 2.5, 0), (CIERRA[piece] - 2.4, 1.5), (CIERRA[piece], 1)):
+            thing.hide_render = size == 0
+            thing.keyframe_insert('hide_render', frame=frame)
+    return out
 
 
 def pieces(rig):
     bpy.context.view_layer.objects.active = rig.object
     bpy.ops.object.mode_set(mode='EDIT')
     rig.edit = rig.object.data.edit_bones
-    for i in range(TROZOS):
-        rig.control(f'trozo.{i}', (*place(i), 0), None, .2)
     rig.control('enemigo', (0, -LEJOS, 0), None, .5)
     rig.control('camara', (0, 0, 0), None, .3)
     rig.control('mira', (0, 0, 0), None, .2)
     bpy.ops.object.mode_set(mode='OBJECT')
     rig.pose = rig.object.pose.bones
-    for name in ('enemigo', 'camara', 'mira', *(f'trozo.{i}' for i in range(TROZOS))):
+    for name in ('enemigo', 'camara', 'mira'):
         rig.pose[name].rotation_mode = 'XYZ'
-    for i in range(TROZOS):
-        name, (x, y), h = f'trozo.{i}', place(i), SIZES[i] / 2
-        mesh = bpy.data.meshes.new(name)
-        mesh.from_pydata([(x + p, y + q, r) for p in (-h, h) for q in (-h, h) for r in (-h, h)], [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
-        for label, color in (('tierra', (.36, .25, .17, 1)), ('pasto', (.35, .55, .25, 1))):
-            material = bpy.data.materials.get(label) or bpy.data.materials.new(label)
-            material.diffuse_color = color
-            mesh.materials.append(material)
-        mesh.polygons[5].material_index = 1
-        cube = bpy.data.objects.new(name, mesh)
-        bpy.context.scene.collection.objects.link(cube)
-        cube.vertex_groups.new(name=name).add(range(8), 1, 'REPLACE')
-        cube.parent = rig.object
-        cube.modifiers.new('esqueleto', 'ARMATURE').object = rig.object
-        rig.object.data.bones[name].use_deform = True
     # To look through it: numpad 0.
     lens = bpy.data.cameras.new('escena')
     lens.sensor_fit, lens.angle = 'VERTICAL', math.radians(62)
@@ -80,7 +125,7 @@ def pieces(rig):
     # The game copies these from the part they cover.
     info['fuera'] = [p for p in rig.parts if p in ('hat', 'ear', 'jacket', 'cloak') or p.endswith(('_sleeve', '_pants'))]
     info['raiz'], info['cadera'] = 'raiz', 'cuerpo'
-    info['bloques'] = {'enemigo': 'victim', 'camara': 'camera', 'mira': 'aim', **{f'trozo.{i}': f'stone_{i}' for i in range(TROZOS)}}
+    info['bloques'] = {'enemigo': 'victim', 'camara': 'camera', 'mira': 'aim'}
     rig.object['arcane'] = json.dumps(info)
 
 
@@ -96,14 +141,9 @@ class Planetario(Orbita):
         for bone, (right, ahead, up) in (('camara', at), ('mira', to)):
             self.key(bone, frame, (-right * 16, -ahead * 16, up * 16), ease=ease, way=way)
 
-    def stone(self, i, frame, at, rot=(0, 0, 0), size=1., ease=None, way='AUTO'):
-        """@param at place, in blocks"""
-        x, y = place(i)
-        self.key(f'trozo.{i}', frame, ((at[0] - x) * 16, (at[1] - y) * 16, at[2] * 16), rot, (size,) * 3, ease, way)
-
-    def fist(self, frame, x, y, z, grip=1):
-        """The right hand holds on to a place, in blocks."""
-        limb = self.limb('R', True)
+    def hold(self, tag, frame, x, y, z, grip=1):
+        """A hand holds on to a place, in blocks."""
+        limb = self.limb(tag, True)
         rest = self.rig.object.data.bones[limb.target].head_local
         self.key(limb.target, frame, [(a - b) * 16 for a, b in zip((x, y, z), rest)])
         self.grip(limb, frame, grip)
@@ -115,32 +155,34 @@ class Planetario(Orbita):
 
 
 def imbue(t, f):
-    """Winds up, punches the ground, and pulls the fist out with the stones on it."""
+    """Puts a fist forward and holds that wrist. All the weight falls on it at once, and the player ends up lifting it."""
     t.stand(f, f + 26)
-    t.body(f + 3, .3, .4, (-9, 0, -20)); t.head(f + 3, 12, 0, 12); t.feet(f + 3, .6, .5)
-    t.arm('R', f + 3, 128, 26, 88); t.arm('L', f + 3, 44, 16, 24)
-    t.body(f + 4.5, .3, .2, (-11, 0, -24)); t.arm('R', f + 4.5, 140, 24, 96)
-    # Into the ground. It holds there while the ground gives in around it.
-    down = (54, 0, 15)
-    t.body(f + 7, .8, -6.4, down, ease='BACK', way='EASE_OUT'); t.body(f + 9, .8, -6.1, (52, 0, 14)); t.body(f + 11, .8, -6.5, (55, 1, 16)); t.body(f + TOMA, .8, -6.2, (53, -1, 14))
-    t.head(f + 7, -26, 0, -8); t.head(f + TOMA, -20, 0, -6)
-    t.key('pie.R', f + 7, (-1.4, 6, 1.6), (38, 0, 0)); t.key('pie.R', f + TOMA + 1, (-1.4, 6, 1.6), (38, 0, 0)); t.key('pie.L', f + 7, (1.2, -4.2, 0), (0, 0, 0)); t.key('pie.L', f + TOMA + 2, (1.2, -4.2, 0), (0, 0, 0))
-    t.arm('R', f + 7, 70, 2, 4); t.arm('L', f + 7, -28, 34, 34); t.arm('L', f + TOMA, -22, 38, 42)
-    t.fist(f + 4.5, *PUNO, 0); t.fist(f + 6.5, *PUNO); t.fist(f + TOMA, *PUNO); t.arm('R', f + TOMA, 74, 2, 6); t.fist(f + TOMA, *PUNO); t.fist(f + TOMA + 1.5, *PUNO, 0)
-    # Rips it out and closes it in front of the face.
-    t.arm('R', f + TOMA + 2, 60, 4, 34); t.body(f + TOMA + 2, .4, -3.4, (22, 0, 4))
-    t.body(f + TOMA + 4, -.4, .2, (-10, 0, -8)); t.head(f + TOMA + 4, 8, 0, -4); t.arm('R', f + TOMA + 4, 88, -4, 78); t.arm('L', f + TOMA + 4, 8, 26, 30)
-    t.body(f + TOMA + 5.5, .2, -1.4, (6, 0, -4)); t.arm('R', f + TOMA + 5.5, 74, -6, 92); t.body(f + TOMA + 7.5, 0, -.8, (2, 0, -5)); t.arm('R', f + TOMA + 8, 72, -4, 86); t.head(f + TOMA + 8, 4, 0, -4)
-    t.feet(f + TOMA + 4, 1.2, 1); t.feet(f + TOMA + 8, 1.2, 1)
-    for i in range(TROZOS):
-        x, y = place(i)
-        under, way, d = -SIZES[i] / 2 - .03, 1 if i % 2 else -1, i * .35
-        t.stone(i, f, (x, y, under)); t.stone(i, f + 6, (x, y, under))
-        t.stone(i, f + 7.2, (x + (x - PUNO[0]) * .2, y + (y - PUNO[1]) * .2, .22 + .08 * (i % 3)), (way * 24, 16, way * 10))
-        t.stone(i, f + 8.6 + d, (x + (x - PUNO[0]) * .1, y + (y - PUNO[1]) * .1, .5 + .12 * (i % 3)), (way * 70, 40, way * 45), .95)
-        t.stone(i, f + 10.6 + d, (PUNO[0] + (x - PUNO[0]) * .35, PUNO[1] + (y - PUNO[1]) * .35, .34), (way * 150, 70, way * 90), .6, ease='QUAD', way='EASE_IN')
-        t.stone(i, f + 11.4 + d, PUNO, (way * 170, 80, way * 100), .03)
-        t.stone(i, bpy.context.scene.frame_end, PUNO, (way * 170, 80, way * 100), .03)
+    # The fist forward, and the other hand to the wrist.
+    t.body(f + 3, -.2, -.5, (-6, 0, -12)); t.head(f + 3, 12, 0, 8); t.feet(f + 3, .7, .8)
+    t.arm('R', f + 3, 70, -14, 34); t.arm('L', f + 3, 58, -10, 44)
+    t.body(f + 5, -.3, -.4, (-8, 0, -14)); t.arm('R', f + 5, 80, -22, 24); t.head(f + 5, 14, 0, 10); t.feet(f + 5, 1, 1.4)
+    # It weighs. Every piece that closes takes the fist a bit lower.
+    held = [5]
+    for k, sit, lean, side, down in ((6.6, -4.6, 34, 1, 46), (8.6, -4.1, 30, -1, 50), (9.8, -5.2, 37, 1, 45), (11.2, -4.7, 34, -1, 48), (12.4, -5.9, 41, 1, 42), (13.6, -5.4, 38, -1, 45)):
+        t.body(f + k, .4 + .2 * side, sit, (lean, side * 1.5, -12 + side * 1.5))
+        t.head(f + k, -12 - side * 3, 0, 4 * side)
+        t.arm('R', f + k, down, -24 + side, 12 + side * 4)
+        held.append(k)
+    for k in (6.6, 14):
+        t.key('pie.R', f + k, (-1.8, 3.4, .5), (14, 0, 0)); t.key('pie.L', f + k, (1.8, -3.6, 0), (0, 0, 0))
+    # Up, against all of it, and closes it in front of the face.
+    t.body(f + 15.5, .2, -3.4, (20, 0, -8)); t.arm('R', f + 15.5, 58, -20, 44); t.head(f + 15.5, -8, 0, 4)
+    t.body(f + 18, -.4, -.2, (-9, 0, -8)); t.arm('R', f + 18, 74, -6, 88); t.arm('L', f + 18, 34, 4, 46); t.head(f + 18, 10, 0, 0)
+    t.body(f + 19.2, -.2, -.9, (-3, 0, -6)); t.arm('R', f + 19.2, 66, -8, 96); t.arm('L', f + 19.2, 14, 14, 26)
+    t.body(f + 21, -.1, -.6, (-1, 0, -4)); t.arm('R', f + 21, 64, -4, 90); t.arm('L', f + 21, 8, 10, 18); t.head(f + 21, 6, 0, -2)
+    t.feet(f + 17.5, 1.2, 1.2); t.feet(f + 21, 1.2, 1.2)
+    # The other hand goes wherever that wrist goes.
+    lower = t.rig.object.pose.bones[t.limb('R', True).lower]
+    for k in (*held, 15.5):
+        bpy.context.scene.frame_set(int(f + k), subframe=(f + k) % 1)
+        wrist = lower.head.lerp(lower.tail, .55)
+        t.arm('L', f + k, 60, -30, 40)
+        t.hold('L', f + k, wrist.x + .17, wrist.y + .02, wrist.z + .06)
 
 
 def blow(t, f, low=False):
@@ -255,6 +297,8 @@ if __name__ == '__main__':
     scene.render.fps, scene.frame_start = 20, 0
     rig, _ = esqueletos.skeleton('player', 'player', bipedo, data)
     pieces(rig)
+    with open(os.path.join(os.path.dirname(os.path.abspath(args[1])), 'guantelete.json'), 'w') as file:
+        json.dump(forge(rig), file, ensure_ascii=False, separators=(',', ':'))
     enemy(rig, data, dance(Planetario(rig, 1 / 16)))
     text = bpy.data.texts.new('exportar.py')
     text.write(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exportar.py')).read())

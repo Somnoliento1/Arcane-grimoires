@@ -55,6 +55,14 @@ abstract class ArcaneGameRendererMixin {
         if(spell)ArcaneScene.cinemaScreen(graphics, timer.getGameTimeDeltaPartialTick(true));
     }
 
+    /** What bends the picture of the hand has to wait until there is one. */
+    @WrapOperation(method = "renderItemInHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V"))
+    private void arcane$bendAroundHand(net.minecraft.client.renderer.ItemInHandRenderer hands, float partial, com.mojang.blaze3d.vertex.PoseStack stack,
+                                       net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, net.minecraft.client.player.LocalPlayer player, int light, Operation<Void> render) {
+        com.arcanegrimoires.client.vfx.ForceView.hands(() -> render.call(hands, partial, stack, buffers, player, light));
+    }
+
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void arcane$fov(Camera camera, float partial, boolean applySettings, CallbackInfoReturnable<Double> cir) {
         if (applySettings) {
