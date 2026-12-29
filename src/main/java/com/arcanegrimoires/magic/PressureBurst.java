@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /** Three independently piercing, server-authoritative high-pressure jets. */
 public final class PressureBurst {
-    public static final int SHOTS=3,INTERVAL=2;
+    public static final int SHOTS=3,INTERVAL=2,FORBIDDEN_SHOTS=8;
     public static final float DAMAGE=2.5F;
     public static final double RANGE=29,SPEED=2.6,WIDTH=.3,PUSH=.20;
     public static final int FLIGHT_STEPS=(int)Math.ceil(RANGE/SPEED);
@@ -27,10 +27,12 @@ public final class PressureBurst {
 
     private PressureBurst(){}
 
-    static void cast(Cast c){
+    static void cast(Cast c){cast(c,SHOTS);}
+
+    static void cast(Cast c,int shots){
         fire(c,0);
-        // The first jet launches at activation, the other two exactly 2 and 4 ticks later.
-        c.later((SHOTS-1)*INTERVAL,age->{
+        // The first jet launches at activation, the next ones exactly every 2 ticks.
+        c.later((shots-1)*INTERVAL,age->{
             int elapsed=age+1;
             if(elapsed%INTERVAL==0)fire(c,elapsed/INTERVAL);
             return true;
@@ -75,7 +77,7 @@ public final class PressureBurst {
             for(var contact:cast.projectileContacts(from,to,WIDTH)){
                 var target=contact.entity();if(!struck.add(target.getUUID()))continue;
                 // BYPASSES_COOLDOWN belongs only to this damage type: each jet may deal its full magic hit.
-                if(target.hurt(source,cast.scaledDamage(DAMAGE)))ElementalCombos.touch(cast,target);
+                if(cast.strike(target,source,DAMAGE))ElementalCombos.touch(cast,target);
                 if(target.isAlive())cast.push(target,direction.scale(PUSH));
                 impacts.add(contact.point());
                 cast.particles(ParticleTypes.SPLASH,contact.point(),7,.18,.055);

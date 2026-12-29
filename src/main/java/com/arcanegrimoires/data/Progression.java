@@ -37,6 +37,7 @@ public final class Progression {
     /** Learned once from its relic and kept through any later ritual. */
     public boolean realityRift;
     public int realityRiftCooldown;
+    public final com.arcanegrimoires.page.PageLedger pages = new com.arcanegrimoires.page.PageLedger();
     public long excaliburReadyAt;
     public boolean cooldownBypass;
     public final int[] cooldowns = new int[16];
@@ -160,6 +161,7 @@ public final class Progression {
         tag.putInt("oxygen_ally_cooldown", oxygenAllyCooldown);
         tag.putBoolean("reality_rift", realityRift);
         tag.putInt("reality_rift_cooldown", realityRiftCooldown);
+        tag.put("forbidden_pages", pages.save());
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
         tag.putBoolean("cooldown_bypass", cooldownBypass);
         return tag;
@@ -194,6 +196,7 @@ public final class Progression {
         oxygenAllyCooldown=Mth.clamp(tag.getInt("oxygen_ally_cooldown"),0,com.arcanegrimoires.magic.WaterShell.OXYGEN_COOLDOWN);
         realityRift = tag.getBoolean("reality_rift");
         realityRiftCooldown = Mth.clamp(tag.getInt("reality_rift_cooldown"), 0, com.arcanegrimoires.magic.RealityRift.COOLDOWN);
+        pages.load(tag.getCompound("forbidden_pages"));
         excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
         cooldownBypass = tag.getBoolean("cooldown_bypass");
         phoenixStartedAt = -1;

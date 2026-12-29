@@ -47,6 +47,11 @@
           "name": "arcane_grimoires:reaper_ring"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:random_chance", "chance": 0.15 }],
+      "entries": [{ "type": "minecraft:item", "name": "arcane_grimoires:sealed_page" }]
     }
   ]
 }

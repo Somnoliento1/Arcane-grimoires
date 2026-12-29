@@ -23,6 +23,11 @@
         { "type": "minecraft:item", "name": "minecraft:book", "weight": 20, "functions": [{ "function": "minecraft:enchant_with_levels", "levels": { "type": "minecraft:uniform", "min": 15, "max": 30 }, "options": "#minecraft:on_random_loot" }] },
         { "type": "minecraft:item", "name": "arcane_grimoires:medium_magic_stone", "weight": 10 }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:killed_by_player" }, { "condition": "minecraft:random_chance", "chance": 0.05 }],
+      "entries": [{ "type": "minecraft:item", "name": "arcane_grimoires:sealed_page" }]
     }
   ]
 }

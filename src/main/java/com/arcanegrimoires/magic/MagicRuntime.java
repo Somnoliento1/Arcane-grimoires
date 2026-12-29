@@ -334,6 +334,7 @@ public final class MagicRuntime {
         if (progression.assigned() && !progression.binding) {
             progression.award(4);
             com.arcanegrimoires.charm.Charms.reap(player, entity);
+            Cast.felled(player, entity);
             ArcaneNetwork.send(player);
         }
     }

@@ -96,7 +96,7 @@ public final class LightningSpells {
         });
     }
 
-    private static void strike(Cast c, Vec3 at, double radius, float damage) {
+    static void strike(Cast c, Vec3 at, double radius, float damage) {
         c.trace(at, at.add(0, 15, 0), 33);
         c.particles(ParticleTypes.ELECTRIC_SPARK, at.add(0, 1, 0), 47, 0.57, 0.11);
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, at, 1.12F, 0.72F);
