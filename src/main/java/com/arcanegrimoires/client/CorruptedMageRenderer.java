@@ -40,9 +40,6 @@ final class CorruptedMageRenderer extends GeoEntityRenderer<CorruptedMageEntity>
     }
 
     private static final class Model extends GeoModel<CorruptedMageEntity> {
-        private static final WeightRig WEIGHT = WeightRig.of("root").torso("torso", .4F, .65F).head("head", .5F)
-                .stump("right-leg").stump("left-leg")
-                .arm("right-arm2", "right-forearm", 5, true).arm("left-arm", "left-forearm", 5, true);
         private static final ResourceLocation GEO=ArcaneGrimoires.id("geo/mago_corrupto.geo.json");
         private static final ResourceLocation TEXTURE=ArcaneGrimoires.id("textures/entity/mago_corrupto.png");
         private static final ResourceLocation ANIM=ArcaneGrimoires.id("animations/mago_corrupto.animation.json");
@@ -53,7 +50,7 @@ final class CorruptedMageRenderer extends GeoEntityRenderer<CorruptedMageEntity>
         @Override
         public void setCustomAnimations(CorruptedMageEntity mage,long id,AnimationState<CorruptedMageEntity> state){
             super.setCustomAnimations(mage,id,state);
-            WEIGHT.apply(mage,this,state.getPartialTick());
+            WeightRig.apply("mago_corrupto", mage,this,state.getPartialTick());
             getBone("grimoire2").ifPresent(bone->{
                 boolean hidden=!mage.isAlive()||mage.bookPhase()==CorruptedMageEntity.BookPhase.CLOSED;
                 if(hidden)bone.updateScale(0,0,0);

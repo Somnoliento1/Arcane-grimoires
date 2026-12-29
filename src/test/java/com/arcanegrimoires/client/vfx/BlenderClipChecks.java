@@ -1,0 +1,76 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.arcanegrimoires.magic.Weight;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+
+/** The animations exported from Blender, so that a bad export fails here and not in the middle of a game. */
+public final class BlenderClipChecks {
+    /** Pixels or radians that nobody notices when an animation starts again. */
+    private static final float SMALL = .03F;
+    /** Each one with a renderer that asks for it by name. */
+    private static final List<String> OWN = List.of("goblin", "mago_corrupto", "saber", "gnome_engineer", "skeleton_gladiator", "horned_yeti", "wyvern");
+
+    private BlenderClipChecks() {}
+
+    public static void verify() {
+        require(Weight.COLLAPSE > 5 && Weight.COLLAPSE < Weight.KNEEL && Weight.KNEEL < Weight.HEAVY, "first it gives in, then it is held, then it gets up but heavy");
+        var index = read("weight/index");
+        require(index.size() > 80, "every model of the game has its fall");
+        var clips = new HashMap<String, BlenderClip>();
+        index.asMap().forEach((model, name) -> clips.computeIfAbsent(name.getAsString(), key -> new BlenderClip(read("weight/" + key))));
+        OWN.forEach(name -> clips.computeIfAbsent(name, key -> new BlenderClip(read("weight/" + key))));
+        clips.forEach((name, clip) -> {
+            require(clip.mark("cae") == 0 && clip.mark("cae") < clip.mark("aguanta") && clip.mark("aguanta") < clip.mark("se levanta")
+                    && clip.mark("se levanta") < clip.mark("fin"), name + " has its marks in order");
+            same(name, clip, 0, clip.mark("fin"));
+            same(name, clip, clip.mark("aguanta"), clip.mark("se levanta"));
+            float most = 0;
+            for (var track : clip.parts().values()) {
+                for (int i = 0; i < BlenderClip.CHANNELS; i++) { most = Math.max(most, Math.abs(track.at(i, clip.mark("aguanta")) - track.at(i, 0))); }
+            }
+            require(most > .2F, name + " shows the weight");
+        });
+
+        var flight = new BlenderClip(read("flight/vuelo"));
+        for (var name : List.of("root", "hips", "right_block", "left_block", "body", "head", "right_leg", "left_leg", "right_arm", "left_arm")) {
+            require(flight.part(name) != null, "the flight moves " + name);
+        }
+        for (var loop : List.of("quieto", "avanza", "retrocede", "costado", "sube", "baja", "tiembla", "cae")) {
+            require(flight.mark(loop + " fin") > flight.mark(loop), loop + " lasts");
+            same(loop, flight, flight.mark(loop), flight.mark(loop + " fin"));
+        }
+        for (var leg : List.of("right_leg", "left_leg")) { require(flight.part(leg).knee() > 0, leg + " has a knee"); }
+    }
+
+    private static void same(String name, BlenderClip clip, int first, int second) {
+        clip.parts().forEach((part, track) -> {
+            var start = new float[BlenderClip.CHANNELS];
+            var end = new float[BlenderClip.CHANNELS];
+            track.sample(first, start);
+            track.sample(second, end);
+            BlenderClip.nearest(end, start[BlenderClip.RX], start[BlenderClip.RY], start[BlenderClip.RZ]);
+            for (int i = 0; i < BlenderClip.CHANNELS; i++) {
+                float jump = Math.abs(start[i] - end[i]);
+                require(jump < (i < BlenderClip.RX ? 4 : 1) * SMALL, name + ": " + part + " jumps " + jump + " on channel " + i + " between " + first + " and " + second);
+            }
+        });
+    }
+
+    private static JsonObject read(String path) {
+        try (var file = BlenderClipChecks.class.getResourceAsStream("/assets/arcane_grimoires/" + path + ".json")) {
+            require(file != null, path + " is missing");
+            return JsonParser.parseReader(new InputStreamReader(file, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (IOException broken) {
+            throw new AssertionError(path, broken);
+        }
+    }
+
+    private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
+}

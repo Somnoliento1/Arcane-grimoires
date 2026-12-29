@@ -1,0 +1,32 @@
+# Animaciones hechas en Blender
+
+Acá están las fuentes de las animaciones que el mod lee de `src/main/resources/assets/arcane_grimoires/`:
+
+| Carpeta | Técnica | Se arma con |
+| --- | --- | --- |
+| `weight/` | Pulso de Peso: cómo cae cada cuerpo | `construir.py` |
+| `flight/` | Vuelo Gravitacional: el jugador sobre los dos bloques | `vuelo.py` |
+
+## Retocar una animación
+
+1. Abrí el `.blend` (Blender 5.3 o más nuevo). Un cuadro es un tick: 20 por segundo.
+2. Mové los controles: `cuerpo` baja e inclina todo, `cabeza` gira la cabeza, `pie.*` y `mano.*` llevan las patas y los brazos.
+   En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. Los huesos `m.*` son las partes del modelo del juego.
+3. En la pestaña Scripting, abrí `exportar.py` y dale Run Script. Escribe los `.json` en la carpeta `exportado`, al lado del `.blend`.
+4. Copialos a la carpeta del mod. Con el juego abierto alcanza con F3+T para verlos.
+
+Los marcadores de la línea de tiempo son los tramos. En Pulso de Peso son `cae`, `aguanta` (se repite mientras dure el peso) y `se levanta`.
+En Vuelo Gravitacional cada tramo va de su marcador al que termina en `fin`: `despega`, `quieto`, `avanza`, `retrocede`, `costado`, `sube`, `baja`,
+`tiembla`, `cae` y `aterriza`. El juego mezcla los que correspondan según cómo te movés, y los que se repiten tienen que terminar igual que empiezan.
+
+## Armar todo de cero
+
+```
+blender --background --python construir.py -- mobs.json pulso-de-peso.blend [mob ...]
+blender pulso-de-peso.blend --background --python exportar.py -- carpeta
+blender --background --python vuelo.py -- mobs.json vuelo-gravitacional.blend
+blender vuelo-gravitacional.blend --background --python exportar.py -- carpeta
+```
+
+`mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.
+Los modelos propios salen de `geo/`. `mobs.py` dice con qué cuerpo cae cada mob y `estructuras.py` tiene las caídas.

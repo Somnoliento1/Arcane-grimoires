@@ -27,6 +27,8 @@ abstract class HumanoidModelMixin {
             model.leftLeg.resetPose();
             BentLimb.of(model.rightLeg).arcane$bend(0, 0);
             BentLimb.of(model.leftLeg).arcane$bend(0, 0);
+            BentLimb.of(model.rightArm).arcane$bend(0, 0);
+            BentLimb.of(model.leftArm).arcane$bend(0, 0);
         }
     }
 

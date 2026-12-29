@@ -6,6 +6,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Vector3f;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A knee for vanilla legs. Every ModelPart carries this (see BentLimbMixin): its boxes are cut at the knee and the
@@ -17,8 +18,14 @@ public interface BentLimb {
     void arcane$bend(float angle, float knee);
     float arcane$angle();
     float arcane$knee();
+    /** Moves what hangs from the lower half with it. */
+    void arcane$fold(PoseStack stack);
     /** How far the part's boxes hang below its pivot, in pixels. */
     float arcane$length();
+    Map<String, ModelPart> arcane$children();
+    /** The model this part was baked with, or null. */
+    Skeleton arcane$skeleton();
+    void arcane$skeleton(Skeleton skeleton);
 
     static BentLimb of(ModelPart part) { return (BentLimb) (Object) part; }
 
@@ -34,11 +41,12 @@ public interface BentLimb {
         private final PoseStack.Pose pose;
         private final VertexConsumer out;
         private final float knee, sin, cos, miter;
-        private final float[][] quad = new float[4][5];
+        private final float[][] quad = new float[4][5], shape = new float[6][5];
         private final Vector3f scratch = new Vector3f();
-        private int filled;
+        private int filled, corners;
 
-        Cutter(float angle, float knee, PoseStack.Pose pose, VertexConsumer out) {
+        /** @param knee in blocks. Everything drawn into it is in the space of the limb: y down from its pivot. */
+        public Cutter(float angle, float knee, PoseStack.Pose pose, VertexConsumer out) {
             this.pose = pose;
             this.out = out;
             this.knee = knee;
@@ -60,25 +68,36 @@ public interface BentLimb {
             if (below) { half(true, above, color, overlay, light, nx, ny, nz); }
         }
 
-        /** Walks the outline keeping one side of the knee. Faces of a box always give back four corners. */
+        /** Walks the outline keeping one side of the knee. */
         private void half(boolean shin, boolean cut, int color, int overlay, int light, float nx, float ny, float nz) {
             var normal = pose.transformNormal(nx, shin ? ny * cos - nz * sin : ny, shin ? ny * sin + nz * cos : nz, scratch);
             float a = normal.x, b = normal.y, c = normal.z;
+            corners = 0;
             for (int i = 0; i < 4; i++) {
                 var from = quad[i];
                 var to = quad[(i + 1) % 4];
                 if (from[1] > knee == shin) {
                     float y = from[1] - knee, z = from[2];
-                    put(from[0], shin ? knee + y * cos - z * sin : from[1], shin ? y * sin + z * cos : z,
-                            from[3], from[4], color, overlay, light, a, b, c);
+                    corner(from[0], shin ? knee + y * cos - z * sin : from[1], shin ? y * sin + z * cos : z, from[3], from[4]);
                 }
                 if (cut && from[1] > knee != to[1] > knee) {
                     // Both halves share this slanted section, so the joint never opens.
                     float t = (knee - from[1]) / (to[1] - from[1]), z = from[2] + (to[2] - from[2]) * t;
-                    put(from[0] + (to[0] - from[0]) * t, knee - z * miter, z, from[3] + (to[3] - from[3]) * t,
-                            from[4] + (to[4] - from[4]) * t, color, overlay, light, a, b, c);
+                    corner(from[0] + (to[0] - from[0]) * t, knee - z * miter, z, from[3] + (to[3] - from[3]) * t, from[4] + (to[4] - from[4]) * t);
                 }
             }
+            // Upright boxes always give back four corners, tilted ones may have three or five.
+            for (int i = 1; i < corners - 1; i += 2) {
+                for (int at : new int[]{0, i, i + 1, Math.min(i + 2, corners - 1)}) {
+                    var spot = shape[at];
+                    put(spot[0], spot[1], spot[2], spot[3], spot[4], color, overlay, light, a, b, c);
+                }
+            }
+        }
+
+        private void corner(float x, float y, float z, float u, float v) {
+            var spot = shape[corners++];
+            spot[0] = x; spot[1] = y; spot[2] = z; spot[3] = u; spot[4] = v;
         }
 
         private void put(float x, float y, float z, float u, float v, int color, int overlay, int light,

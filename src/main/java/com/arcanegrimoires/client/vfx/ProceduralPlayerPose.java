@@ -139,8 +139,7 @@ public final class ProceduralPlayerPose {
         Vec3 surface = avatar.oldSurface.lerp(avatar.surface, partial);
         cling(stack, surface, yaw);
         if (avatar.lift != null) {
-            avatar.lift.lean(stack, yaw, partial);
-            stack.translate(0, -avatar.lift.crouch(partial), 0);
+            avatar.lift.root(stack, yaw, ArcaneScene.now(), partial);
         }
         if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
             stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
@@ -165,11 +164,16 @@ public final class ProceduralPlayerPose {
         stack.translate(0, -.72 + .42 * surface.horizontalDistance(), 0);
     }
 
-    /** The feet stay on the lifting blocks whatever the rest of the body is doing. */
+    /** The feet stay on the lifting blocks whatever the rest of the body is doing. Arms with something to do are left alone. */
     public static void stand(HumanoidModel<?> model, Player player, float partial) {
         var avatar = ArcaneScene.avatar(player);
         if (avatar == null || avatar.lift == null || player.isSpectator() || player.isSleeping() || player.isPassenger()) { return; }
-        avatar.lift.stand(model, player.isUsingItem(), ArcaneScene.now(), partial);
+        var cast = avatar.cast;
+        float free = cast == null ? 1 : 1 - bookGesture(cast, partial), swing = 1 - inOutSine(2 * (1 - Math.abs(2 * model.attackTime - 1)));
+        boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT, using = player.isUsingItem();
+        float rightArm = using || GrimoireCarryLayer.hasShield(player, true) ? 0 : right ? free * swing : free;
+        float leftArm = using || GrimoireCarryLayer.hasShield(player, false) ? 0 : right ? free : free * swing;
+        avatar.lift.pose(model, Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot), free, rightArm, leftArm, ArcaneScene.now(), partial);
     }
 
     static Vec3 surface(Player player, int flags) {

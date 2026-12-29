@@ -90,9 +90,6 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
     }
 
     private static final class Model extends GeoModel<SaberBossEntity> {
-        private static final WeightRig WEIGHT = WeightRig.of("root").torso("torso", .4F, .8F).head("head", .5F)
-                .leg("right-leg", "right-knee", null).leg("left-leg", "left-knee", null)
-                .arm("right-arm", "right-forearm", 5, true).arm("left-arm", "left-forearm", 5, true);
         private static final ResourceLocation GEOMETRY = ArcaneGrimoires.id("geo/saber.geo.json");
         private static final ResourceLocation TEXTURE = ArcaneGrimoires.id("textures/entity/saber.png");
         private static final ResourceLocation ANIMATIONS = ArcaneGrimoires.id("animations/saber.animation.json");
@@ -120,7 +117,7 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
                 }
                 bone.setHidden(!saber.isArmed() || bone.getScaleX() < .005F);
             });
-            WEIGHT.apply(saber, this, state.getPartialTick());
+            WeightRig.apply("saber", saber, this, state.getPartialTick());
         }
     }
 }

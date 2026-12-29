@@ -20,10 +20,6 @@ final class GnomeEngineerRenderer extends GeoEntityRenderer<GnomeEngineerEntity>
     }
 
     private static final class Model extends GeoModel<GnomeEngineerEntity> {
-        private static final WeightRig WEIGHT = WeightRig.of("cadera").torso("torso", .4F, .85F).head("cabeza", .45F)
-                .leg("pierna_d", "bota_d", null).leg("pierna_i", "bota_i", null)
-                .arm("brazo_d", "antebrazo_d", 5.2F, false).arm("brazo_i", "antebrazo_i", 5.2F, false)
-                .droop("sombrero_medio", .25F, .3F).droop("sombrero_punta", .3F, .3F);
         private static final ResourceLocation GEO = ArcaneGrimoires.id("geo/gnome_engineer.geo.json");
         private static final ResourceLocation TEXTURE = ArcaneGrimoires.id("textures/entity/gnome_engineer.png");
         private static final ResourceLocation ANIMATIONS = ArcaneGrimoires.id("animations/gnome_engineer.animation.json");
@@ -34,7 +30,7 @@ final class GnomeEngineerRenderer extends GeoEntityRenderer<GnomeEngineerEntity>
 
         @Override
         public void setCustomAnimations(GnomeEngineerEntity entity, long id, AnimationState<GnomeEngineerEntity> state) {
-            WEIGHT.apply(entity, this, state.getPartialTick());
+            WeightRig.apply("gnome_engineer", entity, this, state.getPartialTick());
         }
     }
 }
