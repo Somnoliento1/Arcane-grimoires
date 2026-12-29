@@ -33,7 +33,7 @@ public final class ProceduralPlayerPose {
     private ProceduralPlayerPose() {}
 
     public static void apply(HumanoidModel<?> model, Player player, float walk, float strength, float partial) {
-        if (IceAgeView.pose(model,player,partial)) return;
+        if (IceAgeView.pose(model,player,partial) || FaultCinema.pose(model, player, partial)) return;
         if (GaleView.spinning(player)) {
             model.body.setRotation(0,0,0);
             model.head.setRotation(-1.25F,0,0);
@@ -92,6 +92,11 @@ public final class ProceduralPlayerPose {
         }
         if(shieldRight){model.rightArm.xRot=rx;model.rightArm.yRot=ry;model.rightArm.zRot=rz;}
         if(shieldLeft){model.leftArm.xRot=lx;model.leftArm.yRot=ly;model.leftArm.zRot=lz;}
+        carry(model, bodyX, bodyY, bodyZ);
+    }
+
+    /** Head and limbs follow the torso from the rotation it had to the one it has now. */
+    static void carry(HumanoidModel<?> model, float bodyX, float bodyY, float bodyZ) {
         var inverseBase = new Quaternionf().rotationZYX(bodyZ, bodyY, bodyX).conjugate();
         var torsoDelta = new Quaternionf().rotationZYX(model.body.zRot, model.body.yRot, model.body.xRot).mul(inverseBase);
         connect(model.head, model.body, torsoDelta);
@@ -113,6 +118,7 @@ public final class ProceduralPlayerPose {
     }
 
     public static void root(Player player, PoseStack stack, float yaw, float partial) {
+        if (FaultCinema.root(player, stack, yaw, partial)) { return; }
         if (GaleView.spinning(player)) {
             // Riptide silhouette without the vanilla collision attack or rolling the camera.
             stack.translate(0,.9,0);

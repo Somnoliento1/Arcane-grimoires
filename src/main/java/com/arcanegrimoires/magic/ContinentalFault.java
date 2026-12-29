@@ -34,15 +34,15 @@ import java.util.Set;
  */
 public final class ContinentalFault {
     public static final int LENGTH = 30, BRANCH = 8, DEPTH = 4;
-    /** Ticks before the first step opens, ticks everything stays open, and how long the walls take to meet. */
-    public static final int LEAD = 8, HOLD = 36, JAWS = 4;
+    /** When the fist hits, when the first step opens, how long everything stays open, and how long the walls take to meet. */
+    public static final int STRIKE = 18, LEAD = 24, HOLD = 36, JAWS = 4;
     /** Steps that close in the same tick. */
     static final int ZIP = 3;
     public static final double HALF = 1.5, BRANCH_HALF = 1.05;
     static final float OPEN_DAMAGE = 8, CRUSH_DAMAGE = 28, EDGE_DAMAGE = 10;
     static final double PILLAR_REACH = 3, EDGE = 1.7;
     /** Obstacles in a row, like the trunk of a tree, that the crack runs under before it gives up. */
-    private static final int BLOCKED = 3, SHORTEST = 4;
+    private static final int BLOCKED = 3, SHORTEST = 4, CLEARED = 5;
     private static final BlockState GAP = Blocks.AIR.defaultBlockState(), EMBER = Blocks.MAGMA_BLOCK.defaultBlockState();
     private static final Block[] LOOSE = {Blocks.GRAVEL, Blocks.CLAY, Blocks.SNOW_BLOCK, Blocks.SANDSTONE, Blocks.RED_SANDSTONE,
             Blocks.DIRT_PATH, Blocks.FARMLAND, Blocks.END_STONE, Blocks.SOUL_SAND, Blocks.SOUL_SOIL, Blocks.CALCITE, Blocks.DRIPSTONE_BLOCK};
@@ -79,6 +79,7 @@ public final class ContinentalFault {
     private final Set<Long> owned = new HashSet<>();
     private final Set<Integer> shaken = new HashSet<>(), crushed = new HashSet<>(), grazed = new HashSet<>();
     private int cracks;
+    private boolean struck;
     private int now;
 
     private ContinentalFault(Cast cast, List<Vec3> path) {
@@ -97,8 +98,8 @@ public final class ContinentalFault {
         }
         c.focusVisual(path.get(path.size() / 2));
         var fault = new ContinentalFault(c, path);
-        c.sound(SoundEvents.DEEPSLATE_BREAK, start, 1.8F, .5F);
-        c.sound(SoundEvents.GENERIC_EXPLODE.value(), start, 1, .5F);
+        fault.uproot();
+        c.sound(SoundEvents.ROOTED_DIRT_STEP, start, 1.2F, .5F);
         c.schedule(LEAD + LENGTH + HOLD + LENGTH, fault::tick, fault::finish, false);
     }
 
@@ -140,8 +141,24 @@ public final class ContinentalFault {
         }
     }
 
+    /** The grass around the caster lies down before the blow and stands up again when the ground closes. */
+    private void uproot() {
+        if (!cast.player.mayBuild()) { return; }
+        var first = steps.getFirst();
+        BlockPos feet = cast.player.blockPosition();
+        for (var pos : BlockPos.betweenClosed(feet.offset(-CLEARED, -1, -CLEARED), feet.offset(CLEARED, 2, CLEARED))) {
+            Vec3 off = Vec3.atBottomCenterOf(pos).subtract(cast.player.position());
+            BlockState plant = cast.level.getBlockState(pos);
+            if (off.horizontalDistance() > CLEARED || off.dot(cast.forward) < -1 || !plant.getFluidState().isEmpty() || !(plant.getBlock() instanceof BushBlock)
+                    || plant.hasBlockEntity() || !cast.level.mayInteract(cast.player, pos)
+                    || !PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(cast.level, cast.player, pos.immutable(), plant, null)) { continue; }
+            swap(first, pos.immutable(), GAP);
+        }
+    }
+
     private boolean tick(int age) {
         now = age;
+        if (age >= STRIKE && !struck) { strike(); }
         boolean active = false;
         for (var step : List.copyOf(steps)) {
             if (!step.opened && age >= step.open) { open(step); }
@@ -151,6 +168,18 @@ public final class ContinentalFault {
         if (age % 10 == 5) { scorch(); }
         if (age % 5 == 0) { beat(-2, age); }
         return active;
+    }
+
+    /** The caster's fist reaches the ground, and the crack runs out of it. */
+    private void strike() {
+        struck = true;
+        Vec3 fist = cast.player.position().add(cast.forward.scale(.9));
+        BlockState ground = Pillars.rock(cast.level, BlockPos.containing(fist.x, fist.y - .5, fist.z));
+        StoneCue.send(cast, Kind.ECHO, cast.visualSequence, fist, new Vec3(3, 0, 0), ground, 0, 0);
+        Pillars.dust(cast.level, cast.level.getBlockState(BlockPos.containing(fist.x, fist.y - .5, fist.z)), fist.add(0, .2, 0), 40, .8);
+        cast.sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, fist, 1.6F, .7F);
+        cast.sound(SoundEvents.DEEPSLATE_BREAK, fist, 1.8F, .5F);
+        cast.sound(SoundEvents.GENERIC_EXPLODE.value(), fist, .8F, .5F);
     }
 
     private void open(Step step) {
@@ -176,7 +205,7 @@ public final class ContinentalFault {
         if (cast.player.mayBuild()) { for (var column : step.columns.keySet()) { dig(step, column); } }
         BlockState stone = cast.level.getBlockState(BlockPos.containing(step.at.x, step.at.y - DEPTH - .5, step.at.z));
         Pillars.dust(cast.level, stone.isAir() ? Blocks.DIRT.defaultBlockState() : stone, step.at.add(0, .5, 0), 16, .7);
-        cast.level.sendParticles(ParticleTypes.LAVA, step.at.x, step.at.y - 1, step.at.z, 2, .5, .4, .5, 0);
+        cast.level.sendParticles(ParticleTypes.LAVA, step.at.x, step.at.y - 1, step.at.z, 1, .5, .4, .5, 0);
         if (index % 3 == 0) {
             cast.sound(SoundEvents.DEEPSLATE_BREAK, step.at, 1.7F, .5F);
             cast.sound(SoundEvents.ROOTED_DIRT_BREAK, step.at, 1.6F, .5F);
@@ -280,8 +309,8 @@ public final class ContinentalFault {
             if (!step.opened || step.closed) { continue; }
             for (var body : inside(step, -1)) { if (body instanceof LivingEntity victim) { cast.ignite(victim, 2); } }
             if (steps.indexOf(step) % 3 == now / 10 % 3) {
-                cast.level.sendParticles(ParticleTypes.LAVA, step.at.x, step.at.y - DEPTH + .4, step.at.z, 1, .4, .1, .4, 0);
-                cast.level.sendParticles(ParticleTypes.LARGE_SMOKE, step.at.x, step.at.y - 1.5, step.at.z, 2, .5, .4, .5, .01);
+                cast.level.sendParticles(ParticleTypes.FLAME, step.at.x, step.at.y - DEPTH + .4, step.at.z, 3, .5, .15, .5, .03);
+                cast.level.sendParticles(ParticleTypes.LARGE_SMOKE, step.at.x, step.at.y - 1, step.at.z, 1, .5, .4, .5, .01);
             }
         }
     }
@@ -343,7 +372,7 @@ public final class ContinentalFault {
         for (var step : steps) {
             if (step.closed) { continue; }
             cut = true;
-            if (step.opened) { close(step, false); }
+            if (step.opened || !step.dug.isEmpty()) { close(step, false); }
         }
         if (!cut) { return; }
         beat(-1, now);

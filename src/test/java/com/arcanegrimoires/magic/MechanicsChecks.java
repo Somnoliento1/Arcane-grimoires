@@ -169,7 +169,7 @@ public final class MechanicsChecks {
         check(ContinentalFault.natural(Blocks.GRAVEL.defaultBlockState()) && !ContinentalFault.natural(Blocks.CHEST.defaultBlockState())
                 && !ContinentalFault.natural(Blocks.OAK_PLANKS.defaultBlockState()) && !ContinentalFault.natural(Blocks.BEDROCK.defaultBlockState()),
                 "It never opens under a build");
-        check(ContinentalFault.HOLD > 20 && ContinentalFault.CRUSH_DAMAGE > ContinentalFault.EDGE_DAMAGE + ContinentalFault.OPEN_DAMAGE, "Falling in is what hurts");
+        check(ContinentalFault.HOLD > 20 && ContinentalFault.STRIKE < ContinentalFault.LEAD && ContinentalFault.CRUSH_DAMAGE > ContinentalFault.EDGE_DAMAGE + ContinentalFault.OPEN_DAMAGE, "Falling in is what hurts");
         check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
                 && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)
                 && Pillars.rockOf(Blocks.DIAMOND_BLOCK.defaultBlockState()) == null

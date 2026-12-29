@@ -1010,6 +1010,10 @@ public final class ArcaneScene {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
+            for (CinemaScript script : StoneView.faults()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
             for (CinemaScript script : BLACK_HOLES.values()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
@@ -1041,6 +1045,9 @@ public final class ArcaneScene {
     public static boolean spellCameraActive() {
         return SpellCinema.running() && ownCinema(Minecraft.getInstance(), 0.0F, AT_END) != null;
     }
+
+    /** Whether somebody stands so close to the lens of a scene that they would hide it. */
+    public static boolean coversLens(Entity body, double x, double y, double z) { return FaultCinema.covers(body, x, y, z); }
 
     public static boolean spellInvocation() {
         return ownCinema(Minecraft.getInstance(), 0.0F, AT_RETURN) != null;

@@ -38,10 +38,18 @@ public final class GraniteLayer extends RenderLayer<AbstractClientPlayer, Player
     @Override
     public void render(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                        float walk, float strength, float partial, float age, float yaw, float pitch) {
-        var skin = StoneView.skin(player.getId());
-        if (skin == null || player.isInvisible() || ThornBeast.active(player)) { return; }
+        if (player.isInvisible() || ThornBeast.active(player)) { return; }
         var model = getParentModel();
         float time = StoneView.time(partial);
+        var fault = StoneView.fault(player.getId());
+        if (fault != null) {
+            stack.pushPose();
+            model.rightArm.translateAndRotate(stack);
+            StoneView.gauntlet(stack, buffers, fault, time, light);
+            stack.popPose();
+        }
+        var skin = StoneView.skin(player.getId());
+        if (skin == null) { return; }
         draw(skin, Joint.BODY, model.body, player, stack, buffers, time, light);
         draw(skin, Joint.RIGHT_ARM, model.rightArm, player, stack, buffers, time, light);
         draw(skin, Joint.LEFT_ARM, model.leftArm, player, stack, buffers, time, light);

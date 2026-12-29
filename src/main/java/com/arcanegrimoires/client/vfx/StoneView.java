@@ -105,7 +105,7 @@ final class StoneView {
     private record Vein(List<Vec3> path, int start, int life) {}
 
     /** The cracks of one Falla Continental share the clock of whoever opened it. */
-    private static final class Rift {
+    static final class Rift {
         final long fault;
         final List<Gap> gaps = new ArrayList<>();
         int start;
@@ -117,7 +117,7 @@ final class StoneView {
     }
 
     /** One step of a crack: when it opens, when its walls meet, and the two torn edges that stand along it. */
-    private static final class Gap {
+    static final class Gap {
         final Vec3 at, heading;
         final double half;
         final List<BlockState> layers;
@@ -208,6 +208,8 @@ final class StoneView {
     private static final List<Vein> VEINS = new ArrayList<>();
     private static final Map<Long, Loose> LOOSE = new LinkedHashMap<>();
     private static final Map<Key, Rift> RIFTS = new LinkedHashMap<>();
+    /** The main crack of each fault, as a scene. */
+    private static final Map<Key, FaultCinema> FAULTS = new LinkedHashMap<>();
     private static int tick;
 
     private StoneView() {}
@@ -356,7 +358,10 @@ final class StoneView {
             var rift = known.getValue();
             if (known.getKey().player != cue.player() || rift.fault != fault) { continue; }
             if (cue.a() == -2 && Math.abs(tick - cue.b() - rift.start) > 1) { rift.start = tick - cue.b(); }
-            if (cue.a() == -1) { for (var gap : rift.gaps) { gap.shut = Math.min(gap.shut, tick - rift.start + ContinentalFault.JAWS); } }
+            if (cue.a() == -1) {
+                rift.gaps.removeIf(gap -> gap.open > tick - rift.start);
+                for (var gap : rift.gaps) { gap.shut = Math.min(gap.shut, tick - rift.start + ContinentalFault.JAWS); }
+            }
             start = rift.start;
         }
         if (cue.a() < 0) { return; }
@@ -365,10 +370,20 @@ final class StoneView {
         if (cue.a() > 80 || cue.b() <= cue.a() || cue.b() > 200 || half < .2 || half > 3 || heading.lengthSqr() < .5) { return; }
         if (!RIFTS.containsKey(key) && RIFTS.size() > 32) { return; }
         int since = start;
-        var gaps = RIFTS.computeIfAbsent(key, id -> new Rift(fault, since)).gaps;
+        var rift = RIFTS.computeIfAbsent(key, id -> new Rift(fault, since));
+        var gaps = rift.gaps;
         if (gaps.size() > ContinentalFault.LENGTH) { return; }
         int now = tick - start;
         gaps.add(new Gap(cue.point(), heading.normalize(), half, now + cue.a(), now + cue.b(), gaps.size() % 2 == 1));
+        if (cue.id() % 16 == 0) { FAULTS.computeIfAbsent(key, id -> new FaultCinema(cue.player(), rift)); }
+    }
+
+    static java.util.Collection<FaultCinema> faults() { return FAULTS.values(); }
+
+    static FaultCinema fault(int player) {
+        FaultCinema latest = null;
+        for (var fault : FAULTS.values()) { if (fault.caster() == player) { latest = fault; } }
+        return latest;
     }
 
     private static List<Vec3> vein(Vec3 from, Vec3 to) {
@@ -437,6 +452,7 @@ final class StoneView {
         VEINS.clear();
         LOOSE.clear();
         RIFTS.clear();
+        FAULTS.clear();
     }
 
     static void update(ClientLevel level, int now) {
@@ -453,6 +469,7 @@ final class StoneView {
         // In the air every tick brings a cue; in someone's hands, every frame.
         LOOSE.values().removeIf(loose -> tick - loose.seen > (loose.to == null ? 200 : 3));
         RIFTS.values().removeIf(rift -> rift.gaps.stream().allMatch(gap -> tick - rift.start - gap.shut >= RIFT_SCAR));
+        FAULTS.entrySet().removeIf(fault -> fault.getValue().over() || !RIFTS.containsKey(fault.getKey()));
         WAVES.removeIf(wave -> tick - wave.start >= WAVE_LIFE);
         QUAKES.values().removeIf(quake -> tick - quake.end >= QUAKE_SETTLE);
         HAMMERS.values().removeIf(hammer -> {
@@ -490,6 +507,7 @@ final class StoneView {
             else if (loose.foot != null && tick - loose.seen < 4 && near(loose.foot, eye)) { crag(stack, buffers, loose.foot, loose.height, loose.prop, time); }
         }
         for (var rift : RIFTS.values()) { rift(stack, buffers, glow, rift.gaps, eye, time, time - rift.start); }
+        for (var fault : FAULTS.values()) { gather(stack, buffers, fault, eye, time, partial); }
         for (var wave : WAVES) { if (near(wave.center, eye)) { wave(stack, buffers, glow, wave, time); } }
         for (var quake : QUAKES.values()) { if (near(quake.center, eye)) { quake(stack, buffers, glow, quake, time); } }
         for (var hammer : HAMMERS.values()) { if (near(hammer.center, eye)) { hammer(stack, buffers, glow, hammer, time, partial); } }
@@ -726,6 +744,33 @@ final class StoneView {
         }
     }
 
+    /** Loose ground floats up around whoever is about to strike it. */
+    private static void gather(PoseStack stack, MultiBufferSource buffers, FaultCinema fault, Vec3 eye, float time, float partial) {
+        var level = Minecraft.getInstance().level;
+        var caster = level == null || fault.over() ? null : level.getEntity(fault.caster());
+        if (caster == null || !near(caster.position(), eye)) { return; }
+        Vec3 feet = caster.getPosition(partial);
+        var layers = fault.layers();
+        int light = lightAt(feet.add(0, 1, 0));
+        fault.gather((at, size, spin, index) -> pebble(stack, buffers, layers, at, size, spin, index, light), feet, fault.age(time));
+    }
+
+    /** Drawn on the arm of the caster, whose joint is the origin. */
+    static void gauntlet(PoseStack stack, MultiBufferSource buffers, FaultCinema fault, float time, int light) {
+        if (fault.over()) { return; }
+        var layers = fault.layers();
+        fault.gauntlet((at, size, spin, index) -> pebble(stack, buffers, layers, at, size, spin, layers.size() - 1 - index % 2, light), fault.age(time));
+    }
+
+    private static void pebble(PoseStack stack, MultiBufferSource buffers, List<BlockState> layers, Vec3 at, double size, float spin, int index, int light) {
+        stack.pushPose();
+        stack.translate(at.x, at.y, at.z);
+        stack.mulPose(Axis.YP.rotation(spin));
+        stack.mulPose(Axis.XP.rotation(spin * .7F));
+        chunk(stack, buffers, layers.get(Math.floorMod(index, layers.size())), size, size * .85, size, light);
+        stack.popPose();
+    }
+
     /** The crack glows before it gives in, burns while it is open and leaves a scar where its walls met. */
     private static void rift(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, List<Gap> gaps, Vec3 eye, float time, float age) {
         Vec3 up = new Vec3(0, 1, 0);
@@ -735,22 +780,23 @@ final class StoneView {
             float own = age - gap.open, over = age - gap.shut;
             if (own > 0 && over < 16) {
                 if (gap.lips != null) { lips(stack, buffers, gap, own, over, time); }
-                clods(stack, buffers, gap, own, i, Math.min(1, .55 + .15 * i));
+                clods(stack, buffers, gap, eye, own, i, Math.min(1, .55 + .15 * i));
             }
-            if (over > 0 && over < 18) { clods(stack, buffers, gap, over, i + 60, 1.25); }
-            if (i == 0) { continue; }
-            var last = gaps.get(i - 1);
-            Vec3 from = last.at, to = gap.at;
+            if (over > 0 && over < 18) { clods(stack, buffers, gap, eye, over, i + 60, 1.25); }
+            if (i == 0 && own > 0) { continue; }
+            // The first stretch comes out of whatever tore the ground.
+            Vec3 from = i == 0 ? gap.at.subtract(gap.heading.scale(1.3)) : gaps.get(i - 1).at, to = gap.at;
             float pulse = (float) (.8 + .2 * Math.sin(time * .35 + i * .7));
             if (own <= 0) {
-                // It runs ahead of the break, three times as fast.
-                float lead = Mth.clamp((own + 8 + i * .7F) / 6, 0, 1);
+                // It runs out of the blow, three times as fast as the break.
+                float lead = Mth.clamp((own + ContinentalFault.LEAD - ContinentalFault.STRIKE + i * .7F) / 4, 0, 1);
                 if (lead > 0) { glow.line(from.add(0, .06, 0), to.add(0, .06, 0), up, .05 + .16 * lead, AMBER, lead); }
                 continue;
             }
             if (over < 0) {
                 double heat = ease(own / 6) * (1 - ease((over + ContinentalFault.JAWS) / ContinentalFault.JAWS) * .5);
-                for (int k = 0; k < 4; k++) {
+                // From down there the haze above the coals would only cover the view.
+                for (int k = 0; k < (eye.y < gap.at.y - .4 ? 1 : 4); k++) {
                     double rise = -ContinentalFault.DEPTH + .08 + k * .55;
                     glow.line(from.add(0, rise, 0), to.add(0, rise, 0), up, gap.half * (1.5 - k * .1), k == 0 ? 0xFF9A3C : 0xF07A28, (float) (heat * pulse * (k == 0 ? .55 : .2 / k)));
                 }
@@ -779,7 +825,7 @@ final class StoneView {
     }
 
     /** Pieces of the ground thrown out of the crack, once when it opens and again when it shuts. */
-    private static void clods(PoseStack stack, MultiBufferSource buffers, Gap gap, float age, int seed, double force) {
+    private static void clods(PoseStack stack, MultiBufferSource buffers, Gap gap, Vec3 eye, float age, int seed, double force) {
         if (age > 18) { return; }
         int light = lightAt(gap.at.add(0, 1, 0));
         double fade = 1 - ease((age - 11) / 7);
@@ -788,6 +834,8 @@ final class StoneView {
             double side = (noise(n) - .5) * 2, y = (.34 + .22 * noise(n + 1)) * force * age - .036 * age * age, size = (.16 + .26 * noise(n + 2)) * fade * Math.min(1, force);
             if (y < size * .4) { y = size * .4; }
             Vec3 at = gap.at.add(gap.left().scale(side * (gap.half * .7 + .13 * age))).add(gap.heading.scale(noise(n + 3) - .5));
+            // One of these right at the lens would hide everything else.
+            if (at.add(0, y, 0).distanceToSqr(eye) < 2.6) { continue; }
             stack.pushPose();
             stack.translate(at.x, at.y + y, at.z);
             stack.mulPose(Axis.YP.rotation((float) (noise(n + 4) * 6 + age * .12)));
