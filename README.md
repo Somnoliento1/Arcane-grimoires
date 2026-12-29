@@ -1,10 +1,10 @@
 # Arcane Grimoires: Chosen by Fate
 
-Mod independiente para Minecraft Java 1.21.1 con Fabric, Fabric API y Java 21. En cada mundo, el servidor sortea el grimorio cuando el jugador acepta su destino.
+Mod independiente para Minecraft Java 1.21.1 con Fabric, Java 21 y estas librerías: Fabric API, GeckoLib 4.8.2, Veil 4.6.2 y Player Animation Library 1.1.7. En cada mundo, el servidor sortea el grimorio cuando el jugador acepta su destino.
 
 ## Jugar y compilar
 
-Instalá el JAR principal junto con Fabric API en la carpeta de mods del cliente. En multijugador, instalá ambos también en el servidor. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
+Instalá el JAR principal junto con esas cuatro librerías en la carpeta de mods del cliente. En multijugador, instalá lo mismo también en el servidor. Si usás Sodium, Veil pide la versión 0.8.14 o una más nueva. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
 
 Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con X y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, pestañas de nivel y un botón por cada tecla. **X** alterna si te eligieron dos grimorios.
 
@@ -33,6 +33,30 @@ Las técnicas combinan poses procedurales y geometría 3D con partículas y soni
 
 Los ataques y controles de área incluyen animales, aldeanos, gólems, criaturas neutrales y jugadores válidos. El lanzador y sus invocaciones quedan protegidos de su propia magia. Para golpear a otros jugadores se aplican el PvP del servidor, el fuego amigo de los equipos y las protecciones de Minecraft.
 
+## Combos elementales
+
+Un hechizo deja su elemento durante 6 segundos en cada enemigo que alcanza, y unas partículas lo muestran. Si después llega el elemento que combina, salta el combo. No importa el orden ni quién lanzó cada hechizo: sirve con dos grimorios propios o con un amigo.
+
+| Combo | Grimorios | Efecto |
+| --- | --- | --- |
+| Electrocución | Mareas Abisales y Relámpago Carmesí | Salta entre hasta cinco enemigos y los frena 1 segundo. Hace 10 de daño al primero y a los que tenían agua encima, a los que llega hasta a 8 bloques. Al resto le hace 6 y llega a 6 bloques. |
+| Estallido de vapor | Invierno Eterno y Llama Ceniza | Hace 10 de daño a 4 bloques a la redonda, empuja y ciega 2 segundos. |
+
+El combo gasta los dos elementos, y ese enemigo no recibe otro hasta 3 segundos después. Los números están al principio de `ElementalCombos`.
+
+## Técnica secreta de Vacío Estelar
+
+**Realidad Partida** no ocupa ninguna de las ocho casillas ni aparece en el códice hasta que se aprende. La enseña el **Corazón de la Ruptura** (`arcane_grimoires:rift_heart`): con Vacío Estelar vinculado, el clic derecho lo consume y el portador conserva la técnica para siempre, incluso si después cambia de grimorio y vuelve.
+
+- **O** la lanza con Vacío Estelar activo y los pies en el suelo. Gasta los 100 MP y tarda 300 s en recargar.
+- La mano alzada junta un relámpago, una línea de luz corta el mundo hacia adelante y las dos mitades se separan de a saltos: cada golpe de la música abre la brecha un poco más y, al final, otros cuatro golpes la cierran. La franja llega a 46 bloques de largo y 34 de ancho.
+- Daña al cortar, al abrirse, mientras se está adentro y al cerrarse. No rompe bloques.
+- La cinemática solo la ve quien la lanza. Durante ella no puede actuar ni recibir daño.
+
+El Corazón todavía no se consigue en supervivencia: lo va a soltar un jefe futuro, que solo tiene que nombrarlo en su tabla de botín. Mientras tanto, `/give @s arcane_grimoires:rift_heart` lo entrega.
+
+La pose es una animación de Player Animation Library (`player_animations/reality_rift.json`), que se puede abrir y retocar en Blockbench. El espacio de adentro, la luz de la mano, el resplandor y la onda que sale con cada golpe son shaders de Veil (`pinwheel/shaders/program/reality_rift` y `pinwheel/post/reality_rift.json`). Con un paquete de shaders de Iris activo la técnica se dibuja sin esos shaders, como antes de la 0.3.30.
+
 ## Yeti astado
 
 Vive en cuevas de hielo ocultas bajo los biomas nevados. Se entra cayendo por un agujero tapado con nieve en polvo. Con trucos, `/locate structure arcane_grimoires:yeti_cave` indica la más cercana.
@@ -42,6 +66,34 @@ Al morir suelta un cuerno rúnico, de 4 a 6 pieles, una piedra mágica y esencia
 - **Rompeglaciares.** Mazo hecho con el cuerno, una piedra mágica, acero y pieles. El clic derecho gasta 20 MP, salta hacia adelante y golpea a todo lo que haya a 5 bloques.
 - **Manto del yeti.** Pechera de cuero encerado mejorada con pieles y tiras de acero. Evita el congelamiento, permite caminar sobre la nieve en polvo y abarata un 25 % las técnicas de Invierno Eterno.
 
+## Coliseo en ruinas
+
+Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
+
+- **La prueba.** El clic derecho en el altar del centro la inicia. Son tres oleadas: cuatro esqueletos gladiadores, el Campeón con dos gladiadores, y el Coloso. En las dos primeras sale uno más por cada compañero. Si no queda nadie adentro durante 20 segundos, se cancela y se puede empezar de nuevo. Después de una victoria el altar descansa 60 minutos.
+- **Campeón del Coliseo.** Tiene 160 de vida, y 50 más por cada jugador extra. De lejos lanza su red y, con menos de media vida o rodeado, gira con la espada.
+- **Coloso del Coliseo.** Un esqueleto romano gigante que rompe el suelo y queda enterrado hasta la cintura. Tiene 400 de vida, y 130 más por cada jugador extra. Su entrada es una escena de 9 segundos que se salta agachándose.
+  - Ataques: puñetazo (deja el puño clavado en la arena), barrido, roca arrojada y golpe doble con una onda que se esquiva saltando.
+  - Brazos: cada uno aguanta 60 de daño. Al romper los dos queda noqueado 9 segundos, abre las costillas y el núcleo recibe el 150 % del daño. El resto del cuerpo casi no lo siente (12 %, y la cabeza 50 %). Después se levanta con los brazos enteros y ataca más seguido.
+  - Roca: un golpe en el aire se la devuelve, le quita 34 de vida y lo deja aturdido con las dos manos al alcance.
+  - Ningún golpe le saca más del 12 % de la vida.
+- **Red del Gladiador.** La suelta siempre el Campeón. El clic derecho la lanza: retiene 4 segundos a una criatura, 2 a un jugador y 1,5 a un jefe. Recarga en 15 segundos, no gasta maná y se repara con hilo en el yunque.
+
+`scripts/coliseum_assets.py` genera el modelo, las animaciones y las texturas del Campeón, la red y el altar. `scripts/colossus_assets.py` genera el Coloso. Sus movimientos se calculan en `coliseum/ColossusPose.java`, que usan tanto el dibujo como las zonas de golpe.
+
+## Taller del gnomo
+
+Una casita con techo de cobre y chimenea humeante que aparece en bosques, taigas y arboledas de cerezos. Ahí vive el gnomo ingeniero. `/locate structure arcane_grimoires:gnome_workshop` la encuentra. Clic derecho sobre el gnomo abre los intercambios:
+
+| Pide | Entrega | Existencias |
+| --- | --- | --- |
+| 2 aceros | 4 granadas de engranajes | 8 |
+| 10 aceros + 1 piedra media | Garfio de vapor | 1 |
+| 12 aceros + 6 escamas de Wyvern | Torreta de bolsillo | 1 |
+| 8 aceros + 1 piedra alta | Condensador de maná | 1 |
+| 3 piedras medias | 1 piedra alta | 2 |
+
+Pide las escamas del color que más lleve el jugador. Repone todo 24 000 ticks después de la primera venta. Los precios están en `workshop/GnomeTrades.java`, la casa en `worldgen/GnomeWorkshopShape.java` y los modelos e íconos salen de `scripts/workshop_assets.py`.
 ## Estructura
 
 ```text
@@ -83,4 +135,18 @@ El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las
 
 Los comandos `grimorios-prueba` solo se registran en el entorno de desarrollo.
 
+## Explosión de la Supernova
 
+Desde la 0.3.31, el hongo y el polvo de la Supernova de Ceniza son una simulación de fuego y humo hecha en Blender 5.3 y pasada a dos texturas animadas (`textures/effect/supernova_smoke.png` y `supernova_fire.png`). Para rehacerla, ejecutá con Blender `scripts/supernova_sim.py` (simula y renderiza `hero` y `burst`), `scripts/supernova_atlas.py` (arma las grillas) y `scripts/supernova_merge.py` (deja las texturas finales). `NovaFlipbook` las reproduce en el juego. Desde la 0.3.32, con un paquete de shaders de Iris activo el humo se dibuja más oscuro y el destello sin halos, porque el paquete ya suma su propio brillo.
+
+## Fin del Espacio: agujero negro y Big Bang
+
+Desde la 0.3.34, el agujero negro de la técnica de nivel 100 de Vacío Estelar es un shader de Veil (`pinwheel/post/big_bang.json` y `pinwheel/shaders/program/big_bang/screen.fsh`) que sigue cada rayo de luz alrededor del agujero: por eso el paisaje se curva y el disco se ve también por arriba y por abajo. `BangShaders` le pasa el centro, el tamaño y el momento. La explosión es una simulación sin gravedad hecha en Blender 5.3 y guardada en `textures/effect/big_bang.png`; `BangFlipbook` la reproduce con otro giro en cada lanzamiento. La pose es `player_animations/big_bang.json`. El daño, los tiempos y la música no cambiaron.
+
+Para rehacer la explosión, ejecutá con Blender `scripts/bigbang_sim.py` (la textura actual usa resolución 184, 1024 píxeles y 40 muestras) y después `scripts/bigbang_atlas.py` con 8 columnas y celdas de 512. Los cuadros usados son del 1 al 20 y después los pares del 22 al 60.
+
+Con un paquete de shaders de Iris activo no corre el shader de Veil: el agujero se dibuja con la geometría anterior y la explosión de Blender se mantiene, con menos brillo.
+
+## Sonidos grabados
+
+Desde la 0.3.37, la Supernova de Ceniza, el Fin del Espacio y el Coliseo usan grabaciones de Freesound y Kenney con licencia CC0. Autores y enlaces: `assets/arcane_grimoires/sounds/credits.txt`. Los eventos se registran en `ArcaneSounds` y los archivos se rehacen con `scripts/sounds.ps1`, que necesita ffmpeg y los originales. La carga de la Supernova se corta si se suelta antes de tiempo. La música del agujero negro no cambió.

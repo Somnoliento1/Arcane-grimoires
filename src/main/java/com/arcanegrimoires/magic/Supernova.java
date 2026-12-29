@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.ArcaneSounds;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
@@ -8,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -80,7 +82,7 @@ public final class Supernova {
         cast.move(cast.player, Vec3.ZERO);
         cast.player.resetFallDistance();
         cast.focusVisual(cast.player.position().add(0, 2.8, 0));
-        cast.sound(SoundEvents.BEACON_ACTIVATE, charge.origin, 1.25F, .52F);
+        cast.sound(ArcaneSounds.NOVA_CHARGE, charge.origin, 3, 1);
         ArcaneVisuals.nova(cast, snapshot(cast.player));
         MagicRuntime.schedule(cast.player, CHARGE, charge::tick, () -> charge.finish(false), false);
     }
@@ -108,6 +110,7 @@ public final class Supernova {
 
     private void finish(boolean launch) {
         if (!ACTIVE.remove(cast.player, this)) { return; }
+        if (age < CHARGE) { ArcaneSounds.silence(cast.level, ArcaneSounds.NOVA_CHARGE, SoundSource.PLAYERS); }
         var player = cast.player;
         player.setNoGravity(priorGravityOff);
         player.resetFallDistance();
@@ -129,7 +132,7 @@ public final class Supernova {
         Vec3 contact = new Vec3(ground.getX(), floor.getLocation().y, ground.getZ());
         Vec3 departure = player.position().add(0, 2.8 + chargeRadius(age), 0);
         int flight = Math.clamp((int) (departure.distanceTo(contact) / 2.1), 13, 36);
-        cast.sound(SoundEvents.BLAZE_SHOOT, player.position(), 1.5F, .63F);
+        cast.sound(ArcaneSounds.NOVA_LAUNCH, player.position(), 3, .9F);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.FLIGHT, departure, contact, flight, colossal, List.of()));
         MagicRuntime.scheduleWorld(cast.level, flight, tick -> {
             if (tick + 1 == flight) { arrive(ground, contact, colossal); }
@@ -163,7 +166,7 @@ public final class Supernova {
             return;
         }
         List<Vec3> vents = fissures(contact, true);
-        cast.sound(SoundEvents.GENERIC_EXPLODE.value(), contact, 2.6F, .53F);
+        cast.sound(ArcaneSounds.NOVA_PRESSURE, contact, 6, 1);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.PRESSURE, contact, contact, PRESSURE, true, vents));
         pulse(vents);
         MagicRuntime.scheduleWorld(cast.level, PRESSURE, tick -> {
@@ -199,7 +202,7 @@ public final class Supernova {
                 cast.push(target, impulse.scale(2.1).add(0, .74, 0));
             }
         }
-        cast.sound(SoundEvents.GENERIC_EXPLODE.value(), contact, colossal ? 5 : 2.4F, colossal ? .55F : .88F);
+        cast.sound(colossal ? ArcaneSounds.NOVA_BLAST : ArcaneSounds.NOVA_BURST, contact, colossal ? 8 : 5, 1);
         ArcaneVisuals.nova(cast, cue(ArcaneVisuals.NovaStage.BLAST, contact, contact, 26, colossal, List.of()));
         SpellCrater.excavate(cast.level, ground, colossal ? COLOSSAL_CRATER : MEDIUM_CRATER);
         if (!colossal) { fissures(contact, false); }

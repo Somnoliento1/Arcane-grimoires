@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.ArcaneSounds;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import java.util.Arrays;
@@ -168,7 +169,7 @@ public final class BlackHole {
 
             if (age == FORM_START) {
                 this.sound(SoundEvents.WARDEN_SONIC_CHARGE, this.center, 3.0F, 0.5F);
-                this.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), this.center, 2.5F, 0.5F);
+                this.shared(ArcaneSounds.BANG_OPEN, this.center, 5.0F, 0.9F);
             }
 
             if (age == DEVOUR_START) {
@@ -184,7 +185,7 @@ public final class BlackHole {
             }
 
             if (age == COLLAPSE_START) {
-                this.sound(SoundEvents.BEACON_DEACTIVATE, this.center, 4.0F, 0.5F);
+                this.shared(ArcaneSounds.BANG_COLLAPSE, this.center, 5.0F, 1.0F);
                 this.sound(SoundEvents.WARDEN_SONIC_CHARGE, this.center, 3.0F, 0.8F);
             }
 
@@ -212,14 +213,14 @@ public final class BlackHole {
             for (int ring = 0; ring < RINGS.length; ring++) {
                 if (age == RINGS[ring]) {
                     this.sound(SoundEvents.AMETHYST_BLOCK_RESONATE, hands, 2.2F, 0.5F + ring * 0.17F);
-                    this.sound(SoundEvents.BELL_RESONATE, hands, 1.4F, 0.6F + ring * 0.22F);
+                    this.shared(ArcaneSounds.BANG_RING, hands, 1.6F, 0.6F + ring * 0.13F);
                     this.sound(SoundEvents.BEACON_POWER_SELECT, hands, 1.2F, 0.7F + ring * 0.2F);
                 }
             }
 
             if (age == 53) {
                 this.sound(SoundEvents.WARDEN_SONIC_BOOM, hands, 3.0F, 0.62F);
-                this.sound(SoundEvents.TRIDENT_THUNDER.value(), hands, 2.4F, 0.7F);
+                this.shared(ArcaneSounds.BANG_SURGE, hands, 2.4F, 0.9F);
             }
 
             if (age % 20 == 0) {
@@ -322,6 +323,11 @@ public final class BlackHole {
 
     private void sound(SoundEvent sound, Vec3 at, float volume, float pitch) {
         this.level.playSound(this.cast.player, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
+    }
+
+    /** The caster hears these too, over the theme. */
+    private void shared(SoundEvent sound, Vec3 at, float volume, float pitch) {
+        this.level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
     }
 
     private void sync(int age) {

@@ -12,6 +12,7 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -70,6 +71,7 @@ final class BlackHoleView implements CinemaScript {
     private boolean closed;
     private SoundInstance theme;
     private float lastAge = -1.0F;
+    private AbstractClientPlayer posed;
     private static final double[] RING_HEIGHT = new double[]{2.75, 3.55, 4.45, 5.45};
     private static final double[] RING_RADIUS = new double[]{0.95, 1.5, 2.15, 2.9};
 
@@ -83,6 +85,7 @@ final class BlackHoleView implements CinemaScript {
         this.east = this.axis.cross(new Vec3(0.0, 0.0, 1.0)).normalize();
         this.north = this.axis.cross(this.east).normalize();
         this.sync(packet.age(), tick);
+        BangFlipbook.preload();
 
         record Cell(BlockPos pos, BlockState state, double distance) {
         }
@@ -190,11 +193,16 @@ final class BlackHoleView implements CinemaScript {
         return this.center;
     }
 
-    void update(int tick) {
+    void update(ClientLevel world, int tick) {
         this.currentAge = this.age(tick);
+        if (world.getEntity(this.caster) instanceof AbstractClientPlayer player && player != this.posed) {
+            this.posed = player;
+            SpellPose.BIG_BANG.play(player, this.currentAge);
+        }
         this.crumble(this.currentAge);
         if (this.lastAge < 236.0F && this.currentAge >= 236.0F && this.currentAge < 239.0F) {
             this.bangSound();
+            BangFlipbook.start(this.center, tick - (this.currentAge - 236.0F), hash(this.seed, 40) * TURN, hash(this.seed, 41) * TURN);
         }
 
         this.lastAge = this.currentAge;
@@ -226,6 +234,7 @@ final class BlackHoleView implements CinemaScript {
         SoundManager manager = Minecraft.getInstance().getSoundManager();
         this.sounds.forEach(manager::stop);
         if (cut) {
+            if (this.posed != null) { SpellPose.BIG_BANG.stop(this.posed); }
             SpellCinema.stop(this.theme);
         }
     }
@@ -267,14 +276,18 @@ final class BlackHoleView implements CinemaScript {
                     this.ignition(glow, age - 56.0F, side, up, toward);
                 }
 
+                float presence = Mth.clamp((age - 68.0F + 2.0F) / 6.0F, 0.0F, 1.0F);
+                boolean bent = age >= 66.0F && BangShaders.ready() && BangShaders.show(this.picture(eye, age, horizon, presence));
                 if (age >= 66.0F && age < 230.0F) {
-                    float presence = Mth.clamp((age - 68.0F + 2.0F) / 6.0F, 0.0F, 1.0F);
-                    this.shadow(dark, eye, horizon, presence, side, up, toward);
-                    this.disk(glow, age, horizon, presence, toward);
-                    this.lensing(glow, age, horizon, presence, toward, side, up);
+                    if (!bent) {
+                        this.shadow(dark, eye, horizon, presence, side, up, toward);
+                        this.disk(glow, age, horizon, presence, toward);
+                        this.lensing(glow, age, horizon, presence, toward, side, up);
+                    }
+
                     this.jets(glow, age, horizon, toward);
                     this.infall(glow, age, horizon, toward);
-                    if (age >= 216.0F) {
+                    if (age >= 216.0F && !bent) {
                         this.collapse(glow, age, horizon, side, up);
                     }
                 }
@@ -285,10 +298,19 @@ final class BlackHoleView implements CinemaScript {
                 }
 
                 if (age >= 236.0F) {
-                    this.bang(glow, age - 236.0F, eye, side, up, toward);
+                    this.bang(glow, age - 236.0F, eye, side, up, toward, bent);
                 }
             }
         }
+    }
+
+    private BangShaders.Picture picture(Vec3 eye, float age, double horizon, float presence) {
+        float fall = age < 216.0F || age >= 230.0F ? 0.0F : (age - 216.0F) / 14.0F;
+        float quiet = age < 226.0F || age >= 236.0F ? 0.0F : Mth.clamp((age - 226.0F) / 5.0F, 0.0F, 1.0F);
+        double near = Mth.clamp(1.0 - (eye.distanceTo(this.center) - 40.0) / 80.0, 0.0, 1.0);
+        float power = (float)(Minecraft.getInstance().options.screenEffectScale().get() * near);
+        return new BangShaders.Picture(this.center.subtract(eye), this.axis, this.east, age < 230.0F ? horizon : 0.0,
+            presence * (1.0F + 1.4F * fall), age, fall, quiet, age - 236.0F, power);
     }
 
     private void charge(ArcaneMesh glow, Vec3 eye, Vec3 feet, float age) {
@@ -419,7 +441,8 @@ final class BlackHoleView implements CinemaScript {
         if (!(horizon < 0.01)) {
             double distance = eye.distanceTo(this.center);
             double behind = horizon * 5.5 + 1.0;
-            dark.glowDisc(this.center.subtract(toward.scale(behind)), side, up, horizon * 2.9 * (distance + behind) / Math.max(distance, 1.0), 0, 0.55F * presence);
+            // Shader packs drop the soft edge of this halo and leave a flat grey plate.
+            if (!NovaFlipbook.shaderPack()) dark.glowDisc(this.center.subtract(toward.scale(behind)), side, up, horizon * 2.9 * (distance + behind) / Math.max(distance, 1.0), 0, 0.55F * presence);
             Vec3 before = this.center.add(side.scale(horizon));
 
             for (int i = 1; i <= 40; i++) {
@@ -589,36 +612,16 @@ final class BlackHoleView implements CinemaScript {
         glow.glowDisc(this.center, side, up, size, 16777215, 1.0F);
     }
 
-    private void bang(ArcaneMesh glow, float elapsed, Vec3 eye, Vec3 side, Vec3 up, Vec3 toward) {
+    private void bang(ArcaneMesh glow, float elapsed, Vec3 eye, Vec3 side, Vec3 up, Vec3 toward, boolean bent) {
         float span = 42.0F;
         float life = 1.0F - Mth.clamp(elapsed / span, 0.0F, 1.0F);
-        float flash = Mth.clamp(1.0F - elapsed / 16.0F, 0.0F, 1.0F);
-        double burst = ProceduralPlayerPose.expo(elapsed / 14.0F);
-        if (flash > 0.0F) {
-            glow.glowDisc(this.center, side, up, 4.0 + 40.0 * burst, 14273791, 0.7F * flash * flash);
-            glow.glowDisc(this.center, side, up, 2.0 + 18.0 * burst, 16777215, flash);
-        }
-
-        float shell = Mth.clamp(elapsed / 24.0F, 0.0F, 1.0F);
-        if (shell < 1.0F) {
-            glow.sphere(this.center, 1.0F + 30.0F * ProceduralPlayerPose.outCubic(shell), elapsed * 0.03, 14273791, 16777215, (1.0F - shell) * 0.8F);
-        }
-
         float wave = Mth.clamp(elapsed / 28.0F, 0.0F, 1.0F);
-        if (wave < 1.0F) {
+        // With Veil the wave is bent air, see big_bang/screen.fsh.
+        if (wave < 1.0F && !bent) {
             double radius = 2.0F + 36.0F * ProceduralPlayerPose.outCubic(wave);
             glow.ring(this.center, new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, 1.0), radius, 0.0, 120, 1.4 * (1.0F - wave) + 0.1, 16777215, 1.0F - wave);
             glow.ring(this.center, new Vec3(1.0, 0.0, 0.0), new Vec3(0.0, 0.0, 1.0), radius * 0.93, 0.0, 120, 2.6 * (1.0F - wave), 9928703, (1.0F - wave) * 0.5F);
             glow.ring(this.center, this.east, this.north, radius * 0.8, 0.0, 120, 0.9 * (1.0F - wave) + 0.05, 14273791, (1.0F - wave) * 0.8F);
-        }
-
-        float rays = Mth.clamp(elapsed / 18.0F, 0.0F, 1.0F);
-
-        for (int i = 0; i < 30 && rays < 1.0F; i++) {
-            Vec3 direction = this.sphereDirection(i);
-            double length = (14.0 + 18.0 * hash(this.seed, 700 + i)) * ProceduralPlayerPose.outCubic(rays);
-            Vec3 tip = this.center.add(direction.scale(length));
-            glow.line(this.center.add(direction.scale(length * 0.25)), tip, toward, 0.35 * (1.0F - rays) + 0.05, i % 3 == 0 ? 12577279 : 16777215, 1.0F - rays);
         }
 
         for (int i = 0; i < 90; i++) {
@@ -639,8 +642,6 @@ final class BlackHoleView implements CinemaScript {
             }
         }
 
-        glow.glowDisc(this.center, side, up, 9.0 + elapsed * 0.1, 1970007, 0.3F * life);
-        glow.glowDisc(this.center, side, up, 5.0, 9928703, 0.25F * life);
     }
 
     private void debris(PoseStack stack, MultiBufferSource buffers, Vec3 eye, float age, double horizon) {
@@ -780,37 +781,9 @@ final class BlackHoleView implements CinemaScript {
                         graphics.fill(0, 0, width, height, flash << 24 | 15920895);
                     }
 
-                    float expansion = ProceduralPlayerPose.expo(elapsed / 12.0F);
-                    int alpha = (int)(170.0 * proximity * (1.0F - ProceduralPlayerPose.cubic((elapsed - 14.0F) / 16.0F)));
-                    if (alpha > 0) {
-                        int color = alpha << 24 | 14143740;
-                        float cx = width * 0.5F;
-                        float cy = height * 0.48F;
-                        float reach = Math.max(width, height) * expansion;
-
-                        for (int shard = 0; shard < 13; shard++) {
-                            double angle = shard * (Math.PI * 2) / 13.0 + Math.sin(shard * 1.9) * 0.22;
-                            float length = reach * (0.3F + 0.22F * Mth.sin(shard * 2.46F + 2.0F));
-                            float mx = cx + (float)Math.cos(angle) * length * 0.4F;
-                            float my = cy + (float)Math.sin(angle) * length * 0.4F;
-                            crack(graphics, cx, cy, mx, my, color);
-                            crack(graphics, mx, my, mx + (float)Math.cos(angle + 0.2) * length, my + (float)Math.sin(angle + 0.2) * length, color);
-                            crack(graphics, mx, my, mx + (float)Math.cos(angle - 0.53) * length * 0.42F, my + (float)Math.sin(angle - 0.53) * length * 0.42F, color);
-                        }
-                    }
                 }
             }
         }
-    }
-
-    private static void crack(GuiGraphics graphics, float x, float y, float endX, float endY, int color) {
-        float dx = endX - x;
-        float dy = endY - y;
-        graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0.0F);
-        graphics.pose().mulPose(Axis.ZP.rotation((float)Math.atan2(dy, dx)));
-        graphics.fill(0, 0, (int)Math.hypot(dx, dy), 1, color);
-        graphics.pose().popPose();
     }
 
     private static int upper(float[] values, float value) {

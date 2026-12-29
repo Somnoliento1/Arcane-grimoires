@@ -71,7 +71,8 @@ public final class ProceduralPlayerPose {
             add(model.leftArm, base.left * (1 - moving * .35F) - sprint * step * .19F, -base.twist * .35F, -base.spread, weight);
         add(model.rightLeg, base.rightLeg * (1 - moving) + sprint * .18F, .035F * (element - 5), .03F, weight);
         add(model.leftLeg, base.leftLeg * (1 - moving) + sprint * .18F, -.035F * (element - 5), -.03F, weight);
-        if (casting) {
+        // Fin del Espacio moves with its own animation, see SpellPose.
+        if (casting && cast.visual.shape() != SpellVisual.Shape.BIG_BANG) {
             CastChoreography.paint(model, cast, poseAge, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
                     moving, !player.onGround(), partial);
         }

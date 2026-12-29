@@ -1,0 +1,11 @@
+{
+  "stages": [
+    {
+      "type": "veil:blit",
+      "shader": "arcane_grimoires:reality_rift/screen",
+      "in": "minecraft:main",
+      "clear": false
+    }
+  ],
+  "renderStage": "after_level"
+}

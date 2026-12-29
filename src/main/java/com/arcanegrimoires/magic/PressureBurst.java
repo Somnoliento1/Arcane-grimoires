@@ -74,7 +74,7 @@ public final class PressureBurst {
             for(var contact:cast.projectileContacts(from,to,WIDTH)){
                 var target=contact.entity();if(!struck.add(target.getUUID()))continue;
                 // BYPASSES_COOLDOWN belongs only to this damage type: each jet may deal its full magic hit.
-                target.hurt(source,cast.scaledDamage(DAMAGE));
+                if(target.hurt(source,cast.scaledDamage(DAMAGE)))ElementalCombos.touch(cast,target);
                 if(target.isAlive())cast.push(target,direction.scale(PUSH));
                 impacts.add(contact.point());
                 cast.particles(ParticleTypes.SPLASH,contact.point(),7,.18,.055);

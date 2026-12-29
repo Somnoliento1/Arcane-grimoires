@@ -79,6 +79,7 @@ public final class LightningSpells {
             MagicRuntime.pin(c.player, hit, 60);
             c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 60, 6);
             c.fx(hit.position().add(0, 0.65, 0), 17);
+            ElementalCombos.touch(c, hit);
         });
         c.later(15, age -> { c.ring(center.add(0, 0.17, 0), 0.5 + age * 0.54, 32, 0); return true; });
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, center, 1.05F, 0.75F);

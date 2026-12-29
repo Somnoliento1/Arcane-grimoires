@@ -233,12 +233,16 @@ public final class Cast {
     public boolean damage(LivingEntity enemy, float amount) {
         if (!enemy(enemy) || !enemy.hurt(level.damageSources().mobAttack(caster), scaledDamage(amount))) { return false; }
         impact(enemy, amount);
+        ElementalCombos.touch(this, enemy);
         return true;
     }
 
     public void magicDamage(LivingEntity enemy, float amount) {
         if (enemy(enemy)) {
-            if (enemy.hurt(level.damageSources().indirectMagic(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }
+            if (enemy.hurt(level.damageSources().indirectMagic(caster, caster), scaledDamage(amount))) {
+                impact(enemy, amount);
+                ElementalCombos.touch(this, enemy);
+            }
         }
     }
 
@@ -278,6 +282,7 @@ public final class Cast {
     public void ignite(LivingEntity enemy, int seconds) {
         if (enemy(enemy)) {
             enemy.igniteForSeconds(seconds);
+            ElementalCombos.touch(this, enemy);
         }
     }
 

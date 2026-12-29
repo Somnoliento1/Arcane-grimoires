@@ -79,6 +79,7 @@ public final class MagicRuntime {
         WaterShell.tickWorld(level);
         MistCurtain.tick(level);
         SpellEffects.tick(level);
+        ElementalCombos.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
         var effects = WORLDS.get(level);
         if (effects == null) {
@@ -175,18 +176,22 @@ public final class MagicRuntime {
             }
         });
         WORLDS.keySet().removeIf(level -> level.getServer() == server);
+        RealityRift.stop();
         SpellEffects.stop(server);
+        ElementalCombos.stop(server);
     }
 
     public static void clearPlayerEffects(ServerPlayer player) {
         ThornBeast.clear(player);
         EdenGarden.cancel(player);
+        RealityRift.clear(player);
         WaterShell.clear(player);
         MistCurtain.clearOwner(player);
         SurfMagic.cancel(player);
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
         SpellEffects.clear(player);
+        ElementalCombos.clear(player);
         WORLDS.values().forEach(data -> data.marks.remove(player.getUUID()));
     }
 
@@ -244,9 +249,12 @@ public final class MagicRuntime {
     }
 
     public static boolean actionsBlocked(LivingEntity entity) {
-        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player))
+        return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player)
+                        || RealityRift.invoking(player))
                 || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
-                || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity);
+                || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
+                // A net roots a player but leaves the hands free.
+                || !(entity instanceof net.minecraft.world.entity.player.Player) && SpellEffects.has(entity, SpellEffects.Mark.NETTED);
     }
 
     public static float adjustDamage(LivingEntity entity, DamageSource source, float amount) {
@@ -271,7 +279,8 @@ public final class MagicRuntime {
                         && projectile.getTags().contains(SpellEffects.REDIRECTED_PROJECTILE)
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
-                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player)) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+                        || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player)
+                        || RealityRift.invoking(player)) && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
     }

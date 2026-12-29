@@ -19,6 +19,18 @@ public final class ArcaneMobs {
                 new SpawnEggItem(ArcaneEntities.SKELETON_GLADIATOR, 0xCDBB92, 0xA11F25, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(egg));
 
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.GLADIATOR_CHAMPION, GladiatorChampionEntity.createAttributes());
+        Item championEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("gladiator_champion_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.GLADIATOR_CHAMPION, 0xD9A83A, 0x4A2466, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(championEgg));
+
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.COLOSSUS, com.arcanegrimoires.coliseum.ColossusEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.COLOSSUS_PART, net.minecraft.world.entity.LivingEntity.createLivingAttributes()
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 1));
+        Item colossusEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("colossus_spawn_egg"),
+                new SpawnEggItem(ArcaneEntities.COLOSSUS, 0xE3D3A4, 0xFF7A1C, new Item.Properties()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(colossusEgg));
+
         FabricDefaultAttributeRegistry.register(ArcaneEntities.GNOME_ENGINEER, GnomeEngineerEntity.createAttributes());
         Item gnomeEgg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("gnome_engineer_spawn_egg"),
                 new SpawnEggItem(ArcaneEntities.GNOME_ENGINEER, 0x217680, 0xD86F28, new Item.Properties()));

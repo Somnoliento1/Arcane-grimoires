@@ -22,7 +22,7 @@ abstract class MagmaStunMovementMixin {
             entity.setDeltaMovement(Vec3.ZERO);
             return Vec3.ZERO;
         }
-        if (!SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN)) { return motion; }
+        if (!SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) && !SpellEffects.has(entity, SpellEffects.Mark.NETTED)) { return motion; }
         entity.setDeltaMovement(0, Math.min(0, entity.getDeltaMovement().y), 0);
         return new Vec3(0, Math.min(0, motion.y), 0);
     }

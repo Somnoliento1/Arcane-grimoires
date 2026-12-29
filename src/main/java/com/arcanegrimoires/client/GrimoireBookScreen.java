@@ -5,6 +5,9 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.magic.ElementalCombos;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -131,7 +134,8 @@ final class GrimoireBookScreen extends Screen {
                     return;
                 }
             }
-            for (KeyMapping control : new KeyMapping[]{ArcaneClient.codex, ArcaneClient.manifest, ArcaneClient.swap, ArcaneClient.shadowStep}) {
+            for (KeyMapping control : new KeyMapping[]{ArcaneClient.codex, ArcaneClient.manifest, ArcaneClient.swap, ArcaneClient.shadowStep,
+                    ArcaneClient.secret}) {
                 if (key.equals(KeyBindingHelper.getBoundKeyOf(control))) {
                     keyError = "Esa tecla ya tiene una acción arcana.";
                     return;
@@ -226,6 +230,13 @@ final class GrimoireBookScreen extends Screen {
         if (capturing >= 0) {
             String prompt = keyError.isEmpty() ? "Pulsá una tecla · Esc cancela" : keyError;
             print(g, prompt, x, top + panelHeight - 39, span, INK);
+        } else if (ElementalCombos.Element.of(book) != null) {
+            var element = ElementalCombos.Element.of(book);
+            print(g, "Combo con " + Grimoires.get(element.partner().book()).name + ": " + element.combo().title.toLowerCase(java.util.Locale.ROOT),
+                    x, top + panelHeight - 39, span, 0xFF1F5B66);
+        } else if (ArcaneClient.knowsSecret()) {
+            print(g, "Técnica secreta: " + RealityRift.NAME + "  ·  "
+                    + ArcaneClient.secret.getTranslatedKeyMessage().getString(), x, top + panelHeight - 39, span, 0xFF5B2C86);
         }
     }
 

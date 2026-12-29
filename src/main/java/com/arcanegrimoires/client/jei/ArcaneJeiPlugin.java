@@ -124,6 +124,9 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                         case "medium_magic_stone", "high_magic_stone" -> "stone";
                         case "mana_essence", "affinity_essence" -> "essence";
                         case "yeti_hide", "runic_horn" -> "yeti";
+                        case "gladiator_net" -> "net";
+                        case "gear_grenade", "steam_grapple", "pocket_turret", "mana_condenser" -> path;
+                        case "coliseum_altar" -> "altar";
                         case "arcane_page" -> "page";
                         case "excalibur" -> "duel_help";
                         case "coal_coke", "industrial_blast_furnace" -> "furnace";

@@ -1,0 +1,43 @@
+Sound effects of the Ash Supernova, the End of Space and the ruined coliseum
+
+Every recording below is CC0 1.0 (public domain), as stated on its own page on 2026-12-28.
+They were trimmed, mixed, adjusted in level and encoded as mono Ogg Vorbis with scripts/sounds.ps1.
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+supernova/charge.ogg
+  "Dark Energy Build Up" by Qvantor - https://freesound.org/people/Qvantor/sounds/886827/
+  "Lava Loop 2" by Fission9 - https://freesound.org/people/Fission9/sounds/474850/
+supernova/launch.ogg
+  "Fireball" by NearTheAtmoshphere - https://freesound.org/people/NearTheAtmoshphere/sounds/683179/
+supernova/pressure.ogg
+  "TGN Boom FX 01.wav" by TGN.LiveOrganism - https://freesound.org/people/TGN.LiveOrganism/sounds/608429/
+supernova/burst.ogg
+  "fire_explosion.wav" by ReadeOnly - https://freesound.org/people/ReadeOnly/sounds/186932/
+  explosionCrunch_000 from "Sci-fi Sounds" by Kenney - https://kenney.nl/assets/sci-fi-sounds
+supernova/blast.ogg
+  "Huge Explosion" by unfa - https://freesound.org/people/unfa/sounds/259300/
+  lowFrequency_explosion_000 from "Sci-fi Sounds" by Kenney - https://kenney.nl/assets/sci-fi-sounds
+big_bang/ring.ogg
+  "singing bowl hit 3.wav" by ryancacophony - https://freesound.org/people/ryancacophony/sounds/202003/
+big_bang/surge.ogg
+  "Shockwave" by qubodup - https://freesound.org/people/qubodup/sounds/814053/
+big_bang/open.ogg
+  "Braam" by unfa - https://freesound.org/people/unfa/sounds/647712/
+big_bang/collapse.ogg
+  "reverse crash.wav" by genocidalguitar - https://freesound.org/people/genocidalguitar/sounds/110218/
+coliseum/altar.ogg
+  impactBell_heavy_000 from "Impact Sounds" by Kenney - https://kenney.nl/assets/impact-sounds
+coliseum/horn.ogg
+  "war horn.wav" by adharca - https://freesound.org/people/adharca/sounds/539956/
+coliseum/gate.ogg
+  "gate big rusty metal door garage open heavy creak rattle.flac" by kyles - https://freesound.org/people/kyles/sounds/637583/
+coliseum/crowd.ogg
+  "Crowd Cheering" by SoundsExciting - https://freesound.org/people/SoundsExciting/sounds/365132/
+coliseum/champion_roar.ogg
+  "Monster - deep growl.wav" by Aegersum - https://freesound.org/people/Aegersum/sounds/344903/
+coliseum/champion_sweep.ogg
+  "FX - Swoosh - Low Pitch" by bolkmar - https://freesound.org/people/bolkmar/sounds/475135/
+coliseum/net_throw.ogg
+  "Foley_Whoosh_Rope_Mono.wav" by Nox_Sound - https://freesound.org/people/Nox_Sound/sounds/473583/
+coliseum/net_catch.ogg
+  "Chains Rattling" by evantheblonde - https://freesound.org/people/evantheblonde/sounds/368995/

@@ -50,12 +50,13 @@ public final class SpellEffects {
     }
 
     static boolean canHarm(ServerPlayer caster, LivingEntity target) {
-        return target != caster && !target.isSpectator() && !alliedSummon(caster, target)
+        // The colossus is hit through its parts.
+        return target != caster && !(target instanceof com.arcanegrimoires.coliseum.ColossusEntity) && !target.isSpectator() && !alliedSummon(caster, target)
                 && (!(target instanceof ServerPlayer other)
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, DELUGE_FALL, DUELIST_EDGE, NETTED, NET_GRACE }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
         PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST }
     private record Guard(long end, DamageGuard callback) {}
@@ -102,7 +103,7 @@ public final class SpellEffects {
         }
     }
 
-    static void unmark(Entity entity, Mark effect) {
+    public static void unmark(Entity entity, Mark effect) {
         if (entity.level() instanceof ServerLevel level) {
             var data = LEVELS.get(level);
             var marks = data == null ? null : data.marks.get(entity.getUUID());

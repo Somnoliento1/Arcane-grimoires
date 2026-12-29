@@ -1,0 +1,10 @@
+{
+  "structures": [{ "structure": "arcane_grimoires:gnome_workshop", "weight": 1 }],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 28,
+    "separation": 10,
+    "salt": 736204519,
+    "exclusion_zone": { "other_set": "minecraft:villages", "chunk_count": 5 }
+  }
+}

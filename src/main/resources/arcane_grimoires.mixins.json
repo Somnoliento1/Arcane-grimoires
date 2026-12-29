@@ -5,9 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": ["ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "WyvernArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin", "TwinBladesArmorMixin", "YetiGripMixin", "YetiMantleSnowMixin"],
   "client": [
-    "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
+    "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ColossusCameraMixin", "CinematicHudMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
     "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "TwinBladesAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
-    "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin"
+    "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin", "RealityRiftSoloMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }
