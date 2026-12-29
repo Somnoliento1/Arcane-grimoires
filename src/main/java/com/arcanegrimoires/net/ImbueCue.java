@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * One synchronized moment of Lanzamiento Planetario. What the rest means depends on the kind:
+ * One synchronized moment of Puño Soberano. What the rest means depends on the kind:
  * <ul>
  * <li>STATE: the caster has a fist full of gravity since `age` ticks ago.</li>
  * <li>END: not any more. `value` is 1 when it went into another technique.</li>

@@ -41,7 +41,7 @@ public final class StoneOrbit {
     private final Cast cast;
     private final long start;
     private final double[] places = places();
-    /** With the gravity of Lanzamiento Planetario, whoever a stone hits falls to its knees. */
+    /** With the gravity of Puño Soberano, whoever a stone hits falls to its knees. */
     private final boolean heavy;
     private int left = (1 << STONES) - 1;
     private boolean ordered;

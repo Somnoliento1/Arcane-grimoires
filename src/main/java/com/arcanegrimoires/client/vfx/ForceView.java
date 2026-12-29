@@ -40,7 +40,7 @@ import org.lwjgl.opengl.GL30;
 import org.slf4j.LoggerFactory;
 
 /**
- * Gravity that cannot be seen, only what it does to what is behind it: the gauntlet of Lanzamiento Planetario and the waves of its
+ * Gravity that cannot be seen, only what it does to what is behind it: the gauntlet of Puño Soberano and the waves of its
  * blow. The gauntlet was modelled in Blender (planet/guantelete.json). Everything here waits until the rest of the world, or the
  * hand, has been drawn, because it bends a copy of that picture. With a shader pack there is no such picture, and only the edges
  * of the gauntlet are drawn.

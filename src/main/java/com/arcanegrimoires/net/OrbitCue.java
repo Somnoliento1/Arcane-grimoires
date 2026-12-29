@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public record OrbitCue(Kind kind, int player, long sequence, int left, int value, Vec3 point, Vec3 way) implements CustomPacketPayload {
-    /** Added to `left` when the stones carry the gravity of Lanzamiento Planetario. */
+    /** Added to `left` when the stones carry the gravity of Puño Soberano. */
     public static final int HEAVY = 1 << 7;
     public enum Kind { STATE, END, GUARD, DRAW, THROW, HIT }
 

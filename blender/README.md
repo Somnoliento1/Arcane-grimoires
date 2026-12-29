@@ -10,7 +10,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `inversion/` | Inversión de Gravedad: el jugador levanta el suelo con el enemigo encima y lo tira | `inversion.py` |
 | `plunge/` | Presión de 100G: cómo cae y se aplasta cada cuerpo, el gesto del jugador y el suelo que se levanta de pared | `presion.py` |
 | `singularity/` | Singularidad Personal: el jugador comprime seis bloques en un punto negro y lo deja flotando arriba | `singularidad.py` |
-| `planet/` | Lanzamiento Planetario: la gravedad se cierra en el puño del jugador como un guantelete invisible, y la cinemática del golpe con su cámara. `guantelete.json` es la forma del guantelete | `planetario.py` |
+| `planet/` | Puño Soberano: la gravedad se cierra en el puño del jugador como un guantelete invisible, y la cinemática del golpe con su cámara. `guantelete.json` es la forma del guantelete | `planetario.py` |
 
 ## Retocar una animación
 
@@ -21,7 +21,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
    En la inversión, `isla` lleva todo el pedazo de suelo, y `centro`, `borde.*`, `bajo.*` y `punta` mueven cada bloque: el juego arma pedazos de cualquier tamaño y a cada bloque del borde le da el movimiento del que está del mismo lado. El zombi de arriba no se exporta.
    En la presión, `losa` abre el pedazo de suelo sobre su bisagra y los demás huesos de la losa mueven cada bloque: el juego repite la columna del medio y estira las filas. En los cuerpos, el piso de la escena es la pared contra la que chocan. Los huesos `m.*` son las partes del modelo del juego.
    En la singularidad, `nucleo` lleva el punto negro (su escala es el tamaño), `disco` inclina el anillo y `piedra.0` a `piedra.5` mueven cada bloque que se comprime.
-   En el lanzamiento planetario, `raiz` lleva el salto, `enemigo` cómo se hunde y sale, y `camara` y `mira` son desde dónde y hacia dónde se ve: con el 0 del teclado numérico mirás por ella. El zombi no se exporta: el juego acerca o aleja el salto, y la cámara, según dónde esté el enemigo y cuánto mida.
+   En Puño Soberano, `raiz` lleva el salto, `enemigo` cómo se hunde y sale, y `camara` y `mira` son desde dónde y hacia dónde se ve: con el 0 del teclado numérico mirás por ella. El zombi no se exporta: el juego acerca o aleja el salto, y la cámara, según dónde esté el enemigo y cuánto mida.
 3. En la pestaña Scripting, abrí `exportar.py` y dale Run Script. Escribe los `.json` en la carpeta `exportado`, al lado del `.blend`.
 4. Copialos a la carpeta del mod. Con el juego abierto alcanza con F3+T para verlos.
 
@@ -33,7 +33,7 @@ En Inversión de Gravedad son `levanta` (20 cuadros), `sostiene` (20, se repite)
 En Presión de 100G cada cuerpo tiene `vuela` (se repite), y `choca`, `aguanta` y `suelta` para cuando cae de `frente` y de `espalda`. Los que no pueden quedar estirados contra la pared, como los creepers o las arañas, tienen solo los de `frente` y se apoyan con las patas. `aguanta` dura 40 cuadros y termina igual que empieza.
 Los del jugador y la losa son `levanta` (14 cuadros), `aguanta` y `baja` para la losa, y `lanza`, `alza` y `hunde` con sus `aprieta` y `suelta` para la mano, según adónde mande a los enemigos.
 En Singularidad Personal son `arranca` (28 cuadros: los bloques quedan comprimidos en el 12 y la zona se abre en el 16), `flota` (48, se repite), `tiembla` (12, se repite cuando está por terminar), `hunde` (10, cuando cae un proyectil) y `apaga` (14).
-En Lanzamiento Planetario son `imbuye` (26 cuadros, las tres piezas del guantelete se cierran en el 7, el 9,5 y el 12), `golpe` y `golpe bajo` (46, pegan en el 22; el segundo es para enemigos petisos) y `clavado` (60, el enemigo desde el golpe hasta que sale). Las marcas `toma 1` a `toma 3` son los cortes de cámara, y `Imbue.java` e `ImbueView.java` tienen los mismos números. El guantelete se modela en `planetario.py`, que al armar el archivo escribe al lado `guantelete.json`; cuándo se cierra cada pieza está también en `ForceView.java`.
+En Puño Soberano son `imbuye` (26 cuadros, las tres piezas del guantelete se cierran en el 7, el 9,5 y el 12), `golpe` y `golpe bajo` (46, pegan en el 22; el segundo es para enemigos petisos) y `clavado` (60, el enemigo desde el golpe hasta que sale). Las marcas `toma 1` a `toma 3` son los cortes de cámara, y `Imbue.java` e `ImbueView.java` tienen los mismos números. El guantelete se modela en `planetario.py`, que al armar el archivo escribe al lado `guantelete.json`; cuándo se cierra cada pieza está también en `ForceView.java`.
 
 ## Armar todo de cero
 
@@ -52,8 +52,8 @@ blender --background --python presion.py -- mobs.json presion-de-100g-cuerpos.bl
 blender presion-de-100g-cuerpos.blend --background --python exportar.py -- carpeta
 blender --background --python singularidad.py -- mobs.json singularidad-personal.blend
 blender singularidad-personal.blend --background --python exportar.py -- carpeta
-blender --background --python planetario.py -- mobs.json lanzamiento-planetario.blend
-blender lanzamiento-planetario.blend --background --python exportar.py -- carpeta
+blender --background --python planetario.py -- mobs.json puno-soberano.blend
+blender puno-soberano.blend --background --python exportar.py -- carpeta
 ```
 
 `mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.

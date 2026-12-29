@@ -1,6 +1,6 @@
-"""blender --background --python planetario.py -- mobs.json lanzamiento-planetario.blend
+"""blender --background --python planetario.py -- mobs.json puno-soberano.blend
 
-Lanzamiento Planetario: gravity closes around the fist of the player like a gauntlet that cannot be seen, only what it bends. The
+Puño Soberano: gravity closes around the fist of the player like a gauntlet that cannot be seen, only what it bends. The
 next plain blow is a scene of its own: a leap, a hammer blow on the head, and the enemy is driven into the ground like a nail. Every stretch of the
 timeline is one animation, from the marker with its name to the one that ends in "fin". The camera of the scene is here too.
 The zombie is only there to be hit: the game gives what happens to `enemigo` to whoever it is.

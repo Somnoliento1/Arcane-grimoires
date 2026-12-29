@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Pulso de Peso. The victim is crushed to its knees, and when it gets up it is still heavy for a while.
- * With the gravity of Lanzamiento Planetario, everyone around falls too.
+ * With the gravity of Puño Soberano, everyone around falls too.
  * Both stages are one status effect: level II while it kneels, level I afterwards. Clients read the stage
  * from the gravity attribute, which vanilla already synchronizes to everyone who can see the victim.
  */

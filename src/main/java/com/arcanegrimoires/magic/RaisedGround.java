@@ -40,7 +40,7 @@ public final class RaisedGround {
     private static final int MOST = 24;
     /** How far up it goes when nothing is in the way, in blocks. */
     public static final double LIFT = 5;
-    /** The same with the gravity of Lanzamiento Planetario, which also drives them into the ground when they land. */
+    /** The same with the gravity of Puño Soberano, which also drives them into the ground when they land. */
     private static final double HEAVY_LIFT = 10;
     /** Ticks in which it breaks loose, is all the way up, and starts to be held there and to shoot, as in the Blender file. */
     public static final int LOOSE = 6, UP = 18, RAISED = 20;

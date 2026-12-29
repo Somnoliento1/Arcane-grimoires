@@ -37,7 +37,7 @@ public final class GravityWell {
     /** Ticks that it takes to spread and to close again. */
     public static final int SPREAD = 6, CLOSE = 9;
     public static final double RADIUS = 6;
-    /** The same with the gravity of Lanzamiento Planetario. Whoever is there when it opens falls to its knees. */
+    /** The same with the gravity of Puño Soberano. Whoever is there when it opens falls to its knees. */
     public static final double HEAVY = 9.5;
     /** Ticks between one blow of the weight and the next. */
     public static final int BEAT = 20;

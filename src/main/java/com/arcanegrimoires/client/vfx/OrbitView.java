@@ -45,7 +45,7 @@ public final class OrbitView {
     private record Look(BlockState top, BlockState under, BlockPos source) {}
 
     private final long sequence;
-    /** Whether the stones carry the gravity of Lanzamiento Planetario. */
+    /** Whether the stones carry the gravity of Puño Soberano. */
     private final boolean heavy;
     private final int start;
     private final Look[] looks = new Look[StoneOrbit.STONES];
@@ -484,7 +484,7 @@ public final class OrbitView {
         }
     }
 
-    /** The gravity of Lanzamiento Planetario around a stone, as it was around the fist. */
+    /** The gravity of Puño Soberano around a stone, as it was around the fist. */
     private static void burden(ArcaneMesh mesh, Vec3 at, float size, float time, float shown) {
         if (shown <= .02F) { return; }
         var tilt = new Vec3(0, .45 * Mth.sin(time * .3F), 1).normalize();

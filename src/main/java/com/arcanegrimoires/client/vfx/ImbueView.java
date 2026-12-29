@@ -38,7 +38,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Lanzamiento Planetario: gravity closes around a fist of the caster like a gauntlet that cannot be seen (ForceView), and the next
+ * Puño Soberano: gravity closes around a fist of the caster like a gauntlet that cannot be seen (ForceView), and the next
  * blow is a scene in which the enemy is driven into the ground. The caster, the camera and how the enemy goes in and out were
  * animated in Blender (assets/arcane_grimoires/planet). Imbue decides who is hit. The blocks of the world are never touched: every
  * client leaves out of its own terrain the ones that the enemy went through.

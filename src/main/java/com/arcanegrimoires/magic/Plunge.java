@@ -50,7 +50,7 @@ public final class Plunge {
     /** Ticks in which the ground lets go of them, and how fast they fall afterwards, in blocks per tick squared: gravity is .08. */
     public static final int YANK = 4;
     public static final double PULL = .055;
-    /** How many times stronger everything is with the gravity of Lanzamiento Planetario. */
+    /** How many times stronger everything is with the gravity of Puño Soberano. */
     public static final float HEAVY = 2;
     /** Ticks that they are crushed, and between one bite of the weight and the next. */
     public static final int CRUSH = 100, BEAT = 10;

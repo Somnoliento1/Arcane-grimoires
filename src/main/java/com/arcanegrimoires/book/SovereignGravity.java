@@ -18,7 +18,7 @@ final class SovereignGravity extends AbstractGrimoire {
                 spell("Inversión de Gravedad", 24, 16, RaisedGround::cast),
                 spell("Presión de 100G", 32, 26, Plunge::cast),
                 spell("Singularidad Personal", 43, 45, GravityWell::start),
-                spell("Lanzamiento Planetario", 55, 38, Imbue::start),
+                spell("Puño Soberano", 55, 38, Imbue::start),
                 spell("Colapso Gravitacional Supremo", 80, 95, GravitySpells::collapse));
     }
 }

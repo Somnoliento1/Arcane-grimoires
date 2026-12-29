@@ -25,7 +25,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Lanzamiento Planetario: the caster's fist is filled with gravity, and that goes into whatever comes next. A plain blow drives the
+ * Puño Soberano: the caster's fist is filled with gravity, and that goes into whatever comes next. A plain blow drives the
  * enemy a block into the ground, in a scene of its own. A technique of the same grimoire comes out stronger: each of them asks here
  * with {@link #spend} once it knows that it will do something.
  */
