@@ -80,7 +80,7 @@ public final class IceAge {
         }
         for (int i=0;i<DROPS;i++) {
             if (age==launch(i)) {
-                double angle = i*2.399963, r = RADIUS * (7 + (i*13)%27) / 38.0;
+                double angle = i*2.399963, r = cast.radius(RADIUS) * (7 + (i*13)%27) / 38.0;
                 Vec3 point = foes.isEmpty() ? field.surface(r*Math.cos(angle),r*Math.sin(angle))
                         : cast.ground(foes.get(i%foes.size()).position());
                 strikes[i] = point;

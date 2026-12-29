@@ -1,0 +1,174 @@
+package com.arcanegrimoires.client.vfx;
+
+import com.arcanegrimoires.magic.ChannelTrial;
+import com.arcanegrimoires.net.ChannelPacket;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.phys.Vec3;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** An input overlay only. Mouse capture, movement bindings and the current screen remain vanilla. */
+public final class ChannelHud {
+    private static final Path OPTION = FabricLoader.getInstance().getConfigDir().resolve("arcane-grimoires-nodes.txt");
+    private static final Vec3 X = new Vec3(1,0,0), Y = new Vec3(0,1,0), Z = new Vec3(0,0,1);
+    private static final int GOLD = 0xFFE397, MINT = 0x69FFBE, ICE = 0x94DAFF, MISS = 0xFF7476;
+    private static boolean enabled = true;
+    private static ChannelHud current;
+    private static int held;
+
+    private final LocalPlayer owner;
+    private final int session, start;
+    private final ChannelTrial trial;
+    private static int lastShape = -1;
+    private final ChannelLayout layout;
+    private final boolean[] hits = new boolean[4];
+    private int done = -1;
+
+    public static void register() {
+        try {
+            enabled = !Files.exists(OPTION) || !Files.readString(OPTION).trim().equals("off");
+        } catch (IOException e) { log(e); }
+        ClientPlayNetworking.registerGlobalReceiver(ChannelPacket.ID, (packet, context) -> {
+            if (packet.index() == ChannelPacket.OPEN) current = new ChannelHud(context.player(), packet);
+            else if (current != null && current.session == packet.session()) current.finish();
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { current = null; held = 0; });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!client.isWindowActive() || client.screen != null) held = 0;
+            if (current == null) return;
+            if (client.player != current.owner || !current.owner.isAlive()) { current = null; return; }
+            int now = current.owner.tickCount;
+            if (now - current.start >= ChannelTrial.TICKS) current.finish();
+            if (current.done >= 0 && now - current.done >= 5) current = null;
+        });
+        HudRenderCallback.EVENT.register((graphics, timer) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (current != null && mc.player == current.owner && mc.screen == null)
+                current.render(graphics, timer.getGameTimeDeltaPartialTick(true));
+        });
+    }
+
+    private static void log(IOException e) {
+        System.getLogger("arcane_grimoires").log(System.Logger.Level.WARNING, OPTION.toString(), e);
+    }
+
+    public static boolean enabled() { return enabled; }
+
+    public static Component label() {
+        return Component.translatable("gui.arcane_grimoires.nodes." + (enabled ? "on" : "off"));
+    }
+
+    public static void toggle() {
+        enabled = !enabled;
+        try { Files.writeString(OPTION, enabled ? "on" : "off"); }
+        catch (IOException e) { log(e); }
+    }
+
+    private ChannelHud(LocalPlayer player, ChannelPacket packet) {
+        owner = player;
+        session = packet.session();
+        start = player.tickCount;
+        trial = new ChannelTrial(packet.value());
+        layout = new ChannelLayout(session, lastShape);
+        lastShape = layout.shape();
+    }
+
+    private void finish() {
+        if (done < 0) done = owner.tickCount;
+    }
+
+    public static boolean intercept(Minecraft client, int key, int action) {
+        if (key < GLFW.GLFW_KEY_1 || key > GLFW.GLFW_KEY_4) return false;
+        int digit = key - GLFW.GLFW_KEY_1 + 1, bit = 1 << digit;
+        if (action == GLFW.GLFW_RELEASE) {
+            boolean consumed = (held & bit) != 0;
+            held &= ~bit;
+            return consumed;
+        }
+        if (client.screen != null || client.getOverlay() != null) return false;
+        if ((held & bit) != 0) return true;
+        var hud = current;
+        if (hud == null || hud.done >= 0 || hud.owner != client.player || !hud.owner.isAlive()
+                || hud.owner.tickCount - hud.start >= ChannelTrial.TICKS) return false;
+        if (action != GLFW.GLFW_PRESS) return true;
+        held |= bit;
+        int index = hud.trial.cursor();
+        hud.hits[index] = hud.trial.press(index, digit);
+        ClientPlayNetworking.send(new ChannelPacket(hud.session, index, digit));
+        hud.owner.playSound(hud.hits[index] ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.NOTE_BLOCK_BASS.value(),
+                .85F, hud.hits[index] ? 1 + index * .22F : .75F);
+        if (hud.trial.cursor() == ChannelTrial.COUNT) hud.finish();
+        return true;
+    }
+
+    private void render(GuiGraphics g, float partial) {
+        float age = owner.tickCount - start + partial;
+        float fade = done < 0 ? 1 : Math.clamp(1 - (owner.tickCount - done + partial) / 5, 0F, 1F);
+        double w = g.guiWidth(), h = g.guiHeight(), span = Math.min(w, h * 1.85);
+        double radius = ChannelLayout.radius(span, h);
+        Vec3[] nodes = new Vec3[4];
+        double[] sizes = new double[4];
+        int[] colors = new int[4];
+        g.flush();
+        var mesh = new ArcaneMesh(g.pose(), g.bufferSource().getBuffer(RenderType.gui())).twoSided();
+        for (int i = 0; i < 4; i++) {
+            nodes[i] = new Vec3(w * .5 + span * layout.x(i), h * layout.y(i), 170);
+            boolean focus = i == trial.cursor() && done < 0;
+            double pulse = Math.sin(age * .54 - i * .85);
+            sizes[i] = radius * (focus ? 1.09 + .11 * pulse : 1 + .035 * pulse);
+            colors[i] = i < trial.cursor() ? (hits[i] ? MINT : MISS) : focus ? GOLD : ICE;
+            if (i > 0) {
+                Vec3 a = nodes[i-1], b = nodes[i];
+                Vec3 dir = b.subtract(a).normalize();
+                a = a.add(dir.scale(sizes[i-1]));
+                b = b.subtract(dir.scale(sizes[i]));
+                mesh.line(a, b, Z, 4, ICE, .19F * fade);
+                mesh.line(a, b, Z, 1.15, colors[i-1], .92F * fade);
+                mesh.glowDisc(a.lerp(b, (age * .08 + i * .3) % 1), X,Y, 5, 0xFFFFFF, fade);
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            Vec3 at = nodes[i];
+            int color = colors[i];
+            double r = sizes[i];
+            mesh.glowDisc(at,X,Y,r*1.64,color,.86F*fade);
+            mesh.ring(at,X,Y,r*.5,0,48,r,0x10152A,.93F*fade);
+            mesh.glowDisc(at,X,Y,r,color,.37F*fade);
+            mesh.ring(at,X,Y,r,0,48,2.1,color,fade);
+            mesh.ring(at,X,Y,r*.83,0,48,.8,hits[i] ? GOLD : color,.78F*fade);
+            double turn = age*.045 + i;
+            for (int j = 0; j < 4; j++) {
+                double a = turn + j * Math.PI / 2;
+                var jewel = ArcaneMesh.radial(at,X,Y,r*1.13,a);
+                mesh.ring(jewel,X,Y,r*.082,a,4,1.4,hits[i] ? GOLD : color,fade);
+            }
+        }
+        Vec3 left = new Vec3(w*.5-span*.23,h*.805,170), right = left.add(span*.46,0,0);
+        mesh.line(left,right,Z,3,0x121B30,.85F*fade);
+        mesh.line(left,left.lerp(right, Math.clamp(1-age/ChannelTrial.TICKS,0F,1F)),Z,1.8,GOLD,fade);
+        g.flush();
+        if (fade < .04F) return;
+        for (int i = 0; i < 4; i++) {
+            float scale = (float) sizes[i] * .122F;
+            g.pose().pushPose();
+            g.pose().translate(nodes[i].x,nodes[i].y,172);
+            g.pose().scale(scale,scale,1);
+            g.drawCenteredString(Minecraft.getInstance().font, Integer.toString(trial.digit(i)),0,-4,
+                    (int)(255*fade)<<24 | (hits[i] ? GOLD : 0xFFFFFF));
+            g.pose().popPose();
+        }
+    }
+}

@@ -29,6 +29,8 @@ public final class GrimoireChecks {
         verifyCatalogue();
         verifyVisuals();
         verifyRitualOrder();
+        RitualSequenceChecks.verify();
+        verifySpellSets();
         verifyLottery();
         verifyMageArsenal();
         verifyPersistence();
@@ -248,6 +250,47 @@ public final class GrimoireChecks {
         require(restored.mana == 50, "A migrated save must not be rescaled again");
         restored.restoreMana(Integer.MAX_VALUE);
         require(restored.mana == 100, "Mana restoration must saturate even for unusually large refunds");
+    }
+
+    private static void verifySpellSets() {
+        var data = new Progression();
+        var a = Grimoires.ALL.get(0);
+        var b = Grimoires.ALL.get(1);
+        data.choose(new Grimoires.Selection(a, b));
+        data.binding = false;
+        var defaults = data.sets();
+        for (int i = 0; i < 8; i++) {
+            require(defaults.at(i) == i, "Default loadout");
+            for (int spell = 0; spell < 8; spell++) {
+                var layout = defaults.assign(i, spell, 100);
+                require(layout.at(i) == spell && layout.active() == 0, "Assignment");
+                for (int j = 0; j < 8; j++) if (j != i) require(layout.at(j) == (j == spell ? -1 : j), "Move without duplicates");
+                require((i < 4 ? layout : layout.toggle()).technique(i % 4) == spell, "Cast resolution");
+            }
+        }
+        require(defaults.assign(1, 7, 99).equals(defaults), "Locked ultimate");
+        data.level = 100;
+        data.cooldowns[7] = 113;
+        data.setLayout(defaults.assign(0, 7, 100).assign(5, 7, 100).toggle());
+        data.active = 1;
+        require(data.sets().equals(defaults), "New grimoire must have default sets");
+        data.setLayout(defaults.assign(2, 6, 100));
+        var restored = new Progression();
+        restored.load(data.save());
+        require(restored.sets().technique(2) == 6 && restored.sets().active() == 0, "Secondary set");
+        restored.active = 0;
+        require(restored.sets().technique(1) == 7 && restored.sets().active() == 1, "Primary set");
+        restored.setLayout(restored.sets().toggle());
+        require(restored.sets().technique(0) == -1 && restored.sets().at(7) == -1
+                && !restored.sets().equipped(-1) && restored.cooldowns[7] == 113, "Empty slots survive reload");
+        restored.setLayout(restored.sets().assign(0, 7, 100));
+        require(restored.sets().technique(0) == 7 && restored.sets().at(5) == -1
+                && restored.cooldowns[7] == 113, "Moving back keeps cooldown");
+        var legacy = new com.arcanegrimoires.data.SpellSets((int)defaults.toggle().packed() | 7);
+        require(legacy.at(0) == -1 && legacy.at(7) == 7, "Prefer active set on migration");
+        restored.choose(new Grimoires.Selection(b, a));
+        require(restored.sets().technique(2) == 6, "Sets follow book identity");
+        System.out.println("Spell sets: verified assignments, unlocks, persistence and shared cooldowns.");
     }
 
     private static void verifyRebinding() {

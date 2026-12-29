@@ -12,20 +12,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import static com.arcanegrimoires.ritual.RitualSequence.*;
+
 public final class GrimoireRitualEntity extends Entity {
-    public static final int DURATION = 180;
-    public static final int APPROACH = 128;
-    public static final int REVEAL = 150;
-    public static final int EQUIP = 163;
-    private static final int FIRST_DISCARD = 58;
-    private static final int DISCARD_INTERVAL = 6;
+    private static final EntityDataAccessor<Integer> OWNER = SynchedEntityData.defineId(GrimoireRitualEntity.class, EntityDataSerializers.INT);
+    private String pending = "";
     private static final EntityDataAccessor<Long> ORDER = SynchedEntityData.defineId(GrimoireRitualEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> START = SynchedEntityData.defineId(GrimoireRitualEntity.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<String> FIRST = SynchedEntityData.defineId(GrimoireRitualEntity.class, EntityDataSerializers.STRING);
@@ -40,6 +37,7 @@ public final class GrimoireRitualEntity extends Entity {
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder data) {
+        data.define(OWNER, -1);
         data.define(ORDER, 0L);
         data.define(START, 0L);
         data.define(FIRST, "");
@@ -52,74 +50,67 @@ public final class GrimoireRitualEntity extends Entity {
         entityData.set(ORDER, RitualOrder.shuffle(player.getRandom()));
         entityData.set(START, level().getGameTime());
         entityData.set(FIRST, first);
-        entityData.set(SECOND, second);
+        entityData.set(OWNER, player.getId());
+        pending = second;
         entityData.set(FACING, player.getYRot());
     }
 
     public AbstractGrimoire first() { return Grimoires.get(entityData.get(FIRST)); }
     public AbstractGrimoire second() { return Grimoires.get(entityData.get(SECOND)); }
     public AbstractGrimoire book(int slot) { return RitualOrder.book(entityData.get(ORDER), slot); }
-    public int winner(int slot) { return RitualOrder.winner(entityData.get(ORDER), slot, first(), second()); }
+    public int ownerId() { return entityData.get(OWNER); }
+    public int duration() { return RitualSequence.duration(!pending.isEmpty() || second() != null); }
+    public int firstSlot() { return RitualOrder.slot(entityData.get(ORDER), first()); }
+    public Vec3 front() { return Vec3.directionFromRotation(0, facing()); }
     public float facing() { return entityData.get(FACING); }
     public float age(float partial) { return Math.max(0, level().getGameTime() - entityData.get(START) + partial); }
 
-    public static float eased(float value) {
-        return (1 - Mth.cos(Mth.PI * Mth.clamp(value, 0, 1))) * .5F;
-    }
-
-    public int vanishAt(int index) {
-        return FIRST_DISCARD + DISCARD_INTERVAL * RitualOrder.discardRank(entityData.get(ORDER), index, first(), second());
-    }
-
-    public Vec3 orbit(int index, float age) {
-        double acceleration = Math.max(0, age - 43);
-        double angle = 2 * Math.PI * index / RitualOrder.SIZE + age * .031 + acceleration * acceleration * .00048;
-        return new Vec3(Math.cos(angle) * 3.8, 1.29 + .26 * Math.sin(angle * 2), Math.sin(angle) * 3.8);
-    }
-
     public Vec3 bookPosition(int slot, float age) {
-        Vec3 orbit = orbit(slot, age);
-        int lane = winner(slot);
-        if (lane < 0) { return orbit; }
-        boolean dual = second() != null;
-        if (dual && age >= 98) {
-            double angle = age * .15 + lane * Math.PI;
-            Vec3 pair = new Vec3(Math.cos(angle) * 2.65, 1.72 + .24 * Math.sin(angle * 2), Math.sin(angle) * 2.65);
-            orbit = orbit.lerp(pair, eased((age - 98) / 14));
-        }
-        if (age < APPROACH) { return orbit; }
-        Vec3 forward = Vec3.directionFromRotation(0, facing());
-        Vec3 side = new Vec3(-forward.z, 0, forward.x);
-        Vec3 front = forward.scale(1.92).add(0, 1.96, 0);
-        if (dual) { front = front.add(side.scale(lane == 0 ? -.85 : .85)); }
-        Vec3 rest = GrimoireOrbit.offset(GrimoireOrbit.phase(entityData.get(START) + (double) age) + lane * Math.PI);
-        return orbit.lerp(front, eased((age - APPROACH) / 18)).lerp(rest, eased((age - EQUIP) / (DURATION - EQUIP)));
+        int delta = slot - firstSlot();
+        return delta == 0 && age >= REVEAL ? delivery(front(), false, age - REVEAL)
+                : orbit(front(), delta, age);
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel world) || first() == null) { return; }
+        if (!(level() instanceof ServerLevel world) || first() == null) return;
         int age = (int) age(0);
-        if (age >= DURATION + 2) { discard(); return; }
+        if (age >= duration() + 2) { discard(); return; }
+        int winner = firstSlot();
         for (int i = 0; i < RitualOrder.SIZE; i++) {
-            if (winner(i) < 0 && age == vanishAt(i)) {
-                Vec3 at = position().add(orbit(i, age));
-                int color = book(i).color;
-                var dust = new DustParticleOptions(new Vector3f((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F,
-                        (color & 255) / 255F), .74F);
-                world.sendParticles(dust, at.x, at.y, at.z, 13, .22, .24, .22, .03);
-                world.sendParticles(ParticleTypes.ASH, at.x, at.y, at.z, 5, .19, .15, .19, .028);
-                world.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.PLAYERS, .25F, 1.1F + i * .035F);
+            if (i == winner || age != discardTime(i, winner)) continue;
+            Vec3 at = position().add(bookPosition(i, age));
+            int color = book(i).color;
+            var dust = new DustParticleOptions(new Vector3f((color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F,
+                    (color & 255) / 255F), .8F);
+            world.sendParticles(dust, at.x, at.y, at.z, 17, .21, .24, .21, .03);
+            world.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 7, .16, .19, .16, .035);
+            world.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.PLAYERS, .4F, .8F + (age-52)*.016F);
+        }
+        if (age >= SURPRISE && !pending.isEmpty()) {
+            entityData.set(SECOND, pending);
+            pending = "";
+            world.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY()+.25, getZ(), 56, 1.6, .12, 1.6, .13);
+            world.playSound(null, blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1F, 1.05F);
+            world.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1F, .85F);
+            for (int i = 0; i < 24; i++) {
+                double a = Math.TAU * i / 24;
+                world.sendParticles(ParticleTypes.END_ROD, getX()+Math.cos(a), getY()+.2, getZ()+Math.sin(a),
+                        0, .12*Math.cos(a), 1, .12*Math.sin(a), .35 + .06*(i%4));
             }
         }
-        if (age == REVEAL) {
-            if (second() != null) {
-                world.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 2.6, getZ(), 14, .20, 1.8, .20, .04);
-            }
-            world.playSound(null, blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, .86F, 1.4F);
-            world.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1, .84F);
+        boolean extra = second() != null;
+        int time = age - (extra ? SECOND_REVEAL : REVEAL);
+        if (time == 0) {
+            world.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1, extra ? 1.35F : .84F);
             world.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, .8F, 1.35F);
+        }
+        if (time == BURST) {
+            Vec3 at = position().add(delivery(front(), extra, time));
+            world.sendParticles((extra ? second() : first()).particle, at.x, at.y, at.z, 32, .38, .26, .38, .08);
+            world.sendParticles(ParticleTypes.END_ROD, at.x, at.y, at.z, 18, .18, .14, .18, .09);
+            world.playSound(null, blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1F, extra ? 1.35F : 1F);
         }
     }
 
