@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.magic.Pillars;
+import com.arcanegrimoires.magic.SeismicLeap;
 import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.net.ArcaneVisuals.SpellCue;
 import com.arcanegrimoires.net.StoneCue;
@@ -18,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SpreadingSnowyDirtBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,7 +32,8 @@ import java.util.Map;
 /** Everything the reworked Roca Primordial draws, driven by {@link StoneCue}. Pieces are built from the local rock. */
 final class StoneView {
     private static final int AMBER = 0xFFD27A, OCHRE = 0xC89145;
-    private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9;
+    private static final int LIMIT = 96, SPIKE_LIFE = 34, BURST_LIFE = 26, ECHO_LIFE = 14, ROCK_LIFT = 6, HAMMER_REST = 12, HAMMER_CRUMBLE = 9,
+            WAVE_LIFE = SeismicLeap.STEPS + 9, QUAKE_SETTLE = 11;
 
     private record Key(int player, long id) {}
     private record Pillar(Vec3 foot, BlockState stone, int height, int end, List<BlockState> layers, StoneProp prop) {
@@ -43,6 +46,21 @@ final class StoneView {
     private record Spike(Vec3 foot, Vec3 heading, StoneProp prop, int seed, int start) {}
     private record Burst(Vec3 foot, BlockState stone, int height, List<BlockState> layers, StoneProp prop, boolean strong, int start) {}
     private record Echo(Vec3 center, double radius, int start) {}
+
+    /** The ring of raised ground. Every sector wears the blocks it is rolling over. */
+    private record Wave(Vec3 center, double[][] ground, StoneProp[] props, BlockState[] worn, List<Clod> clods, int start) {}
+    /** A stone the wave leaves behind it. */
+    private record Clod(Vec3 at, BlockState stone, int step, int seed) {}
+    private record Slab(Vec3 at, StoneProp prop, float yaw, float size, int delay) {}
+    private static final class Quake {
+        final Vec3 center;
+        final List<Slab> slabs = new ArrayList<>();
+        final List<List<Vec3>> fissures = new ArrayList<>();
+        final int start = tick;
+        int end, jolt = tick;
+
+        Quake(Vec3 center) { this.center = center; }
+    }
 
     private static final class Rock {
         Vec3 from, to;
@@ -67,6 +85,8 @@ final class StoneView {
     private static final List<Spike> SPIKES = new ArrayList<>();
     private static final List<Burst> BURSTS = new ArrayList<>();
     private static final List<Echo> ECHOES = new ArrayList<>();
+    private static final List<Wave> WAVES = new ArrayList<>();
+    private static final Map<Long, Quake> QUAKES = new LinkedHashMap<>();
     private static int tick;
 
     private StoneView() {}
@@ -91,7 +111,7 @@ final class StoneView {
                 var layers = known != null ? known.layers : Pillars.column(Minecraft.getInstance().level,
                         BlockPos.containing(cue.point()).below(), cue.a());
                 PILLARS.put(cue.id(), new Pillar(cue.point(), cue.stone(), cue.a(), tick + cue.b(), layers,
-                        known != null ? known.prop : StoneProp.pillar(layers, BlockPos.containing(cue.point()))));
+                        known != null ? known.prop : StoneProp.ground(StoneProp.Shape.PILLAR, layers, BlockPos.containing(cue.point()))));
             }
             case SHATTER -> {
                 var broken = PILLARS.remove(cue.id());
@@ -101,6 +121,16 @@ final class StoneView {
             case SPIKE -> add(SPIKES, new Spike(cue.point(), cue.other(),
                     new StoneProp(StoneProp.Shape.SPIKE, StoneProp.tint(cue.stone())).play("erupt", false, 0), cue.a() * 31 + (int) cue.id(), tick));
             case ECHO -> add(ECHOES, new Echo(cue.point(), Mth.clamp(cue.other().x, 0, 16), tick));
+            case WAVE -> {
+                var level = Minecraft.getInstance().level;
+                if (WAVES.size() < 8) { add(WAVES, raise(level, cue.point())); }
+            }
+            case QUAKE -> {
+                if (cue.a() < 0 || cue.a() > SeismicLeap.QUAKE_TICKS || cue.a() == 0 && !QUAKES.containsKey(cue.id()) || QUAKES.size() > 24) { return; }
+                var quake = QUAKES.computeIfAbsent(cue.id(), id -> breakGround(cue.point(), Mth.clamp(cue.other().x, 1, 8)));
+                quake.end = tick + cue.a();
+                quake.jolt = tick;
+            }
             case ROCK -> {
                 var rock = ROCKS.computeIfAbsent(new Key(cue.player(), cue.id()), key -> {
                     var fresh = new Rock();
@@ -150,7 +180,8 @@ final class StoneView {
     }
 
     static boolean visible() {
-        return !(PILLARS.isEmpty() && ROCKS.isEmpty() && HAMMERS.isEmpty() && SPIKES.isEmpty() && BURSTS.isEmpty() && ECHOES.isEmpty());
+        return !(PILLARS.isEmpty() && ROCKS.isEmpty() && HAMMERS.isEmpty() && SPIKES.isEmpty() && BURSTS.isEmpty() && ECHOES.isEmpty()
+                && WAVES.isEmpty() && QUAKES.isEmpty());
     }
 
     static void clear() {
@@ -160,6 +191,8 @@ final class StoneView {
         SPIKES.clear();
         BURSTS.clear();
         ECHOES.clear();
+        WAVES.clear();
+        QUAKES.clear();
     }
 
     static void update(ClientLevel level, int now) {
@@ -169,6 +202,8 @@ final class StoneView {
         SPIKES.removeIf(spike -> tick - spike.start >= SPIKE_LIFE);
         BURSTS.removeIf(burst -> tick - burst.start >= BURST_LIFE);
         ECHOES.removeIf(echo -> tick - echo.start >= ECHO_LIFE);
+        WAVES.removeIf(wave -> tick - wave.start >= WAVE_LIFE);
+        QUAKES.values().removeIf(quake -> tick - quake.end >= QUAKE_SETTLE);
         HAMMERS.values().removeIf(hammer -> {
             if (tick != hammer.changed && hammer.phase != StoneHammer.CHARGE) {
                 hammer.previous = hammer.center;
@@ -197,6 +232,8 @@ final class StoneView {
         for (var rock : ROCKS.values()) { if (near(rock.to, eye)) { rock(stack, buffers, glow, rock, time); } }
         for (var burst : BURSTS) { if (near(burst.foot, eye)) { burst(stack, buffers, glow, burst, time - burst.start); } }
         for (var echo : ECHOES) { if (near(echo.center, eye)) { shock(glow, echo.center, echo.radius, (time - echo.start) / ECHO_LIFE); } }
+        for (var wave : WAVES) { if (near(wave.center, eye)) { wave(stack, buffers, glow, wave, time); } }
+        for (var quake : QUAKES.values()) { if (near(quake.center, eye)) { quake(stack, buffers, glow, quake, time); } }
         for (var hammer : HAMMERS.values()) { if (near(hammer.center, eye)) { hammer(stack, buffers, glow, hammer, time, partial); } }
     }
 
@@ -235,6 +272,8 @@ final class StoneView {
     /** A piece of local rock centered on the current origin. */
     private static void chunk(PoseStack stack, MultiBufferSource buffers, BlockState stone, double w, double h, double d, int light) {
         if (w < .01 || h < .01 || d < .01) { return; }
+        // A loose block has no biome, so its grass would come out in the wrong green.
+        if (stone.getBlock() instanceof SpreadingSnowyDirtBlock) { stone = Blocks.DIRT.defaultBlockState(); }
         stack.pushPose();
         stack.scale((float) w, (float) h, (float) d);
         stack.translate(-.5, -.5, -.5);
@@ -359,6 +398,137 @@ final class StoneView {
             glow.line(center.add(out.scale(radius * open * .45)).add(0, .08, 0), center.add(out.scale(radius * open)).add(0, .08, 0),
                     new Vec3(0, 1, 0), .09, AMBER, alpha * .8F);
         }
+    }
+
+    private static Wave raise(ClientLevel level, Vec3 center) {
+        var ground = SeismicLeap.trace(level, center);
+        var clods = new ArrayList<Clod>();
+        for (int sector = 0; sector < SeismicLeap.SECTORS; sector++) {
+            for (int step = 3 + sector % 3; step <= SeismicLeap.STEPS; step += 4) {
+                double y = ground[sector][step];
+                if (Double.isNaN(y)) { break; }
+                int seed = sector * 37 + step;
+                Vec3 at = SeismicLeap.point(center, sector, step, y).add((noise(seed) - .5) * .9, 0, (noise(seed + 5) - .5) * .9);
+                clods.add(new Clod(at, Pillars.column(level, BlockPos.containing(at.x, y - .5, at.z), 1).getFirst(), step, seed));
+            }
+        }
+        return new Wave(center, ground, new StoneProp[SeismicLeap.SECTORS], new BlockState[SeismicLeap.SECTORS], clods, tick);
+    }
+
+    /** The ring grows out of the ground, travels, and breaks forwards where it ends or where something stops it. */
+    private static void wave(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Wave wave, float time) {
+        var level = Minecraft.getInstance().level;
+        float age = time - wave.start;
+        double step = Math.min(age, SeismicLeap.STEPS + (age - SeismicLeap.STEPS) * .25), r = step * SeismicLeap.STRIDE;
+        double width = Math.max(.35, r) * Math.PI * 2 / SeismicLeap.SECTORS;
+        for (int sector = 0; sector < SeismicLeap.SECTORS; sector++) {
+            var ground = wave.ground[sector];
+            int from = Mth.clamp((int) step, 0, SeismicLeap.STEPS), to = Math.min(from + 1, SeismicLeap.STEPS), last = from;
+            while (last > 0 && Double.isNaN(ground[last])) { last--; }
+            // Against a wall this stretch stays put and falls apart.
+            double stopped = from - last, reach = stopped > 0 ? last : step;
+            if (Double.isNaN(ground[last]) || stopped > 5) { continue; }
+            double y = stopped > 0 || Double.isNaN(ground[to]) ? ground[last] : Mth.lerp(Math.clamp(step - from, 0, 1), ground[from], ground[to]);
+            Vec3 at = SeismicLeap.point(wave.center, sector, reach, y);
+            BlockPos under = BlockPos.containing(at.x, y - .5, at.z);
+            var layers = Pillars.column(level, under, 2);
+            if (wave.props[sector] == null) { wave.props[sector] = StoneProp.ground(StoneProp.Shape.WAVE, layers, under).play("surge", false, 0); }
+            else if (wave.worn[sector] != layers.getLast()) { wave.props[sector].dress(layers, under); }
+            wave.worn[sector] = layers.getLast();
+            double swell = .7 + .45 * Math.sin(Math.PI * Mth.clamp(age / SeismicLeap.STEPS, 0, .75));
+            stack.pushPose();
+            stack.translate(at.x, at.y - .02 - stopped * .3, at.z);
+            double angle = sector * Math.PI * 2 / SeismicLeap.SECTORS;
+            stack.mulPose(Axis.YP.rotation((float) Math.atan2(-Math.cos(angle), -Math.sin(angle))));
+            stack.scale((float) (width / 2 * 1.22), (float) (swell * (.86 + .28 * noise(sector * 7 + 2))), (float) (.55 + .5 * Mth.clamp(r / 5, 0, 1)));
+            wave.props[sector].render(stack, buffers, time, lightAt(at.add(0, .7, 0)));
+            stack.popPose();
+        }
+        for (var clod : wave.clods) {
+            double since = age - clod.step - 1.5;
+            if (since < 0) { continue; }
+            double size = (.22 + .3 * noise(clod.seed + 2)) * (1 - ease((age - SeismicLeap.STEPS + 4) / (WAVE_LIFE - SeismicLeap.STEPS + 4)));
+            double hop = Math.max(0, .5 * Math.sin(Math.min(1, since / 6) * Math.PI));
+            stack.pushPose();
+            stack.translate(clod.at.x, clod.at.y + hop + size * .1, clod.at.z);
+            stack.mulPose(Axis.YP.rotation((float) (noise(clod.seed + 3) * 6)));
+            stack.mulPose(Axis.XP.rotation((float) (Math.min(since, 6) * .4 * noise(clod.seed + 4) + .3)));
+            chunk(stack, buffers, clod.stone, size, size * .8, size, lightAt(clod.at.add(0, .5, 0)));
+            stack.popPose();
+        }
+        if (age < 14) { shock(glow, wave.center, 3, age / 14); }
+    }
+
+    private static Quake breakGround(Vec3 center, double radius) {
+        var level = Minecraft.getInstance().level;
+        var quake = new Quake(center);
+        int seed = (int) (center.x * 31 + center.z * 17);
+        int[] counts = {1, 5, 9};
+        double[] reach = {0, .46, .84};
+        for (int ring = 0, n = 0; ring < counts.length; ring++) {
+            for (int i = 0; i < counts[ring]; i++, n++) {
+                double angle = (i + noise(seed + n) * .5) * Math.PI * 2 / counts[ring] + ring * .7, r = reach[ring] * radius * (.92 + .16 * noise(seed + n + 50));
+                double x = center.x + Math.cos(angle) * r, z = center.z + Math.sin(angle) * r, y = SeismicLeap.surface(level, x, center.y, z);
+                if (Double.isNaN(y)) { continue; }
+                BlockPos under = BlockPos.containing(x, y - .5, z);
+                quake.slabs.add(new Slab(new Vec3(x, y, z), StoneProp.ground(StoneProp.Shape.SLAB, Pillars.column(level, under, 2), under),
+                        (float) (noise(seed + n + 90) * Math.PI * 2), (float) ((ring == 0 ? 1.3 : ring == 1 ? 1.05 : .8) * (.88 + .24 * noise(seed + n + 70))), ring * 2 + n % 3));
+            }
+        }
+        for (int i = 0; i < 7; i++) {
+            var line = new ArrayList<Vec3>();
+            double angle = i * Math.PI * 2 / 7 + noise(seed + i + 200) * .5;
+            for (int k = 0; k <= 6; k++) {
+                double bend = angle + (k == 0 ? 0 : (noise(seed + i * 9 + k + 300) - .5) * .75), r = radius * k / 6;
+                double x = center.x + Math.cos(bend) * r, z = center.z + Math.sin(bend) * r, y = SeismicLeap.surface(level, x, center.y, z);
+                if (Double.isNaN(y)) { break; }
+                line.add(new Vec3(x, y + .05, z));
+            }
+            quake.fissures.add(line);
+        }
+        return quake;
+    }
+
+    private static void quake(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Quake quake, float time) {
+        float age = time - quake.start, over = time - quake.end;
+        double kick = Math.exp(-(time - quake.jolt) * .28);
+        for (var slab : quake.slabs) {
+            float own = age - slab.delay;
+            if (own < 0) { continue; }
+            slab.prop.play(over > 0 ? "settle" : own < 8 ? "open" : "heave", over <= 0 && own >= 8, 0);
+            slab.prop.crack = over > 4 ? -1 : 1;
+            slab.prop.heat = (float) (.45 + .55 * kick);
+            stack.pushPose();
+            stack.translate(slab.at.x, slab.at.y + .16 * kick, slab.at.z);
+            stack.mulPose(Axis.YP.rotation(slab.yaw));
+            stack.scale(slab.size, (float) (slab.size * (1.35 + .4 * kick)), slab.size);
+            slab.prop.render(stack, buffers, time, lightAt(slab.at.add(0, .6, 0)));
+            stack.popPose();
+        }
+        float fade = Mth.clamp(over > 0 ? 1 - over / QUAKE_SETTLE : 1, 0, 1), alpha = (float) (.5 + .5 * kick) * fade;
+        double open = ease(age / 8);
+        for (var line : quake.fissures) {
+            for (int k = 1; k < line.size() && k <= open * 6 + .01; k++) {
+                glow.line(line.get(k - 1), line.get(k), new Vec3(0, 1, 0), .15 * (1.15 - k / 7.0), AMBER, alpha);
+            }
+        }
+        glow.circle(quake.center.add(0, .07, 0), SeismicLeap.QUAKE_RADIUS * open, time * .01, 40, OCHRE, .6F * fade);
+        if (time - quake.jolt < 12 && over <= 0) { shock(glow, quake.center, SeismicLeap.QUAKE_RADIUS, (time - quake.jolt) / 12); }
+    }
+
+    /** A short tremor of the camera, in degrees, for whoever stands near a wave or a quake. */
+    static Vec3 shake(Vec3 viewer, float time) {
+        double strength = 0;
+        for (var wave : WAVES) {
+            double age = time - wave.start, far = Math.abs(viewer.distanceTo(wave.center) - age * SeismicLeap.STRIDE);
+            strength += .8 * Math.max(0, 1 - far / 7) * Math.max(0, 1 - age / WAVE_LIFE);
+        }
+        for (var quake : QUAKES.values()) {
+            double close = Math.max(0, 1 - viewer.distanceTo(quake.center) / 9);
+            if (time < quake.end) { strength += close * (.12 + .6 * Math.exp(-(time - quake.jolt) * .3)); }
+        }
+        strength = Math.min(1.2, strength);
+        return strength < .01 ? Vec3.ZERO : new Vec3(Math.sin(time * 2.7), Math.sin(time * 2.1 + 1), Math.sin(time * 3.1 + 2)).scale(strength * .8);
     }
 
     private static void hammer(PoseStack stack, MultiBufferSource buffers, ArcaneMesh glow, Hammer hammer, float time, float partial) {

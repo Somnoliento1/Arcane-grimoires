@@ -159,9 +159,9 @@ public final class GrimoireChecks {
             }
             if (book.id.equals("primordial_stone")) {
                 // The pillars come first so the pillar combo is available from the second unlock.
-                costs[1] = 10; costs[2] = 12; costs[3] = 19;
-                String[] shapes = {"STALAGMITES", "ROCK_THROW", "SEISMIC", "GRANITE"};
-                int[] cooldowns = {4, 3, 8, 18};
+                costs[1] = 12; costs[2] = 10; costs[3] = 19;
+                String[] shapes = {"STALAGMITES", "SEISMIC", "ROCK_THROW", "GRANITE"};
+                int[] cooldowns = {4, 8, 3, 18};
                 for (int i = 0; i < 4; i++) {
                     require(book.spells.get(i).cooldownSeconds() == cooldowns[i]
                             && shapes[i].equals(String.valueOf(SpellVisual.get(book, i).shape())), "Stone slot " + i);

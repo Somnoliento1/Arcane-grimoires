@@ -123,6 +123,13 @@ public final class MechanicsChecks {
                 && StoneHammer.damage(0) == 18 && StoneHammer.damage(1) == 32
                 && StoneHammer.radius(0) == 4 && StoneHammer.radius(1) == 6, "Hammer charge");
         check(StoneHammer.ECHO_TICKS > 10, "Echoes must outlast the invulnerability window");
+        var flat = new double[SeismicLeap.SECTORS][SeismicLeap.STEPS + 1];
+        for (var sector : flat) { java.util.Arrays.fill(sector, 64); }
+        flat[0][4] = flat[0][5] = Double.NaN;
+        Vec3 origin = new Vec3(0, 64, 0);
+        check(SeismicLeap.REACH == 9 && SeismicLeap.PULSE > 10, "The wave reaches 9 blocks and its quakes outlast invulnerability");
+        check(SeismicLeap.swept(flat, origin, new Vec3(0, 64, 8), 2) && !SeismicLeap.swept(flat, origin, new Vec3(0, 68, 8), 2)
+                && !SeismicLeap.swept(flat, origin, new Vec3(4 * SeismicLeap.STRIDE, 64, 0), 2), "The wave spares the airborne and stops at walls");
         check(Pillars.LIMIT == 3 && Pillars.LIFE == 240, "Pillar limits");
         check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
                 && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)

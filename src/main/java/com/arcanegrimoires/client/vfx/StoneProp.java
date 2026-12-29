@@ -44,7 +44,8 @@ import java.util.Map;
 /** One animated Blockbench model of the Roca Primordial. Its clock is the scene's, so it follows the server cues. */
 final class StoneProp implements GeoAnimatable {
     enum Shape {
-        HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar");
+        HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar"),
+        WAVE("earth_wave"), SLAB("quake_slab");
 
         private final ResourceLocation model, texture, animations;
 
@@ -53,6 +54,9 @@ final class StoneProp implements GeoAnimatable {
             texture = ArcaneGrimoires.id("textures/entity/stone/" + name + ".png");
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
         }
+
+        /** Dressed in the blocks of the ground instead of a texture of its own. */
+        boolean ground() { return this == PILLAR || this == WAVE || this == SLAB; }
     }
 
     private static final ResourceLocation[] CRACKS = {ArcaneGrimoires.id("block/stone/pillar_cracks_1"),
@@ -62,7 +66,7 @@ final class StoneProp implements GeoAnimatable {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final Shape shape;
     private final int tint;
-    /** For the pillar: how the ground's own blocks dress each layer of the model, from the bottom up. */
+    /** How the ground's own blocks dress each layer of a model made of it, from the bottom up. */
     private Skin[] skins;
     /** Stage of the glowing cracks, or -1, and how bright they are. */
     int crack = -1;
@@ -108,10 +112,14 @@ final class StoneProp implements GeoAnimatable {
         }
     }
 
-    static StoneProp pillar(List<BlockState> layers, BlockPos foot) {
-        var prop = new StoneProp(Shape.PILLAR, 0xFFFFFFFF);
-        prop.skins = layers.stream().map(state -> Skin.of(state, foot)).toArray(Skin[]::new);
-        return prop;
+    static StoneProp ground(Shape shape, List<BlockState> layers, BlockPos foot) {
+        return new StoneProp(shape, 0xFFFFFFFF).dress(layers, foot);
+    }
+
+    /** Puts on the blocks found at a spot, from the bottom up. */
+    StoneProp dress(List<BlockState> layers, BlockPos foot) {
+        skins = layers.stream().map(state -> Skin.of(state, foot)).toArray(Skin[]::new);
+        return this;
     }
 
     /** The pale models take the colour of the rock they were torn from. */
@@ -158,7 +166,7 @@ final class StoneProp implements GeoAnimatable {
 
         Renderer(Shape shape) {
             super(new Model(shape));
-            if (shape == Shape.PILLAR) {
+            if (shape.ground()) {
                 addRenderLayer(new Cracks(this));
                 return;
             }
@@ -247,7 +255,7 @@ final class StoneProp implements GeoAnimatable {
 
         @Override public ResourceLocation getModelResource(StoneProp prop) { return shape.model; }
         @Override public ResourceLocation getTextureResource(StoneProp prop) {
-            return shape == Shape.PILLAR ? InventoryMenu.BLOCK_ATLAS : shape.texture;
+            return shape.ground() ? InventoryMenu.BLOCK_ATLAS : shape.texture;
         }
         @Override public ResourceLocation getAnimationResource(StoneProp prop) { return shape.animations; }
 

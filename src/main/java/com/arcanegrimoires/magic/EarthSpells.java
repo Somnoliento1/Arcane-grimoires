@@ -56,34 +56,6 @@ public final class EarthSpells {
         });
     }
 
-    public static void leap(Cast c) {
-        if (!c.player.onGround()) {
-            c.fail("message.arcane_grimoires.ground");
-            return;
-        }
-        c.move(c.player, c.forward.scale(0.27).add(0, 0.92, 0));
-        c.sound(SoundEvents.STONE_BREAK, c.player.position(), 0.8F, 0.7F);
-        c.later(90, age -> {
-            if (age < 5 || !c.player.onGround()) {
-                c.player.resetFallDistance();
-                return true;
-            }
-            Vec3 center = c.player.position();
-            c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 0.64F, 0.64F);
-            for (int ray = 0; ray < 9; ray++) {
-                double angle = ray * Math.PI * 2 / 9;
-                for (int i = 1; i <= 7; i++) {
-                    c.particles(SHARDS, center.add(Math.cos(angle) * i * 0.7, 0.1, Math.sin(angle) * i * 0.7), 6, 0.2, 0.08);
-                }
-            }
-            c.enemies(center, 7).forEach(hit -> {
-                c.damage(hit, 5);
-                hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 90, 2));
-            });
-            return false;
-        });
-    }
-
     public static void skin(Cast c) {
         c.buff(new MobEffectInstance(MobEffects.ABSORPTION, 200, 3));
         c.buff(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
