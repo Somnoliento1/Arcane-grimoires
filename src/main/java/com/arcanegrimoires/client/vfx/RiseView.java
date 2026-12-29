@@ -5,6 +5,8 @@ import com.arcanegrimoires.magic.RaisedGround.Rider;
 import com.arcanegrimoires.magic.Weight;
 import com.arcanegrimoires.net.RiseCue;
 import com.mojang.blaze3d.vertex.PoseStack;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -49,6 +51,8 @@ public final class RiseView {
     /** How long each splinter is seen, how many kinds of flight there are, and how many hit at the same time. One leaves on every tick. */
     static final int SHOWN = 15, KINDS = 3, VOLLEY = 3;
     private static final float SPLINTER = .2F;
+    /** Tick in which the blocks begin to come off. */
+    private static final int TEAR = 3;
     private static ClientLevel world;
 
     /** @param at its middle, from the middle of the ground that comes up @param delay ticks that the blow takes to reach it */
@@ -61,6 +65,8 @@ public final class RiseView {
     private final List<Rider> riders;
     private final List<Piece> pieces = new ArrayList<>(), wave = new ArrayList<>();
     private final List<Hole> holes = new ArrayList<>();
+    /** The blocks that went up, which are missing from the ground in the meantime. */
+    private final LongOpenHashSet torn = new LongOpenHashSet();
     private final Vec3 middle;
     private double radius;
     /** How high the splinters of each enemy can fly before there is a ceiling. */
@@ -110,6 +116,7 @@ public final class RiseView {
         GROUNDS.clear();
         RIDERS.clear();
         RaisedGround.dropHere();
+        Hollow.tear(null, LongSets.EMPTY_SET);
         world = null;
     }
 
@@ -145,13 +152,17 @@ public final class RiseView {
             radius = Math.max(radius, out + .5);
             int side = direction(at, 8);
             pieces.add(new Piece(top, pos, at, 1, rim && out > .3 ? EDGE + side : CENTER, 0));
+            torn.add(pos.asLong());
             var cover = world.getBlockState(pos.above());
             if (cover.getRenderShape() == RenderShape.MODEL && !cover.blocksMotion() && cover.getFluidState().isEmpty() && !cover.isAir()) {
                 pieces.add(new Piece(cover, pos.above(), at.add(0, 1, 0).add(cover.getOffset(world, pos.above())), 1, rim && out > .3 ? EDGE + side : CENTER, 0));
+                torn.add(pos.above().asLong());
             }
             var under = below(pos, 1, top);
+            boolean tip = tips.contains(pos) || inside > 1.7;
             if (inside > .5) { pieces.add(new Piece(under, pos.below(), at.add(0, -1, 0), .96F, out < .5 ? UNDER : UNDER + 1 + direction(at, 4), 0)); }
-            if (tips.contains(pos) || inside > 1.7) { pieces.add(new Piece(below(pos, 2, under), pos.below(2), at.add(0, -1.9, 0), .8F, TIP, 0)); }
+            if (tip) { pieces.add(new Piece(below(pos, 2, under), pos.below(2), at.add(0, -1.9, 0), .8F, TIP, 0)); }
+            for (int depth = 1; depth <= (tip ? 2 : inside > .5 ? 1 : 0) && LiftView.solid(world.getBlockState(pos.below(depth))); depth++) { torn.add(pos.below(depth).asLong()); }
             double height = pos.getY() + top.getShape(world, pos).max(Direction.Axis.Y);
             holes.add(new Hole(under, pos, new Vec3(pos.getX() + .5, height, pos.getZ() + .5), rim));
         }
@@ -263,14 +274,18 @@ public final class RiseView {
 
     static void tick(ClientLevel level, int tick) {
         if (level != world) { return; }
+        var missing = new LongOpenHashSet();
         GROUNDS.values().removeIf(ground -> {
             int age = tick - ground.start;
+            // From the first shake until it is back in its place.
+            if (age >= TEAR && age < ground.fall + RaisedGround.IMPACT) { missing.addAll(ground.torn); }
             ground.carry(level, age);
             ground.noise(age);
             if (age <= ground.fall + RaisedGround.STILL) { return false; }
             RIDERS.values().removeIf(other -> other == ground);
             return true;
         });
+        Hollow.tear(level, missing);
     }
 
     /** The server says where they are too, but late and in steps, and they have to stay on the blocks. */
@@ -309,7 +324,7 @@ public final class RiseView {
             // Bits of soil keep falling back into the hole.
             for (int i = 0; i < (age < RaisedGround.RAISED ? 3 : 1); i++) {
                 var hole = holes.get(random.nextInt(holes.size()));
-                LiftView.dust(world, hole.under, hole.under, hole.at.add(0, height - 1.6, 0), 2, .04);
+                LiftView.dust(world, hole.under, hole.under, hole.at.add(0, Math.max(.15, height - 1.6), 0), 2, .04);
             }
         }
         for (int i = 0; i < riders.size(); i++) {
@@ -473,7 +488,8 @@ public final class RiseView {
         for (int i = 0; i < holes.size(); i++) {
             var hole = holes.get(i);
             if (!LiftView.solid(world.getBlockState(hole.source))) { continue; }
-            LiftView.block(stack, buffers, world, hole.under, hole.source, hole.at.add(0, -.002, 0), new Quaternionf(), new Vector3f(1.001F, .02F, 1.001F), dim);
+            // Only where the terrain is drawn by something that does not know about the pits.
+            if (!Hollow.seen()) { LiftView.block(stack, buffers, world, hole.under, hole.source, hole.at.add(0, -.002, 0), new Quaternionf(), new Vector3f(1.001F, .02F, 1.001F), dim); }
             if (!hole.rim) { continue; }
             var out = hole.at.subtract(middle).multiply(1, 0, 1).normalize();
             var side = new Vec3(-out.z, 0, out.x);
@@ -486,15 +502,15 @@ public final class RiseView {
         }
         // It pushes up while it holds them, and down when they are thrown.
         boolean down = age >= fall + RaisedGround.WINDUP;
-        double top = Math.max(.1, height - 2.2);
+        double top = Math.max(.1, height - 2.2), floor = Hollow.seen() ? -1.2 : .05, wide = radius * .55;
         for (int i = 0; i < 3; i++) {
             float run = Mth.frac(age / 22 + i / 3F);
-            mesh.ring(middle.add(0, .1 + top * (down ? 1 - run : run), 0), EAST, NORTH, radius * (.95 - .4 * run), age * .06 + i, 32, .09, i == 0 ? PALE : VIOLET, open * .75F * Mth.sin(Mth.PI * run));
+            mesh.ring(middle.add(0, floor + (top - floor) * (down ? 1 - run : run), 0), EAST, NORTH, wide * (1 - .2 * run), age * .06 + i, 32, .06, i == 0 ? PALE : VIOLET, open * .7F * Mth.sin(Mth.PI * run));
         }
-        var before = middle.add(radius * .8, .05, 0);
+        var before = middle.add(wide, floor, 0);
         for (int i = 1; i <= 24; i++) {
-            var after = ArcaneMesh.radial(middle.add(0, .05, 0), EAST, NORTH, radius * .8, Math.TAU * i / 24);
-            mesh.gradient(before, after, after.add(0, top, 0), before.add(0, top, 0), VIOLET, open * .2F * (float) Math.min(1, 2 / radius), VIOLET, 0);
+            var after = ArcaneMesh.radial(middle.add(0, floor, 0), EAST, NORTH, wide, Math.TAU * i / 24);
+            mesh.gradient(before, after, after.add(0, top - floor, 0), before.add(0, top - floor, 0), VIOLET, open * .1F * (float) Math.min(1, 2 / radius), VIOLET, 0);
             before = after;
         }
         if (down) {
