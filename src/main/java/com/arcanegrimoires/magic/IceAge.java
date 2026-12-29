@@ -76,11 +76,11 @@ public final class IceAge {
             if (age%5==0) cast.effect(e,MobEffects.MOVEMENT_SLOWDOWN,5,2);
             int cap = e.getTicksRequiredToFreeze()+4;
             if (e.getTicksFrozen()<cap) e.setTicksFrozen(Math.min(cap,e.getTicksFrozen()+16));
-            if (age%20==19 && e.hurt(cast.level.damageSources().freeze(),2)) ElementalCombos.touch(cast,e);
+            if (age%20==19 && e.hurt(cast.level.damageSources().freeze(),cast.scaledDamage(2))) ElementalCombos.touch(cast,e);
         }
         for (int i=0;i<DROPS;i++) {
             if (age==launch(i)) {
-                double angle = i*2.399963, r = RADIUS * (7 + (i*13)%27) / 38.0;
+                double angle = i*2.399963, r = cast.radius(RADIUS) * (7 + (i*13)%27) / 38.0;
                 Vec3 point = foes.isEmpty() ? field.surface(r*Math.cos(angle),r*Math.sin(angle))
                         : cast.ground(foes.get(i%foes.size()).position());
                 strikes[i] = point;

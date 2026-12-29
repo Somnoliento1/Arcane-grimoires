@@ -297,6 +297,8 @@ public final class MagicRuntime {
     public static float effectiveArmor(DamageSource source, float armor) { return SteelDamage.effectiveArmor(source, armor); }
 
     public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        // Resolve the channel cost even if the ultimate just granted cinematic immunity.
+        if (source.is(com.arcanegrimoires.net.UltimateChannel.BACKLASH)) return true;
         var direct = source.getDirectEntity();
         var attacker = source.getEntity();
         if (SpellEffects.frozenBeforeAction(direct) || attacker != direct && SpellEffects.frozenBeforeAction(attacker)

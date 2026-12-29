@@ -137,8 +137,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     if ("thornwood".equals(r.id)) {
                         var font = Minecraft.getInstance().font;
                         for (int slot : new int[]{3, 5}) {
-                            var line = Component.literal(com.arcanegrimoires.book.Spell.REQUIRED_LEVELS[slot] + " · ")
-                                    .append(com.arcanegrimoires.client.ArcaneClient.spellKey(slot))
+                            var line = Component.translatable("gui.arcane_grimoires.level",
+                                    com.arcanegrimoires.book.Spell.REQUIRED_LEVELS[slot])
                                     .append(" · ").append(r.technique(slot));
                             float scale = Math.min(1F, 145F / font.width(line));
                             g.pose().pushPose();
