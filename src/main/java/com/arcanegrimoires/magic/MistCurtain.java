@@ -39,8 +39,8 @@ public final class MistCurtain {
         SpellEffects.ward(c.caster,SpellEffects.Ward.MIST,DURATION,(source,amount)->{
             if(!(source.getEntity() instanceof LivingEntity)||c.caster.getRandom().nextFloat()>=DODGE_CHANCE)return true;
             Vec3 at=c.caster.getBoundingBox().getCenter();
-            c.level.sendParticles(ParticleTypes.CLOUD,at.x,at.y,at.z,13,.38,.55,.38,.037);
-            c.level.sendParticles(ParticleTypes.BUBBLE_POP,at.x,at.y,at.z,6,.45,.28,.45,.018);
+            c.level.sendParticles(ParticleTypes.GLOW,at.x,at.y,at.z,14,.38,.55,.38,.037);
+            c.level.sendParticles(ParticleTypes.BUBBLE_POP,at.x,at.y,at.z,12,.45,.45,.45,.018);
             c.level.playSound(null,at.x,at.y,at.z,SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,SoundSource.PLAYERS,.7F,.8F);
             return false;
         });

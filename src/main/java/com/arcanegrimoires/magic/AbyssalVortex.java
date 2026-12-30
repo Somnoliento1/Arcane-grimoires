@@ -189,10 +189,7 @@ public final class AbyssalVortex {
         double angle = age * .21;
         Vec3 base = center.add(Math.cos(angle) * 2.5, .8, Math.sin(angle) * 2.5);
         Vec3 lip = center.add(Math.cos(angle + 2) * 5.9, HEIGHT - 1.5, Math.sin(angle + 2) * 5.9);
-        cast.particles(ParticleTypes.CLOUD, base, 22, 1.3, .09);
-        cast.particles(ParticleTypes.SPLASH, base, 16, 1.5, .16);
         cast.particles(ParticleTypes.BUBBLE_POP, lip, 20, 1.8, .08);
-        cast.fx(lip, 10);
     }
 
     private void implode() {

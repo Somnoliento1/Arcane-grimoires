@@ -22,7 +22,6 @@ import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -46,7 +45,7 @@ public final class MistCurtainClient {
     private static final RenderType MATERIAL=RenderType.create("arcane_marine_mist",DefaultVertexFormat.NEW_ENTITY,
             VertexFormat.Mode.QUADS,16384,false,true,RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(ArcaneGrimoires.id("textures/effect/marine_mist.png"),true,false))
+                    .setTextureState(new RenderStateShard.TextureStateShard(ArcaneGrimoires.id("textures/effect/abyss_mist.png"),false,false))
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
                     .setCullState(RenderStateShard.NO_CULL).setLightmapState(RenderStateShard.LIGHTMAP)
                     .setOverlayState(RenderStateShard.OVERLAY).setWriteMaskState(RenderStateShard.COLOR_WRITE)
@@ -151,13 +150,9 @@ public final class MistCurtainClient {
                 double r=allyInside?11+rng.nextDouble()*2:Math.sqrt(rng.nextDouble())*12.7;
                 Vec3 pos=zone.center.add(Math.cos(a)*r,.35+rng.nextDouble()*4.6,Math.sin(a)*r);
                 if(pos.distanceToSqr(eye)<(allyInside?36:ownerInside?16:6)||pos.distanceToSqr(eye)>48*48)continue;
-                ParticleOptions kind=n==0?ParticleTypes.CLOUD:n==1?ParticleTypes.CAMPFIRE_COSY_SMOKE:ParticleTypes.BUBBLE_POP;
-                if(allyInside)kind=ParticleTypes.BUBBLE_POP;
-                var particle=mc.particleEngine.createParticle(kind,pos.x,pos.y,pos.z,Math.cos(a+.8)*.018,.003,Math.sin(a+.8)*.018);
+                var particle=mc.particleEngine.createParticle(ParticleTypes.BUBBLE_POP,pos.x,pos.y,pos.z,Math.cos(a+.8)*.018,.003,Math.sin(a+.8)*.018);
                 if(particle!=null){
                     particle.setColor(.90F,.97F,1F);
-                    if(kind==ParticleTypes.CLOUD){particle.scale(1.4F);particle.setLifetime(37);}
-                    if(kind==ParticleTypes.CAMPFIRE_COSY_SMOKE){particle.scale(.88F);particle.setLifetime(55);}
                     budget--;
                 }
             }
@@ -184,7 +179,49 @@ public final class MistCurtainClient {
             if(context.frustum()!=null&&!context.frustum().isVisible(new AABB(z.center.x-14,z.center.y,z.center.z-14,z.center.x+14,z.center.y+6,z.center.z+14)))continue;
             renderZone(stack,out,z,eye,viewer,context.tickCounter().getGameTimeDeltaPartialTick(true));
         }
+        float partial=context.tickCounter().getGameTimeDeltaPartialTick(true);
+        var water=new AbyssWater(stack,eye,tick+partial);
+        for(var z:zones)seabed(water,z,viewer,partial);
+        water.finish();
         buffer.endBatch(MATERIAL);stack.popPose();
+    }
+
+    /** The mist brings the bottom of the sea with it: a film of water that turns over the ground, motes of light and jellyfish. */
+    private static void seabed(AbyssWater water,Zone zone,Vec3 viewer,float partial){
+        float age=zone.age(partial);
+        double fade=envelope(age);if(fade<=0)return;
+        boolean inside=MistCurtain.contains(zone.center,viewer);
+        // A rival inside sees nothing further than its own hand, so there is nothing to draw for it.
+        if(inside&&zone.rival)return;
+        Vec3 floor=zone.center.add(0,.06,0);
+        double radius=MistCurtain.RADIUS*AbyssWater.out(age/14);
+        water.lightAt(zone.center.add(0,2,0));
+        water.seal(floor,AbyssWater.EAST,AbyssWater.SOUTH,radius*.62*AbyssWater.out(age/10),age*.012,fade*(.16+.84*(1-AbyssWater.ease((age-14)/22))));
+        water.sheet(48,8,(u,v)->{
+            double r=radius*v,a=u*AbyssWater.TURN+v*1.6-age*.006;
+            return AbyssWater.around(floor.add(0,.05+.13*(1+Math.sin(r*.8-age*.07+Math.sin(a*3)))*(1-v*.6),0),r,a);
+        },AbyssWater.WATER.tint(0x0F6A8E,0x9BEFF2).tile(12,5).flow(.004,-.010).dense(.26,.55).lit(.8),(u,v)->fade*AbyssWater.ease((1-v)*5));
+        for(int arm=0;arm<6;arm++){
+            double phase=arm*AbyssWater.TURN/6-age*.007;
+            for(int half=-1;half<2;half+=2){
+                int turn=half;
+                water.lace(22,(u,v)->AbyssWater.around(floor.add(0,.30-.12*v,0),radius*(.12+.84*u)+turn*v*(.7+.4*Math.sin(u*17+phase)),phase+u*2.2),7,.012,(u,v)->fade*.45*AbyssWater.hill(.08+.86*u));
+            }
+        }
+        water.ripple(floor.add(0,.10,0),AbyssWater.UP,radius,1.2,fade*.7);
+        if(age<18)water.ripple(floor.add(0,.2,0),AbyssWater.UP,radius,2.6,1-age/18.0);
+        for(int i=0;i<44;i++){
+            double t=net.minecraft.util.Mth.frac(age*.006*(.6+.8*AbyssWater.noise(i))+AbyssWater.noise(i+90)),a=i*AbyssWater.GOLDEN+age*.004;
+            Vec3 at=AbyssWater.around(floor.add(0,.3+4.8*t,0),radius*.95*Math.sqrt(AbyssWater.noise(i+30))+.3*Math.sin(age*.04+i),a);
+            double beat=AbyssWater.hill(t)*(.55+.45*Math.sin(age*.13+i*1.7));
+            if(i%4==0)water.sprite(at,.09,AbyssWater.BUBBLE,0xFFFFFF,fade*AbyssWater.hill(t)*.9);
+            else water.glow(at,.13+.08*AbyssWater.noise(i+7),i%5==0?AbyssWater.VIOLET:AbyssWater.LUMEN,fade*beat*.9);
+        }
+        for(int i=0;i<7;i++){
+            double r=radius*(.34+.09*(i%7)),a=i*AbyssWater.GOLDEN+age*.0035*(i%2==0?1:-1);
+            Vec3 at=AbyssWater.around(floor.add(0,2.6+1.1*Math.sin(age*.017+i*1.9)+.35*(i%3),0),r,a);
+            AbyssLife.jelly(water,at,.42+.13*(i%3),age,i,fade*AbyssWater.ease((age-8-i*3)/14)*.9);
+        }
     }
 
     private static void renderZone(PoseStack stack,VertexConsumer out,Zone zone,Vec3 eye,Vec3 viewer,float partial){
@@ -213,11 +250,11 @@ public final class MistCurtainClient {
             double allowance=Math.sqrt(Math.max(0,14*14-radius*radius*(1-projection*projection)))-radius*projection;
             halfX=Math.min(halfX,allowance);if(halfX<.2)continue;
             float a0=opacity*fade*(.84F+.16F*(float)Math.sin(i*2.3+age*.029));
-            int rgb=i%3==0?0xD3E8F1:0xF1FCFF;
-            int color=(Math.round(255*a0)<<24)|rgb;
+            // Teal where it touches the ground and pale above, like the light under the surface.
+            int haze=Math.round(255*a0)<<24,color=haze|(i%3==0?0xBFE6EE:0xE8FBFF),foot=haze|(i%3==0?0x2C8FAE:0x54B8CC);
             Vec3 x=side.scale(halfX),h=UP.scale(halfY);
-            vertex(stack,out,point.subtract(x).subtract(h),0,1,color);
-            vertex(stack,out,point.add(x).subtract(h),1,1,color);
+            vertex(stack,out,point.subtract(x).subtract(h),0,1,foot);
+            vertex(stack,out,point.add(x).subtract(h),1,1,foot);
             vertex(stack,out,point.add(x).add(h),1,0,color);
             vertex(stack,out,point.subtract(x).add(h),0,0,color);
         }

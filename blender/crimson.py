@@ -257,6 +257,9 @@ def export(name, ticks, frames):
     times = [i / FPS for i in range(ticks + 1)]
     for bone in ["body", *EXPORTED]:
         turns = [[math.degrees(v) for v in frame[bone][0]] for frame in frames]
+        # The game fades the last pose out towards zero, so a track that ended near 360 would spin the limb all the way back.
+        spare = [360 * round(v / 360) for v in turns[-1]]
+        turns = [[v - s for v, s in zip(turn, spare)] for turn in turns]
         moves = [list(frame[bone][1]) for frame in frames]
         tracks = {}
         if any(abs(v) > .05 for turn in turns for v in turn):

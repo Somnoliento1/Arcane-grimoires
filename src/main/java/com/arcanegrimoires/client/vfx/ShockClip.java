@@ -14,8 +14,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * A convulsion made in Blender (blender/shock.py), with one sample per tick. Turns are in the space of a vanilla model:
- * pixels, with y going down and the body facing -z.
+ * What a body does while something else is in charge of it, made in Blender with one sample per tick: the convulsions of
+ * blender/shock.py or how someone drowns, from blender/drown.py. Turns are in the space of a vanilla model: pixels, with y
+ * going down and the body facing -z.
  *
  * @param ticks how long it lasts
  * @param pivot height around which the whole body turns and stretches
@@ -23,13 +24,13 @@ import java.util.Map;
 record ShockClip(int ticks, float pivot, float[][] turn, float[][] move, float[][] scale, Map<String, float[][]> bones) {
     private static final Map<String, ShockClip> LOADED = new HashMap<>();
 
-    static ShockClip of(String name) { return LOADED.computeIfAbsent(name, ShockClip::load); }
+    static ShockClip of(String folder, String name) { return LOADED.computeIfAbsent(folder + "/" + name, ShockClip::load); }
 
     private static ShockClip load(String name) {
-        try (var reader = Minecraft.getInstance().getResourceManager().openAsReader(ArcaneGrimoires.id("shock/" + name + ".json"))) {
+        try (var reader = Minecraft.getInstance().getResourceManager().openAsReader(ArcaneGrimoires.id(name + ".json"))) {
             return read(GsonHelper.parse(reader));
         } catch (IOException failure) {
-            throw new IllegalStateException("Missing convulsion " + name, failure);
+            throw new IllegalStateException("Missing clip " + name, failure);
         }
     }
 
