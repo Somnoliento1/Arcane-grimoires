@@ -37,7 +37,9 @@ public final class MalakorMoves {
         Vec3 rest=new Vec3(side*1.68,3.78,.26);
         return goal.add(0,1,0).subtract(rest).scale(f).add(side*1.5*f*(1-f),2*f*(1-f),0);
     }
-    public static final int FISTS=10, INTERVAL=6, FALL=14, GUIDE=16, SLASH=9;
+    public static final int FISTS=10, INTERVAL=6, FALL=14, GUIDE=DODGE_TICKS, SLASH=9;
+    // Stretch only the windup of the original 16-tick animation.
+    public static double cutPose(double t){return t<GUIDE?t*16/GUIDE:16+t-GUIDE;}
     public static final int ALIGNMENT=18, LASER_STEP=DODGE_TICKS+9, SERIES=ALIGNMENT+3*LASER_STEP;
 
     static int choose(RandomSource rng,boolean frenzy,boolean nodes,int previous,int repeats) {

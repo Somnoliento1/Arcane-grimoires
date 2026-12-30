@@ -200,7 +200,8 @@ public final class MalakorRenderer extends GeoEntityRenderer<Malakor> {
     public static Shot shot(Entity viewer,float partial) {
         if(viewer!=Minecraft.getInstance().player) return null;
         for(var m:viewer.level().getEntitiesOfClass(Malakor.class,viewer.getBoundingBox().inflate(32),
-                b->!b.echo() && (b.cinematic() || b.owner()==viewer.getId()
+                b->!b.echo() && (b.cinematic() || b.action()==CUTS && b.elapsed()>=0
+                        && com.arcanegrimoires.client.vfx.ChannelHud.laserWindow() || b.owner()==viewer.getId()
                         && (!inVoid() && b.age()<Malakor.INTRO || b.ambush()>0 || b.beam()>=0)))){
             if(m.cinematic()){
                 double frame=m.clock()+partial;
@@ -215,14 +216,16 @@ public final class MalakorRenderer extends GeoEntityRenderer<Malakor> {
                         net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,viewer));
                 return new Shot(focus.lerp(hit.getLocation(),.96),focus,sample(ending?FINAL_SHOT:REVEAL,frame));
             }
-            if(m.beam()>=0) {
-                double frame=m.beam()+partial;
+            if(m.beam()>=0 || m.action()==CUTS) {
+                boolean cuts=m.action()==CUTS;
+                double frame=(cuts?m.elapsed():m.beam())+partial;
                 Vec3 victim=viewer.getPosition(partial).add(0,1,0);
                 Vec3 focus=victim.lerp(m.center().add(0,1.6,0),.38);
                 Vec3 radial=victim.subtract(m.center()).multiply(1,0,1);
                 Vec3 side=radial.lengthSqr()<1?X:radial.normalize().cross(UP);
                 Vec3 camera=focus.add(side.scale(5)).add(0,5.4,0);
-                double mix=Malakor.ease(frame/12)*(1-Malakor.ease((frame-m.beamEnd()+7)/7));
+                double end=cuts?GUIDE+4:m.beamEnd();
+                double mix=Malakor.ease(frame/(cuts?6:12))*(1-Malakor.ease((frame-end+7)/7));
                 return new Shot(camera,focus,mix);
             }
             if(m.ambush()>0) {
@@ -395,7 +398,7 @@ public final class MalakorRenderer extends GeoEntityRenderer<Malakor> {
                 mesh.ring(a,UP,a.cross(UP).normalize(),.18,Math.PI/2,4,.05,JADE,.95f);
             }
         }
-        if(t>=Malakor.INTRO && !m.immune()) {
+        if(t>=Malakor.INTRO && !m.immune() && !m.performingPattern()) {
             double charge=(m.echo()?m.clock():m.elapsed())+partial;
             if(m.moveKind()==Malakor.DROP && charge>=0 && charge<24){
                 Vec3 z=m.mark().subtract(boss);
@@ -573,6 +576,7 @@ public final class MalakorRenderer extends GeoEntityRenderer<Malakor> {
             float drive=sample(DRIVE,u);
             float nod=u>=Malakor.SWEEP && m.moveKind()!=Malakor.DROP ? sample(NOD,elapsed):0;
             double motionTime=(m.echo()?m.clock():m.elapsed())+state.getPartialTick();
+            if(m.action()==CUTS) motionTime=cutPose(motionTime);
             boolean aligning=m.echo() && m.moveKind()<0;
             float flourish=m.action()==COLOSSAL_X?MalakorSweep.raise(motionTime):
                     m.action()==RAIN?sample(FAN,motionTime):m.action()==CUTS?sample(CUT_CAST,motionTime):
@@ -732,7 +736,7 @@ public final class MalakorRenderer extends GeoEntityRenderer<Malakor> {
                 }
                 Vec3 off=m.hand(s,t,boss).subtract(boss).yRot(m.heading()*Mth.DEG_TO_RAD).subtract(rest);
                 // GeckoLib negates local X before the renderer turns the model 180 degrees.
-                if(t>=Malakor.INTRO && !m.immune()){
+                if(t>=Malakor.INTRO && !m.immune() && !m.performingPattern()){
                     bone.setRotX(portal*.32f);
                     bone.setRotY(s*.24f*portal);
                     bone.setRotZ(.08f*s*lag);
