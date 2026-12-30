@@ -139,6 +139,34 @@ Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con tru
 
 `scripts/coliseum_assets.py` genera el modelo, las animaciones y las texturas del Campeón, la red y el altar. `scripts/colossus_assets.py` genera el Coloso. Sus movimientos se calculan en `coliseum/ColossusPose.java`, que usan tanto el dibujo como las zonas de golpe.
 
+## Castillo en ruinas
+
+El castillo de Saber: un gran salón sin techo, con una torre en cada esquina y el **Santo Grial** sobre una tarima, frente al rosetón. Aparece en llanuras, praderas, arboledas de cerezos y bosques comunes y de abedules, sobre terreno llano. `/locate structure arcane_grimoires:ruined_castle` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
+
+- **El duelo.** Con Acero Fantasmal activo a nivel 100, el clic derecho en el Grial llama a Saber, que aparece en el círculo del centro del salón. El Grial se apaga mientras dura el duelo y vuelve a encenderse cuando termina. No se puede romper. Reemplaza a la mesa de herrería.
+- **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur. Cada una aguanta un rayo: después se derrumba y no vuelve.
+- **Las torres.** Dos siguen en pie, con una escalera hasta arriba y un cofre cada una.
+
+### La pelea con Saber
+
+Llega arrodillada en una columna de luz, con una escena corta que se salta con Shift. Tiene tres fases:
+
+1. **Aire Invisible.** El viento esconde la espada, así que hay que leerle el cuerpo. Usa un combo de tres cortes y una estocada con avance, y a veces para el golpe o salta hacia atrás.
+2. **Martillo del Rey del Viento (60 % de vida).** Suelta el viento en una ráfaga recta que empuja, y la espada queda a la vista. Desde ahí es más rápida y encadena ataques. A quien se trepa lo baja con la misma ráfaga.
+3. **Avalon y Excalibur (30 % de vida).** La vaina se abre en placas que la cubren de frente durante 25 segundos. Cuatro golpes por la espalda la rompen y dejan a Saber de rodillas, donde recibe un 50 % más de daño. Después junta la luz en Excalibur: hay que cubrirse detrás de una columna o salir de la línea antes de que baje la espada.
+
+La primera Excalibur también tiene escena, que devuelve el control con tiempo para cubrirse. La vida y el daño de Saber son los de antes del rework.
+
+### Excalibur en tus manos
+
+Es la misma luz que usa Saber. Mantené **clic derecho** para levantar la espada con las dos manos: el lugar se oscurece, el suelo se vuelve dorado y la hoja crece hasta el cielo. A los 2 segundos está completa y la podés sostener cuanto quieras. Al soltar, la espada baja y el rayo sale hacia donde mirás, arranca el suelo y levanta un pilar donde pega.
+
+**Rompe bloques**: deja un surco de 2 bloques con los bordes escalonados y atraviesa hasta 6 bloques de pared, con lo que haya detrás. Lo que rompe queda roto y no suelta ítems. Lo que se queda sin pie se derrumba: un pilar se quiebra y cae en tambores, y un tronco también. Una pared con un agujero se sostiene de los costados. El suelo del castillo de Saber, con sus alfombras y la tarima del Grial, no se rompe nunca, así se puede volver a pelear ahí. No toca bloques con contenido (cofres, estandartes), los que están al lado de un líquido, ni la obsidiana y lo que sea igual de duro o más. El rayo de Saber también abre el surco, pero las paredes lo frenan: te cubren esa vez y se rompen cuando se apaga. Con `mobGriefing` en falso, el de ella no rompe nada.
+
+Quien la usa lo ve como una cinemática: las manos, el perfil y después su propia espalda, con una mira dorada para apuntar con el mouse. Al soltar se ven el tajo, el rayo desde arriba y el pilar, y la cámara vuelve a los ojos en menos de 2 segundos. **Shift** la salta. Los demás jugadores ven todo desde su propia cámara. El daño (de 12 a 32, según la carga), el alcance de 28 bloques y la recarga de 120 segundos no cambiaron.
+
+La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. La pelea está en `boss/SaberBossEntity.java`, lo que rompe Excalibur en `magic/ExcaliburScar.java`, lo que se derrumba en `magic/PillarFall.java`, y las escenas en `client/SaberCinematic.java`. Los movimientos de Saber y de la vaina están hechos en Blender: `blender/saber_clips.py` tiene las poses y los momentos de cada golpe, que el juego lee del mismo archivo que la animación. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
+
 ## Taller del gnomo
 
 Una casita con techo de cobre y chimenea humeante que aparece en bosques, taigas y arboledas de cerezos. Ahí vive el gnomo ingeniero. `/locate structure arcane_grimoires:gnome_workshop` la encuentra. Clic derecho sobre el gnomo abre los intercambios:
@@ -197,7 +225,7 @@ La técnica de cada página, los enemigos que pide y la vida que cobra están en
 
 ## Duelos de grimorio
 
-Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. Acero Fantasmal conserva el duelo con Saber en la mesa de herrería.
+Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. A Saber, la rival de Acero Fantasmal, se la llama en su [castillo en ruinas](#castillo-en-ruinas).
 
 | Grimorio | Altar | Guardián | Cómo se le gana | Reliquia (clic derecho) |
 | --- | --- | --- | --- | --- |

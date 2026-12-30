@@ -15,6 +15,8 @@ abstract class RewindPlayerDropMixin {
             at = @At("RETURN"))
     private void arcane$trackDrop(ItemStack stack, boolean scattered, boolean trace,
             CallbackInfoReturnable<ItemEntity> callback) {
+        com.arcanegrimoires.magic.MalakorDomain.deathDrop((ServerPlayer)(Object)this,callback.getReturnValue());
+        if(callback.getReturnValue()!=null && callback.getReturnValue().isRemoved()) return;
         SpellEffects.recordRewindDrop((ServerPlayer) (Object) this, callback.getReturnValue());
     }
 }

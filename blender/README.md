@@ -16,9 +16,13 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
 | `animations/ash_mage`, `stone_mage`, `thunder_mage`, `tide_mage`, `gale_mage`, `thorn_mage`, `frost_mage`, `shadow_mage`, `steel_mage` | Los magos corruptos: de ceniza, de roca, del rayo, de Mareas Abisales, del vendaval, de espinas, de escarcha, de sombra y de acero | `mages.py` |
+| `excalibur/` | Excalibur en manos del jugador: la levanta, la sostiene y la baja, con cuánto gira la espada en la mano (`sword`) | `excalibur.py` |
+| `excalibur/derrumbe.json` | Cómo se quiebra y cae un pilar cuando el rayo le saca el pie: una simulación de cuerpos rígidos para cada altura, de 1 a 16 bloques | `derrumbe.py` |
+| `saber/` | Saber: la llegada, la guardia, los pasos, los ataques y la derrota, y cómo se abre, se cierra y se rompe Avalon (`vaina*`) | `saber.py` |
 
-`shock.py`, `crimson.py` y `mages.py` funcionan distinto: las poses están escritas en el mismo archivo. Se cambian ahí y, con `pip install bpy`,
+`shock.py`, `crimson.py`, `mages.py` y `saber.py` funcionan distinto: las poses están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
 `python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender.
+En Saber, los momentos de `marks` (`corte 1`, `suelta`, `fija`…) son los que usa la pelea: si movés uno, el golpe se mueve con él.
 
 ## Retocar una animación
 
@@ -28,6 +32,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
    En el vuelo, `bloque.*` mueve cada bloque con su pie y `raiz` inclina todo. En la órbita, `giro` hace dar vueltas a todos los bloques y `bloque.0` a `bloque.5` mueven cada uno.
    En la inversión, `isla` lleva todo el pedazo de suelo, y `centro`, `borde.*`, `bajo.*` y `punta` mueven cada bloque: el juego arma pedazos de cualquier tamaño y a cada bloque del borde le da el movimiento del que está del mismo lado. El zombi de arriba no se exporta.
    En la presión, `losa` abre el pedazo de suelo sobre su bisagra y los demás huesos de la losa mueven cada bloque: el juego repite la columna del medio y estira las filas. En los cuerpos, el piso de la escena es la pared contra la que chocan. Los huesos `m.*` son las partes del modelo del juego.
+   En Excalibur, `mano.R` y `mano.L` llevan las dos manos a la empuñadura y `filo` gira la espada en la mano.
    En la singularidad, `nucleo` lleva el punto negro (su escala es el tamaño), `disco` inclina el anillo y `piedra.0` a `piedra.5` mueven cada bloque que se comprime.
    En Puño Soberano, `raiz` lleva el salto, `enemigo` cómo se hunde y sale, y `camara` y `mira` son desde dónde y hacia dónde se ve: con el 0 del teclado numérico mirás por ella. El zombi no se exporta: el juego acerca o aleja el salto, y la cámara, según dónde esté el enemigo y cuánto mida.
    En Colapso Gravitacional Supremo, `valva.R` y `valva.L` acercan las dos mitades, `nucleo` sube y baja a los enemigos, y `grupo` dice cuánto se aprietan. `camara` y `mira` funcionan igual que en Puño Soberano.
@@ -43,6 +48,7 @@ En Presión de 100G cada cuerpo tiene `vuela` (se repite), y `choca`, `aguanta` 
 Los del jugador y la losa son `levanta` (14 cuadros), `aguanta` y `baja` para la losa, y `lanza`, `alza` y `hunde` con sus `aprieta` y `suelta` para la mano, según adónde mande a los enemigos.
 En Singularidad Personal son `arranca` (28 cuadros: los bloques quedan comprimidos en el 12 y la zona se abre en el 16), `flota` (48, se repite), `tiembla` (12, se repite cuando está por terminar), `hunde` (10, cuando cae un proyectil) y `apaga` (14).
 En Puño Soberano son `imbuye` (26 cuadros, las tres piezas del guantelete se cierran en el 7, el 9,5 y el 12), `golpe` y `golpe bajo` (46, pegan en el 22; el segundo es para enemigos petisos) y `clavado` (60, el enemigo desde el golpe hasta que sale). Las marcas `toma 1` a `toma 3` son los cortes de cámara, y `Imbue.java` e `ImbueView.java` tienen los mismos números. El guantelete se modela en `planetario.py`, que al armar el archivo escribe al lado `guantelete.json`; cuándo se cierra cada pieza está también en `ForceView.java`.
+En Excalibur son `carga` (40 cuadros, el pie cae en el 29), `sostiene` (12, se repite) y `suelta` (30: la espada está abajo en el 3). `excalibur.py` escribe también el `.json`, porque calcula `filo` cuadro por cuadro para que la espada apunte siempre a donde tiene que apuntar.
 En Colapso Gravitacional Supremo hay un solo tramo, `escena` (116 cuadros): las manos se abren en el 12, empiezan a cerrarse en el 26, la gravedad toca al enemigo en el 56, las palmas se juntan en el 78 y el golpe contra el piso es en el 95. `toma 1` a `toma 6` son los cortes de cámara, y `GravityCollapse.java` y `CollapseView.java` tienen los mismos números. Los cuerpos tienen `flota` (se repite), `aprieta` y `preso` (se repite hasta el golpe); cómo quedan contra el piso sale de `plunge/`, así que un mob nuevo necesita las dos.
 
 ## Armar todo de cero
@@ -64,11 +70,14 @@ blender --background --python singularidad.py -- mobs.json singularidad-personal
 blender singularidad-personal.blend --background --python exportar.py -- carpeta
 blender --background --python planetario.py -- mobs.json puno-soberano.blend
 blender puno-soberano.blend --background --python exportar.py -- carpeta
+blender --background --python excalibur.py -- mobs.json excalibur.blend carpeta
 blender --background --python colapso.py -- mobs.json colapso-gravitacional.blend
 blender colapso-gravitacional.blend --background --python exportar.py -- carpeta
 blender --background --python colapso.py -- mobs.json colapso-gravitacional-cuerpos.blend cuerpos
 blender colapso-gravitacional-cuerpos.blend --background --python exportar.py -- carpeta
 ```
+
+`python blender/derrumbe.py derrumbe.json` simula cada altura 20 veces y se queda con la caída que hace el montón más bajo y más cerca del pie. Tarda un minuto. Arriba del archivo se cambian la gravedad, lo que tiembla antes de caer y lo que dura; `python blender/derrumbe.py - hoja 11/4` dibuja unos momentos de una.
 
 `mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.
 Los modelos propios salen de `geo/`. `mobs.py` dice con qué cuerpo cae cada mob y `estructuras.py` tiene las caídas.

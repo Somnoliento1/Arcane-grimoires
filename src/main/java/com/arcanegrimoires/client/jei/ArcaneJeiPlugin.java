@@ -158,7 +158,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     }
                 }
             },
-            new Page<>(DUEL, gui, Items.SMITHING_TABLE, "duel", 98) {
+            new Page<>(DUEL, gui, item("holy_grail"), "duel", 98) {
                 @Override public void setRecipe(IRecipeLayoutBuilder b, ItemStack sword, IFocusGroup focus) {
                     b.addSlot(OUTPUT, 123, 7).setOutputSlotBackground().addItemStack(sword);
                     if (sword.getItem() instanceof RelicItem relic) b.addInvisibleIngredients(CATALYST).addItemStack(altar(relic.guardian));
@@ -225,7 +225,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                         case "impetus_amulet", "aegis_amulet" -> "amulet";
                         case "arcane_page" -> "page";
                         case "sealed_page", "rupture_horn", "relic_heraldo", "rift_heart" -> path;
-                        case "excalibur" -> "duel_help";
+                        case "excalibur", "holy_grail" -> "duel_help";
                         case "coal_coke", "industrial_blast_furnace" -> "furnace";
                         default -> null;
                     };
@@ -237,7 +237,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
         registration.addRecipeCatalysts(FUSION, Draconic.BLOCK);
         registration.addRecipeCatalysts(INFUSION, Items.CRAFTING_TABLE);
         registration.addRecipeCatalysts(STEEL, Metallurgy.BLOCK);
-        registration.addRecipeCatalysts(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(Items.SMITHING_TABLE),
+        registration.addRecipeCatalysts(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(item("holy_grail")),
                 Arrays.stream(Guardian.values()).map(guardian -> altar(guardian).getItem())).toArray(ItemLike[]::new));
     }
 

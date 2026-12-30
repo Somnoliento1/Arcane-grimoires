@@ -3,14 +3,14 @@
   "minVersion": "0.8",
   "package": "com.arcanegrimoires.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["AegisAmuletMixin", "ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "GlacierGuardMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "WyvernArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin", "TwinBladesArmorMixin", "YetiGripMixin", "YetiMantleSnowMixin"],
+  "mixins": ["MalakorArenaMixin", "MalakorChunkMixin", "MalakorExplosionMixin", "AegisAmuletMixin", "ArcaneProjectileMixin", "ChronostasisTrackingMixin", "ConcealmentMixin", "EdenTrunkMovementMixin", "MistMobTargetMixin", "FrozenEntityMixin", "FrozenMobAttackMixin", "FrozenSlimeMixin", "GlacierGuardMixin", "InvulnerabilityWindow", "MagmaStunMovementMixin", "ParadoxInjuryMixin", "PinnedMobMixin", "PlayerDataMixin", "PressureArmorMixin", "WyvernArmorMixin", "RewindItemDropMixin", "RewindPlayerDropMixin", "RitualMovementMixin", "SurfTrailMixin", "TemporalChainDespawnMixin", "ThornBeastDimensionsMixin", "ThornBeastStepMixin", "TwinBladesArmorMixin", "YetiGripMixin", "YetiMantleSnowMixin"],
   "client": [
-    "HumanoidModelMixin", "ArcanePlayerRendererMixin", "ArcaneCameraMixin", "ColossusCameraMixin", "CinematicHudMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
+    "HumanoidModelMixin", "ArcanePlayerRendererMixin", "MalakorCarryMixin", "ArcaneCameraMixin", "ColossusCameraMixin", "CinematicHudMixin", "MalakorLoadingMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
     "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "TwinBladesAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
     "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin", "RealityRiftSoloMixin", "SceneLensMixin",
     "ModelPartCubes", "ShockLabelMixin", "ShockFollowMixin", "ShockPoseMixin", "ShockGeoMixin",
     "BentLimbMixin", "EntityModelSetMixin", "BabyProportions", "WeightPoseMixin", "BentElbowMixin", "WeightSquidMixin",
-    "HollowTerrainMixin", "HollowSodiumMixin", "PlungeTurnMixin"
+    "HollowTerrainMixin", "HollowSodiumMixin", "PlungeTurnMixin", "SaberDuskMixin", "SaberDuskFogMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }
