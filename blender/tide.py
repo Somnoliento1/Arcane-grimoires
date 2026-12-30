@@ -2,16 +2,36 @@
 
     python blender/tide.py [--blend file.blend] [--preview folder] [names...]
 
-Same rig, keys and export as crimson.py. Here the body moves like water: every push starts at the hips and reaches the
-hands late, and the arms seldom stop at once. Above the head an arm opens the other way round: z < 0 for the right one.
+Same rig, keys and export as crimson.py. In tide_burst and tide_mist the body moves like water: every push starts at the
+hips and reaches the hands late. The others move as the mobs of the game do: whole limbs, a pose that is reached in two or
+three ticks and held, no more bend at the waist than when sneaking, and arms that swing on a sine like those of an evoker
+(SWINGS). Above the head an arm opens the other way round: z < 0 for the right one.
 """
 import json
 import math
 
+import bpy
 import crimson
 from crimson import R, L, H, W, B, RL, LL
 
 LOOPS = {"tide_ride"}
+SNEAK = 28  # how far the game bends a player that sneaks
+SPELL = {R: (-48, 0, 128), L: (-48, 0, -128)}  # an evoker, with the arms far enough ahead to see them oneself
+SURF = {R: (0, 0, 84), L: (0, 0, -84), W: (6, 0, 0), H: (-4, -56, 0), RL: (-10, 0, 17), LL: (10, 0, -17)}
+
+# bone: (axis, degrees, ticks of a whole swing, phase, first tick, last tick)
+CAST = 9.43  # the arms of an evoker: cos(age * 0.6662)
+SWINGS = {
+    "tide_surf": [(R, 2, 11, 24, 0, 9, 84), (L, 2, 11, 24, 0, 9, 84), (W, 2, 4, 24, .25, 9, 84)],
+    "tide_board": [(R, 0, 14, CAST, 0, 5, 17), (L, 0, 14, CAST, .5, 5, 17)],
+    "tide_ride": [(R, 2, 9, 24, 0, None, None), (L, 2, 9, 24, 0, None, None), (W, 2, 3, 24, .25, None, None)],
+    "tide_shell": [(R, 0, 14, CAST, 0, 5, 16), (L, 0, 14, CAST, .5, 5, 16)],
+    "tide_prison": [(R, 1, 6, 4, 0, 8, 19), (L, 1, 6, 4, .5, 8, 19)],
+    "tide_bite": [(R, 0, 5, 5, 0, 4, 11)],
+    "tide_vortex": [(R, 0, 22, 4.5, 0, 0, 9), (R, 2, 22, 4.5, .25, 0, 9), (R, 0, 5, CAST, 0, 13, 24), (L, 0, 5, CAST, .5, 13, 24)],
+    "tide_deluge": [(R, 0, 14, CAST, 0, 6, 46), (L, 0, 14, CAST, .5, 6, 46), (R, 2, 8, 5, 0, 50, 72), (L, 2, 8, 5, .5, 50, 72), (RL, 0, 8, 28, 0, 6, 80), (LL, 0, 8, 28, .5, 6, 80)],
+    "tide_deluge_fall": [(R, 0, 4, CAST, 0, 11, 22), (L, 0, 4, CAST, .5, 11, 22)],
+}
 
 crimson.CLIPS = {
     # Three palms, one for each jet: ticks 0, 2 and 4.
@@ -24,61 +44,39 @@ crimson.CLIPS = {
         6: {R: (-116, 0, 6), L: (-70, 30, -6), W: (-3, 16, 0), B: (0, 0, 0), H: (2, -13, 0), RL: (22, 0, 4), LL: (-24, 0, -4)},
         10: {R: (-84, 6, 14), L: (-44, 16, -14), W: (1, 9, 0), B: (2, 0, 0), H: (0, -7, 0), RL: (15, 0, 3), LL: (-16, 0, -3)},
         18: {R: (-8, 0, 5), L: (-6, 0, -5)}}, {}, None),
-    # Leaps on the board, carves low with a hand on the wall of water, stands up again and kicks out.
+    # Crouches, jumps on the board and stays there with the arms open, like somebody who walks on a wall.
     "tide_surf": (90, {
-        0: {R: (30, 0, 26), L: (24, 0, -30), W: (22, 0, 0), B: (6, 0, 0), H: (-14, -20, 0), RL: (-26, 0, 6), LL: (20, 0, -6)},
-        5: {R: (-150, 0, -40), L: (-130, 0, 46), W: (-6, 4, 0), B: (0, 0, 0), H: (4, -40, 0), RL: (-34, 0, 14), LL: (30, 0, -14)},
-        11: {R: (-20, 12, 58), L: (16, -14, -60), W: (22, 10, 4), B: (3, 0, 0), H: (-14, -54, 0), RL: (-20, 8, 32), LL: (22, -8, -30)},
-        20: {R: (-14, 14, 82), L: (4, -14, -86), W: (9, 7, -3), B: (0, 0, 0), H: (-6, -56, 0), RL: (-15, 7, 23), LL: (17, -7, -21)},
-        34: {R: (-34, 20, 100), L: (26, -20, -48), W: (24, 14, 10), B: (2, 0, 4), H: (-18, -58, -8), RL: (-22, 8, 32), LL: (24, -8, -27)},
-        46: {R: (-28, 18, 92), L: (20, -18, -56), W: (20, 12, 8), B: (2, 0, 3), H: (-15, -57, -6), RL: (-20, 8, 30), LL: (22, -8, -26)},
-        58: {R: (-8, 8, 70), L: (-22, -10, -112), W: (6, 4, -9), B: (0, 0, -3), H: (-4, -54, 6), RL: (-14, 6, 22), LL: (16, -6, -24)},
-        72: {R: (-18, 12, 84), L: (6, -14, -80), W: (14, 8, 2), B: (0, 0, 0), H: (-9, -56, 0), RL: (-17, 7, 26), LL: (19, -7, -24)},
-        82: {R: (-64, 0, 60), L: (-60, 0, -64), W: (26, 0, 0), B: (4, 0, 0), H: (-16, -36, 0), RL: (-28, 0, 16), LL: (26, 0, -16)},
-        90: {R: (-20, 0, 24), L: (-16, 0, -24), W: (4, 0, 0), H: (0, -10, 0), RL: (-6, 0, 6), LL: (6, 0, -6)}}, {R: (3, 14, 80), L: (3, 14, 80)}, None),
-    # Reaches down to the pool and pulls the board out of it, then lays it on the water with the palms.
+        0: {R: (20, 0, 10), L: (20, 0, -10), W: (SNEAK, 0, 0), H: (-10, -20, 0)},
+        3: {R: (-20, 0, 150), L: (-20, 0, -150), H: (0, -40, 0), RL: (-35, 0, 0), LL: (35, 0, 0)},
+        7: SURF, 34: {**SURF, W: (16, 0, 0)}, 37: SURF, 60: {**SURF, W: (16, 0, 0)}, 63: SURF, 84: SURF,
+        90: {R: (0, 0, 8), L: (0, 0, -8)}}, {}, None),
+    # Crouches over the puddle, calls the board out of it like an evoker and points at the place where it lands.
     "tide_board": (26, {
-        0: {R: (-52, -14, 8), L: (-24, 18, -12), W: (20, 14, 0), B: (6, 0, 0), H: (4, -12, 0), RL: (26, 0, 5), LL: (-28, 0, -5)},
-        3: {R: (-40, -26, 4), L: (-40, 26, -4), W: (34, 0, 0), B: (10, 0, 0), H: (-4, 0, 0), RL: (38, 0, 6), LL: (-42, 0, -6)},
-        7: {R: (-138, -6, -8), L: (-138, 6, 8), W: (-10, 0, 0), B: (-3, 0, 0), H: (-10, 0, 0), RL: (10, 0, 5), LL: (-10, 0, -5)},
-        10: {R: (-122, 4, -6), L: (-122, -4, 6), W: (-5, 0, 0), B: (-1, 0, 0), H: (-6, 0, 0), RL: (11, 0, 5), LL: (-12, 0, -5)},
-        14: {R: (-58, 12, 22), L: (-58, -12, -22), W: (12, 0, 0), B: (4, 0, 0), H: (6, 0, 0), RL: (18, 0, 6), LL: (-20, 0, -6)},
-        18: {R: (-46, 10, 24), L: (-46, -10, -24), W: (8, 0, 0), B: (2, 0, 0), H: (4, 0, 0), RL: (13, 0, 6), LL: (-15, 0, -6)},
-        26: {R: (-4, 0, 6), L: (-4, 0, -6)}}, {}, None),
-    # Sideways on the board, always correcting its balance.
-    "tide_ride": (48, {
-        0: {R: (-12, 12, 74), L: (8, -12, -80), W: (13, 8, -4), B: (0, 0, -2), H: (-8, -56, 4), RL: (-17, 7, 25), LL: (19, -7, -23)},
-        14: {R: (-22, 15, 86), L: (0, -14, -92), W: (19, 10, 0), B: (0, 0, 0), H: (-13, -57, 0), RL: (-21, 8, 29), LL: (23, -8, -27)},
-        25: {R: (-26, 16, 92), L: (12, -16, -70), W: (13, 9, 5), B: (0, 0, 2), H: (-9, -56, -4), RL: (-17, 7, 25), LL: (19, -7, -23)},
-        37: {R: (-16, 14, 80), L: (4, -13, -76), W: (18, 9, 1), B: (0, 0, 0), H: (-12, -57, 0), RL: (-20, 8, 28), LL: (22, -8, -26)},
-        48: {R: (-12, 12, 74), L: (8, -12, -80), W: (13, 8, -4), B: (0, 0, -2), H: (-8, -56, 4), RL: (-17, 7, 25), LL: (19, -7, -23)}}, {}, None),
-    # Scoops the water from the ground, takes it over the head and closes it around.
+        0: {R: (-30, 0, 0), L: (-30, 0, 0), W: (SNEAK, 0, 0), H: (8, 0, 0)}, 3: {R: (-30, 0, 0), L: (-30, 0, 0), W: (SNEAK, 0, 0), H: (8, 0, 0)},
+        5: {**SPELL, H: (-12, 0, 0)}, 16: {**SPELL, H: (-12, 0, 0)},
+        18: {R: (-70, 0, 0), L: (-70, 0, 0), H: (10, 0, 0)}, 22: {R: (-70, 0, 0), L: (-70, 0, 0), H: (10, 0, 0)},
+        26: {}}, {}, None),
+    # Sideways on the board, with the arms open.
+    "tide_ride": (48, {0: SURF, 48: SURF}, {}, None),
+    # Crouches, throws the arms up like an evoker while the blocks of the bubble are laid, and opens them when it closes.
     "tide_shell": (26, {
-        0: {R: (-34, -30, 6), L: (-34, 30, -6), W: (30, 0, 0), B: (8, 0, 0), H: (18, 0, 0), RL: (30, 0, 6), LL: (-34, 0, -6)},
-        3: {R: (-46, -34, 2), L: (-46, 34, -2), W: (34, 0, 0), B: (9, 0, 0), H: (20, 0, 0), RL: (32, 0, 6), LL: (-37, 0, -6)},
-        7: {R: (-150, 6, -4), L: (-150, -6, 4), W: (-4, 0, 0), B: (-2, 0, 0), H: (-22, 0, 0), RL: (10, 0, 5), LL: (-10, 0, -5)},
-        10: {R: (-174, 0, -20), L: (-174, 0, 20), W: (-9, 0, 0), B: (-3, 0, 0), H: (-26, 0, 0), RL: (8, 0, 7), LL: (-8, 0, -7)},
-        14: {R: (-60, 14, 92), L: (-60, -14, -92), W: (-4, 0, 0), B: (0, 0, 0), H: (-8, 0, 0), RL: (8, 0, 9), LL: (-8, 0, -9)},
-        18: {R: (-12, 6, 44), L: (-12, -6, -44), W: (5, 0, 0), B: (0, 0, 0), H: (5, 0, 0), RL: (8, 0, 7), LL: (-8, 0, -7)},
-        26: {R: (0, 0, 7), L: (0, 0, -7)}}, {}, None),
-    # Gathers the water at the hip, throws it with both palms and closes the hands on the victim at tick 8.
+        0: {R: (-25, 0, 0), L: (-25, 0, 0), W: (SNEAK, 0, 0), H: (10, 0, 0)}, 3: {R: (-25, 0, 0), L: (-25, 0, 0), W: (SNEAK, 0, 0), H: (10, 0, 0)},
+        5: {**SPELL, H: (-20, 0, 0)}, 15: {**SPELL, H: (-20, 0, 0)},
+        17: {R: (0, 0, 90), L: (0, 0, -90)}, 21: {R: (0, 0, 90), L: (0, 0, -90)},
+        26: {}}, {}, None),
+    # Throws the water with both arms stiff, like a zombie, and claps when it closes on the victim at tick 8.
     "tide_prison": (26, {
-        0: {R: (24, -30, 18), L: (-50, 52, 4), W: (8, -36, 0), B: (4, 0, 0), H: (-2, 32, 0), RL: (18, 0, 5), LL: (-20, 0, -5)},
-        2: {R: (-92, -10, 14), L: (-92, 10, -14), W: (6, 10, 0), B: (10, 0, 0), H: (-8, -8, 0), RL: (36, 0, 5), LL: (-38, 0, -5)},
-        6: {R: (-88, 10, 40), L: (-88, -10, -40), W: (-1, 0, 0), B: (4, 0, 0), H: (-2, 0, 0), RL: (26, 0, 6), LL: (-28, 0, -6)},
-        8: {R: (-92, -34, 4), L: (-92, 34, -4), W: (12, 0, 0), B: (6, 0, 0), H: (-6, 0, 0), RL: (28, 0, 6), LL: (-30, 0, -6)},
-        12: {R: (-118, -34, 2), L: (-118, 34, -2), W: (-6, 0, 0), B: (-1, 0, 0), H: (-10, 0, 0), RL: (14, 0, 6), LL: (-16, 0, -6)},
-        18: {R: (-114, -32, 2), L: (-114, 32, -2), W: (-5, 0, 0), B: (-1, 0, 0), H: (-10, 0, 0), RL: (13, 0, 6), LL: (-15, 0, -6)},
-        26: {R: (-10, 0, 6), L: (-10, 0, -6)}}, {R: (4, 9, 19), L: (4, 9, 19)}, None),
-    # The arms are the jaws: they open behind the shoulder, lunge at tick 3 and snap when the leviathan bites.
+        0: {R: (45, 0, 12), L: (45, 0, -12), W: (10, 0, 0), H: (-6, 0, 0), RL: (18, 0, 0), LL: (-18, 0, 0)},
+        2: {R: (-90, 0, 0), L: (-90, 0, 0), RL: (-22, 0, 0), LL: (22, 0, 0)}, 5: {R: (-90, 0, 38), L: (-90, 0, -38), RL: (-22, 0, 0), LL: (22, 0, 0)},
+        7: {R: (-90, 38, 0), L: (-90, -38, 0)}, 8: {R: (-90, -24, 0), L: (-90, 24, 0)}, 19: {R: (-90, -24, 0), L: (-90, 24, 0)},
+        26: {}}, {}, None),
+    # The arm goes back over the head as with a trident and throws the leviathan at tick 3. It points at the prey until it bites.
     "tide_bite": (26, {
-        0: {R: (-196, 0, -20), L: (36, 0, -20), W: (-14, -24, 0), B: (-6, 0, 0), H: (4, 20, 0), RL: (-14, 0, 5), LL: (14, 0, -5)},
-        1: {R: (-202, 0, -22), L: (40, 0, -20), W: (-16, -28, 0), B: (-7, 0, 0), H: (6, 24, 0), RL: (-16, 0, 5), LL: (16, 0, -5)},
-        4: {R: (-128, -6, 0), L: (-46, 10, 0), W: (12, 18, 0), B: (12, 0, 0), H: (-14, -14, 0), RL: (42, 0, 5), LL: (-44, 0, -5)},
-        8: {R: (-132, -6, 0), L: (-40, 10, 0), W: (14, 14, 0), B: (13, 0, 0), H: (-17, -11, 0), RL: (44, 0, 5), LL: (-46, 0, -5)},
-        11: {R: (-86, -10, -2), L: (-84, 14, 2), W: (17, 8, 0), B: (13, 0, 0), H: (-18, -7, 0), RL: (44, 0, 5), LL: (-46, 0, -5)},
-        15: {R: (-74, -26, 2), L: (-76, 28, -2), W: (2, -10, 0), B: (4, 0, 0), H: (-4, 8, 0), RL: (28, 0, 4), LL: (-30, 0, -4)},
-        26: {R: (-6, 0, 5), L: (-6, 0, -5)}}, {R: (3, 5, 14), L: (3, 5, 14)}, None),
+        0: {R: (-180, 0, 0), L: (-40, 0, 0), W: (0, -22, 0), H: (0, 22, 0)}, 1: {R: (-196, 0, 0), L: (-50, 0, 0), W: (-6, -26, 0), H: (4, 26, 0)},
+        3: {R: (-90, 0, 0), L: (35, 0, 0), W: (14, 22, 0), H: (-12, -22, 0), RL: (32, 0, 0), LL: (-32, 0, 0)},
+        11: {R: (-90, 0, 0), L: (35, 0, 0), W: (14, 22, 0), H: (-12, -22, 0), RL: (32, 0, 0), LL: (-32, 0, 0)},
+        12: {R: (-60, 0, 0), L: (20, 0, 0), W: (6, 0, 0), RL: (20, 0, 0), LL: (-20, 0, 0)}, 18: {R: (-60, 0, 0), L: (10, 0, 0), RL: (0, 0, 0), LL: (0, 0, 0)},
+        26: {}}, {}, None),
     # A slow wave from one side to the other that ends with the palms on the mist.
     "tide_mist": (36, {
         0: {R: (-40, 30, 40), L: (-60, 50, 0), W: (6, 34, 0), B: (2, 0, 0), H: (4, -20, 0), RL: (12, 0, 8), LL: (-12, 0, -8)},
@@ -87,37 +85,47 @@ crimson.CLIPS = {
         22: {R: (-62, 24, 72), L: (-62, -24, -72), W: (-6, -16, 0), B: (-1, 0, 0), H: (-8, 10, 0), RL: (12, 0, 11), LL: (-12, 0, -11)},
         28: {R: (-28, 8, 40), L: (-28, -8, -40), W: (6, -6, 0), B: (0, 0, 0), H: (6, 4, 0), RL: (9, 0, 8), LL: (-9, 0, -8)},
         36: {R: (0, 0, 7), L: (0, 0, -7)}}, {}, None),
-    # Stirs the sky with one arm, the whole body behind it, and drives the whirlpool into the ground.
+    # Stirs the sky with one arm straight up and drives the whirlpool into the ground with both.
     "tide_vortex": (34, {
-        0: {R: (-150, 0, -46), L: (-20, 0, -40), W: (-4, 24, 6), B: (0, 0, 0), H: (-20, -12, 0), RL: (8, 0, 8), LL: (-8, 0, -8)},
-        3: {R: (-196, 0, -34), L: (-8, 0, -52), W: (-14, 0, 8), B: (-3, 0, 0), H: (-30, 0, 0), RL: (8, 0, 9), LL: (-8, 0, -9)},
-        6: {R: (-184, 0, 6), L: (-24, 0, -40), W: (-4, -26, -6), B: (0, 0, 0), H: (-26, 16, 0), RL: (10, 0, 9), LL: (-10, 0, -9)},
-        8: {R: (-140, -10, 2), L: (-50, 0, -30), W: (10, -4, -4), B: (4, 0, 0), H: (-16, 2, 0), RL: (18, 0, 8), LL: (-20, 0, -8)},
-        11: {R: (-52, -16, 4), L: (-58, 14, -6), W: (30, 18, 0), B: (16, 0, 0), H: (-26, -14, 0), RL: (50, 0, 7), LL: (-52, 0, -7)},
-        14: {R: (-62, -12, 10), L: (-62, 12, -10), W: (24, 8, 0), B: (13, 0, 0), H: (-26, -6, 0), RL: (46, 0, 7), LL: (-48, 0, -7)},
-        20: {R: (-60, -10, 12), L: (-60, 10, -12), W: (21, 4, 0), B: (11, 0, 0), H: (-26, -3, 0), RL: (42, 0, 7), LL: (-44, 0, -7)},
-        34: {R: (-6, 0, 6), L: (-6, 0, -6)}}, {R: (3, 12, 23), L: (3, 12, 23)}, None),
-    # Lifts the sea with open hands, and holds the sky open while the leviathan roars.
+        0: {R: (-180, 0, 0), L: (0, 0, -20), H: (-30, 0, 0)}, 8: {R: (-180, 0, 0), L: (0, 0, -20), H: (-30, 0, 0)},
+        9: {R: (-200, 0, 0), L: (-200, 0, 0), W: (-8, 0, 0), H: (-20, 0, 0)}, 11: {R: (-40, 0, 0), L: (-40, 0, 0), W: (SNEAK, 0, 0), H: (-24, 0, 0)},
+        25: {R: (-40, 0, 0), L: (-40, 0, 0), W: (SNEAK, 0, 0), H: (-24, 0, 0)}, 29: {R: (-15, 0, 0), L: (-15, 0, 0)},
+        34: {}}, {}, None),
+    # Rises with the arms of an evoker, and holds the sky open with both straight up while the leviathan roars.
     "tide_deluge": (84, {
-        0: {R: (-10, 0, 14), L: (-10, 0, -14), W: (10, 0, 0), B: (0, 0, 0), H: (22, 0, 0), RL: (3, 0, 5), LL: (-3, 0, -5)},
-        6: {R: (-24, -26, 6), L: (-24, 26, -6), W: (22, 0, 0), B: (3, 0, 0), H: (30, 0, 0), RL: (14, 0, 7), LL: (-18, 0, -7)},
-        18: {R: (-88, 24, 4), L: (-88, -24, -4), W: (0, 0, 0), B: (0, 0, 0), H: (-4, 0, 0), RL: (8, 0, 4), LL: (4, 0, -4)},
-        27: {R: (-158, 0, -26), L: (-158, 0, 26), W: (-14, 0, 0), B: (-6, 0, 0), H: (-34, 0, 0), RL: (16, 0, 4), LL: (4, 0, -4)},
-        44: {R: (-164, 0, -32), L: (-164, 0, 32), W: (-16, 0, 0), B: (-7, 0, 0), H: (-38, 0, 0), RL: (20, 0, 4), LL: (6, 0, -4)},
-        52: {R: (-146, 0, -58), L: (-146, 0, 58), W: (-22, 0, 0), B: (-10, 0, 0), H: (-42, 0, 0), RL: (26, 0, 6), LL: (12, 0, -6)},
-        70: {R: (-152, 0, -48), L: (-152, 0, 48), W: (-18, 0, 0), B: (-8, 0, 0), H: (-38, 0, 0), RL: (20, 0, 4), LL: (8, 0, -4)},
-        77: {R: (-100, 18, 0), L: (-100, -18, 0), W: (0, 0, 0), B: (0, 0, 0), H: (-14, 0, 0), RL: (10, 0, 5), LL: (-6, 0, -5)},
-        84: {R: (-10, 0, 8), L: (-10, 0, -8)}}, {R: (4, 28, 70), L: (4, 28, 70), W: (1.5, 48, 66), H: (1.5, 48, 66)},
+        0: {R: (-25, 0, 0), L: (-25, 0, 0), W: (SNEAK, 0, 0), H: (10, 0, 0)}, 4: {R: (-25, 0, 0), L: (-25, 0, 0), W: (SNEAK, 0, 0), H: (10, 0, 0)},
+        7: {**SPELL, H: (-12, 0, 0)}, 27: {**SPELL, H: (-35, 0, 0)}, 46: {**SPELL, H: (-35, 0, 0)},
+        49: {R: (-180, 0, -24), L: (-180, 0, 24), H: (-40, 0, 0), W: (-6, 0, 0)}, 72: {R: (-180, 0, -24), L: (-180, 0, 24), H: (-40, 0, 0), W: (-6, 0, 0)},
+        78: {R: (-60, 0, 0), L: (-60, 0, 0), H: (-10, 0, 0)}, 84: {}}, {},
         {0: 0, 6: 0, 18: 3, 27: 7, 44: 9, 52: 11, 60: 9, 70: 7, 78: 0, 84: 0}),
-    # Brings the leviathan down: the hands reach the ground at tick 9, with the impact.
+    # Brings the leviathan down with both arms: they reach the ground at tick 9, with the impact.
     "tide_deluge_fall": (30, {
-        0: {R: (-120, 0, -12), L: (-120, 0, 12), W: (-6, 0, 0), B: (0, 0, 0), H: (-18, 0, 0), RL: (4, 0, 5), LL: (-4, 0, -5)},
-        5: {R: (-196, 0, -16), L: (-196, 0, 16), W: (-20, 0, 0), B: (-8, 0, 0), H: (-34, 0, 0), RL: (18, 0, 5), LL: (8, 0, -5)},
-        9: {R: (-44, -12, 12), L: (-44, 12, -12), W: (34, 0, 0), B: (26, 0, 0), H: (-34, 0, 0), RL: (64, 0, 7), LL: (-66, 0, -7)},
-        12: {R: (-52, -10, 16), L: (-52, 10, -16), W: (28, 0, 0), B: (22, 0, 0), H: (-38, 0, 0), RL: (60, 0, 7), LL: (-62, 0, -7)},
-        20: {R: (-50, -8, 16), L: (-50, 8, -16), W: (25, 0, 0), B: (20, 0, 0), H: (-36, 0, 0), RL: (57, 0, 7), LL: (-59, 0, -7)},
-        30: {R: (-6, 0, 6), L: (-6, 0, -6)}}, {R: (3, 10, 20), L: (3, 10, 20)}, None),
+        0: SPELL, 4: {R: (-200, 0, 0), L: (-200, 0, 0), W: (-10, 0, 0), H: (-25, 0, 0)}, 7: {R: (-200, 0, 0), L: (-200, 0, 0), W: (-10, 0, 0), H: (-25, 0, 0)},
+        9: {R: (-40, 0, 0), L: (-40, 0, 0), W: (SNEAK, 0, 0), H: (-24, 0, 0)}, 22: {R: (-40, 0, 0), L: (-40, 0, 0), W: (SNEAK, 0, 0), H: (-24, 0, 0)},
+        30: {}}, {}, None),
 }
+
+
+def animate(armature, name, plain=crimson.animate):
+    action, ticks, air = plain(armature, name)
+    if name in SWINGS:
+        for curve in crimson.curves(action, armature):
+            bone, turn = curve.data_path.split('"')[1], curve.data_path.endswith("rotation_euler")
+            for key in curve.keyframe_points:
+                key.interpolation = "LINEAR" if turn else "BEZIER"
+            for limb, axis, degrees, period, phase, start, end in SWINGS[name]:
+                if not turn or limb != bone or axis != curve.array_index:
+                    continue
+                wave = curve.modifiers.new("FNGENERATOR")
+                wave.use_additive = True
+                wave.function_type = "SIN"
+                wave.amplitude = math.radians(degrees)
+                wave.phase_multiplier = math.tau / period
+                wave.phase_offset = phase * math.tau - (start or 0) * wave.phase_multiplier
+                if start is not None:
+                    wave.use_restricted_range = True
+                    wave.frame_start, wave.frame_end, wave.blend_in, wave.blend_out = start, end, 1, 2
+    return action, ticks, air
 
 
 def export(name, ticks, frames, write=crimson.export):
@@ -135,7 +143,7 @@ def export(name, ticks, frames, write=crimson.export):
         path.write_text(json.dumps(clip, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
-crimson.export = export
+crimson.animate, crimson.export = animate, export
 
 if __name__ == "__main__":
     crimson.main()

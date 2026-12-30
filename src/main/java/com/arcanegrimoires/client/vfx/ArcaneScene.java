@@ -71,7 +71,7 @@ public final class ArcaneScene {
     private static final LinkedHashMap<Long, TemporalLoopView> TEMPORAL_LOOPS = new LinkedHashMap<>();
     private static final LinkedHashMap<Long,BubblePrisonView> BUBBLE_PRISONS=new LinkedHashMap<>();
     private static final LinkedHashMap<Long,WaterShellView> WATER_SHELLS=new LinkedHashMap<>();
-    private static final Map<Integer,Vec3> WATER_SHELL_HEADS=new HashMap<>();
+    private static final Map<Integer,AbyssWater.Frame> WATER_SHELL_HEADS=new HashMap<>();
     private record AccelerationKey(int caster,long sequence,int target){}
     private static final LinkedHashMap<AccelerationKey, AccelerationAbsorption> ACCELERATED = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Integer> HEALING_PARADOXES = new LinkedHashMap<>();
@@ -906,7 +906,7 @@ public final class ArcaneScene {
                 && LEVIATHANS.isEmpty() && VORTICES.isEmpty() && DELUGES.isEmpty()) { return; }
         stack.pushPose();
         stack.translate(-eye.x, -eye.y, -eye.z);
-        var water = new AbyssWater(stack, eye, tick + partial);
+        var water = new TideBlocks(stack, eye, tick + partial);
         DELUGES.forEach((key, view) -> view.render(water, world.getEntity(key.caster()), tick, partial));
         VORTICES.values().forEach(view -> view.render(water, tick, partial));
         LEVIATHANS.values().forEach(view -> view.render(water, tick, partial));
@@ -915,8 +915,12 @@ public final class ArcaneScene {
         REMNANTS.forEach(view -> view.render(water, tick, partial));
         WATER_SHELLS.values().forEach(view -> view.render(water, world.getEntity(view.cue().target()), WATER_SHELL_HEADS.get(view.cue().target()), tick, partial));
         BUBBLE_PRISONS.values().forEach(view -> view.render(water, world.getEntity(view.cue().target()), VICTIM_HEADS.get(view.cue().target()), fit(view), tick, partial));
-        PRESSURE_BURSTS.render(water, tick, partial);
         water.finish();
+        if (PRESSURE_BURSTS.active()) {
+            var jets = new AbyssWater(stack, eye, tick + partial);
+            PRESSURE_BURSTS.render(jets, tick, partial);
+            jets.finish();
+        }
         stack.popPose();
     }
 
@@ -1552,7 +1556,7 @@ public final class ArcaneScene {
         if(bootCamera==null||ChronostasisGrade.capturing()||WATER_SHELLS.isEmpty()||!player.isAlive()||player.isSpectator()||WaterShellView.firstPerson(player))return;
         for(var shell:WATER_SHELLS.values()){
             if(!shell.head()||shell.cue().target()!=player.getId()||!shell.visible(tick,partial))continue;
-            WATER_SHELL_HEADS.put(player.getId(),WaterShellView.headCenter(stack,head,bootCamera));
+            WATER_SHELL_HEADS.put(player.getId(),WaterShellView.headFrame(stack,head,bootCamera));
         }
     }
 

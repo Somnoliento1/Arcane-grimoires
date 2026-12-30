@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 final class AbyssalVortexView {
     private static final Vec3 EAST = new Vec3(1, 0, 0), SOUTH = new Vec3(0, 0, 1), UP = new Vec3(0, 1, 0);
     private static final double TURN = Math.PI * 2, HEIGHT = 16.4;
+    private static final int ROWS = 16;
 
     private final Vec3 center;
     private final WhirlpoolSound sound;
@@ -47,7 +48,7 @@ final class AbyssalVortexView {
         return 1 - ProceduralPlayerPose.outCubic((age - AbyssalVortex.IMPLODE_TICK) / (AbyssalVortex.DURATION - AbyssalVortex.IMPLODE_TICK));
     }
 
-    void render(AbyssWater water, int tick, float partial) {
+    void render(TideBlocks water, int tick, float partial) {
         float age = age(tick + partial);
         if (age < 0 || age >= AbyssalVortex.DURATION || center.distanceToSqr(water.eye) > 84 * 84) { return; }
         water.lightAt(center.add(0, 4, 0));
@@ -55,7 +56,6 @@ final class AbyssalVortexView {
         if (growth > .008F) {
             ground(water, age, growth);
             funnel(water, age, growth);
-            heart(water, age, growth);
         }
         if (age >= AbyssalVortex.IMPLODE_TICK) { geyser(water, age - AbyssalVortex.IMPLODE_TICK); }
     }
@@ -66,94 +66,64 @@ final class AbyssalVortexView {
         return center.add(Math.cos(age * .11 + v * 2.2) * bend, HEIGHT * v * growth, Math.sin(age * .11 + v * 2.2) * bend);
     }
 
-    private static double wide(double v, double growth) { return growth * (1.75 + 1.1 * Math.exp(-v * 14) + 1.6 * v + 5.4 * Math.pow(v, 3.2)); }
+    private static double wide(double v, double growth) { return growth * (1.5 + 1.0 * Math.exp(-v * 14) + 1.6 * v + 5.4 * Math.pow(v, 3.2)); }
 
-    private void funnel(AbyssWater water, float age, float growth) {
-        AbyssWater.Patch outer = (u, v) -> {
-            double a = u * TURN + v * 2.6, ridge = 1 + .055 * Math.sin(u * TURN * 4 + v * 13 - age * .55) + .03 * Math.sin(u * TURN * 7 - v * 21 + age * .4);
-            return AbyssWater.around(axis(v, age, growth), wide(v, growth) * ridge, a);
-        };
-        Vec3 toward = water.eye.subtract(center).multiply(1, 0, 1).normalize();
-        AbyssWater.Patch inner = (u, v) -> AbyssWater.around(axis(v, age, growth), wide(v, growth) * .66, u * TURN + v * 4.2);
-        AbyssWater.Field body = (u, v) -> growth * AbyssWater.ease((1.02 - v) * 7);
-        water.sheet(32, 18, inner, AbyssWater.WATER.tint(AbyssWater.ABYSS, AbyssWater.TEAL).tile(8, 7).flow(-.09, -.05).dense(.62, .90), body);
-        water.sheet(48, 26, outer, AbyssWater.WATER.tint(AbyssWater.DEEP, AbyssWater.SHALLOW).tile(10, 9).flow(-.075, -.035).dense(.40, .94).lit(.8), body);
-        // Foam climbs around it in long torn bands. The far side is only guessed through the water.
-        for (int band = 0; band < 4; band++) {
-            double phase = band / 4.0 - age * .036;
-            for (int half = -1; half < 2; half += 2) {
-                int turn = half;
-                water.lace(48, (u, v) -> outer.at(phase + u * 1.05, Mth.clamp(.02 + .95 * u + turn * v * (.035 + .05 * u) * (.7 + .4 * Math.sin(u * 23)), 0, 1)), 15, -.06, (u, v) -> {
-                    double a = (phase + u * 1.05) * TURN + (.02 + .95 * u) * 2.6;
-                    double near = Math.cos(a) * toward.x + Math.sin(a) * toward.z;
-                    return growth * AbyssWater.ease(u * 8) * AbyssWater.ease((1 - u) * 5) * (.14 + .80 * AbyssWater.ease(near * 2 + .5)) * (.72 + .28 * Math.sin(u * 17 + phase * 9));
-                });
+    /** Rings of blocks of water, one over the other. The low ones turn faster, and lines of foam climb around them. */
+    private void funnel(TideBlocks water, float age, float growth) {
+        int step = TideBlocks.beat(age, 2);
+        double block = Math.max(.25, growth);
+        for (int j = 0; j < ROWS; j++) {
+            double v = (j + .5) / ROWS, radius = wide(v, growth), spin = age * (.30 - .20 * v) - j * .35, next = wide(v + 1.0 / ROWS, growth) - radius;
+            int row = j;
+            water.wheel(axis(v, age, growth), radius + Math.max(0, next) * .25, Math.max(.55 * block, next + .25), block * (HEIGHT / ROWS) * 1.02, block, spin, (i, y, count) -> {
+                double turn = i / (double) count;
+                // Some are missing, and not always the same ones.
+                if (TideBlocks.noise(i, row, step / 3) < .10) { return null; }
+                double stripe = Mth.frac(turn * 2 + row * .11);
+                if (stripe < .16 || row == ROWS - 1 && i % 2 == 0) { return TideBlocks.FOAM; }
+                return (stripe < .45 ? TideBlocks.PALE : stripe < .8 ? TideBlocks.WATER : TideBlocks.DARK).fade(.92);
+            });
+        }
+        // The rim throws blocks out, and the spout carries what it tears from the ground.
+        for (int i = 0; i < 18; i++) {
+            double t = Mth.frac(age * .045 + i * .37), a = i * AbyssWater.GOLDEN + age * .10;
+            Vec3 p = AbyssWater.around(axis(1, age, growth).add(0, growth * (.5 + 2.4 * t - 3.4 * t * t), 0), wide(1, growth) * (1 + .55 * t), a);
+            water.cube(p, a + age * .1, .55 * growth * (1 - .75 * Math.floor(t * 4) / 4), i % 3 == 0 ? TideBlocks.WATER : TideBlocks.FOAM);
+        }
+        for (int i = 0; i < 40; i++) {
+            double t = Mth.frac(age * .014 * (.7 + .6 * AbyssWater.noise(i)) + AbyssWater.noise(i + 50)), a = i * AbyssWater.GOLDEN + age * (.32 - .18 * t);
+            Vec3 p = AbyssWater.around(axis(t, age, growth), wide(t, growth) * (1.16 + .35 * AbyssWater.noise(i + 7)), a);
+            if (i % 4 == 0) { water.particle(p, .28 * growth, TideBlocks.BUBBLE, TideBlocks.WHITE, 1); } else {
+                water.cube(p, a * 2, growth * (.14 + .22 * AbyssWater.noise(i + 3)), i % 8 == 1 ? TideBlocks.LIGHT : i % 2 == 0 ? TideBlocks.FOAM : TideBlocks.PALE);
             }
         }
-        water.lace(56, (u, v) -> outer.at(u, .985).add(0, growth * (.35 + .5 * Math.sin(u * TURN * 6 - age * .5) * .5 - 1.5 * v), 0), 24, -.10, (u, v) -> growth);
-        water.lace(56, (u, v) -> AbyssWater.around(axis(1, age, growth).add(0, .25 * growth, 0), wide(1, growth) * (1 + .16 * v), u * TURN), 24, -.10, (u, v) -> growth);
-        // Whatever it tears from the sea turns with it.
-        for (int i = 0; i < 46; i++) {
-            double t = Mth.frac(age * .014 * (.7 + .6 * AbyssWater.noise(i)) + AbyssWater.noise(i + 50)), a = i * AbyssWater.GOLDEN - age * (.36 - .16 * t);
-            Vec3 p = AbyssWater.around(axis(t, age, growth), wide(t, growth) * (1.05 + .35 * AbyssWater.noise(i + 7)), a);
-            water.sprite(p, growth * (.10 + .16 * AbyssWater.noise(i + 3)), i % 3 == 0 ? AbyssWater.BUBBLE : AbyssWater.DROP, i % 2 == 0 ? AbyssWater.FOAM : AbyssWater.SHALLOW, growth * AbyssWater.hill(t) * 1.6);
-        }
-        for (int i = 0; i < 14; i++) {
-            double a = i * TURN / 14 - age * .10, t = Mth.frac(age * .02 + i * .31);
-            Vec3 p = AbyssWater.around(axis(1, age, growth).add(0, (.4 + 1.6 * t) * growth, 0), wide(1, growth) * (.9 + .35 * t), a);
-            water.sprite(p, growth * (1.0 + 1.3 * t), AbyssWater.VAPOUR, AbyssWater.FOAM, growth * AbyssWater.hill(t) * .42);
-        }
     }
 
-    /** What is caught inside: the light of the abyss and the eels that hunt in it. */
-    private void heart(AbyssWater water, float age, float growth) {
-        for (int i = 0; i < 5; i++) {
-            double v = .12 + .19 * i, beat = .7 + .3 * Math.sin(age * .3 - i * 1.1);
-            water.glow(axis(v, age, growth), wide(v, growth) * 1.15, i % 2 == 0 ? AbyssWater.SHALLOW : AbyssWater.LUMEN, growth * beat * .55);
-        }
-        for (int i = 0; i < 4; i++) {
-            double base = .16 + .19 * i, phase = i * 1.9;
-            AbyssLife.eel(water, t -> {
-                double h = Mth.clamp(base + .05 * Math.sin(age * .1 + phase) - .055 * t + .012 * Math.sin(t * 10 - age * .6), .01, 1), r = wide(h, growth);
-                return AbyssWater.around(axis(h, age, growth), r * 1.06, phase - age * .24 + t * 3.1 * growth / Math.max(.4, r));
-            }, .20 * growth, age, growth);
-        }
-    }
-
-    private void ground(AbyssWater water, float age, float growth) {
+    /** The floor becomes water that runs in steps towards the foot of the spout, with arms of foam on it. */
+    private void ground(TideBlocks water, float age, float growth) {
         double radius = AbyssalVortex.RADIUS * growth;
-        Vec3 floor = center.add(0, .05, 0);
-        water.seal(floor, EAST, SOUTH, radius * .98, -age * .035, growth);
-        // Water that rushes over the floor towards the foot of the spout.
-        AbyssWater.Patch pool = (u, v) -> {
-            double r = Mth.lerp(v, radius, 1.4 * growth), a = u * TURN - age * .05 - v * v * 1.8;
-            return AbyssWater.around(floor.add(0, .05 + growth * (.10 * Math.sin(u * TURN * 6 + v * 8 + age * .3) * (1 - v) + .9 * v * v * v), 0), r, a);
-        };
-        water.sheet(56, 8, pool, AbyssWater.WATER.tile(14, 3).flow(-.03, .05).dense(.34, .85).lit(.7), (u, v) -> growth * AbyssWater.ease(v * 5));
-        for (int arm = 0; arm < 7; arm++) {
-            double phase = arm / 7.0;
-            for (int half = -1; half < 2; half += 2) {
-                int turn = half;
-                water.lace(18, (u, v) -> pool.at(phase + u * .16 + turn * v * .035 * (1 + .4 * Math.sin(u * 19 + phase * 30)), u).add(0, .05, 0), 5, .05, (u, v) -> growth * .85 * AbyssWater.ease(u * 3));
-            }
-        }
-        water.ripple(floor.add(0, .04, 0), UP, radius * (1 - .8 * Mth.frac(age * .045)), 1.1, growth * AbyssWater.hill(Mth.frac(age * .045)) * .9);
-        water.ripple(floor.add(0, .05, 0), UP, radius, .9, growth);
-        for (int i = 0; i < 9; i++) {
-            double t = Mth.frac(age * .05 + i / 9.0);
-            water.sprite(AbyssWater.around(floor.add(0, .4 + 1.2 * t, 0), growth * (2.7 + 1.4 * t), i * 2.1 - age * .2), growth * (.7 + .8 * t), AbyssWater.VAPOUR, AbyssWater.FOAM, growth * AbyssWater.hill(t) * .5);
+        int step = TideBlocks.beat(age, 2);
+        water.pool(center, radius, TideBlocks.WATER.fade(.95), (x, z) -> {
+            double r = Math.sqrt(x * x + z * z);
+            return .125 + .0625 * Math.round(1.4 * Math.sin(r * 1.7 + step * .5)) + (r < 3.2 * growth ? .3 : 0) + (r > radius - 1.1 ? .125 : 0);
+        }, (x, z) -> {
+            double r = Math.sqrt(x * x + z * z);
+            return r > radius - 1.1 || Mth.frac((Math.atan2(z, x) + r * .42 - step * .16) / TURN * 4) < .26 ? 1 : 0;
+        });
+        water.seal(center.add(0, .55, 0), EAST, SOUTH, radius * .98, age * .05, 1);
+        for (int i = 0; i < 12; i++) {
+            double t = Mth.frac(age * .06 + i / 12.0), a = i * 2.1 + age * .24;
+            water.cube(AbyssWater.around(center.add(0, .35 + 1.5 * t - 1.6 * t * t, 0), growth * (2.4 + 2.2 * t), a), a, .5 * growth * (1 - .75 * Math.floor(t * 4) / 4), i % 2 == 0 ? TideBlocks.FOAM : TideBlocks.PALE);
         }
     }
 
     /** The spout falls in on itself and the ground gives the water back. */
-    private void geyser(AbyssWater water, float elapsed) {
-        double t = Mth.clamp(elapsed / 10, 0, 1), fade = 1 - AbyssWater.ease((t - .45) / .55);
-        Vec3 floor = center.add(0, .08, 0);
-        water.crown(floor, UP, AbyssalVortex.IMPLOSION_RADIUS, 5.2, elapsed + .4, 11, 4, 1);
-        water.crown(floor, UP, AbyssalVortex.IMPLOSION_RADIUS * .5, 9, elapsed - .5, 10, 9, .95);
-        water.ripple(floor, UP, .4 + (AbyssalVortex.IMPLOSION_RADIUS + 1.2) * AbyssWater.out(t), 1.6, 1 - t);
-        water.spout(floor, 1.05 * (1 - .45 * t), 11.5 * AbyssWater.out(t * 1.4), elapsed, fade, 4);
-        water.glow(floor.add(0, 1.5, 0), 4.5 * (1 - t), AbyssWater.LUMEN, 1 - t);
-        water.spray(floor.add(0, 1, 0), UP, 48, .62, 1.2, elapsed, 11, .17, 3);
+    private void geyser(TideBlocks water, float elapsed) {
+        double t = Mth.clamp(elapsed / 10, 0, 1);
+        water.crown(center, AbyssalVortex.IMPLOSION_RADIUS, 5.2, elapsed + .4, 11, .75, 4);
+        water.crown(center, AbyssalVortex.IMPLOSION_RADIUS * .5, 8, elapsed - .5, 10, .75, 9);
+        water.ring(center.add(0, .04, 0), EAST, SOUTH, .4 + (AbyssalVortex.IMPLOSION_RADIUS + 1.2) * AbyssWater.out(t), 1.8, .5, .9 - .8 * t, TideBlocks.FOAM, 4);
+        water.geyser(center, 1.05 * (1 - .45 * t), 12 * AbyssWater.out(t * 1.6) * (1 - AbyssWater.in((t - .5) / .5)), elapsed, .75, 1, 4);
+        water.scatter(center.add(0, 1, 0), UP, 48, .72, 1.2, elapsed, 11, .5, 3);
     }
 }

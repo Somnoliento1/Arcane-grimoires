@@ -7,14 +7,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import static com.arcanegrimoires.client.vfx.AbyssWater.*;
+import static com.arcanegrimoires.client.vfx.TideBlocks.*;
+import static com.arcanegrimoires.client.vfx.TideBlocks.WATER;
+import static com.arcanegrimoires.client.vfx.TideBlocks.FOAM;
+import static com.arcanegrimoires.client.vfx.TideBlocks.BUBBLE;
 
-/** Six streams that close around the victim, the prison that squeezes it and the two drops that later cover its head. */
+/** Six lines of blocks of water that close around the victim, the prison that squeezes it and the two blocks that later cover its head. */
 record BubblePrisonView(BubbleCue cue,int received) {
     static final int LAUNCH_COUNT=6;
     static final int TRANSFER=6;
     private static final int POP=8;
-    private static final Look PRISON=WATER.tint(0x0C5C8E,0x7DE6F6).dense(.36,.94).tile(4,3).flow(.014,-.022).lit(.75);
-    private static final Look DROP_SKIN=WATER.tint(0x0A5486,0x8FF0F8).dense(.42,.95).tile(3,2).flow(.02,-.02).lit(.7);
 
     float age(int tick,float partial){return cue.age()+tick-received+partial;}
     boolean finished(int tick){return age(tick,0)>=BubblePrison.END+POP;}
@@ -37,20 +39,22 @@ record BubblePrisonView(BubbleCue cue,int received) {
         if(t<BubblePrison.LAUNCH||target==null)return null;
         if(t>=BubblePrison.FIRST_HEAD+TRANSFER){
             var head=head(cue,target,drawn,1);
-            return new BubblePopView(head.at,head.size,head.size,cue.target(),tick);
+            return new BubblePopView(head.at,head.size*1.2,head.size*1.2,head.size*.4,cue.target(),tick);
         }
         float width=target.getBbWidth(),height=target.getBbHeight();
-        return new BubblePopView(target.getBoundingBox().getCenter(),wide(width,height)*fit,tall(width,height)*fit,cue.target(),tick);
+        return new BubblePopView(target.getBoundingBox().getCenter(),wide(width,height)*fit,tall(width,height)*fit,cell(width,height),cue.target(),tick);
     }
 
     static float bodyScale(float width,float height){return Math.max(width,height)*1.35F;}
+    /** Edge of the blocks of the prison: four pixels, or eight for whoever is huge. */
+    private static double cell(float width,float height){return bodyScale(width,height)>5?.5:.25;}
     // The models that this replaces were a block wide, so half of their scale is a radius.
     static double wide(float width,float height){return Math.max(bodyScale(width,height)*.5,width*.5+.32);}
     static double tall(float width,float height){return Math.max(wide(width,height),height*.5+.35);}
     static float headScale(float width){return Math.max(.55F,Math.min(1.6F,width*.79F));}
 
     /** @param drawn where the head of the victim was drawn on this frame, or null; {@code fit} how much bigger than usual its body is */
-    void render(AbyssWater water,Entity target,Head drawn,float fit,int tick,float partial){
+    void render(TideBlocks water,Entity target,Head drawn,float fit,int tick,float partial){
         float t=age(tick,partial);
         if(t<0||t>=BubblePrison.END+POP||target!=null&&!target.isAlive())return;
         Vec3 anchor=cue.center(),eye=water.eye;
@@ -64,85 +68,84 @@ record BubblePrisonView(BubbleCue cue,int received) {
         }
         final Vec3 center=anchor;
         if(center.distanceToSqr(eye)>80*80&&cue.origin().distanceToSqr(eye)>80*80)return;
+        double yaw=target==null?0:Math.toRadians(target instanceof net.minecraft.world.entity.LivingEntity living?living.yHeadRot:target.getYRot());
         water.lightAt(center);
         if(t<BubblePrison.LAUNCH+5)launch(water,center,t);
         float body=bodyScale(width,height)*fit,sat=headScale(width);
-        double wide=wide(width,height)*fit,tall=tall(width,height)*fit,small=sat*.52;
+        double wide=wide(width,height)*fit,tall=tall(width,height)*fit,small=Math.min(.5,sat*.52);
         if(t>=BubblePrison.LAUNCH&&t<BubblePrison.FIRST_HEAD){
-            double since=t-BubblePrison.LAUNCH,grown=.15+.85*out(since/6);
-            // Each pulse of damage squeezes it: it closes at once and gives way slowly.
-            double beat=since%10,squeeze=since<8?0:Math.exp(-beat*.42)*.13,strain=ease((since-52)/18);
-            double wobble=.05+.22*Math.exp(-since*.20)+squeeze*.6+.05*strain;
-            water.blob(center,wide*grown*(1-squeeze),tall*grown*(1+squeeze*.45),wobble,cue.target(),14,PRISON,1);
-
-            double r=wide*grown*(1-squeeze)*1.015,h=tall*grown*(1+squeeze*.45)*1.015;
-            for(int lane=0;lane<3;lane++){
-                double tilt=lane*Math.PI/3,turn=t*(.055+.05*squeeze)+lane;
-                int band=lane;
-                water.lace(30,(u,v)->{
-                    double a=u*TURN,b=.75*Math.sin(a+tilt*2)*.8+(v-.5)*.24;
-                    return center.add(Math.cos(a+turn)*Math.cos(b)*r,Math.sin(b)*h,Math.sin(a+turn)*Math.cos(b)*r);
-                },6,.02,(u,v)->grown*(.38+squeeze*4)*(.4+.6*Math.pow(.5+.5*Math.sin(u*TURN*2+band*2+t*.1),2)));
+            double since=t-BubblePrison.LAUNCH,cell=cell(width,height);
+            // Each pulse of damage squeezes it by one row of blocks, and it gives way again in steps.
+            double beat=since%10,squeeze=since<8?0:beat<2?1:beat<4?.5:0,strain=ease((since-52)/18);
+            int laid=Mth.floor(since*2.2)-Mth.ceil(tall/cell),step=beat(t,3),low=-Mth.ceil(tall/cell);
+            water.ball(center,cell,wide+.10-squeeze*cell*.8,tall+.08+squeeze*cell*.4,(x,y,z)->{
+                if(y>laid||strain>0&&noise(x,y,z+step)<strain*.18)return null;
+                if(y==laid)return FOAM.hollow();
+                // Two currents of foam that cross over it, and more of it when it closes.
+                double turn=Math.atan2(z+.5,x+.5),band=1.9*Math.sin(turn+t*.10),other=-1.9*Math.sin(turn+1.2-t*.07);
+                if(y==Mth.floor(band)&&noise(x,y,z)>.45||squeeze>0&&noise(x,y,z+step)>.93)return SPRAY.hollow();
+                return y<low*.45?DARK.fade(.72).hollow():y==Mth.floor(other)?PALE.fade(.72).hollow():WATER.fade(.66).hollow();
+            });
+            water.bubbles(center.add(0,-tall*.8,0),wide*.72,tall*1.6,12,.022,.13*(1+wide*.15),cue.target(),1);
+            if(since>=8&&beat<6){
+                water.ring(center,EAST,SOUTH,wide*(1.1+.14*beat),.35,.25,.8-.12*beat,FOAM,cue.target());
+                water.scatter(center,UP,14,.16+.05*wide,3,beat,6,.16,(int)since/10*7+cue.target());
             }
-            water.bubbles(center.add(0,-tall*.8,0),wide*.72,tall*1.7,16,.02,.09*(1+wide*.25),cue.target(),grown);
-            if(since>=8&&beat<5){
-                water.ripple(center,UP,wide*(1.05+.12*beat),.30,.8*(1-beat/5));
-                water.spray(center,UP,12,.13+.05*wide,3,beat,6,.055,(int)since/10*7+cue.target());
-            }
-            for(int lane=0;lane<2;lane++)orb(water,satellite(center,head,body,sat,t,lane),satellite(center,head,body,sat,t-4,lane),small*grown,t,lane);
+            for(int lane=0;lane<2;lane++)orb(water,satellite(center,head,body,sat,t,lane),satellite(center,head,body,sat,t-3,lane),small*ease(since/4),t,lane);
         }else if(t>=BubblePrison.FIRST_HEAD&&t<BubblePrison.SECOND_HEAD){
-            water.pop(center,wide,tall,t-BubblePrison.FIRST_HEAD,POP+2,cue.target(),PRISON);
+            water.burst(center,cell(width,height),wide,tall,t-BubblePrison.FIRST_HEAD,POP+3,cue.target(),WATER);
             Vec3 start=satellite(center,head,body,sat,BubblePrison.FIRST_HEAD,0);
-            double f=ease((t-BubblePrison.FIRST_HEAD)/TRANSFER);
-            drown(water,start.lerp(head,f).add(0,.35*Math.sin(Math.PI*f),0),start,Mth.lerp(f,small,cap),t,f,0);
-            orb(water,satellite(center,head,body,sat,t,1),satellite(center,head,body,sat,t-4,1),small,t,1);
+            double f=in((t-BubblePrison.FIRST_HEAD)/TRANSFER);
+            drown(water,start.lerp(head,f).add(0,.6*Math.sin(Math.PI*f),0),yaw,Mth.lerp(f,small,cap),t,f,0);
+            orb(water,satellite(center,head,body,sat,t,1),satellite(center,head,body,sat,t-3,1),small,t,1);
         }else if(t>=BubblePrison.SECOND_HEAD&&t<BubblePrison.END){
-            water.pop(head,cap,cap,t-BubblePrison.SECOND_HEAD,POP,cue.target()+1,DROP_SKIN);
+            water.burst(head,cap*.4,cap*1.2,cap*1.2,t-BubblePrison.SECOND_HEAD,POP,cue.target()+1,WATER);
             Vec3 start=satellite(center,head,body,sat,BubblePrison.SECOND_HEAD,1);
-            double f=ease((t-BubblePrison.SECOND_HEAD)/TRANSFER);
-            drown(water,start.lerp(head,f).add(0,.32*Math.sin(Math.PI*f),0),start,Mth.lerp(f,small,cap),t,f,1);
+            double f=in((t-BubblePrison.SECOND_HEAD)/TRANSFER);
+            drown(water,start.lerp(head,f).add(0,.6*Math.sin(Math.PI*f),0),yaw,Mth.lerp(f,small,cap),t,f,1);
         }
     }
 
-    /** One of the drops that wait around the prison, with its tail. */
-    private static void orb(AbyssWater water,Vec3 at,Vec3 before,double size,float t,int lane){
-        water.blob(at,size,size,.07,lane*5+2,9,DROP_SKIN,1);
-        water.thread(f->at.lerp(before,f).add(0,-.10*f*f,0),8,f->size*.75*(1-f),2,-.1,f->.8*(1-f));
-        water.glow(at,size*.8,LUMEN,.35+.12*Math.sin(t*.2+lane*2));
-        for(int i=0;i<4;i++)water.sprite(at.lerp(before,.4+.3*i).add(.12*signed(i+lane*9),.10*signed(i+20),.12*signed(i+40)),size*.13,BUBBLE,0xFFFFFF,.9-.2*i);
+    /** One of the blocks that wait around the prison: they turn as items on the ground do, a smaller one inside of the other, like a slime. */
+    private static void orb(TideBlocks water,Vec3 at,Vec3 before,double size,float t,int lane){
+        double turn=t*.12+lane*2;
+        water.cube(at,turn,size*1.5,PALE.fade(.8).hollow());
+        water.cube(at,turn,size*.75,LIGHT);
+        for(int i=1;i<4;i++)water.cube(at.lerp(before,i*.45).add(0,-.05*i,0),turn-i*.5,size*(.6-.14*i),i%2==0?FOAM:WATER);
     }
 
-    /** The drop once it closes over the head. */
-    private static void drown(AbyssWater water,Vec3 at,Vec3 from,double size,float t,double closed,int lane){
-        double beat=t%10,squeeze=closed<1?0:Math.exp(-beat*.42)*.12;
-        water.blob(at,size*(1-squeeze),size*(1+squeeze*.6),.05+squeeze*.6+.2*hill(closed),lane*5+2,11,DROP_SKIN.dense(.34,.95),1);
-        if(closed<1)water.thread(f->from.lerp(at,f),8,f->size*.5*f,2,.1,f->(1-closed)*f);
-        water.bubbles(at.add(0,-size*.5,0),size*.55,size*1.3,8,.035,size*.13,lane*9+4,closed);
-        for(int i=0;i<6;i++){double f=Mth.frac(t*.04+i/6.0);water.sprite(at.add(.16*Math.sin(t*.2+i*2),size*.9+f*1.1,.16*Math.cos(t*.17+i*3)),.04+.04*noise(i),BUBBLE,0xFFFFFF,closed*(1-f));}
-        if(closed>=1&&beat<4)water.spray(at,UP,7,.12,3,beat,5,.04,(int)t/10*5+lane);
+    /** The block once it jumps on the head and closes around it. */
+    private static void drown(TideBlocks water,Vec3 at,double yaw,double size,float t,double closed,int lane){
+        double beat=t%10,squash=closed<1?.18*Math.sin(closed*Math.PI):beat<2?.14:beat<4?.06:0,half=size*(1-squash),tall=size*(1+squash);
+        var f=upright(at,yaw+(1-closed)*t*.4,1);
+        water.box(f,-half,-tall,-half,half,tall,half,WATER.fade(.68).hollow());
+        water.box(f,-half-.03,tall-.12,-half-.03,half+.03,tall+.03,half+.03,SPRAY.hollow());
+        for(int side=-1;side<2;side+=2)water.box(f,-half*.75,tall*.35,side*half-.01,-half*.75+.12,tall*.7,side*half+.01,LIGHT.tint(WHITE).fade(.8));
+        if(closed<1)return;
+        water.bubbles(at.add(0,-tall*.7,0),size*.7,size*1.5,5,.035,.09,lane*9+4,1);
+        for(int i=0;i<4;i++){double p=Mth.frac(t*.04+i/4.0);water.particle(at.add(.0625*Math.round(2.4*Math.sin(t*.2+i*2)),tall+.05+p*1.1,.0625*Math.round(2.4*Math.cos(t*.17+i*3))),.12,p>.9?POP:BUBBLE,WHITE,1);}
+        if(beat<5)water.scatter(at,UP,8,.15,3,beat,5,.12,(int)t/10*5+lane);
     }
 
-    private void launch(AbyssWater water,Vec3 target,float t){
+    private void launch(TideBlocks water,Vec3 target,float t){
         Vec3 direction=cue.facing().normalize(),side=direction.cross(UP).normalize();
         if(side.lengthSqr()<.01)side=EAST;
         Vec3 up=side.cross(direction).normalize(),x=side;
         double open=out(t/2.5)*(1-ease((t-7)/5));
-        water.seal(cue.origin(),side,up,.85*open,t*.14,open);
-        water.ripple(cue.origin(),direction,.75*open,.3,open*.8);
-        // Every stream leaves its tail at the hand until the last drop arrives.
-        double front=ease(t/BubblePrison.LAUNCH),tail=ease((t-4)/(BubblePrison.LAUNCH-2));
-        if(tail>=.99)return;
+        // The hands of the viewer are next to the eyes.
+        double wide=through(cue.caster())?.45:.85;
+        water.seal(cue.origin(),side,up,wide*open,t*.2,wide<.5?.6:1);
+        water.ring(cue.origin(),side,up,wide*.94*open,wide*.35,.125,.7,FOAM,cue.target());
+        // Every line of blocks leaves its tail at the hand until the last one arrives.
         for(int lane=0;lane<LAUNCH_COUNT;lane++){
-            int id=lane;
-            water.stream(f->launchPoint(cue.origin(),target,x,up,(float)Mth.lerp(f,tail,front),id),18,7,f->(.03+.15*Math.pow(f,1.3)*Math.sqrt(Math.max(0,1-Math.pow(f,9))))*(1+.15*Math.sin(f*14-t)),
-                    WATER.tile(1,5).flow(0,-.25).dense(.62,.98).lit(.8),f->Math.min(1,f*5+.2),false);
-            Vec3 point=launchPoint(cue.origin(),target,x,up,(float)front,lane);
-            if(t<BubblePrison.LAUNCH){water.sprite(point,.17,BUBBLE,0xFFFFFF,.9);water.glow(point,.32,SHALLOW,.6);}
-            for(int i=0;i<4;i++){
-                double f=noise(lane*9+i),p=Mth.lerp(f,tail,front);
-                water.sprite(launchPoint(cue.origin(),target,x,up,(float)p,lane).add(.12*signed(lane*7+i),.12*signed(lane*5+i)-.05,.12*signed(lane*3+i)),.05,DROP,FOAM,.9);
+            for(int i=0;i<8;i++){
+                float p=(t-i*.55F)/BubblePrison.LAUNCH;
+                if(p<=0||p>=1)continue;
+                double edge=(i==0?.42:.36-.035*i)*Math.min(1,p*4+.3);
+                water.cube(upright(launchPoint(cue.origin(),target,x,up,p,lane),t*.5+i*.6+lane,edge).nod(0,0,t*.4+i),i==0?FOAM:i%3==1?PALE:WATER);
             }
         }
+        if(t>BubblePrison.LAUNCH-2)water.crown(target.add(0,-cue.height()*.5,0),cue.width()*.6+.6,1.2,t-BubblePrison.LAUNCH+2,7,.25,cue.target());
     }
 
     static Vec3 launchPoint(Vec3 origin,Vec3 target,Vec3 side,Vec3 up,float p,int lane){

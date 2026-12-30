@@ -17,18 +17,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.util.LinkedHashMap;
 import java.util.function.DoubleFunction;
 import java.util.function.DoubleUnaryOperator;
-import java.util.function.ToDoubleFunction;
 
 /**
- * Brush set shared by the techniques of Mareas Abisales: water with volume, a current that runs through it, foam in the
- * game's own pixels and the glow of the sea floor. A surface is any shape that a {@link Patch} describes. It is seen
- * through from the front and turns pale at its edges, like water does. Everything uses the game's own shaders, so it
- * also works with shader packs. The textures come from scripts/abyss_assets.py.
+ * Brush set of Ráfaga Abisal and Manto de Neblina, with water that has volume, a current that runs through it, foam in the
+ * game's own pixels and the glow of the sea floor. The other techniques of Mareas Abisales are made of {@link TideBlocks}.
+ * A surface is any shape that a {@link Patch} describes. It is seen through from the front and turns pale at its edges,
+ * like water does. Everything uses the game's own shaders, so it also works with shader packs. The textures come from
+ * scripts/abyss_assets.py.
  */
 final class AbyssWater {
     static final int ABYSS = 0x05203C, DEEP = 0x0A4576, TEAL = 0x1488B4, SHALLOW = 0x46CFE6, FOAM = 0xEAFDFF, THIN_FOAM = 0x86D8EA;
@@ -48,7 +47,6 @@ final class AbyssWater {
                     .setShaderState(RenderStateShard.POSITION_COLOR_SHADER).setCullState(RenderStateShard.NO_CULL)
                     .setWriteMaskState(RenderStateShard.DEPTH_WRITE).createCompositeState(false));
     private static final RenderType SKIN = textured("abyss_skin", "abyss_current", false);
-    private static final RenderType HIDE = textured("abyss_hide", "abyss_scales", false);
     private static final RenderType LACE = textured("abyss_lace", "abyss_lace", false);
     private static final RenderType PATCHES = textured("abyss_patches", "abyss_patches", false);
     private static final RenderType CAUSTICS = textured("abyss_caustics", "abyss_caustics", true);
@@ -81,17 +79,12 @@ final class AbyssWater {
      * @param tileU how many times the texture is repeated, and {@code flowU} how much it runs per tick
      * @param light strength of the net of light that runs over it
      */
-    record Look(int deep, int pale, double body, double edge, double tileU, double tileV, double flowU, double flowV, double light, boolean scaled) {
-        Look tint(int from, int to) { return new Look(from, to, body, edge, tileU, tileV, flowU, flowV, light, scaled); }
-        Look dense(double from, double to) { return new Look(deep, pale, from, to, tileU, tileV, flowU, flowV, light, scaled); }
-        Look tile(double u, double v) { return new Look(deep, pale, body, edge, u, v, flowU, flowV, light, scaled); }
-        Look flow(double u, double v) { return new Look(deep, pale, body, edge, tileU, tileV, u, v, light, scaled); }
-        Look(int deep, int pale, double body, double edge, double tileU, double tileV, double flowU, double flowV, double light) {
-            this(deep, pale, body, edge, tileU, tileV, flowU, flowV, light, false);
-        }
-        /** With the hide of the leviathan instead of the current. */
-        Look scales() { return new Look(deep, pale, body, edge, tileU, tileV, flowU, flowV, light, true); }
-        Look lit(double strength) { return new Look(deep, pale, body, edge, tileU, tileV, flowU, flowV, strength, scaled); }
+    record Look(int deep, int pale, double body, double edge, double tileU, double tileV, double flowU, double flowV, double light) {
+        Look tint(int from, int to) { return new Look(from, to, body, edge, tileU, tileV, flowU, flowV, light); }
+        Look dense(double from, double to) { return new Look(deep, pale, from, to, tileU, tileV, flowU, flowV, light); }
+        Look tile(double u, double v) { return new Look(deep, pale, body, edge, u, v, flowU, flowV, light); }
+        Look flow(double u, double v) { return new Look(deep, pale, body, edge, tileU, tileV, u, v, light); }
+        Look lit(double strength) { return new Look(deep, pale, body, edge, tileU, tileV, flowU, flowV, strength); }
     }
 
     static final Look WATER = new Look(DEEP, SHALLOW, .52, .92, 1, 1, 0, -.03, .5);
@@ -99,13 +92,13 @@ final class AbyssWater {
     final Vec3 eye;
     final double time;
     private final Matrix4f pose;
-    private final VertexConsumer depth, skin, hide, lace, patches, caustics, sprites, glows, seal, sealLight, vastSeal, vastSealLight;
+    private final VertexConsumer depth, skin, lace, patches, caustics, sprites, glows, seal, sealLight, vastSeal, vastSealLight;
     private double day = 1;
 
     AbyssWater(PoseStack stack, Vec3 eye, double time) {
         if (buffers == null) {
             var fixed = new LinkedHashMap<RenderType, ByteBufferBuilder>();
-            for (var type : new RenderType[]{DEPTH, SEAL, SEAL_LIGHT, VAST_SEAL, VAST_SEAL_LIGHT, SKIN, HIDE, CAUSTICS, PATCHES, LACE, SPRITES, GLOWS}) { fixed.put(type, new ByteBufferBuilder(65536)); }
+            for (var type : new RenderType[]{DEPTH, SEAL, SEAL_LIGHT, VAST_SEAL, VAST_SEAL_LIGHT, SKIN, CAUSTICS, PATCHES, LACE, SPRITES, GLOWS}) { fixed.put(type, new ByteBufferBuilder(65536)); }
             buffers = MultiBufferSource.immediateWithBuffers(fixed, new ByteBufferBuilder(256));
         }
         this.eye = eye;
@@ -113,7 +106,6 @@ final class AbyssWater {
         pose = new Matrix4f(stack.last().pose());
         depth = buffers.getBuffer(DEPTH);
         skin = buffers.getBuffer(SKIN);
-        hide = buffers.getBuffer(HIDE);
         lace = buffers.getBuffer(LACE);
         patches = buffers.getBuffer(PATCHES);
         caustics = buffers.getBuffer(CAUSTICS);
@@ -123,12 +115,6 @@ final class AbyssWater {
         sealLight = buffers.getBuffer(SEAL_LIGHT);
         vastSeal = buffers.getBuffer(VAST_SEAL);
         vastSealLight = buffers.getBuffer(VAST_SEAL_LIGHT);
-    }
-
-    /** For whatever is drawn on the pose of an entity or an arm: the viewer is worked out from the pose itself. */
-    static AbyssWater local(PoseStack stack, double time) {
-        var viewer = new Matrix4f(stack.last().pose()).invert().transformPosition(new Vector3f());
-        return new AbyssWater(stack, new Vec3(viewer.x, viewer.y, viewer.z), time);
     }
 
     /** Whether this is seen through the eyes of that player, who has whatever leaves its hands on top of the camera. */
@@ -187,14 +173,6 @@ final class AbyssWater {
         sheet(columns, rows, grid(columns, rows, patch), look, shown, solid);
     }
 
-    /** With an opacity that depends on where each point is. */
-    void sheet(int columns, int rows, Patch patch, Look look, ToDoubleFunction<Vec3> opacity, boolean solid) {
-        var points = grid(columns, rows, patch);
-        var shown = new double[points.length];
-        for (int i = 0; i < points.length; i++) { shown[i] = opacity.applyAsDouble(points[i]); }
-        sheet(columns, rows, points, look, shown, solid);
-    }
-
     private static Vec3[] grid(int columns, int rows, Patch patch) {
         var points = new Vec3[(columns + 1) * (rows + 1)];
         for (int j = 0; j <= rows; j++) { for (int i = 0; i <= columns; i++) { points[j * (columns + 1) + i] = patch.at(i / (double) columns, j / (double) rows); } }
@@ -226,7 +204,7 @@ final class AbyssWater {
                     if (solid && shown[a] + shown[b] + shown[c] + shown[d] > 1.2) {
                         for (int k : new int[]{a, b, c, d}) { depth.addVertex(pose, (float) points[k].x, (float) points[k].y, (float) points[k].z).setColor(-1); }
                     }
-                    if (seen(colors[a], colors[b], colors[c], colors[d])) { quad(look.scaled ? hide : skin, points, colors, a, b, c, d, i, j, columns, rows, look, 1); }
+                    if (seen(colors[a], colors[b], colors[c], colors[d])) { quad(skin, points, colors, a, b, c, d, i, j, columns, rows, look, 1); }
                     if (look.light > 0 && seen(glints[a], glints[b], glints[c], glints[d])) { quad(caustics, points, glints, a, b, c, d, i, j, columns, rows, look, -.62); }
                 }
             }
@@ -287,34 +265,6 @@ final class AbyssWater {
         Frame roll(double angle) {
             double cos = Math.cos(angle), sin = Math.sin(angle);
             return new Frame(at, way(cos, sin, 0), way(-sin, cos, 0), z, size);
-        }
-    }
-
-    /** Draws a part of an {@link AbyssModel}. Where {@code shown} is 0 there is nothing. */
-    void model(float[] part, Frame frame, Look look, boolean mapped, ToDoubleFunction<Vec3> shown, boolean solid) {
-        var points = new Vec3[4];
-        var colors = new int[4];
-        var glints = new int[4];
-        var us = new double[4];
-        var vs = new double[4];
-        for (int quad = 0; quad < part.length; quad += 32) {
-            double sum = 0, nx = Math.abs(part[quad + 3]), ny = Math.abs(part[quad + 4]), nz = Math.abs(part[quad + 5]);
-            for (int k = 0; k < 4; k++) {
-                int i = quad + k * 8;
-                points[k] = frame.point(part[i], part[i + 1], part[i + 2]);
-                double alpha = shown.applyAsDouble(points[k]);
-                sum += alpha;
-                Vec3 normal = frame.way(part[i + 3], part[i + 4], part[i + 5]);
-                tone(normal.x, normal.y, normal.z, points[k], look, alpha, colors, glints, k);
-                us[k] = mapped ? part[i + 6] : nx > ny && nx > nz ? part[i + 2] : part[i];
-                vs[k] = mapped ? part[i + 7] : ny > nx && ny > nz ? part[i + 2] : part[i + 1];
-            }
-            if (sum < .01) { continue; }
-            if (solid && sum > 1.6) { for (Vec3 p : points) { depth.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(-1); } }
-            for (int k = 0; k < 4 && seen(colors[0], colors[1], colors[2], colors[3]); k++) { put(look.scaled ? hide : skin, points[k], us[k] * look.tileU + look.flowU * time, vs[k] * look.tileV + look.flowV * time, colors[k]); }
-            if (look.light > 0 && seen(glints[0], glints[1], glints[2], glints[3])) {
-                for (int k = 0; k < 4; k++) { put(caustics, points[k], us[k] * look.tileU - look.flowU * time * .62, vs[k] * look.tileV + look.flowV * time * .62, glints[k]); }
-            }
         }
     }
 
@@ -404,28 +354,6 @@ final class AbyssWater {
         }, look, (u, v) -> opacity.applyAsDouble(v), solid);
     }
 
-    /** A drop of any size that trembles like jelly. */
-    void blob(Vec3 center, double wide, double tall, double wobble, int seed, int detail, Look look, double alpha) {
-        blob(center, wide, tall, wobble, seed, detail, look, (u, v) -> alpha);
-    }
-
-    void blob(Vec3 center, double wide, double tall, double wobble, int seed, int detail, Look look, Field shown) {
-        double alpha = shown.at(.5, .7);
-        double t = time * .16 + seed * 1.7;
-        sheet(detail * 2, detail, (u, v) -> {
-            double a = u * TURN, b = (v - .5) * Math.PI, c = Math.cos(b), s = Math.sin(b);
-            double swell = 1 + wobble * (.5 * Math.sin(2 * a + t * 1.3) * c * c + .4 * Math.sin(3 * b + t * 1.9) * c + .35 * Math.cos(3 * a - t * 1.6 + 2 * b) * c * c);
-            return center.add(Math.cos(a) * c * wide * swell, s * tall * swell, Math.sin(a) * c * wide * swell);
-        }, look, shown, false);
-        // The window of light that every bubble has.
-        Vec3 view = eye.subtract(center).normalize(), x = side(view), y = x.cross(view);
-        Vec3 spot = center.add(x.scale(-wide * .42)).add(y.scale(tall * .5)).add(view.scale(wide * .72));
-        for (int i = 0; i < 2; i++) {
-            Vec3 at = spot.add(x.scale(i * wide * .24)).add(y.scale(i * tall * .13));
-            plate(sprites, at, x, y, wide * (i == 0 ? .10 : .05), wide * (i == 0 ? .14 : .05), STAR, shade(0xFFFFFF, alpha * .95));
-        }
-    }
-
     // --- Sprites ---
 
     private void plate(VertexConsumer to, Vec3 at, Vec3 x, Vec3 y, double wide, double tall, int cell, int argb) {
@@ -455,12 +383,6 @@ final class AbyssWater {
         if (alpha * 255 <= FAINT || size < .004) { return; }
         Vec3 view = eye.subtract(at).normalize(), x = side(view).scale(-1), y = view.cross(x);
         plate(glows, at, x, y, size, size, cell, light(color, alpha));
-    }
-
-    /** Lies on a surface instead of facing the viewer. */
-    void decal(Vec3 at, Vec3 x, Vec3 y, double size, int cell, int color, double alpha, boolean lit) {
-        if (alpha * 255 <= FAINT || size < .01) { return; }
-        plate(lit ? glows : sprites, at, x, y, size, size, cell, lit ? light(color, alpha) : shade(color, alpha));
     }
 
     /** The circle of the grimoire. It is pigment and light at once, to be seen by day and by night. The big ones have more in them. */
@@ -526,62 +448,6 @@ final class AbyssWater {
         spray(at.add(normal.scale(tall * .5)), normal, (int) (10 + radius * 5), .16 + height * .085, .9 + .1 * radius, age, life * 1.15, .035 + .012 * radius, seed);
     }
 
-    /** A bubble that breaks: the film opens from the top and rolls down, and the water that it was falls. */
-    void pop(Vec3 center, double wide, double tall, double age, double life, int seed, Look look) {
-        double t = age / life;
-        if (t < 0 || t >= 1) { return; }
-        double grown = 1 + .12 * out(t * 3), line = 1.12 - 1.35 * ease(t * 1.35);
-        DoubleUnaryOperator edge = u -> line + .08 * Math.sin(u * TURN * 3 + seed) + .05 * Math.sin(u * TURN * 7 - seed * 2);
-        Patch film = (u, v) -> {
-            double a = u * TURN, b = (Mth.clamp(v, 0, 1) - .5) * Math.PI;
-            return center.add(Math.cos(a) * Math.cos(b) * wide * grown, Math.sin(b) * tall * grown - .5 * tall * t * t, Math.sin(a) * Math.cos(b) * wide * grown);
-        };
-        sheet(28, 14, film, look, (u, v) -> (1 - t * .5) * ease((edge.applyAsDouble(u) - v) * 10));
-        for (int half = -1; half < 2; half += 2) {
-            int turn = half;
-            lace(42, (u, v) -> film.at(u, edge.applyAsDouble(u) + v * (turn > 0 ? .05 : -.12)), Math.max(4, Math.round(wide * 5)), 0, (u, v) -> {
-                double at = edge.applyAsDouble(u);
-                return (1 - t) * Math.min(1, Math.max(0, Math.min(at, 1 - at)) * 12);
-            });
-        }
-        int drops = (int) (16 + wide * 16);
-        for (int i = 0; i < drops; i++) {
-            int id = seed * 53 + i * 7;
-            double a = noise(id) * TURN, s = signed(id + 1), c = Math.sqrt(1 - s * s), fast = (.05 + .09 * noise(id + 2)) * (.6 + wide * .5), end = life * (.65 + .35 * noise(id + 3));
-            if (age >= end) { continue; }
-            Vec3 way = new Vec3(Math.cos(a) * c, s, Math.sin(a) * c);
-            Vec3 at = center.add(way.x * wide, way.y * tall, way.z * wide).add(way.scale(fast * age * (1 - .03 * age))).add(0, -.022 * age * age, 0);
-            sprite(at, (.045 + .035 * wide) * (.5 + noise(id + 4)) * (1 - .4 * age / end), i % 3 == 0 ? BUBBLE : DROP, i % 2 == 0 ? FOAM : SHALLOW, 1.2 * (1 - in(age / end)));
-        }
-    }
-
-    /** A column that shoots out of the ground and breaks at the top. */
-    void spout(Vec3 floor, double wide, double tall, double age, double fade, int seed) {
-        if (tall < .2 || fade < .01) { return; }
-        // Heavy at the foot, thin in the middle and round where it opens.
-        DoubleUnaryOperator girth = v -> wide * (1.3 - .80 * ease(v * 1.7) + 1.05 * Math.exp(-Math.pow((v - .86) / .12, 2))) * Math.sqrt(Math.max(0, 1 - Math.pow(v, 16)));
-        Patch skin = (u, v) -> {
-            double a = u * TURN + v * 2.4 + age * .16, ridge = 1 + .11 * Math.sin(u * TURN * 4 + v * 9 - age * .7) + .06 * Math.sin(u * TURN * 7 - v * 15 + age * .5);
-            double sway = wide * .35 * v * v;
-            return around(floor.add(Math.cos(age * .3 + seed) * sway, tall * v, Math.sin(age * .3 + seed) * sway), girth.applyAsDouble(Mth.clamp(v, 0, 1)) * ridge, a);
-        };
-        sheet(26, 20, skin, WATER.tile(Math.max(3, Math.round(wide * 4)), Math.max(2, tall * .5)).flow(0, -.24).dense(.60, .96).lit(.85), (u, v) -> fade);
-        // Foam climbs with the water and gathers where it opens.
-        for (int lane = 0; lane < 5; lane++) {
-            double phase = lane / 5.0;
-            thread(p -> skin.at(phase + p * .35, p * .84), 16, p -> wide * (.10 + .10 * p), Math.max(3, tall * .4), -.2, p -> fade * .8 * Math.min(1, p * 5));
-        }
-        lace(48, (u, v) -> skin.at(u, .80 - .22 * v * (1 + .4 * Math.sin(u * TURN * 5 + seed))), Math.max(6, Math.round(wide * 9)), .02, (u, v) -> fade * .95);
-        lace(48, (u, v) -> skin.at(u, .80 + .185 * v), Math.max(6, Math.round(wide * 9)), .02, (u, v) -> fade * .95);
-        for (int i = 0; i < 46; i++) {
-            int id = seed * 31 + i * 5;
-            double p = Mth.frac(age * .055 * (.7 + .6 * noise(id)) + noise(id + 1)), a = noise(id + 2) * TURN + age * .05;
-            Vec3 at = around(floor.add(0, tall * .88 + tall * (.34 * p - .85 * p * p), 0), wide * (1.1 + 2.6 * p * (.5 + noise(id + 3))), a);
-            sprite(at, wide * (.07 + .12 * noise(id + 4)), i % 4 == 0 ? BUBBLE : DROP, i % 2 == 0 ? FOAM : SHALLOW, fade * (1 - p) * 1.4);
-        }
-        for (int i = 0; i < 5; i++) { sprite(skin.at(i / 5.0, .88), wide * (.9 + .5 * noise(i + seed)), VAPOUR, FOAM, fade * .45); }
-    }
-
     /** Foam that runs away over the ground. */
     void ripple(Vec3 at, Vec3 normal, double radius, double width, double alpha) {
         if (alpha < .02 || radius < .02) { return; }
@@ -599,13 +465,4 @@ final class AbyssWater {
         }
     }
 
-    /** Bubbles that go up inside of something. */
-    void bubbles(Vec3 base, double radius, double height, int count, double pace, double size, int seed, double alpha) {
-        for (int i = 0; i < count; i++) {
-            int id = seed * 37 + i * 11;
-            double t = Mth.frac(time * pace * (.7 + .6 * noise(id)) + noise(id + 1)), a = noise(id + 2) * TURN + time * .03 * signed(id + 3);
-            double r = radius * Math.sqrt(noise(id + 4)) + .06 * Math.sin(time * .2 + i * 2.1);
-            sprite(around(base.add(0, t * height, 0), r, a), size * (.45 + .8 * noise(id + 5)), BUBBLE, 0xFFFFFF, alpha * Math.min(1, hill(t) * 2.4));
-        }
-    }
 }

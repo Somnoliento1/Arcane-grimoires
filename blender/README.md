@@ -17,7 +17,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
 | `drown/` | Prisión de Burbuja: cómo flota y se ahoga cada tipo de cuerpo | `drown.py` |
 | `player_animations/tide_*` | Los gestos de Mareas Abisales | `tide.py` |
-| `abyss/` | Mareas Abisales: la forma del leviatán y la de la tabla de surf | `abismo.py` |
+| `abyss/`, `textures/entity/leviatan.png` y `tabla.png` | Mareas Abisales: el leviatán y la tabla de surf, hechos de cajas como los mobs del juego, y su textura | `abismo.py` |
 
 `shock.py`, `drown.py`, `crimson.py`, `tide.py` y `abismo.py` funcionan distinto: las poses y las formas están escritas en el mismo archivo. Se cambian ahí y, con `pip install bpy`,
 `python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender (en `abismo.py`, `--blend` lleva una carpeta).

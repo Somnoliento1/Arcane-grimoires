@@ -55,7 +55,7 @@ final class SurfDashView {
     double playerLift(Player p,float partial) {
         return baseY(p,partial)+SurfModels.DASH_RISE-p.getPosition(partial).y;
     }
-    void render(AbyssWater water,int tick,float partial) {
+    void render(TideBlocks water,int tick,float partial) {
         if (!(level.getEntity(player) instanceof LivingEntity p) || !p.isAlive()) return;
         Vec3 position=p.getPosition(partial);
         if (position.distanceToSqr(water.eye)>80*80) return;
@@ -64,9 +64,9 @@ final class SurfDashView {
         Vec3 base=new Vec3(position.x,baseY(p,partial),position.z);
         double grown=AbyssWater.out(now/9)*(1-AbyssWater.ease((now-SurfMagic.DURATION+8)/9));
         water.lightAt(base.add(0,1,0));
-        SurfModels.wave(water,base,heading,b,now,grown,Math.min(1,grown*1.6));
-        SurfModels.board(water,base.add(0,SurfModels.DASH_RISE-.09,0).add(heading.scale(.04)),heading,b,-pitch(tick,partial),SurfModels.BOARD_LENGTH,Math.min(1,grown*4));
-        if (now<10) water.crown(base.add(0,.05,0),AbyssWater.UP,1.5,1.3,now,10,player,.9);
+        SurfModels.wave(water,base,heading,b,now,grown);
+        SurfModels.board(water,base.add(0,SurfModels.DASH_RISE-.09,0).add(heading.scale(.04)),heading,b,-pitch(tick,partial),Math.min(1,grown*4));
+        if (now<10) water.crown(base,1.6,1.5,now,10,.375,player);
     }
     void close() {
         if(posed!=null) { SpellPose.TIDE_SURF.end(posed,6); posed=null; }

@@ -1,9 +1,8 @@
-"""Pixel-art textures of Mareas Abisales, written to textures/effect/abyss_*.png.
+"""Pixel-art textures of Ráfaga Abisal and Manto de Neblina, written to textures/effect/abyss_*.png.
 
     python scripts/abyss_assets.py [folder]
 
 current   tiling body of the water: slow bands, multiplied by the colour of each technique
-scales    tiling hide of the leviathan
 caustics  tiling net of light, drawn additively
 lace      foam that is dense at the bottom and breaks up towards the top; tiles sideways
 patches   tiling flecks of foam for open surfaces
@@ -77,31 +76,6 @@ def caustics():
     out = np.ones((size, size, 4))
     out[..., 3] = steps(line, 5)
     save("caustics", out)
-
-
-def scales():
-    """Overlapping scales: dark where one goes under the next, with a pale lip."""
-    size, wide, tall = 64, 8, 8
-    y, x = np.mgrid[0:size, 0:size] + .5
-    tone = np.zeros((size, size))
-    grain = RNG.random((16, 16))
-    for shift in (0, 1):
-        for row in range(-1, size // tall + 1):
-            if row % 2 != shift:
-                continue
-            top = row * tall
-            cx = (np.floor((x - shift * wide / 2) / wide) + .5) * wide + shift * wide / 2
-            u, v = (x - cx) / (wide / 2), ((y - top) % size) / (tall * 1.55)
-            inside = (v < 1) & (np.abs(u) < np.sqrt(np.clip(1.05 - v ** 3, 0, 1)))
-            edge = np.maximum(np.abs(u) ** 2.4, v ** 2.2)
-            shade = .30 + .42 * v + .22 * np.clip((edge - .55) * 3, 0, 1) + .18 * grain[row % 16, (cx // wide).astype(int) % 16]
-            tone = np.where(inside & (v < .66), shade, np.where(inside, np.maximum(tone, shade), tone))
-    tone = steps(np.clip(tone * 1.25 - .22, .08, 1), 7)
-    out = np.ones((size, size, 4))
-    out[..., 0] = .34 + .66 * tone
-    out[..., 1] = .40 + .60 * tone
-    out[..., 2] = .50 + .50 * tone
-    save("scales", out)
 
 
 def lace():
@@ -356,5 +330,9 @@ def seal():
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for draw in (current, caustics, scales, lace, patches, mist, sprites, seal, vast_seal):
+    for draw in (current, caustics):
+        draw()
+    # What an older texture took from the dice: the ones that follow would come out different without it.
+    RNG.random((16, 16))
+    for draw in (lace, patches, mist, sprites, seal, vast_seal):
         draw()

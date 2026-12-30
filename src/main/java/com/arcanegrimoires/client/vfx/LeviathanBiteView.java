@@ -43,7 +43,7 @@ final class LeviathanBiteView {
                 : elapsed >= FINISH_TICKS;
     }
 
-    void render(AbyssWater water, int tick, float partial) {
+    void render(TideBlocks water, int tick, float partial) {
         float elapsed = tick - received + partial;
         if (elapsed < 0 || cue.origin().distanceToSqr(water.eye) > 80 * 80) return;
         boolean travelling = cue.stage() == LeviathanStage.START;
@@ -56,7 +56,7 @@ final class LeviathanBiteView {
         water.lightAt(cue.origin());
         // Whoever calls it has the seal next to the face: a smaller one lets them see where it goes.
         boolean own = AbyssWater.through(cue.player());
-        gate(water, age, sealOpening, own ? .43F : 1);
+        gate(water, age, sealOpening, own ? .27F : 1);
 
         float progress = travelling ? Mth.clamp((elapsed - LeviathanBite.WINDUP) / cue.flight(), 0, 1) : cue.progress() * returnFraction;
         // Retain the exact existing collision and return path. Only the rendered skin changes.
@@ -74,67 +74,70 @@ final class LeviathanBiteView {
             creature(water.lightAt(curve.at(curve.length)), curve, wall, jawAngle(travelling ? progress : cue.progress(), travelling, elapsed), age, own);
         }
         if (cue.stage() == LeviathanStage.IMPACT && elapsed < SPLASH_TICKS + 5) {
-            Vec3 way = path.direction(cue.progress()), back = way.scale(-1);
             int seed = (int) (cue.sequence() % 97);
-            water.crown(cue.point(), back, 1.9, 1.7, elapsed, SPLASH_TICKS + 3, seed, 1);
-            water.crown(cue.point(), way, 1.1, 1.3, elapsed - 1, SPLASH_TICKS, seed + 5, .9);
-            water.ripple(cue.point(), way, .3 + 1.9 * AbyssWater.out(elapsed / SPLASH_TICKS), .42, .8 * (1 - elapsed / (SPLASH_TICKS + 1)));
-            water.glow(cue.point(), 1.7 * (1 - elapsed / 8), AbyssWater.BURST, AbyssWater.LUMEN, 1 - elapsed / 7);
-            water.spray(cue.point(), AbyssWater.UP, 26, .30, 2.2, elapsed, SPLASH_TICKS + 5, .10, seed + 9);
+            Vec3 foot = cue.point().add(0, -.6, 0);
+            water.crown(foot, 1.6, 1.7, elapsed, SPLASH_TICKS + 3, .375, seed);
+            water.crown(foot, .8, 2.4, elapsed - 1, SPLASH_TICKS, .375, seed + 5);
+            water.scatter(cue.point(), AbyssWater.UP, 30, .34, 2.2, elapsed, SPLASH_TICKS + 5, .26, seed + 9);
+            if (elapsed < 5) { water.particle(cue.point(), .5 + .15 * TideBlocks.beat(elapsed, 1), TideBlocks.POP + Math.min(2, (int) (elapsed / 2)), TideBlocks.WHITE, 1); }
         }
     }
 
-    /** The mouth of the seal: water that turns and falls into it, and the foam that the body drags out. */
-    private void gate(AbyssWater water, float age, float opening, float size) {
-        if (opening <= .001F) { return; }
-        float open = opening * size;
+    /** The mouth of the seal: a frame of blocks that turns around dark water, where a spiral falls in. */
+    private void gate(TideBlocks water, float age, float opening, float size) {
+        if (opening <= .02F) { return; }
+        double open = opening * size, cell = size < 1 ? .125 : .25;
         Vec3 way = cue.facing(), x = AbyssWater.side(way), y = way.cross(x), at = cue.origin();
-        water.seal(at.add(way.scale(.03)), x, y, 1.75 * open, age * .07, opening);
-        water.sheet(28, 5, (u, v) -> {
-            double a = u * AbyssWater.TURN + v * 1.4, r = Mth.lerp(v, 1.32, .02) * open;
-            return at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale((-.55 * v * v + .08) * size));
-        }, AbyssWater.WATER.tint(AbyssWater.ABYSS, AbyssWater.TEAL).tile(5, 2).flow(.05, -.06).dense(.80, .95), (u, v) -> opening);
-        for (int arm = 0; arm < 4; arm++) {
-            double phase = arm * AbyssWater.TURN / 4 - age * .28;
-            water.thread(t -> {
-                double a = phase + t * 2.6, r = (1.55 - 1.05 * t) * open;
-                return at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale((.14 - .3 * t) * size));
-            }, 14, t -> .16 * open * (1 - .7 * t), 4, -.05, t -> opening * (1 - t * .8));
+        int step = TideBlocks.beat(age, 2);
+        water.seal(at.add(way.scale(-.03)), x, y, 1.9 * open, age * .10, size < 1 ? .6 : 1);
+        water.disc(at, x, y, 1.35 * open, cell, (i, j, k) -> {
+            double a = (i + .5) * cell, c = (k + .5) * cell, r = Math.sqrt(a * a + c * c) / open;
+            double arm = AbyssWater.TURN * Mth.frac((Math.atan2(c, a) + r * 2.6 + step * .5) / AbyssWater.TURN * 3);
+            return arm < 1.1 ? TideBlocks.FOAM : arm < 2.4 ? TideBlocks.WATER : TideBlocks.DARK;
+        });
+        int count = 14;
+        double edge = .36 * open;
+        for (int i = 0; i < count; i++) {
+            double a = i * AbyssWater.TURN / count + TideBlocks.snap(age * .09, .06), r = 1.42 * open;
+            Vec3 radial = x.scale(Math.cos(a)).add(y.scale(Math.sin(a)));
+            water.cube(new AbyssWater.Frame(at.add(radial.scale(r)).add(way.scale(.05 * size)), way.cross(radial).scale(-1), radial, way, edge * (.85 + .3 * AbyssWater.noise(i + step / 2))), i % 3 == 0 ? TideBlocks.FOAM : i % 3 == 1 ? TideBlocks.WATER : TideBlocks.PALE);
         }
-        water.ripple(at.add(way.scale(.10)), way, 1.42 * open, .34 * size, opening);
-        for (int i = 0; i < 12; i++) {
-            double t = Mth.frac(age * .06 + AbyssWater.noise(i)), a = i * AbyssWater.GOLDEN + age * .1, r = 1.3 * open;
+        for (int i = 0; i < 10; i++) {
+            double t = Mth.frac(age * .06 + AbyssWater.noise(i)), a = i * AbyssWater.GOLDEN + age * .1, r = 1.35 * open;
             Vec3 p = at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale(.9 * t)).add(0, -1.1 * t * t, 0);
-            water.sprite(p, .055 + .05 * AbyssWater.noise(i + 40), i % 3 == 0 ? AbyssWater.BUBBLE : AbyssWater.DROP, AbyssWater.SHALLOW, opening * (1 - t) * 1.4);
+            water.cube(p, i + age * .2, .16 * size * (1 - .75 * Math.floor(t * 4) / 4), i % 2 == 0 ? TideBlocks.PALE : TideBlocks.FOAM);
         }
     }
 
-    private void creature(AbyssWater water, Curve curve, WallContact wall, double gape, float age, boolean own) {
+    private void creature(TideBlocks water, Curve curve, WallContact wall, double gape, float age, boolean own) {
         double size = headReserve(curve.length), neck = curve.length - size;
         Vec3 mouth = curve.at(curve.length), socket = curve.at(neck), way = cue.facing();
         if (mouth.distanceTo(socket) < .05) { return; }
-        // It takes shape as it crosses the seal, and what would go into a wall stays out of sight.
-        java.util.function.ToDoubleFunction<Vec3> shown = p -> {
-            double seen = AbyssWater.ease((p.subtract(cue.origin()).dot(way) + .05) / .35);
-            if (own) { seen *= .30 + .70 * AbyssWater.ease((p.distanceTo(water.eye) - .9) / 2.2); }
-            return wall == null ? seen : seen * AbyssWater.ease((p.subtract(wall.point).dot(wall.normal) + .22) / .12);
+        // Nothing of it is behind of the seal yet, and nothing of it goes into a wall.
+        java.util.function.UnaryOperator<Vec3> place = p -> {
+            double past = p.subtract(cue.origin()).dot(way);
+            if (past < 0) { p = p.subtract(way.scale(past)); }
+            if (wall != null) {
+                double into = p.subtract(wall.point).dot(wall.normal) - .02;
+                if (into < 0) { p = p.subtract(wall.normal.scale(into)); }
+            }
+            return p;
         };
-        AbyssLife.leviathan(water, d -> d < neck ? curve.at(neck - d) : cue.origin().subtract(way.scale(d - neck)), neck + .3, 1e6, socket, mouth, AbyssWater.UP, size,
-                gape, AbyssWater.out((neck - 1) / 3), age, shown);
-        // Water that the body tears away as it swims.
-        for (int lane = 0; lane < 3; lane++) {
-            double phase = lane * AbyssWater.TURN / 3 - age * .5;
-            if (neck < .4) { break; }
-            water.thread(t -> {
-                double d = neck * t, a = phase + d * 1.7, r = .62 + .22 * Math.sin(d * 2.1 + age * .3);
-                Vec3 axis = curve.tangent(d), x = AbyssWater.side(axis), y = axis.cross(x);
-                return curve.at(d).add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r));
-            }, Math.max(8, (int) (neck * 5)), t -> .10 * Math.min(1, t * 6), neck * 1.4, -.12, t -> .55 * Math.min(1, t * 5) * Math.pow(.5 + .5 * Math.sin(neck * t * 2.6 - age * .7 + phase), 2));
+        // Whoever calls it has it in front of the eyes: there it leaves the seal small, and grows on its way.
+        Leviathan.draw(water, d -> d < neck ? curve.at(neck - d) : cue.origin().subtract(way.scale(d - neck)), neck + .3, 1e6, socket, mouth, AbyssWater.UP, size,
+                gape, AbyssWater.out((neck - 1) / 3), age, p -> own ? .24 + .76 * AbyssWater.ease((p.distanceTo(water.eye) - 1.2) / 4.5) : 1, place);
+        // Blocks of water turn around the body and stay behind.
+        for (int i = 0; i < Math.min(26, neck * 3); i++) {
+            double d = neck * AbyssWater.noise(i * 3 + 1), a = i * AbyssWater.GOLDEN - age * .35, r = .85 + .2 * AbyssWater.noise(i);
+            Vec3 axis = curve.tangent(d), x = AbyssWater.side(axis), y = axis.cross(x), p = curve.at(d).add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r));
+            if (own && p.distanceTo(water.eye) < 2.2) { continue; }
+            water.cube(p, a, .10 + .12 * AbyssWater.noise(i + 9), i % 3 == 0 ? TideBlocks.FOAM : i % 3 == 1 ? TideBlocks.PALE : TideBlocks.WATER);
         }
-        for (int i = 0; i < 18; i++) {
+        for (int i = 0; i < 14; i++) {
             double t = Mth.frac(age * .05 + AbyssWater.noise(i * 3)), d = curve.length * AbyssWater.noise(i * 3 + 1);
             Vec3 p = curve.at(d).add(AbyssWater.signed(i) * .7, .4 - 1.6 * t * t + .5 * t, AbyssWater.signed(i + 50) * .7);
-            water.sprite(p, .05 + .06 * AbyssWater.noise(i + 9), i % 4 == 0 ? AbyssWater.BUBBLE : AbyssWater.DROP, i % 2 == 0 ? AbyssWater.FOAM : AbyssWater.SHALLOW, (1 - t) * 1.3);
+            if (own && p.distanceTo(water.eye) < 2) { continue; }
+            water.particle(p, .16, i % 3 == 0 ? TideBlocks.BUBBLE : TideBlocks.SPLASH + i % 2, i % 3 == 0 ? TideBlocks.WHITE : TideBlocks.CLEAR, 1);
         }
     }
 
@@ -227,21 +230,25 @@ final class LeviathanBiteView {
         }
     }
 
-    /** Water that winds around the arm that calls the leviathan. @param place where in the world it is, for its light */
+    /** A sleeve of water on the arm that calls the leviathan, and blocks that turn around it. @param place where in the world it is, for its light */
     static void armFoam(PoseStack stack, MultiBufferSource buffers, ModelPart arm, boolean right, float age, Vec3 place) {
         if (age < 0 || age >= LeviathanBite.GESTURE_TICKS) { return; }
-        double alpha = AbyssWater.out((age + 1) / 2) * (1 - AbyssWater.ease((age - 4) / 6)), x = right ? -.04 : .04;
+        double grown = AbyssWater.out((age + 1) / 2) * (1 - AbyssWater.ease((age - 5) / 5)), x = right ? -.0625 : .0625;
+        if (grown < .05) { return; }
         // The arm goes first, so that the water is seen through and not under it.
         if (buffers instanceof MultiBufferSource.BufferSource batch) { batch.endBatch(); }
         stack.pushPose();
         arm.translateAndRotate(stack);
-        var water = AbyssWater.local(stack, age).lightAt(place);
-        water.stream(t -> new Vec3(x, .05 + .72 * t, 0), 8, 10, t -> (.165 + .02 * Math.sin(t * 9 - age)) * (1 + .3 * t * t), AbyssWater.WATER.tile(2, 2).flow(.03, -.12).dense(.38, .85), t -> alpha * Math.min(1, t * 4), false);
-        for (int lane = 0; lane < 3; lane++) {
-            double phase = age * .92 + lane * AbyssWater.TURN / 3;
-            water.thread(t -> new Vec3(x + Math.cos(phase + t * 4) * (.20 + .05 * t), .05 + t * .74, Math.sin(phase + t * 4) * (.20 + .05 * t)), 14, t -> .055, 2, -.1, t -> alpha);
+        var water = TideBlocks.local(stack, age).lightAt(place);
+        // Here y goes down: from the elbow to a pixel past the hand.
+        var f = new AbyssWater.Frame(new Vec3(x, .72, 0), new Vec3(1, 0, 0), new Vec3(0, -1, 0), new Vec3(0, 0, -1), 1);
+        double half = .17, tall = TideBlocks.snap(.55 * grown, .0625);
+        water.box(f, -half, -.02, -half, half, tall, half, TideBlocks.WATER.fade(.75).hollow());
+        water.box(f, -half - .02, tall - .0625, -half - .02, half + .02, tall, half + .02, TideBlocks.FOAM);
+        for (int i = 0; i < 6; i++) {
+            double a = age * .9 + i * AbyssWater.TURN / 6;
+            water.cube(new AbyssWater.Frame(f.point(Math.cos(a) * .27, .08 + .11 * i, Math.sin(a) * .27), f.x(), f.y(), f.z(), .10 * grown), i % 2 == 0 ? TideBlocks.FOAM : TideBlocks.PALE);
         }
-        water.glow(new Vec3(x, .74, 0), .26, AbyssWater.LUMEN, alpha * .7);
         water.finish();
         stack.popPose();
     }

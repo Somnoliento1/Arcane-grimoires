@@ -193,7 +193,7 @@ public final class ChronostasisChecks {
         stack.pushPose();head.translateAndRotate(stack);
         var expected=stack.last().pose().transformPosition(new org.joml.Vector3f(0,-.25F,0));
         stack.popPose();
-        var center=WaterShellView.headCenter(stack,head,Vec3.ZERO);
+        var center=WaterShellView.headFrame(stack,head,Vec3.ZERO).at();
         require(center.distanceToSqr(new Vec3(expected.x,expected.y,expected.z))<1e-9,"Helmet follows rotated animated head within horizontal swimming root");
         require(WaterShellVignette.edgeWidth(320,180)<=12&&WaterShellVignette.edgeWidth(1920,1080)==18,"First-person vignette stays within a narrow peripheral band");
     }
