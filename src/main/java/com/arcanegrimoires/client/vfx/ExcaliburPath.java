@@ -1,20 +1,32 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.client.vfx.SaberView.Brush;
+import com.arcanegrimoires.magic.ExcaliburScar;
 import com.arcanegrimoires.net.ArcaneVisuals;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SpreadingSnowyDirtBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 
 import static com.arcanegrimoires.client.vfx.ExcaliburLight.CORE;
@@ -27,7 +39,7 @@ import static com.arcanegrimoires.client.vfx.SaberView.across;
 import static com.arcanegrimoires.client.vfx.SaberView.ease;
 import static com.arcanegrimoires.client.vfx.SaberView.outCubic;
 
-/** The beam of Excalibur from the sword to where it ends, and what it does to the ground that it goes over. Nothing breaks: it only looks like it. */
+/** The beam of Excalibur from the sword to where it ends, and what it tears out of the ground and of the walls. The blocks go away on the server. */
 final class ExcaliburPath {
     /** Ticks that the beam keeps its strength, the whole of it, and until nothing is left of its blow. */
     static final float STEADY = 13, BEAM = 26, WHOLE = 36;
@@ -47,7 +59,17 @@ final class ExcaliburPath {
     private final int[] tones;
     private final Vec3 end;
     private final int seed;
+    /** The bottom of the furrow, once it is open, and the walls that the beam goes through. */
+    private final Vec3[] bottom;
+    private final BlockState[] walled;
+    private final List<Chunk> chunks = new ArrayList<>();
     private int raised;
+
+    /** A piece of what the beam breaks. */
+    private record Chunk(BlockState state, Vec3 at, Vec3 speed, Vector3f spin, float size, float born, int light) {
+        Vec3 now(float age) { return at.add(speed.scale(age)).add(0, -.04 * age * age, 0); }
+    }
+    private static final int LASTS = 26, MOST = 170;
 
     ExcaliburPath(ArcaneVisuals.SaberCue cue, ClientLevel level) {
         this.cue = cue;
@@ -66,25 +88,51 @@ final class ExcaliburPath {
         ground = new Vec3[steps];
         made = new BlockState[steps];
         tones = new int[steps];
+        bottom = new Vec3[steps];
+        walled = new BlockState[steps];
         for (int i = 0; i < steps; i++) {
-            Vec3 above = from.add(axis.scale(Math.max(0, Math.min(length - .3, i * STEP)))).add(0, .1, 0);
-            var hit = level.clip(new ClipContext(above, above.add(0, -DEEP, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
+            BlockPos inside = BlockPos.containing(from.add(axis.scale(Math.min(length + .4, i * STEP))));
+            if (level.getBlockState(inside).isCollisionShapeFullBlock(level, inside)) walled[i] = level.getBlockState(inside);
+            var hit = under(level, i);
             if (hit.getType() == HitResult.Type.MISS || hit.isInside()) continue;
             BlockPos pos = hit.getBlockPos();
             ground[i] = hit.getLocation();
             made[i] = level.getBlockState(pos);
+            bottom[i] = ground[i];
             int tone = made[i].getMapColor(level, pos).col;
             tones[i] = VolumeMesh.blend(tone == 0 ? 0x9A9184 : tone, 0xE8CFA0, .6);
         }
+    }
+
+    /** The beam may be ploughing the ground, and then what counts is still its surface. */
+    private BlockHitResult under(ClientLevel level, int step) {
+        Vec3 at = from.add(axis.scale(Math.max(0, Math.min(length - .3, step * STEP))));
+        BlockHitResult hit = null;
+        for (double lift = .1; lift < 1.5; lift += 1.1) {
+            Vec3 above = at.add(0, lift, 0);
+            hit = level.clip(new ClipContext(above, above.add(0, -DEEP, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
+            if (hit.getType() != HitResult.Type.MISS && !hit.isInside()) break;
+        }
+        return hit;
     }
 
     /** What it lifts where it goes over. */
     void tick(ClientLevel level, float age) {
         age -= late;
         if (age < 0) return;
+        float now = age;
+        chunks.removeIf(chunk -> now - chunk.born > LASTS);
+        if (age < 9) for (int i = 0; i < raised; i++) {
+            if (ground[i] == null) continue;
+            var hit = under(level, i);
+            if (hit.getType() != HitResult.Type.MISS && !hit.isInside() && hit.getLocation().y < bottom[i].y) bottom[i] = hit.getLocation();
+        }
         double reached = reach(age);
         for (; raised < ground.length && raised * STEP <= reached; raised++) {
             Vec3 at = ground[raised];
+            if (walled[raised] != null) for (int i = 0; i < 9; i++) fling(level, walled[raised], from.add(axis.scale(raised * STEP)), i * 2.4 + raised, age, .5);
+            if (at != null && raised > 1 && made[raised].isCollisionShapeFullBlock(level, BlockPos.containing(at.add(0, -.1, 0))))
+                for (int i = 0; i < 5; i++) fling(level, made[raised], at.add(0, .2, 0), .5 + i * .54, age, .42);
             if (at == null || raised < 2 || made[raised].getRenderShape() == RenderShape.INVISIBLE && made[raised].getFluidState().isEmpty()) continue;
             boolean wet = !made[raised].getFluidState().isEmpty();
             var random = level.random;
@@ -101,7 +149,37 @@ final class ExcaliburPath {
         }
     }
 
-    private double reach(float age) { return length * outCubic((age + .7) / 3.2); }
+    /** @param angle around the beam, where to it flies */
+    private void fling(ClientLevel level, BlockState state, Vec3 at, double angle, float age, double size) {
+        if (chunks.size() >= MOST) return;
+        var random = level.random;
+        Vec3 away = side.scale(Math.cos(angle)).add(new Vec3(0, 1, 0).scale(Math.sin(angle)));
+        Vec3 place = at.add(away.scale(1.2 + random.nextDouble())).add(axis.scale(random.nextDouble() - .5));
+        Vec3 speed = away.scale(.16 + .3 * random.nextDouble()).add(axis.scale(.1 + .4 * random.nextDouble())).add(0, .28 + .34 * random.nextDouble(), 0);
+        if (state.getBlock() instanceof SpreadingSnowyDirtBlock) state = Blocks.DIRT.defaultBlockState();
+        var spin = new Vector3f(random.nextFloat() - .5F, random.nextFloat() - .5F, random.nextFloat() - .5F).mul(.7F);
+        chunks.add(new Chunk(state, place, speed, spin, (float) (size * (.45 + .8 * random.nextDouble())), age, LevelRenderer.getLightColor(level, BlockPos.containing(at.add(0, 1.2, 0)))));
+    }
+
+    /** The pieces, before any light. */
+    void rubble(PoseStack stack, MultiBufferSource buffers, float age) {
+        age -= late;
+        for (var chunk : chunks) {
+            float since = age - chunk.born;
+            if (since < 0 || since > LASTS) continue;
+            Vec3 at = chunk.now(since);
+            float size = chunk.size * (1 - ease((since - LASTS + 8) / 8));
+            stack.pushPose();
+            stack.translate(at.x, at.y, at.z);
+            stack.mulPose(new Quaternionf().rotationXYZ(chunk.spin.x * since + chunk.size * 9, chunk.spin.y * since, chunk.spin.z * since));
+            stack.scale(size, size, size);
+            stack.translate(-.5, -.5, -.5);
+            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(chunk.state, stack, buffers, chunk.light, OverlayTexture.NO_OVERLAY);
+            stack.popPose();
+        }
+    }
+
+    private double reach(float age) { return length * ExcaliburScar.reach(age); }
 
     /** @param size from 0 to 1, how much light was gathered for it */
     void render(Brush brush, float age, float size) {
@@ -166,16 +244,26 @@ final class ExcaliburPath {
             if (a == null || b == null || Math.abs(a.y - b.y) > 1.3) continue;
             float since = age - 2.6F * i / Math.max(1, ground.length - 1);
             if (since < 0) continue;
-            Vec3 lift = new Vec3(0, .06, 0), low = a.add(lift), next = b.add(lift);
+            Vec3 lift = new Vec3(0, .06, 0), low = a.add(lift), next = b.add(lift), deep = bottom[i].add(lift), then = bottom[i + 1].add(lift);
+            boolean furrow = low.y - deep.y > .4 || next.y - then.y > .4;
             float glow = ease(since * 1.4F) * (1 - ease((since - 10) / 20)) * (.5F + .5F * size);
             double nearSword = Math.min(1, .25 + i / 5.0), wide = 3.3 * nearSword;
             for (int hand = -1; hand <= 1; hand += 2) {
                 Vec3 open = out.scale(hand * wide);
-                brush.colors().shaded(low, YELLOW, .9F * glow, next, YELLOW, .9F * glow, next.add(open), RIM, 0, low.add(open), RIM, 0);
-                brush.mesh().shaded(low, GOLD, .6F * glow, next, GOLD, .6F * glow, next.add(open), GOLD, 0, low.add(open), GOLD, 0);
+                if (furrow) {
+                    // The light stays at the bottom, climbs the sides and spills over the edge.
+                    Vec3 foot = out.scale(hand * 1.3), edge = out.scale(hand * 2.7);
+                    brush.colors().shaded(deep, CORE, .95F * glow, then, CORE, .95F * glow, then.add(foot), YELLOW, .9F * glow, deep.add(foot), YELLOW, .9F * glow);
+                    brush.colors().shaded(deep.add(foot), YELLOW, .9F * glow, then.add(foot), YELLOW, .9F * glow, next.add(edge), FLAME, .7F * glow, low.add(edge), FLAME, .7F * glow);
+                    brush.colors().shaded(low.add(edge), FLAME, .7F * glow, next.add(edge), FLAME, .7F * glow, next.add(open.scale(1.3)), RIM, 0, low.add(open.scale(1.3)), RIM, 0);
+                    brush.mesh().shaded(deep, GOLD, .7F * glow, then, GOLD, .7F * glow, next.add(edge), GOLD, .1F * glow, low.add(edge), GOLD, .1F * glow);
+                } else {
+                    brush.colors().shaded(low, YELLOW, .9F * glow, next, YELLOW, .9F * glow, next.add(open), RIM, 0, low.add(open), RIM, 0);
+                    brush.mesh().shaded(low, GOLD, .6F * glow, next, GOLD, .6F * glow, next.add(open), GOLD, 0, low.add(open), GOLD, 0);
+                }
                 // The ground opens in white lines, away from it and forward.
                 double root = AshFire.noise(seed + i * 9 + hand), far = (1.3 + 2.2 * AshFire.noise(seed + i * 9 + hand + 40)) * nearSword * outCubic(since / 4);
-                Vec3 start = low.lerp(next, root).add(out.scale(hand * .9 * nearSword)), bend = start.add(out.scale(hand * far * .5)).add(axis.scale(.7 * far)), stop = start.add(out.scale(hand * far)).add(axis.scale(.8 * far));
+                Vec3 start = low.lerp(next, root).add(out.scale(hand * (furrow ? 2.5 : .9) * nearSword)), bend = start.add(out.scale(hand * far * .5)).add(axis.scale(.7 * far)), stop = start.add(out.scale(hand * far)).add(axis.scale(.8 * far));
                 float crack = 1 - ease((since - 12) / 20);
                 brush.paint().stroke(start, bend, .22, FLAME, crack, crack);
                 brush.paint().stroke(bend, stop, .16, RIM, crack, 0);

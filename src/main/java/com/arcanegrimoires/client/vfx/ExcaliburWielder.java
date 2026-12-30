@@ -28,8 +28,11 @@ public final class ExcaliburWielder {
     private static final int WAIT = 10;
     private static final float FALL = 2.6F, RAISED = 1.75F, LETS_GO = 30;
     private static final double SEEN_FROM = 72, LONG = 20;
-    /** The hilt and the point of the sword in the hand, as its model is. */
-    private static final Vector3f HEEL = new Vector3f(0, .08F, .16F), TIP = new Vector3f(0, 1.39F, .16F);
+    /** In the space of what a hand holds: the middle of the fist, and how far in front of it the model of the sword is, for each hand. */
+    private static final Vector3f FIST = new Vector3f(0, -.125F, .03F);
+    private static final float AHEAD_RIGHT = .165F, AHEAD_LEFT = .053F;
+    /** Along the sword: where the first hand takes it, right under the guard, where the blade starts, and its point. */
+    private static final float HOLD = -.05F, HEEL = .08F, TIP = 1.39F;
 
     private final AbstractClientPlayer player;
     /** When they started to call the light, when they stopped and when it was let go, or -1. */
@@ -174,11 +177,15 @@ public final class ExcaliburWielder {
         }
         if (weight <= 0) return;
         if (arm == HumanoidArm.LEFT) rolls = -rolls;
+        // The fists close around the hilt: a sword is always held in front of the hand, and with both of them that would leave it in the air.
+        float ahead = arm == HumanoidArm.LEFT ? AHEAD_LEFT : AHEAD_RIGHT;
+        stack.translate(FIST.x * weight, FIST.y * weight, FIST.z * weight);
         stack.mulPose(Axis.XP.rotation(bends * weight));
         stack.mulPose(Axis.ZP.rotation(rolls * weight));
+        stack.translate(0, -HOLD * weight, -ahead * weight);
         var pose = stack.last().pose();
         Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Vec3 heel = eye.add(new Vec3(pose.transformPosition(HEEL, new Vector3f()))), tip = eye.add(new Vec3(pose.transformPosition(TIP, new Vector3f())));
+        Vec3 heel = eye.add(new Vec3(pose.transformPosition(new Vector3f(0, HEEL, ahead)))), tip = eye.add(new Vec3(pose.transformPosition(new Vector3f(0, TIP, ahead))));
         // A player is also drawn in the inventory, and there the place means nothing.
         if (heel.distanceToSqr(entity.position()) > 16) return;
         wielder.heel = heel;

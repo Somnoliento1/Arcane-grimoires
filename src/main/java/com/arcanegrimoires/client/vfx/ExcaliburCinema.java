@@ -111,7 +111,7 @@ final class ExcaliburCinema implements CinemaScript {
             if (held < BACK) {
                 // From the side of the sword: the grimoire floats at the other one.
                 double t = (held - FACE) / (BACK - FACE);
-                return SpellCinema.look(world, viewer, chest, feet.add(side.scale(1.75 - .3 * t)).add(front.scale(.95 - .5 * t)).add(0, 1.15 + .2 * t, 0).add(shake), feet.add(0, 1.86 + .08 * t, 0).add(front.scale(.12)), 52, 2);
+                return SpellCinema.look(world, viewer, chest, feet.add(side.scale(2.1 - .25 * t)).add(front.scale(1.35 - .5 * t)).add(0, 1.35 + .15 * t, 0).add(shake), feet.add(0, 2.02 + .06 * t, 0).add(front.scale(.2)), 54, 2);
             }
             double t = SaberView.outCubic((held - BACK) / 16);
             Vec3 at = eye.subtract(look.scale(7.4 - 1.8 * t)).add(side.scale(1.5)).add(0, 1.1, 0);

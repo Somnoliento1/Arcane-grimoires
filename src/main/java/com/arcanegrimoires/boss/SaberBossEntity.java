@@ -104,7 +104,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private static final double PARRY_FACING_DOT = .5;
     private static final int SHIELD_TICKS = 500, SHIELD_CRACKS = 4;
     /** Ticks during which the light of Excalibur still burns whoever walks into it. */
-    private static final int BURNING = 12;
+    static final int BURNING = 12;
     /** When the player has the camera back in the first Excalibur. */
     private static final int SEEN = 76;
 
@@ -131,7 +131,8 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     /** How much of the way of the animation she makes. */
     private double stretch = 1;
     private Vec3 aim = new Vec3(0, 0, 1);
-    private Vec3 beamAim = aim, beamFrom = aim, beamEnd = aim;
+    private Vec3 beamAim = aim, beamFrom = aim;
+    private com.arcanegrimoires.magic.ExcaliburScar beamScar;
     private int beamTicks;
     private SaberGust gust;
     /** Those that the action has already hit. */
@@ -771,7 +772,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         if (!passes("suelta")) return;
         released = true;
         beamFrom = position().add(0, 1.15, 0);
-        beamEnd = ExcaliburBeam.release(level, this, ArcaneVisuals.SaberEffect.BEAM, beamFrom, beamAim);
+        beamScar = ExcaliburBeam.release(level, this, ArcaneVisuals.SaberEffect.BEAM, beamFrom, beamAim);
         beamTicks = BURNING;
         burn(level);
     }
@@ -779,9 +780,9 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     /** The light stays for a moment, so walking into it is no better than having waited there. */
     private void burn(ServerLevel level) {
         beamTicks--;
-        if (beamFrom.distanceToSqr(beamEnd) < .01) return;
-        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, ExcaliburBeam.bounds(beamFrom, beamEnd), this::eligible)) {
-            if (ExcaliburBeam.reaches(this, player, beamFrom, beamEnd) && struck.add(player.getUUID())) strike(player, ExcaliburBeam.FULL_DAMAGE, 1.15);
+        if (beamFrom.distanceToSqr(beamScar.end()) < .01) return;
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, ExcaliburBeam.bounds(beamFrom, beamScar.end()), this::eligible)) {
+            if (ExcaliburBeam.reaches(player, beamFrom, beamScar) && struck.add(player.getUUID())) strike(player, ExcaliburBeam.FULL_DAMAGE, 1.15);
         }
     }
 

@@ -681,7 +681,8 @@ public final class ArcaneScene {
                 }
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
                 var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
-                if (ExcaliburWielder.visible() && buffers instanceof MultiBufferSource.BufferSource pending) {
+                for (var effect : SABER_EFFECTS) effect.rubble(stack, buffers, tick + partial);
+                if ((ExcaliburWielder.visible() || !SABER_EFFECTS.isEmpty()) && buffers instanceof MultiBufferSource.BufferSource pending) {
                     // The sword in the hand has to be there before its light, or it would go over it.
                     pending.endBatch(net.minecraft.client.renderer.Sheets.translucentCullBlockSheet());
                     pending.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());

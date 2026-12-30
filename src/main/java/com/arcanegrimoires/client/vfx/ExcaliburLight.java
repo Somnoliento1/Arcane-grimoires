@@ -164,7 +164,8 @@ final class ExcaliburLight {
         double beat = 1 + .05 * Math.sin(now * 1.3) + .04 * Math.sin(now * 2.9);
         DoubleUnaryOperator half = s -> .5 * wide * beat * Math.min(1, .1 + .9 * Math.pow(s / Math.min(9, length * .6), .75)) * Math.min(1, Math.pow(Math.max(0, length - s) / Math.min(11, length * .55), .7));
         brush.shaft(heel, heel.add(way.scale(length)), RIM, 24, u -> 5.2 * half.applyAsDouble(u * length) + .3, u -> .34 * power * Math.min(1, .3 + u * 6));
-        blaze(brush, heel, way, length, half, 1.1 + .05 * length, now * .85, 3, 4, s -> power * Math.min(1, .35 + s));
+        // The guard and the start of the steel can be seen through it.
+        blaze(brush, heel, way, length, half, 1.1 + .05 * length, now * .85, 3, 4, s -> power * Math.min(1, .08 + .6 * s));
         // White strands braided around it.
         Vec3 side = across(way), other = way.cross(side);
         for (int i = 0; i < 5; i++) {

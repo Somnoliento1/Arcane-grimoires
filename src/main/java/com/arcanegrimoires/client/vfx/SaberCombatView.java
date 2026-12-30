@@ -3,7 +3,9 @@ package com.arcanegrimoires.client.vfx;
 import com.arcanegrimoires.boss.SaberGust;
 import com.arcanegrimoires.client.vfx.SaberView.Brush;
 import com.arcanegrimoires.net.ArcaneVisuals;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -31,6 +33,9 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start, ExcaliburPath path
     }
 
     void tick(ClientLevel level, int tick) { if (path != null) path.tick(level, tick - start); }
+
+    /** What the beam breaks, which has to be there before its light. */
+    void rubble(PoseStack stack, MultiBufferSource buffers, float time) { if (path != null) path.rubble(stack, buffers, time - start); }
 
     boolean finished(int tick) { return tick - start >= duration(); }
 

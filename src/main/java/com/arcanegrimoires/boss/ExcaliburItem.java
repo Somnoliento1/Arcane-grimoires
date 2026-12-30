@@ -91,7 +91,8 @@ public final class ExcaliburItem extends SwordItem {
         float damage = Mth.lerp(power, 12, ExcaliburBeam.FULL_DAMAGE);
         Vec3 from = player.getEyePosition().add(0, -.18, 0);
         Vec3 aim = player.getLookAngle().normalize();
-        Vec3 end = ExcaliburBeam.release(server, player, ArcaneVisuals.SaberEffect.PLAYER_BEAM, from, aim);
+        var scar = ExcaliburBeam.release(server, player, ArcaneVisuals.SaberEffect.PLAYER_BEAM, from, aim);
+        Vec3 end = scar.end();
         double length = from.distanceTo(end);
         if (length < .1) return;
         var source = player.damageSources().indirectMagic(player, player);
@@ -99,7 +100,7 @@ public final class ExcaliburItem extends SwordItem {
                 candidate -> SpellEffects.validTarget(player, candidate))) {
             double along = target.getBoundingBox().getCenter().subtract(from).dot(aim);
             if (along >= 0 && along <= length
-                    && ExcaliburBeam.reaches(player, target, from, end) && target.hurt(source, damage)) {
+                    && ExcaliburBeam.reaches(target, from, scar) && target.hurt(source, damage)) {
                 target.knockback(1.15, -aim.x, -aim.z);
             }
         }
