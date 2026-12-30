@@ -141,7 +141,13 @@ public abstract class ElementalMageEntity extends Monster implements GeoEntity, 
     protected abstract int locked(int technique);
 
     /** The spell as his grimoire casts it, aimed at the victim. */
-    protected Cast cast() { return new Cast(this, victim, Grimoires.get(grimoire)); }
+    protected Cast cast() { return new Cast(this, victim, Grimoires.get(grimoire), 1); }
+
+    /** A spell of the players, by its place in the book, with only part of its damage. */
+    protected void recite(int slot, float power) {
+        var book = Grimoires.get(grimoire);
+        book.spells.get(slot).effect().accept(new Cast(this, victim, book, power));
+    }
 
     /** The victim where it will be in a moment, if it keeps running. */
     protected Vec3 ahead(double ticks) {

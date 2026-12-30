@@ -26,25 +26,29 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Mareas Abisales, the first of the corrupted mages: a drowned man under a jellyfish. No spell of his is one a player has.
- * His anchor drags whoever keeps away, the wave sends back whoever comes close, and he crosses the field as a puddle.
+ * Mareas Abisales, the first of the corrupted mages: a drowned man under a jellyfish, who fights from afar. Three of his
+ * spells are the players' own, weakened. The tentacles, the wave and the puddle he flees as are only his.
  */
 public final class CorruptedMageEntity extends ElementalMageEntity {
-    public static final int ANCHOR = 0, TENTACLES = 1, WAVE = 2, SINK = 3;
-    public static final float ANCHOR_DAMAGE = 5, TENTACLE_DAMAGE = 6, WAVE_DAMAGE = 5, GEYSER_DAMAGE = 5;
-    public static final double ANCHOR_RANGE = 17, TENTACLE_REACH = 6, WAVE_WIDTH = 8, WAVE_HEIGHT = .9, WAVE_SPEED = .55, GEYSER_RADIUS = 2.2;
-    static final List<Technique> TECHNIQUES = List.of(new Technique("anchor", 44, 80),
+    public static final int BURST = 0, BUBBLE = 1, BITE = 2, TENTACLES = 3, WAVE = 4, SINK = 5;
+    /** Where those spells are in the book, and how much of their damage he does. */
+    private static final int BURST_SLOT = 0, BUBBLE_SLOT = 3, BITE_SLOT = 4;
+    private static final float BURST_POWER = .6F, BUBBLE_POWER = .6F, BITE_POWER = .4F;
+    public static final float TENTACLE_DAMAGE = 6, WAVE_DAMAGE = 5, GEYSER_DAMAGE = 5;
+    public static final double TENTACLE_REACH = 6, WAVE_WIDTH = 8, WAVE_HEIGHT = .9, WAVE_SPEED = .55, GEYSER_RADIUS = 2.2;
+    static final List<Technique> TECHNIQUES = List.of(new Technique("burst", 30, 50),
+            new Technique("bubble", 38, 220),
+            new Technique("bite", 42, 130),
             new Technique("tentacles", 48, 130),
             new Technique("wave", 40, 110),
             new Technique("sink", 46, 120));
     /** Ticks of the clips, the same as in blender/mages.py. */
-    public static final int AIMED = 12, THROW = 16, PULL = 28, PULLED = 38, SCOOP = 16, MELTED = 9, SETTLED = 24, RISE = 30;
+    public static final int FIRED = 12, PUSHED = 20, STRUCK = 20, SCOOP = 16, MELTED = 9, SETTLED = 24, RISE = 30;
     private static final int[] CALLS = {12, 17, 22};
     private static final int SLAM = 22, WAVE_LIFE = 26;
-    private static final double ANCHOR_SPEED = 1.7, ARM = 2.2, TENTACLE_AWAY = 3.4;
+    private static final double TENTACLE_AWAY = 3.4;
 
-    private Vec3 anchor, way = Vec3.ZERO, from = Vec3.ZERO, to = Vec3.ZERO;
-    private LivingEntity hooked;
+    private Vec3 from = Vec3.ZERO, to = Vec3.ZERO;
     private boolean submerged;
 
     public CorruptedMageEntity(EntityType<? extends CorruptedMageEntity> type, Level level) {
@@ -54,25 +58,36 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
 
     public static AttributeSupplier.Builder createAttributes() { return attributes(45, .28).add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1); }
 
-    @Override protected double near() { return 5; }
-    @Override protected double far() { return 18; }
-    @Override protected int locked(int technique) { return technique == ANCHOR ? AIMED : technique == WAVE ? 11 : technique == TENTACLES ? 40 : 0; }
+    @Override protected double near() { return 8; }
+    @Override protected double far() { return 20; }
     @Override public boolean isPushedByFluid() { return false; }
+
+    @Override
+    protected int locked(int technique) {
+        return switch (technique) {
+            case BURST -> FIRED + 4;
+            case BUBBLE -> PUSHED;
+            case BITE -> STRUCK;
+            case TENTACLES -> 40;
+            case WAVE -> 11;
+            default -> 0;
+        };
+    }
 
     @Override
     protected double eagerness(int technique, LivingEntity target, double distance) {
         return switch (technique) {
-            case ANCHOR -> distance > 6 && distance < ANCHOR_RANGE - 2 ? 7 : -1;
+            case BURST -> distance > 4 ? 6 : -1;
+            case BUBBLE -> distance > 5 && !BubblePrison.active(target) ? 6.5 : -1;
+            case BITE -> distance > 5 && distance < LeviathanBite.REACH - 1 ? 6 : -1;
             case TENTACLES -> distance > 3 ? 5.5 : -1;
-            case WAVE -> distance < 5 ? 9 : distance < 11 ? 5 : -1;
-            default -> distance < 4.5 ? 8.5 : distance > 7 && distance < 13 ? 4.5 : -1;
+            case WAVE -> distance < 5 ? 8 : distance < 11 ? 5 : -1;
+            default -> distance < 5 ? 9 : -1;
         };
     }
 
     @Override
     public void begin(int technique, LivingEntity target) {
-        anchor = null;
-        hooked = null;
         submerged = false;
         super.begin(technique, target);
     }
@@ -81,14 +96,24 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
     protected void interrupt() {
         super.interrupt();
         submerged = false;
-        hooked = null;
-        anchor = null;
     }
 
     @Override
     protected void act(ServerLevel level, int technique, int tick) {
         switch (technique) {
-            case ANCHOR -> anchor(tick);
+            case BURST -> {
+                if (tick == 5) { playSound(SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE, .9F, 1.3F); }
+                if (tick == FIRED) { recite(BURST_SLOT, BURST_POWER); }
+            }
+            case BUBBLE -> {
+                if (tick == 4) { playSound(SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, 1.2F, 1.2F); }
+                // Whoever hides before he pushes it is safe.
+                if (tick == PUSHED && hasLineOfSight(victim) && spellEnemy(victim)) { recite(BUBBLE_SLOT, BUBBLE_POWER); }
+            }
+            case BITE -> {
+                if (tick == 6) { playSound(SoundEvents.CONDUIT_ACTIVATE, .9F, .8F); }
+                if (tick == STRUCK - LeviathanBite.WINDUP) { recite(BITE_SLOT, BITE_POWER); }
+            }
             case TENTACLES -> { for (int i = 0; i < CALLS.length; i++) { if (tick == CALLS[i]) { call(level, i); } } }
             case WAVE -> {
                 if (tick == 7) { playSound(SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, 1.2F, .7F); }
@@ -96,63 +121,6 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
             }
             default -> sink(level, tick);
         }
-    }
-
-    // ---------- the anchor ----------
-    private void anchor(int tick) {
-        if (tick == 4 || tick == 9) { playSound(SoundEvents.CHAIN_STEP, 1.2F, .6F + tick * .03F); }
-        if (tick == AIMED) {
-            // From here on it goes where he was looking: a step aside is enough.
-            Vec3 hand = beside(.9, .3, 1.7);
-            way = ahead(3).add(0, victim.getBbHeight() * .55, 0).subtract(hand).normalize();
-            MageCue.show(this, Kind.ANCHOR_AIM, 0, position().add(0, .06, 0), way, THROW - AIMED);
-        }
-        if (tick == THROW) {
-            anchor = beside(.9, .3, 1.7);
-            MageCue.show(this, Kind.ANCHOR, 0, anchor, way.scale(ANCHOR_SPEED), PULL - THROW);
-            playSound(SoundEvents.TRIDENT_THROW.value(), 1.2F, .6F);
-            playSound(SoundEvents.CHAIN_PLACE, 1.2F, .7F);
-        }
-        if (anchor == null) { return; }
-        if (hooked == null && tick > THROW && tick < PULL) { fly(tick); }
-        if (hooked == null) { return; }
-        if (!hooked.isAlive() || hooked.level() != level() || !spellEnemy(hooked)) {
-            hooked = null;
-            anchor = null;
-            return;
-        }
-        if (tick == PULL) { playSound(SoundEvents.CHAIN_BREAK, 1.3F, .6F); }
-        if (tick < PULL || tick >= PULLED) { return; }
-        Vec3 back = position().subtract(hooked.position());
-        double far = back.horizontalDistance() - ARM;
-        if (far <= 0) { return; }
-        double speed = Math.min(1.25, far / Math.max(1.5, (PULLED - tick) * .7));
-        Vec3 pull = back.multiply(1, 0, 1).normalize().scale(speed);
-        cast().move(hooked, new Vec3(pull.x, Mth.clamp(back.y * .15 + .12, -.3, .45), pull.z));
-        hooked.resetFallDistance();
-    }
-
-    private void fly(int tick) {
-        var cast = cast();
-        Vec3 next = anchor.add(way.scale(ANCHOR_SPEED)), end = cast.clip(anchor, next);
-        for (var hit : cast.hits(anchor, end, .45)) {
-            if (!cast.damage(hit, ANCHOR_DAMAGE)) {
-                // A raised shield stops it: it neither hurts nor holds.
-                MageCue.show(this, Kind.ANCHOR_HIT, -1, hit.getBoundingBox().getCenter(), Vec3.ZERO, PULL - tick);
-                anchor = null;
-                return;
-            }
-            hooked = hit;
-            cast.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, PULLED - tick + 6, 2);
-            MageCue.show(this, Kind.ANCHOR_HIT, hit.getId(), hit.getBoundingBox().getCenter(), Vec3.ZERO, PULL - tick);
-            cast.sound(SoundEvents.TRIDENT_HIT, hit.position(), 1.2F, .6F);
-            return;
-        }
-        anchor = end;
-        if (end.distanceToSqr(next) < .01 && tick < THROW + ANCHOR_RANGE / ANCHOR_SPEED) { return; }
-        MageCue.show(this, Kind.ANCHOR_HIT, -1, end, Vec3.ZERO, PULL - tick);
-        if (end.distanceToSqr(next) >= .01) { cast.sound(SoundEvents.ANVIL_LAND, end, .35F, .8F); }
-        anchor = null;
     }
 
     // ---------- the tentacles ----------
@@ -257,19 +225,14 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
         level.sendParticles(ParticleTypes.SPLASH, getX(), getY() + .3, getZ(), 40, .8, .4, .8, .2);
     }
 
-    /** Whoever is on top of him is left behind. Whoever is far finds him under their feet. */
+    /** Away from the victim, or to whichever side takes him the farthest. */
     private void course(ServerLevel level) {
         Vec3 apart = victim.position().subtract(position()).multiply(1, 0, 1);
-        double distance = apart.length();
+        Vec3 away = apart.lengthSqr() < .01 ? facing().scale(-1) : apart.normalize().scale(-1);
         Vec3 best = from;
-        if (distance > 6) {
-            best = seep(level, apart.scale(1 / distance), Math.min(distance, 13));
-        } else {
-            Vec3 away = distance < .1 ? facing().scale(-1) : apart.scale(-1 / distance);
-            for (float turn : new float[]{0, .6F, -.6F, 1.2F, -1.2F, 1.9F, -1.9F, 3.1F}) {
-                Vec3 reached = seep(level, away.yRot(turn), 9);
-                if (reached.distanceToSqr(from) > best.distanceToSqr(from) + 4) { best = reached; }
-            }
+        for (float turn : new float[]{0, .6F, -.6F, 1.2F, -1.2F, 1.9F, -1.9F, 3.1F}) {
+            Vec3 reached = seep(level, away.yRot(turn), 10);
+            if (reached.distanceToSqr(from) > best.distanceToSqr(from) + 4) { best = reached; }
         }
         to = best;
     }

@@ -17,11 +17,11 @@ import java.util.function.DoubleUnaryOperator;
 
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
-/** The water of the drowned mage: his chain, his tentacles, his wave and the puddle he turns into. Times are in ticks. */
+/** The water of the drowned mage: his tentacles, his wave and the puddle he turns into. Times are in ticks. */
 final class TideView {
     static final int WAVE_FADE = 8, TENTACLE_REST = 22, GEYSER_LIFE = 24;
     private static final int INK = 0x04111C, DEEP = 0x0A3350, SEA = 0x14759A, BRIGHT = 0x3FCFDC, FOAM = 0xE6FCFF;
-    private static final int SKIN = 0x351A4C, FLESH = 0x8A4AA6, SUCKER = 0xF0B4EC, RUST = 0x6E4C3A;
+    private static final int SKIN = 0x351A4C, FLESH = 0x8A4AA6, SUCKER = 0xF0B4EC;
     private static final int COLUMNS = 34;
     /** The section of the wave from its back to its foot, as distance to the front and height, and its colours. */
     private static final double[][] PROFILE = {{-2, 0}, {-1.4, .2}, {-.85, .55}, {-.4, .95}, {0, 1.18}, {.34, 1.16}, {.56, .96}, {.42, .74}, {.26, .5}, {.3, .2}, {.52, 0}};
@@ -87,6 +87,12 @@ final class TideView {
         }
     }
 
+    /** The floor near a point, or nothing if there is none. */
+    private Vec3 floor(Vec3 near) {
+        var hit = world.clip(new ClipContext(near.add(0, 1.4, 0), near.add(0, -3, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
+        return hit.getType() == HitResult.Type.MISS || hit.isInside() ? null : hit.getLocation().add(0, .04, 0);
+    }
+
     private void foamRing(Vec3 center, double radius, double width, double alpha) {
         if (alpha < .01 || radius < .03) { return; }
         int sides = 28;
@@ -143,8 +149,8 @@ final class TideView {
             Vec3 at = head.add(.5 * signed(turn), -.5 + 1.5 * up, .5 * signed(turn + 5)).add(.06 * Math.sin(time * .2 + i), 0, .06 * Math.cos(time * .17 + i));
             bubble(at, .035 + .03 * noise(turn + 2), Math.sin(up * Math.PI) * .8);
         }
-        if (mage.casting() < 0 || mage.casting() == CorruptedMageEntity.ANCHOR) { return; }
-        // A thread of water turns around the hand that casts.
+        if (mage.casting() < 0) { return; }
+        // A thread of water turns around the pearl while he casts.
         for (int i = 0; i < 2; i++) {
             double start = time * .35 + i * Math.PI;
             band(t -> palm.add(Math.cos(start + t * 5) * (.18 + .22 * t), -.35 + .8 * t, Math.sin(start + t * 5) * (.18 + .22 * t)), 12, t -> .11 * Math.sin(t * Math.PI) + .01, SEA, BRIGHT, t -> .85 * Math.sin(t * Math.PI));
@@ -179,81 +185,6 @@ final class TideView {
             int turn = seed + i + 13 * Mth.floor(cycle);
             bubble(ArcaneMesh.radial(ground, EAST, SOUTH, .85 * noise(turn), noise(turn + 1) * TURN).add(0, up * (left < 8 ? 1.1 : .45), 0), .05 + .05 * noise(turn + 2), (1 - up) * grow * shut);
         }
-    }
-
-    // ---------- the anchor ----------
-    /** The strip it will fly over. It stays still, so it only has to be left. */
-    void aim(Vec3 feet, Vec3 way, double age, double ticks) {
-        Vec3 flat = way.multiply(1, 0, 1).normalize(), side = new Vec3(-flat.z, 0, flat.x);
-        double fade = Math.min(1, age / 2) * (1 - smooth((age - ticks) / 5)), reach = CorruptedMageEntity.ANCHOR_RANGE * ease((age + 1) / 4);
-        int parts = 24;
-        for (int i = 0; i < parts; i++) {
-            double from = reach * i / parts, to = reach * (i + 1) / parts;
-            Vec3 a = floor(feet.add(flat.scale(from))), b = floor(feet.add(flat.scale(to)));
-            if (a == null || b == null) { return; }
-            float strong = (float) (fade * (1 - .5 * i / parts));
-            mesh.pigment.shaded(a.subtract(side.scale(.42)), DEEP, strong * .6F, a.add(side.scale(.42)), DEEP, strong * .6F, b.add(side.scale(.42)), DEEP, strong * .6F, b.subtract(side.scale(.42)), DEEP, strong * .6F);
-            for (int edge = -1; edge <= 1; edge += 2) {
-                Vec3 out = side.scale(edge * .47), in = side.scale(edge * .38);
-                mesh.pigment.quad(a.add(in), a.add(out), b.add(out), b.add(in), Mth.frac(i * .25 - time * .2) < .5 ? FOAM : BRIGHT, strong * .95F);
-            }
-        }
-    }
-
-    /** The floor near a point, or nothing if there is none. */
-    private Vec3 floor(Vec3 near) {
-        var hit = world.clip(new ClipContext(near.add(0, 1.4, 0), near.add(0, -3, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()));
-        return hit.getType() == HitResult.Type.MISS || hit.isInside() ? null : hit.getLocation().add(0, .04, 0);
-    }
-
-    /** The links go from his hand to the ring, and hang when nothing pulls. */
-    void chain(Vec3 hand, Vec3 ring, double slack) {
-        double length = hand.distanceTo(ring);
-        int links = Mth.clamp((int) (length / .23), 1, 100);
-        Vec3 before = hand;
-        double light = lit(hand.lerp(ring, .5));
-        for (int i = 1; i <= links; i++) {
-            double t = i / (double) links;
-            Vec3 next = hand.lerp(ring, t).add(0, -slack * 4 * t * (1 - t), 0);
-            Vec3 way = next.subtract(before).normalize(), u = perpendicular(way), v = way.cross(u);
-            Vec3 wide = (i % 2 == 0 ? u : v).scale(.075), thin = (i % 2 == 0 ? v : u).scale(.028);
-            Vec3 from = before.subtract(way.scale(.03)), to = next.add(way.scale(.03));
-            for (int side = -1; side <= 1; side += 2) {
-                Vec3 rail = wide.scale(side * .75);
-                box(from.add(rail), to.add(rail), wide.scale(.3), thin, RUST, light * (side < 0 ? .8 : 1.05));
-            }
-            before = next;
-        }
-        for (int i = 0; i < links / 3; i++) {
-            double cycle = time * .08 + noise(i), down = Mth.frac(cycle);
-            Vec3 at = hand.lerp(ring, noise(i + 7 * Mth.floor(cycle)));
-            drop(at.add(0, -slack - down * down * .9, 0), .022, BRIGHT, 1 - down);
-        }
-    }
-
-    private void box(Vec3 from, Vec3 to, Vec3 u, Vec3 v, int color, double light) {
-        int bright = VolumeMesh.blend(0, color, Math.min(1, light)), dark = VolumeMesh.blend(0, color, Math.min(1, light * .7));
-        var skin = mesh.solid;
-        skin.quad(from.subtract(u).add(v), from.add(u).add(v), to.add(u).add(v), to.subtract(u).add(v), bright, 1);
-        skin.quad(from.add(u).subtract(v), from.subtract(u).subtract(v), to.subtract(u).subtract(v), to.add(u).subtract(v), dark, 1);
-        skin.quad(from.add(u).add(v), from.add(u).subtract(v), to.add(u).subtract(v), to.add(u).add(v), dark, 1);
-        skin.quad(from.subtract(u).subtract(v), from.subtract(u).add(v), to.subtract(u).add(v), to.subtract(u).subtract(v), dark, 1);
-    }
-
-    void trail(Vec3 at, Vec3 way, double age) {
-        Vec3 u = perpendicular(way), v = way.cross(u);
-        for (int i = 0; i < 3; i++) {
-            double start = age * .9 + i * TURN / 3;
-            band(t -> at.subtract(way.scale(2.6 * t)).add(ArcaneMesh.radial(Vec3.ZERO, u, v, .3 + .15 * t, start - t * 5)), 10, t -> .22 * (1 - t) + .02, SEA, BRIGHT, t -> .8 * (1 - t));
-        }
-        for (int i = 0; i < 10; i++) {
-            Vec3 behind = at.subtract(way.scale(i * .28)).add(.25 * signed(i + (int) time * 3), -.03 * i, .25 * signed(i + 9 + (int) time * 3));
-            drop(behind, .035 * (1 - i / 11.0), FOAM, .9);
-        }
-    }
-
-    void caught(Vec3 at, double age, int seed) {
-        if (age < 14) { splash(at, 16, .13, .16, age, seed, .05); }
     }
 
     // ---------- the tentacles ----------

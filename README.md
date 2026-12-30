@@ -112,7 +112,7 @@ Son cuatro, cada uno con un grimorio. Llevan su libro abierto mientras pelean, n
 
 | Mago | Vida | Dónde aparece | Hechizos |
 | --- | --- | --- | --- |
-| **Mago corrupto** (Mareas Abisales) | 45 | Llanuras, bosques, taigas, costas y pantanos | Un ahogado con una medusa de sombrero. Tira un ancla que te engancha y te arrastra, llama tres tentáculos que caen sobre la franja marcada en el piso, manda una ola que se salta y se vuelve un charco para escapar o salir debajo tuyo. Ninguno de sus hechizos es de los jugadores |
+| **Mago corrupto** (Mareas Abisales) | 45 | Llanuras, bosques, taigas, costas y pantanos | Un ahogado con una medusa de sombrero y un báculo de coral, que pelea de lejos. Lanza tres hechizos del grimorio debilitados: Ráfaga Abisal, Prisión de Burbuja, que suelta al segundo y medio, y Fauces del Leviatán. Los otros tres son suyos: tres tentáculos que caen sobre la franja marcada en el piso, una ola que se salta y un charco en el que se vuelve para escapar |
 | **De ceniza** (Llama Ceniza) | 45 | Desiertos, badlands y sabanas | Tres brasas seguidas, un meteorito que marca el piso antes de caer y un látigo de fuego si te acercás |
 | **De roca** (Roca Primordial) | 70 | Montañas, praderas y arboledas de cerezos | Una hilera de púas, una roca arrancada del suelo, un puñetazo al piso que se esquiva saltando y una coraza de tres piedras: cada una frena un golpe |
 | **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el de Mareas Abisales, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |

@@ -209,6 +209,8 @@ STYLES = {
     "reef": lambda r, w, h: rock(r, w, h, REEF, amount=.1),
     "reef_tip": lambda r, w, h: ramp(r, w, h, (232, 108, 94), (255, 206, 176)),
     "barnacle": lambda r, w, h: rock(r, w, h, [(150, 148, 134), (172, 168, 150), (194, 188, 168)], amount=.3),
+    "drift": lambda r, w, h: rock(r, w, h, [(104, 92, 80), (128, 116, 100), (152, 140, 122)], moss=[(52, 104, 96), (44, 88, 86)], amount=.35),
+    "pearl": lambda r, w, h: crystal(r, w, h, (104, 226, 220), (240, 255, 250)),
     "eye": lambda r, w, h: crystal(r, w, h, (150, 240, 226), (236, 255, 246)),
     "hole": lambda r, w, h: rock(r, w, h, [(26, 30, 38), (36, 42, 50)], amount=0),
     "weed": lambda r, w, h: ribbon(r, w, h, (38, 86, 62), (84, 138, 76), 0),
@@ -388,7 +390,7 @@ def thunder(sheet, bones):
     return made
 
 
-# ---------- Mareas Abisales: drowned long ago. A jellyfish took him for a reef and he fights with the anchor that sank him ----------
+# ---------- Mareas Abisales: drowned long ago. A jellyfish took him for a reef and a pearl lights his staff ----------
 def tide(sheet, bones):
     c = sheet.cube
     bones["head"]["cubes"] = [cube for i, cube in enumerate(bones["head"]["cubes"]) if i not in HAT]
@@ -421,26 +423,30 @@ def tide(sheet, bones):
             c("barnacle", (-5.6, 17.6, -.9), (3.4, 1.2, 3.5), (0, 0, 10)), c("barnacle", (-5.8, 18.2, -.6), (1.6, 1.5, 1.6), (0, 0, 18), up="hole"),
             c("barnacle", (-4.2, 18.6, .6), (1.3, 1.2, 1.3), (12, 20, 0), up="hole"), c("barnacle", (-5.7, 16.4, 1.2), (1.1, 1.2, 1.1), (0, 0, 60), up="hole"),
             c("weed", (-5.6, 13.6, 2.3), (2.2, 4.4, .1))]),
-        bone("cadena", "torso", (.2, 14, -1), [c("chain", (-2.45 + i * .78, 16.9 - i * .92, -1.75 - .1 * (i % 2)), (1.05, .62, .5), (0, 0, -48 + 84 * (i % 2))) for i in range(7)]
-             + [c("chain", (-2.45 + i * .78, 16.9 - i * .92, 2.15 + .1 * (i % 2)), (1.05, .62, .5), (0, 0, -48 + 84 * (i % 2))) for i in range(7)]),
         bone("algas_frente", "skirt-front", (.2, 9.7, -1.5), [c("weed", (-2.4, 3.6, -1.75), (1.8, 6, .1)), c("weed", (1.4, 5, -1.75), (1.4, 4.6, .1))]),
         bone("algas_atras", "skirt-back", (.2, 9.7, 2.5), [c("weed", (-1.9, 2.8, 2.55), (4.4, 6.8, .1))]),
     ]
-    # The anchor he holds, and the same one when it flies: that one hangs from nothing, so that the game can put it where it is.
-    held = anchor(c, -3.7, 9.8, .8)
-    free = [{**cube, **{key: [round(v - o, 4) for v, o in zip(cube[key], (-3.7, 9.8, .8))] for key in ("origin", "pivot") if key in cube}} for cube in held]
-    made += [bone("ancla", "right-forearm", (-3.7, 9.8, .8), held, (0, 72, 0)), bone("ancla_viva", None, (0, 0, 0), free)]
+    made += [bone("baculo", "right-forearm", GRIP, staff(c, *GRIP)), bone("mano", "baculo", (GRIP[0] + .3, GRIP[1] + 13.6, GRIP[2]))]
     return made
 
 
-def anchor(c, x, y, z):
-    """It hangs from its ring, which is what he holds."""
+GRIP = (-3.7, 9.8, .8)
+
+
+def staff(c, x, y, z):
+    """A mast the sea gave back, held by its middle. Coral grew on its top around a pearl that still has light."""
     at = lambda dx, dy, dz: (x + dx, y + dy, z + dz)
-    return [c("rust", at(-.8, -.9, -.2), (1.6, .4, .4)), c("rust", at(-.8, .3, -.2), (1.6, .4, .4)), c("rust", at(-.8, -.6, -.2), (.4, 1, .4)), c("rust", at(.4, -.6, -.2), (.4, 1, .4)),
-            c("rust", at(-.45, -7.6, -.45), (.9, 6.8, .9)), c("rust", at(-.35, -2.4, -2), (.7, .7, 4)),
-            c("rust", at(-3.1, -7.9, -.5), (3.2, 1.1, 1), (0, 0, 24), list(at(0, -7.4, 0))), c("rust", at(-.1, -7.9, -.5), (3.2, 1.1, 1), (0, 0, -24), list(at(0, -7.4, 0))),
-            c("rust", at(-3.8, -6.7, -.6), (1.3, 1.9, 1.2), (0, 0, -32)), c("rust", at(2.5, -6.7, -.6), (1.3, 1.9, 1.2), (0, 0, 32)),
-            c("barnacle", at(.1, -5.6, -.7), (.8, .9, .6), (0, 0, 30)), c("weed", at(-.2, -8.2, .5), (1.5, 3.4, .1))]
+    twig = lambda dx, dy, w, h, turn, tip=False, dz=0: c("reef_tip" if tip else "reef", at(dx - w / 2, dy, dz - w / 2), (w, h, w), turn, list(at(dx, dy, dz)))
+    return [
+        c("drift", at(-.4, -12.6, -.4), (.8, 6.4, .8)), c("drift", at(-.55, -6.4, -.55), (1.1, 6.6, 1.1)), c("drift", at(-.45, .1, -.45), (.9, 9.4, .9)),
+        c("rust", at(-.65, -12.8, -.65), (1.3, 1.1, 1.3)), c("rust", at(-.75, 2.2, -.75), (1.5, .7, 1.5)),
+        c("barnacle", at(-1, 8.6, -1), (2, 1.6, 2), (0, 20, 0)), c("barnacle", at(.1, -4.4, -.9), (.9, 1, .8), (0, 0, 24)),
+        # Two branches close around the pearl and the short ones point outwards.
+        twig(-.3, 9.6, 1.1, 2.9, (0, 0, -52)), twig(-2.1, 11.2, 1, 3, (0, 0, -6)), twig(-2.4, 13.9, .85, 2.7, (0, 0, 34)), twig(-1.1, 16, .7, 2, (0, 0, 74), True),
+        twig(.3, 9.6, 1, 2.7, (0, 0, 58)), twig(2.3, 11.1, .85, 2.6, (0, 0, 10)), twig(1.9, 13.6, .7, 2, (0, 0, -22), True),
+        twig(-2.3, 12.6, .7, 2, (0, 0, -62), True), twig(2.5, 12, .6, 1.6, (0, 0, 60), True), twig(0, 9.9, .7, 2, (-44, 0, 0), True, -.4), twig(0, 9.9, .7, 2, (44, 0, 0), True, .4),
+        c("pearl", at(-.9, 12.4, -1.2), (2.4, 2.4, 2.4)), c("pearl", at(-.7, 12.6, -1), (2, 2, 2), (0, 45, 0)), c("pearl", at(-.7, 12.6, -1), (2, 2, 2), (45, 0, 0)),
+        c("weed", at(-1.5, 4.6, -.6), (1.6, 4.4, .1), (0, 0, -8)), c("weed", at(.2, 5.6, .55), (1.3, 3.4, .1), (0, 0, 10))]
 
 
 MAGES = {
@@ -463,8 +469,10 @@ def main():
         sheet = Sheet(name, base)
         sheet.light[:glow.shape[0]] = glow
         shape["bones"] += dress(sheet, {bone["name"]: bone for bone in shape["bones"]})
-        # Where MageView lights the fires: over the crown and in the palm.
-        shape["bones"] += [bone("llama", "head", (.2, 23.2, .4)), bone("mano", "right-forearm", (-3.7, 6.6 if name == "stone_mage" else 9, .6))]
+        # Where MageView lights the fires: over the crown and in the palm. The drowned one has it in the pearl.
+        shape["bones"].append(bone("llama", "head", (.2, 23.2, .4)))
+        if name != "tide_mage":
+            shape["bones"].append(bone("mano", "right-forearm", (-3.7, 6.6 if name == "stone_mage" else 9, .6)))
         (ASSETS / f"geo/{name}.geo.json").write_text(json.dumps(geo, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
         pixels = sheet.pixels.round().clip(0, 255).astype(np.uint8)
         light = np.where(sheet.light[..., None] & (pixels[..., 3:] > 0), pixels, 0).astype(np.uint8)

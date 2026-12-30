@@ -7,17 +7,12 @@ import com.arcanegrimoires.magic.ElementalMageEntity.BookPhase;
 import com.arcanegrimoires.magic.ElementalMageEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaternionf;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.cache.object.GeoBone;
@@ -80,27 +75,6 @@ final class ElementalMageRenderer<T extends ElementalMageEntity> extends GeoEnti
         super.postRender(stack, mage, model, buffers, vertices, reRender, partial, light, overlay, color);
         if (reRender) { return; }
         MageView.joints(mage, partial, place(model, "llama"), place(model, "mano"));
-        var flight = MageView.anchor(mage, partial);
-        if (flight == null) { return; }
-        // The anchor he has thrown is drawn where it is, with its own light.
-        Vec3 at = flight.ring().subtract(mage.getPosition(partial)).scale(1 / scaleWidth);
-        int around = LevelRenderer.getLightColor(mage.level(), BlockPos.containing(flight.ring()));
-        var skin = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(mage)));
-        stack.pushPose();
-        stack.translate(at.x, at.y, at.z);
-        stack.mulPose(new Quaternionf().rotationTo(0, -1, 0, (float) flight.way().x, (float) flight.way().y, (float) flight.way().z));
-        for (var cube : model.getBone("ancla_viva").orElseThrow().getCubes()) {
-            stack.pushPose();
-            renderCube(stack, cube, skin, around, overlay, color);
-            stack.popPose();
-        }
-        stack.popPose();
-    }
-
-    /** What he has thrown is seen even if he is not. */
-    @Override
-    public boolean shouldRender(T mage, Frustum frustum, double x, double y, double z) {
-        return super.shouldRender(mage, frustum, x, y, z) || MageView.anchor(mage, 1) != null;
     }
 
     private static Vec3 place(BakedGeoModel model, String bone) {
@@ -128,8 +102,6 @@ final class ElementalMageRenderer<T extends ElementalMageEntity> extends GeoEnti
             WeightRig.apply("mago_corrupto", mage, this, state.getPartialTick());
             getBone("llama").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("mano").ifPresent(bone -> bone.setTrackingMatrices(true));
-            getBone("ancla_viva").ifPresent(bone -> bone.setHidden(true));
-            getBone("ancla").ifPresent(bone -> bone.setHidden(MageView.anchor(mage, state.getPartialTick()) != null));
             getBone("grimoire2").ifPresent(bone -> {
                 boolean hidden = !mage.isAlive() || mage.bookPhase() == BookPhase.CLOSED;
                 if (hidden) { bone.updateScale(0, 0, 0); }

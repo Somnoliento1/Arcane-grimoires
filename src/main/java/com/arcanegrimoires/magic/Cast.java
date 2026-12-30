@@ -80,8 +80,9 @@ public final class Cast {
     public double radius(double base) { return base * radiusScale; }
     double radiusSquared(double base) { return radius(base) * radius(base); }
 
-    Cast(ElementalMageEntity mage, LivingEntity target, AbstractGrimoire book) {
-        this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(), 1, 1);
+    /** @param power how much of the damage of a player's spell this one does */
+    Cast(ElementalMageEntity mage, LivingEntity target, AbstractGrimoire book, float power) {
+        this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(), power, 1);
     }
 
     private Cast(ServerPlayer player, LivingEntity caster, AbstractGrimoire book, int visualSlot, Vec3 direction, float damageScale, double radiusScale) {
