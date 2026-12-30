@@ -2,6 +2,7 @@ package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.vfx.ProceduralPlayerPose;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.CrimsonScene;
 import com.arcanegrimoires.client.vfx.GraniteLayer;
 import com.arcanegrimoires.magic.ThornBeast;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -84,6 +85,13 @@ abstract class ArcanePlayerRendererMixin {
             ArcaneScene.leviathanArmFoam(player, stack, arm, buffers, right, 0);
             com.arcanegrimoires.client.vfx.ImbueView.fist(player, stack, arm, buffers, right, light);
         }
+    }
+
+    @Inject(method = "renderHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/AbstractClientPlayer;getSkin()Lnet/minecraft/client/resources/PlayerSkin;"), cancellable = true)
+    private void arcane$plasmaHand(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                   ModelPart arm, ModelPart sleeve, CallbackInfo ci) {
+        if (CrimsonScene.plasmaHand(player, stack, buffers, arm)) { ci.cancel(); }
     }
 
     @Inject(method = "renderHand", at = @At("TAIL"))

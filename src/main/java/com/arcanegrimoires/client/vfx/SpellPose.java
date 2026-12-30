@@ -17,7 +17,15 @@ import net.minecraft.world.entity.HumanoidArm;
  * made for a right-handed player.
  */
 public enum SpellPose {
-    REALITY_RIFT("reality_rift", 152, 4, 24), BIG_BANG("big_bang", 124, 4, 16);
+    REALITY_RIFT("reality_rift", 152, 4, 24), BIG_BANG("big_bang", 124, 4, 16),
+    // Relámpago Carmesí, exported from blender/crimson.py.
+    CRIMSON_CHAIN("crimson_chain", 14, 2, 5), CRIMSON_BLINK("crimson_blink", 16, 1, 7), CRIMSON_FIELD("crimson_field", 26, 2, 9),
+    CRIMSON_RETURN("crimson_return", 14, 2, 6), CRIMSON_SPEARS("crimson_spears", 22, 3, 8), CRIMSON_THROW("crimson_throw", 12, 1, 5),
+    CRIMSON_OVERLOAD("crimson_overload", 26, 2, 9), CRIMSON_GOD("crimson_god", 30, 3, 10), CRIMSON_JUDGMENT("crimson_judgment", 34, 3, 10),
+    PLASMA_STORM("plasma_storm", 60, 3, 10);
+
+    static final java.util.List<SpellPose> CRIMSON = java.util.List.of(CRIMSON_CHAIN, CRIMSON_BLINK, CRIMSON_FIELD, CRIMSON_RETURN,
+            CRIMSON_SPEARS, CRIMSON_THROW, CRIMSON_OVERLOAD, CRIMSON_GOD, CRIMSON_JUDGMENT);
 
     private final ResourceLocation id;
     /** Length of the animation, and how long it takes to come in from the pose the player had and to give it back. */
@@ -36,6 +44,8 @@ public enum SpellPose {
                     player -> new PlayerAnimationController(player, (controller, state, setter) -> PlayState.STOP));
         }
     }
+
+    int length() { return length; }
 
     void play(AbstractClientPlayer player, float age) {
         if (age >= length || !(PlayerAnimationAccess.getPlayerAnimationLayer(player, id) instanceof PlayerAnimationController controller)) { return; }

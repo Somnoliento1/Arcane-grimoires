@@ -13,6 +13,11 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `planet/` | Puño Soberano: la gravedad se cierra en el puño del jugador como un guantelete invisible, y la cinemática del golpe con su cámara. `guantelete.json` es la forma del guantelete | `planetario.py` |
 | `collapse/` | Colapso Gravitacional Supremo: el jugador cierra las palmas y las baja de golpe, con la cámara de toda la cinemática. `valva.json` es la forma de cada mitad de gravedad | `colapso.py` |
 | `crush/` | Colapso Gravitacional Supremo: cómo flota y queda aplastado cada cuerpo entre las dos mitades | `colapso.py` con `cuerpos` |
+| `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
+| `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
+
+`shock.py` y `crimson.py` funcionan distinto: las poses están escritas en el mismo archivo. Se cambian ahí y, con `pip install bpy`,
+`python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender.
 
 ## Retocar una animación
 

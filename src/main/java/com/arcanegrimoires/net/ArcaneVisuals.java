@@ -7,9 +7,11 @@ import com.arcanegrimoires.magic.Chronostasis;
 import com.arcanegrimoires.magic.EdenGarden;
 import com.arcanegrimoires.magic.EdenFlora;
 import com.arcanegrimoires.magic.Foresight;
+import com.arcanegrimoires.magic.LightningSpells;
 import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.magic.SpellEffects;
+import com.arcanegrimoires.magic.StaticCharge;
 import com.arcanegrimoires.magic.SteelSpells;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.magic.ThornBeast;
@@ -884,6 +886,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(PlungeCue.ID, PlungeCue.CODEC);
         PayloadTypeRegistry.playS2C().register(CollapseCue.ID, CollapseCue.CODEC);
         PayloadTypeRegistry.playS2C().register(StoneCue.ID, StoneCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(CrimsonCue.ID, CrimsonCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ComboCue.ID, ComboCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ForbiddenCue.ID, ForbiddenCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.Flock.ID, SteelCue.Flock.CODEC);
@@ -901,6 +904,7 @@ public final class ArcaneVisuals {
                 NovaCue nova = Supernova.snapshot(player);
                 if (nova != null) { send(viewer, nova); }
                 for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
+                for (CrimsonCue crimson : LightningSpells.snapshots(player)) { send(viewer, crimson); }
                 OrbitCue orbit = com.arcanegrimoires.magic.StoneOrbit.snapshot(player);
                 if (orbit != null) { send(viewer, orbit); }
                 WellCue well = com.arcanegrimoires.magic.GravityWell.snapshot(player);
@@ -908,6 +912,8 @@ public final class ArcaneVisuals {
                 ImbueCue imbue = com.arcanegrimoires.magic.Imbue.snapshot(player);
                 if (imbue != null) { send(viewer, imbue); }
             }
+            CrimsonCue charged = StaticCharge.snapshot(entity);
+            if (charged != null) { send(viewer, charged); }
             RiseCue rise = com.arcanegrimoires.magic.RaisedGround.snapshot(entity);
             if (rise != null) { send(viewer, rise); }
             PlungeCue plunge = com.arcanegrimoires.magic.Plunge.snapshot(entity);
@@ -953,6 +959,10 @@ public final class ArcaneVisuals {
     }
     static void steel(Cast cast, Vec3 point, SteelCue cue) { sendNear(cast, point, 90, cue); }
     static void stone(Cast cast, Vec3 point, StoneCue cue) { sendNear(cast, point, 80, cue); }
+    static void crimson(Cast cast, Vec3 point, CrimsonCue cue) { sendNear(cast, point, 90, cue); }
+    public static void crimson(net.minecraft.server.level.ServerLevel level, Vec3 point, CrimsonCue cue) {
+        for (ServerPlayer viewer : PlayerLookup.around(level, point, 90)) { send(viewer, cue); }
+    }
     public static void steelFlock(Cast cast, List<SteelCue.Blade> blades) {
         sendNear(cast, blades.getFirst().point(), 90, new SteelCue.Flock(cast.player.getId(), cast.visualSequence, blades));
     }
