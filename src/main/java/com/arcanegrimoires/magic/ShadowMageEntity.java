@@ -110,7 +110,7 @@ public final class ShadowMageEntity extends ElementalMageEntity {
                     cast.magicDamage(hit, HOLE_DAMAGE);
                     cast.push(hit, flat(hit.position().subtract(center)).scale(.6));
                 }
-                level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z, 30, .3, .3, .3, .2);
+                level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z, 16, .8, .5, .8, .12);
                 cast.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1, 1.4F);
                 return true;
             }

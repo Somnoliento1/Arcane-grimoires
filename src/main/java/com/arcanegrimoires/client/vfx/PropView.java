@@ -12,6 +12,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -194,6 +196,19 @@ final class PropView {
         stack.mulPose(new Quaternionf().rotationTo(new Vector3f(1, 1, 0).normalize(), way.toVector3f().normalize()).rotateAxis((float) roll, new Vector3f(1, 1, 0).normalize()));
         stack.scale((float) size, (float) size, (float) size);
         Minecraft.getInstance().getItemRenderer().renderStatic(item, ItemDisplayContext.NONE, lit(center), OverlayTexture.NO_OVERLAY, stack, buffers, world, 0);
+        stack.popPose();
+    }
+
+    /** A sword that points that way with the flat of the blade upwards, the side that has the light. */
+    private void sword(Vec3 center, Vec3 way, double size) {
+        if (size < .01) { return; }
+        Vector3f point = way.normalize().toVector3f(), flat = UP.subtract(way.normalize().scale(way.normalize().y)).normalize().toVector3f(), drawn = new Vector3f(1, 1, 0).normalize(), front = new Vector3f(0, 0, 1);
+        var turn = new Matrix3f(point, flat, new Vector3f(point).cross(flat)).mul(new Matrix3f(drawn, front, new Vector3f(drawn).cross(front)).transpose());
+        stack.pushPose();
+        stack.translate(center.x, center.y, center.z);
+        stack.mulPose(new Quaternionf().setFromNormalized(turn));
+        stack.scale((float) size, (float) size, (float) size);
+        Minecraft.getInstance().getItemRenderer().renderStatic(SWORD, ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, stack, buffers, world, 0);
         stack.popPose();
     }
 
@@ -526,7 +541,7 @@ final class PropView {
             if (born < 0) { continue; }
             double size = 1.9 * ease(born / 3) * fade(age, cue.ticks()), angle = i * TURN / SteelMageEntity.SWORDS + .02 * Math.min(age, cue.ticks() - 4);
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle)), at = cue.point().add(out.scale(SteelMageEntity.CAGE_RADIUS * (1 - .72 * shut * shut)));
-            item(SWORD, at.add(0, 1.15 + 1.4 * (1 - ease(born / 4)) + .05 * Math.sin(time * .3 + i) - .3 * shut, 0), out.scale(-1).add(0, -.18, 0), size, i * .8);
+            sword(at.add(0, 1.15 + 1.4 * (1 - ease(born / 4)) + .05 * Math.sin(time * .3 + i) - .3 * shut, 0), out.scale(-1).add(0, -.18, 0), size);
         }
     }
 
