@@ -59,6 +59,7 @@ public final class GrimoireCommands {
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         java.util.Arrays.stream(com.arcanegrimoires.duel.Guardian.values()).map(guardian -> guardian.book), builder))
                                 .executes(ctx -> duel(ctx, StringArgumentType.getString(ctx, "grimorio")))))
+                .then(com.arcanegrimoires.magic.MageCommand.branch())
                 .then(Commands.literal("heraldo")
                         .executes(GrimoireCommands::herald)
                         .then(Commands.argument("ataque", StringArgumentType.word())

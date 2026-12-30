@@ -13,6 +13,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `planet/` | Puño Soberano: la gravedad se cierra en el puño del jugador como un guantelete invisible, y la cinemática del golpe con su cámara. `guantelete.json` es la forma del guantelete | `planetario.py` |
 | `collapse/` | Colapso Gravitacional Supremo: el jugador cierra las palmas y las baja de golpe, con la cámara de toda la cinemática. `valva.json` es la forma de cada mitad de gravedad | `colapso.py` |
 | `crush/` | Colapso Gravitacional Supremo: cómo flota y queda aplastado cada cuerpo entre las dos mitades | `colapso.py` con `cuerpos` |
+| `animations/ash_mage`, `stone_mage`, `thunder_mage`, `tide_mage`, `gale_mage`, `thorn_mage`, `frost_mage`, `shadow_mage`, `steel_mage` | Los magos corruptos: de ceniza, de roca, del rayo, de Mareas Abisales, del vendaval, de espinas, de escarcha, de sombra y de acero | `mages.py` |
 | `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
 | `drown/` | Prisión de Burbuja: cómo flota y se ahoga cada tipo de cuerpo | `drown.py` |
@@ -27,6 +28,8 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 `python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender (en `abismo.py` y `cosecha.py`, `--blend` lleva una carpeta).
 `drown.py` usa los cuerpos de `shock.py`, y `tide.py` el jugador de `crimson.py`.
 En Saber, los momentos de `marks` (`corte 1`, `suelta`, `fija`…) son los que usa la pelea: si movés uno, el golpe se mueve con él.
+
+`mages.py` funciona igual: los clips de los magos están en `CLIPS` y duran lo mismo que sus hechizos.
 
 ## Retocar una animación
 

@@ -106,6 +106,24 @@ Vive en el campamento goblin, junto al tótem, y ocupa el lugar de uno de sus oc
 
 Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts/shaman_assets.py` genera el modelo, las animaciones y la textura a partir del goblin; hay que volver a ejecutarlo si cambia el goblin.
 
+## Magos corruptos
+
+Son nueve, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
+
+| Mago | Vida | Dónde aparece | Hechizos |
+| --- | --- | --- | --- |
+| **Mago corrupto** (Mareas Abisales) | 45 | Llanuras, bosques, taigas, costas y pantanos | Un ahogado con una medusa de sombrero y un báculo de coral, que pelea de lejos. Lanza tres hechizos del grimorio debilitados: Ráfaga Abisal, Prisión de Burbuja, que suelta al segundo, y Fauces del Leviatán. Los otros tres son suyos: tres tentáculos que caen sobre la franja marcada en el piso, una ola que se salta y un charco en el que se vuelve para escapar |
+| **De ceniza** (Llama Ceniza) | 45 | Desiertos, badlands y sabanas | Tres brasas seguidas, un meteorito que marca el piso antes de caer y un látigo de fuego si te acercás |
+| **De roca** (Roca Primordial) | 70 | Montañas, praderas y arboledas de cerezos | Una hilera de púas, una roca arrancada del suelo, un puñetazo al piso que se esquiva saltando y una coraza de tres piedras: cada una frena un golpe |
+| **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el de Mareas Abisales, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |
+| **Del vendaval** (Vendaval Cortante) | 36 | Llanuras, praderas, playas, costas de piedra y colinas y sabanas azotadas por el viento | Un errante con sombrero de paja, bufanda y una guadaña con filo de viento, que retrocede si te acercás. Del grimorio: dos ráfagas cortantes, un ciclón que avanza en línea recta y una onda que te aleja. Suyo: las cinco plumas de su hombro, que cortan al salir y otra vez al volver |
+| **De espinas** (Bosque Espinado) | 54 | Bosques, junglas y manglares | Un ciervo de madera que casi no camina. Del grimorio: dardos de espina, raíces que viajan bajo tierra y te sujetan, y esporas. Suyo: una semilla que hace crecer un zarzal donde cae |
+| **De escarcha** (Invierno Eterno) | 56 | Llanuras, taigas, montañas y playas nevadas | Lento y con una guja. Del grimorio: un carámbano y un anillo de escarcha que congela y se salta. Suyos: cinco témpanos que marcan el piso antes de caer y un tajo si te acercás |
+| **De sombra** (Eclipse Sombrío) | 48 | Bosques oscuros, pantanos y taigas | Pelea con las manos. Del grimorio: un tajo, cadenas que salen del círculo marcado y un agujero negro que atrae. Suyo: su sombra se arrastra hasta vos y se cierra como una garra |
+| **De acero** (Acero Fantasmal) | 60 | Badlands, sabanas, llanuras y montañas de piedra | Una armadura vacía que flota sobre un anillo de seis espadas, con un mandoble, y que va hacia vos. Del grimorio: tres dagas y la guillotina. Suyos: una jaula de espadas que se cierra y una estocada en línea recta |
+
+Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json`, `has_thunder_mage.json`, `has_gale_mage.json`, `has_thorn_mage.json`, `has_frost_mage.json`, `has_shadow_mage.json` y `has_steel_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos, cada uno tiene su huevo generador en el modo creativo y su nombre en `/grimorios mago`.
+
 ## Coliseo en ruinas
 
 Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
@@ -172,7 +190,7 @@ Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con 
 | Anillo del Manantial | El maná se regenera un 25 % más rápido | Mesa de trabajo: piedra mágica, 3 lingotes de oro y esencia de maná |
 | Anillo de Presteza | Las técnicas recargan un 12 % antes | Igual, con un reloj en el centro |
 | Anillo de Mesura | Las técnicas cuestan un 10 % menos | Igual, con un bloque de lapislázuli en el centro |
-| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y mago corrupto (5 %) |
+| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y magos corruptos (5 %) |
 | Anillo de Resonancia | Los combos hacen un 50 % más de daño y los elementos duran 4 s más | Cofres del Coliseo (15 %) y de los campamentos goblin (5 %) |
 | Amuleto de la Reserva | +40 de maná máximo | Coloso o yeti astado (20 %) |
 | Amuleto del Ímpetu | Las técnicas hacen un 20 % más de daño y cuestan un 15 % más | Coloso |
@@ -201,7 +219,7 @@ Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los m
 | Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
 | Gravedad Soberana | Puño Soberano | **Planeta Moribundo:** donde pega queda un núcleo que atrae a todos y estalla | 20 | 6 |
 
-La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
+La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y los magos corruptos (2 %). Los dos últimos, solo si los derrota un jugador.
 
 La técnica de cada página, los enemigos que pide y la vida que cobra están en `page/ForbiddenPage.java`. Lo que hace cada forma está en `magic/ForbiddenForms.java`. `scripts/page_assets.py` dibuja el ícono.
 
@@ -317,6 +335,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
+- `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 

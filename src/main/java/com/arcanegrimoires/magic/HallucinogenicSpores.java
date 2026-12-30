@@ -76,8 +76,10 @@ public final class HallucinogenicSpores {
         for (ServerPlayer player : c.level.players()) {
             if (!exposed.contains(player.getUUID()) && inside(center,player.position()) && eligible(c,player)) {
                 exposed.add(player.getUUID());
-                c.effect(player, MobEffects.CONFUSION, PLAYER_TICKS, 0);
-                c.effect(player, MobEffects.DARKNESS, PLAYER_TICKS, 0);
+                // Those of a corrupted mage wear off sooner.
+                int ticks = c.player == null ? PLAYER_TICKS / 2 : PLAYER_TICKS;
+                c.effect(player, MobEffects.CONFUSION, ticks, 0);
+                c.effect(player, MobEffects.DARKNESS, ticks, 0);
                 ArcaneVisuals.hallucinate(player);
             }
         }
