@@ -96,7 +96,6 @@ public final class SurfBoardEntity extends Boat {
             if (dryTravel >= 7) { dissolve(); return; }
             if (speed > .035F && tickCount % 3 == 0) {
                 Vec3 wake = current.subtract(Vec3.directionFromRotation(0, getYRot()).scale(.62));
-                server.sendParticles(ParticleTypes.SPLASH, wake.x, wake.y + .1, wake.z, 7, .36, .08, .28, .08);
                 server.sendParticles(ParticleTypes.BUBBLE_POP, wake.x, wake.y + .1, wake.z, 4, .34, .07, .24, .04);
                 if (tickCount % 12 == 0) server.playSound(null, blockPosition(), SoundEvents.PLAYER_SWIM, SoundSource.PLAYERS, .42F, 1.3F);
             }
@@ -119,7 +118,6 @@ public final class SurfBoardEntity extends Boat {
     public void dissolve() {
         if (level() instanceof ServerLevel server) {
             if (owner != null) SurfBoardRegistry.of(server).remove(owner, getUUID());
-            server.sendParticles(ParticleTypes.SPLASH, getX(), getY()+.25, getZ(), 38, .65,.35,.65,.15);
             server.sendParticles(ParticleTypes.BUBBLE_POP, getX(), getY()+.25, getZ(), 22, .5,.3,.5,.07);
             server.playSound(null, blockPosition(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, .75F, 1.45F);
         }

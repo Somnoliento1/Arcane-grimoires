@@ -3,10 +3,9 @@ package com.arcanegrimoires.client.vfx;
 import com.arcanegrimoires.magic.SurfMagic;
 import com.arcanegrimoires.magic.SurfSurface;
 import com.arcanegrimoires.net.ArcaneVisuals;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -23,6 +22,7 @@ final class SurfDashView {
     private int time, age;
     private float bank, previousBank, desiredBank;
     private WaveSound sound;
+    private AbstractClientPlayer posed;
     SurfDashView(ClientLevel level, ArcaneVisuals.SurfState cue, int tick) {
         this.level=level; player=cue.player(); sequence=cue.sequence(); sync(cue,tick);
     }
@@ -39,6 +39,10 @@ final class SurfDashView {
         if (mc.player==p) desired=Mth.clamp(desired+(mc.options.keyLeft.isDown()?-.12F:0)+(mc.options.keyRight.isDown()?.12F:0),-.32F,.32F);
         bank=Mth.lerp(.26F,bank,desired);
         if (sound==null) { sound=new WaveSound(p); mc.getSoundManager().play(sound); }
+        if (posed==null && p instanceof AbstractClientPlayer rider) {
+            posed=rider;
+            SpellPose.TIDE_SURF.play(rider,age+tick-time,TideGestures.balance(rider,this::bank));
+        }
         return true;
     }
     float bank(float partial) { return Mth.lerp(partial,previousBank,bank); }
@@ -51,17 +55,23 @@ final class SurfDashView {
     double playerLift(Player p,float partial) {
         return baseY(p,partial)+SurfModels.DASH_RISE-p.getPosition(partial).y;
     }
-    void render(PoseStack stack,MultiBufferSource buffers,int tick,float partial,Vec3 eye) {
+    void render(TideBlocks water,int tick,float partial) {
         if (!(level.getEntity(player) instanceof LivingEntity p) || !p.isAlive()) return;
         Vec3 position=p.getPosition(partial);
-        if (position.distanceToSqr(eye)>80*80) return;
-        float yaw=Mth.rotLerp(partial,p.yRotO,p.getYRot()), b=bank(partial), pitch=pitch(tick,partial);
+        if (position.distanceToSqr(water.eye)>80*80) return;
+        float yaw=Mth.rotLerp(partial,p.yRotO,p.getYRot()), b=bank(partial), now=age+tick-time+partial;
         Vec3 heading=Vec3.directionFromRotation(0,yaw);
         Vec3 base=new Vec3(position.x,baseY(p,partial),position.z);
-        SurfModels.wave(stack,buffers,level,base,yaw,b*.58F,pitch,1.72F,1.72F,age+tick-time+partial);
-        SurfModels.board(stack,buffers,base.add(0,SurfModels.DASH_RISE-.09,0).add(heading.scale(.04)),yaw,b,pitch,SurfModels.BOARD_SCALE);
+        double grown=AbyssWater.out(now/9)*(1-AbyssWater.ease((now-SurfMagic.DURATION+8)/9));
+        water.lightAt(base.add(0,1,0));
+        SurfModels.wave(water,base,heading,b,now,grown);
+        SurfModels.board(water,base.add(0,SurfModels.DASH_RISE-.09,0).add(heading.scale(.04)),heading,b,-pitch(tick,partial),Math.min(1,grown*4));
+        if (now<10) water.crown(base,1.6,1.5,now,10,.375,player);
     }
-    void close() { if(sound!=null) { sound.finish(); Minecraft.getInstance().getSoundManager().stop(sound); sound=null; } }
+    void close() {
+        if(posed!=null) { SpellPose.TIDE_SURF.end(posed,6); posed=null; }
+        if(sound!=null) { sound.finish(); Minecraft.getInstance().getSoundManager().stop(sound); sound=null; }
+    }
     private static final class WaveSound extends AbstractTickableSoundInstance {
         private final LivingEntity player;
         WaveSound(LivingEntity player) {

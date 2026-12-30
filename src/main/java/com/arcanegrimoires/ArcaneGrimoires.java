@@ -42,8 +42,10 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();
         com.arcanegrimoires.worldgen.YetiCaveStructure.register();
         com.arcanegrimoires.worldgen.ColiseumStructure.register();
+        com.arcanegrimoires.worldgen.CastleStructure.register();
         com.arcanegrimoires.worldgen.GnomeWorkshopStructure.register();
         com.arcanegrimoires.magic.CorruptedMageRegistration.register();
+        com.arcanegrimoires.magic.ElementalMages.register();
         com.arcanegrimoires.experimental.WyvernContent.register();
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();

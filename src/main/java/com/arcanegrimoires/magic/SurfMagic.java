@@ -157,7 +157,6 @@ public final class SurfMagic {
                 if (cast.clip(mage.getEyePosition(),enemy.getBoundingBox().getCenter()).distanceToSqr(enemy.getBoundingBox().getCenter())>.01) continue;
                 if(struck.add(enemy.getUUID())) { cast.magicDamage(enemy,4); cast.push(enemy,travel.scale(.76).add(0,.18,0)); }
             }
-            cast.particles(ParticleTypes.SPLASH,at.add(travel.scale(.8)),14,.6,.14);
             cast.particles(ParticleTypes.BUBBLE_POP,at,7,.5,.08);
             if(age%3==0)ArcaneVisuals.surf(cast,age+1,0);
             return true;
@@ -237,8 +236,7 @@ public final class SurfMagic {
             return true;
         }
         void foam(Vec3 at,int count) {
-            c.particles(ParticleTypes.SPLASH,at,count,.66,.14);
-            c.particles(ParticleTypes.CLOUD,at,Math.max(4,count/2),.59,.045);
+            c.particles(ParticleTypes.BUBBLE_POP,at,count,.66,.10);
         }
         void finish() {
             if (finished) return; finished=true;

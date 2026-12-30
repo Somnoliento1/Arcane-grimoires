@@ -5,6 +5,7 @@ import com.arcanegrimoires.client.vfx.CrimsonScene;
 import com.arcanegrimoires.boss.ExcaliburItem;
 import com.arcanegrimoires.client.vfx.ExcaliburPose;
 import com.arcanegrimoires.client.vfx.GrimoireCarryLayer;
+import com.arcanegrimoires.client.vfx.TideHands;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -37,6 +38,12 @@ abstract class ArcaneFirstPersonMixin {
             return;
         }
         GrimoireCarryLayer.beginFirstPerson(player,stack,partial);
+        if (!ExcaliburItem.isCharging(player) && TideHands.render(player, stack, buffers, light, partial)) {
+            GrimoireCarryLayer.renderFirstPerson(player, stack, buffers, partial, light);
+            buffers.endBatch();
+            ci.cancel();
+            return;
+        }
         if (ExcaliburItem.isCharging(player) || !ArcaneScene.twoHandedCast(player, partial) || GrimoireCarryLayer.hasShield(player,false)
                 || GrimoireCarryLayer.hasShield(player,true)) { return; }
         for (HumanoidArm arm : HumanoidArm.values()) {
@@ -65,6 +72,7 @@ abstract class ArcaneFirstPersonMixin {
         stack.pushPose();
         if (hand == InteractionHand.MAIN_HAND && ExcaliburPose.firstPerson(player, stack, partial)) return;
         boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
+        TideHands.comeBack(player, stack, partial);
         ArcaneScene.firstPersonHand(player, stack, partial, hand == InteractionHand.MAIN_HAND ? mainRight : !mainRight);
         if (hand == InteractionHand.MAIN_HAND) { com.arcanegrimoires.client.vfx.ImbueView.firstPerson(player, stack, buffers, light, !item.isEmpty(), mainRight, swing, equip, partial); }
     }

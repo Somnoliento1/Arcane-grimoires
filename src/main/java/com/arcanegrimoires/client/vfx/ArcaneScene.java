@@ -17,8 +17,10 @@ import com.arcanegrimoires.magic.MeteorShower;
 import com.arcanegrimoires.magic.PhoenixMantle;
 import com.arcanegrimoires.magic.SolarPillar;
 import com.arcanegrimoires.magic.Supernova;
+import com.arcanegrimoires.magic.SurfBoardEntity;
 import com.arcanegrimoires.magic.TimeSpells;
 import com.arcanegrimoires.net.ArcaneVisuals;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -38,6 +40,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -48,6 +51,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public final class ArcaneScene {
     private static final Map<Integer, Avatar> AVATARS = new HashMap<>();
@@ -58,7 +62,6 @@ public final class ArcaneScene {
     private static final List<SaberCombatView> SABER_EFFECTS = new ArrayList<>();
     private static final Map<Integer, ThornBeastView.Leap> THORN_LEAPS = new HashMap<>();
     private static final Map<Integer, ThornBeastView> THORN_LASHES = new HashMap<>();
-    private static final Map<Integer, SaberBladeView> SABER_BLADES = new HashMap<>();
     private static final List<FallingMagic> DROPS = new ArrayList<>();
     private static final List<WallFlash> WALL_FLASHES = new ArrayList<>();
     private static final Map<Integer, Integer> MAGMA_STUNS = new HashMap<>();
@@ -67,7 +70,7 @@ public final class ArcaneScene {
     private static final LinkedHashMap<Long, TemporalLoopView> TEMPORAL_LOOPS = new LinkedHashMap<>();
     private static final LinkedHashMap<Long,BubblePrisonView> BUBBLE_PRISONS=new LinkedHashMap<>();
     private static final LinkedHashMap<Long,WaterShellView> WATER_SHELLS=new LinkedHashMap<>();
-    private static final Map<Integer,Vec3> WATER_SHELL_HEADS=new HashMap<>();
+    private static final Map<Integer,AbyssWater.Frame> WATER_SHELL_HEADS=new HashMap<>();
     private record AccelerationKey(int caster,long sequence,int target){}
     private static final LinkedHashMap<AccelerationKey, AccelerationAbsorption> ACCELERATED = new LinkedHashMap<>();
     private static final LinkedHashMap<Integer, Integer> HEALING_PARADOXES = new LinkedHashMap<>();
@@ -86,6 +89,18 @@ public final class ArcaneScene {
     /** Which stretch of a cinematic counts: until the camera starts back, or until it has arrived. */
     private static final int AT_RETURN = 0, AT_END = 1;
     private static final Map<Integer,SurfDashView> SURFS = new HashMap<>();
+    private static final List<WaterRemnant> REMNANTS = new ArrayList<>();
+    /** Boards that are in view. They wait until the water of the world has been drawn. */
+    private static final Map<Integer,SurfBoardEntity> BOARDS = new LinkedHashMap<>();
+    private static final Map<Integer,BubblePrisonView.Head> VICTIM_HEADS = new HashMap<>();
+    /** How much bigger than usual the prison has to be for its victim to fit in it. */
+    private static final Map<Integer,Float> VICTIM_FITS = new HashMap<>();
+    /** Who has just been let go by the water, and how long they had been in it. */
+    private record Breath(float drowned, int start) {
+        boolean whole() { return drowned > BubblePrison.END - BubblePrison.LAUNCH - 3; }
+    }
+    private static final int GASP = 8;
+    private static final Map<Integer,Breath> BREATHS = new HashMap<>();
     static SurfDashView surfDash(Player player) { return SURFS.get(player.getId()); }
     public static boolean surfing(Player player) { return surfDash(player)!=null; }
     private record VortexCast(int caster, long sequence) {}
@@ -207,6 +222,7 @@ public final class ArcaneScene {
 
     public static void register() {
         MistCurtainClient.register();
+        AbyssModel.register();
         ComboView.register();
         ForbiddenView.register();
         DuelView.register();
@@ -245,10 +261,6 @@ public final class ArcaneScene {
             var book=Grimoires.get(packet.book());
             if(world!=null&&book!=null)STORAGE_RIFTS.put(packet.player(),new StorageOpening(book,tick));
         });
-        LeviathanBiteView.register();
-        BubblePrisonView.register();
-        AbyssalVortexView.register();
-        SurfModels.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.SurfState.ID,(packet,context)->{
             selectWorld(context.client().level);
             if (world==null) return;
@@ -284,14 +296,19 @@ public final class ArcaneScene {
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.BubbleCue.ID,(packet,context)->{
             selectWorld(context.client().level);
             if(world==null)return;
-            if(packet.age()<0){BUBBLE_PRISONS.remove(packet.id());return;}
+            if(packet.age()<0){release(BUBBLE_PRISONS.remove(packet.id()));return;}
             if(packet.age()>=BubblePrison.END)return;
             BUBBLE_PRISONS.put(packet.id(),new BubblePrisonView(packet,tick));
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ShellCue.ID,(packet,context)->{
             selectWorld(context.client().level);
             if(world==null)return;
-            if(packet.age()<0){WATER_SHELLS.remove(packet.id());return;}
+            if(packet.age()<0){
+                var shell=WATER_SHELLS.remove(packet.id());
+                var pop=shell==null?null:shell.burst(world.getEntity(packet.target()),WATER_SHELL_HEADS.get(packet.target()),tick);
+                if(pop!=null)REMNANTS.add(pop);
+                return;
+            }
             if(packet.mode()<0||packet.mode()>com.arcanegrimoires.magic.WaterShell.ALLY)return;
             WATER_SHELLS.put(packet.id(),new WaterShellView(packet,tick));
         });
@@ -415,6 +432,7 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                TideGestures.cast(world, packet.player(), shape, tick);
                 if (CrimsonScene.draws(shape)) {
                     CrimsonScene.gesture(packet.player(), shape);
                     return;
@@ -446,8 +464,13 @@ public final class ArcaneScene {
             selectWorld(context.client().level);
             if (world == null || !Float.isFinite(packet.length()) || packet.length() < 0 || packet.length() > 32
                     || !Double.isFinite(packet.axis().lengthSqr()) || packet.axis().lengthSqr() < .5) return;
-            SABER_EFFECTS.add(new SaberCombatView(packet, tick));
+            SABER_EFFECTS.add(SaberCombatView.of(packet, tick, world));
+            if (packet.effect() == ArcaneVisuals.SaberEffect.PLAYER_BEAM) ExcaliburWielder.release(packet, tick, world);
             if (SABER_EFFECTS.size() > 64) SABER_EFFECTS.removeFirst();
+        });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.PillarFallCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) PillarFallView.add(packet, tick);
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLeap.ID, (packet, context) -> {
             selectWorld(context.client().level);
@@ -628,6 +651,12 @@ public final class ArcaneScene {
             if (DROPS.size() > 160) { DROPS.removeFirst(); }
         });
         ClientTickEvents.END_CLIENT_TICK.register(ArcaneScene::update);
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (!(entity instanceof SurfBoardEntity board) || level != world) { return; }
+            Vec3 viewer = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            // Farther away it may only have left the range of the viewer.
+            if (board.position().distanceToSqr(viewer) < 48 * 48) { REMNANTS.add(new BoardMeltView(board.position(), board.getYRot(), board.getId(), tick)); }
+        });
         EdenScene.register();
         StranglingRootsView.register();
         GrappleView.register();
@@ -638,6 +667,7 @@ public final class ArcaneScene {
             RiftShaders.settle(worldFrame);
             BangShaders.settle(context);
             WATER_SHELL_HEADS.clear();
+            VICTIM_HEADS.clear();
             bootCamera = context.world() == world ? context.camera().getPosition() : null;
         });
         // The blast goes over the clouds of the sky, so it waits until the world is finished.
@@ -660,8 +690,7 @@ public final class ArcaneScene {
             stack.translate(-eye.x, -eye.y, -eye.z);
             boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
             boolean lifted = AVATARS.values().stream().anyMatch(avatar -> avatar.lift != null);
-            boolean swordCharge = world.players().stream().anyMatch(com.arcanegrimoires.boss.ExcaliburItem::isCharging);
-            if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || !SABER_BLADES.isEmpty() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
+            if (ExcaliburWielder.visible() || PillarFallView.visible() || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
                     || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
                     || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()
                     || !SOLAR_PILLARS.isEmpty()
@@ -682,8 +711,16 @@ public final class ArcaneScene {
                 }
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
                 var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
+                for (var effect : SABER_EFFECTS) effect.rubble(stack, buffers, tick + partial);
+                PillarFallView.render(stack, buffers, eye, world, tick + partial);
+                if ((PillarFallView.visible() || ExcaliburWielder.visible() || !SABER_EFFECTS.isEmpty()) && buffers instanceof MultiBufferSource.BufferSource pending) {
+                    // The sword in the hand has to be there before its light, or it would go over it.
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.translucentCullBlockSheet());
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.cutoutBlockSheet());
+                    if (PillarFallView.visible()) for (var layer : RenderType.chunkBufferLayers()) pending.endBatch(layer);
+                }
                 var ash = new AshFire(stack, effectBuffers, eye);
-                PRESSURE_BURSTS.render(mesh,eye,tick,partial);
                 var saberMesh = mesh.twoSided();
                 ThornDartView.render(dark, saberMesh, eye, partial);
                 EdenScene.render(stack, context.projectionMatrix(), saberMesh, dark, eye, partial);
@@ -696,18 +733,13 @@ public final class ArcaneScene {
                         }
                     }
                 });
-                if (swordCharge) {
-                    for (var player : world.players()) {
-                        if (!player.isInvisible() && player.distanceToSqr(eye) <= 48 * 48
-                                && com.arcanegrimoires.boss.ExcaliburItem.isCharging(player)) {
-                            SaberCombatView.playerCharge(saberMesh, player, partial);
-                        }
-                    }
-                }
+                // Without depth, so that the lights that cross do not cut each other.
+                var saberLight = new SaberView.Brush(ash.light, ash.pigment, eye);
+                SaberView.render(saberLight, partial);
+                ExcaliburWielder.render(saberLight, partial);
                 for (var effect : SABER_EFFECTS) {
-                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberMesh, tick + partial);
+                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberLight, tick + partial);
                 }
-                SABER_BLADES.values().forEach(blade -> blade.render(saberMesh, eye, tick + partial));
                 ChronostasisClient.render(stack,effectBuffers,mesh.twoSided(),dark.twoSided(),eye,tick,partial);
                 STORAGE_RIFTS.forEach((id,opening)->{
                     var entity=world.getEntity(id);
@@ -722,25 +754,6 @@ public final class ArcaneScene {
                     DimensionalRift.draw(stack,effectBuffers,opening.book().color,amount,age);
                     stack.popPose();
                 });
-                if (!LEVIATHANS.isEmpty()) {
-                    var water = mesh.twoSided();
-                    for (var bite : LEVIATHANS.values()) {
-                        bite.render(stack, effectBuffers, water, eye, tick, partial);
-                    }
-                }
-                for(var prison:BUBBLE_PRISONS.values()){
-                    prison.render(stack,effectBuffers,mesh.twoSided(),world.getEntity(prison.cue().target()),eye,tick,partial);
-                }
-                for(var shell:WATER_SHELLS.values())shell.render(stack,effectBuffers,mesh.twoSided(),world.getEntity(shell.cue().target()),eye,WATER_SHELL_HEADS.get(shell.cue().target()),tick,partial);
-                if (!DELUGES.isEmpty()) {
-                    var water = mesh.twoSided();
-                    DELUGES.forEach((key, view) -> view.render(stack, effectBuffers, water, eye, world.getEntity(key.caster()), tick, partial));
-                }
-                for (var surf : SURFS.values()) surf.render(stack,effectBuffers,tick,partial,eye);
-                if (!VORTICES.isEmpty()) {
-                    var water = mesh.twoSided();
-                    for (var vortex : VORTICES.values()) { vortex.render(stack, effectBuffers, water, eye, tick, partial); }
-                }
                 if (!BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty()) {
                     var glow = mesh.twoSided();
                     var shadow = dark.twoSided();
@@ -885,6 +898,48 @@ public final class ArcaneScene {
             }
             stack.popPose();
         });
+        // The sea and the rivers are drawn after the entities, and would wash out anything of ours in front of them.
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            if (world != null && context.world() == world && context.matrixStack() != null) {
+                water(context.matrixStack(), context.camera().getPosition(), context.tickCounter().getGameTimeDeltaPartialTick(true));
+            }
+            BOARDS.clear();
+        });
+    }
+
+    /** Everything of Mareas Abisales, in one go. */
+    private static void water(PoseStack stack, Vec3 eye, float partial) {
+        if (!PRESSURE_BURSTS.active() && SURFS.isEmpty() && BOARDS.isEmpty() && REMNANTS.isEmpty() && WATER_SHELLS.isEmpty() && BUBBLE_PRISONS.isEmpty()
+                && LEVIATHANS.isEmpty() && VORTICES.isEmpty() && DELUGES.isEmpty()) { return; }
+        stack.pushPose();
+        stack.translate(-eye.x, -eye.y, -eye.z);
+        var water = new TideBlocks(stack, eye, tick + partial);
+        DELUGES.forEach((key, view) -> view.render(water, world.getEntity(key.caster()), tick, partial));
+        VORTICES.values().forEach(view -> view.render(water, tick, partial));
+        LEVIATHANS.values().forEach(view -> view.render(water, tick, partial));
+        SURFS.values().forEach(view -> view.render(water, tick, partial));
+        BOARDS.values().forEach(board -> SurfBoardRenderer.draw(water, board, partial));
+        REMNANTS.forEach(view -> view.render(water, tick, partial));
+        WATER_SHELLS.values().forEach(view -> view.render(water, world.getEntity(view.cue().target()), WATER_SHELL_HEADS.get(view.cue().target()), tick, partial));
+        BUBBLE_PRISONS.values().forEach(view -> view.render(water, world.getEntity(view.cue().target()), VICTIM_HEADS.get(view.cue().target()), fit(view), tick, partial));
+        water.finish();
+        if (PRESSURE_BURSTS.active()) {
+            var jets = new AbyssWater(stack, eye, tick + partial);
+            PRESSURE_BURSTS.render(jets, tick, partial);
+            jets.finish();
+        }
+        stack.popPose();
+    }
+
+    static void show(SurfBoardEntity board) { BOARDS.put(board.getId(), board); }
+
+    /** The light of Excalibur on the eyes of whoever is in its way. */
+    public static float saberGlare(float partial) {
+        if (SABER_EFFECTS.isEmpty()) return 0;
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        float glare = 0;
+        for (var effect : SABER_EFFECTS) glare = Math.max(glare, effect.glare(eye, tick + partial));
+        return glare;
     }
 
     static void selectWorld(ClientLevel level) {
@@ -906,12 +961,14 @@ public final class ArcaneScene {
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         CrimsonScene.update(world);
-        SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
+        SABER_EFFECTS.removeIf(effect -> effect.finished(tick));
+        for (var effect : SABER_EFFECTS) effect.tick(world, tick);
+        ExcaliburWielder.tick(world, tick);
+        PillarFallView.update(world, tick);
+        SaberView.update(world);
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
         THORN_LASHES.values().removeIf(lash -> lash.expired(tick));
-        SABER_BLADES.entrySet().removeIf(entry -> entry.getValue().stale(tick)
-                || world.getEntity(entry.getKey()) == null);
         STORAGE_RIFTS.entrySet().removeIf(e->tick-e.getValue().start()>=14);
         ChronostasisClient.tick(client, world, tick);
         EFFECTS.removeIf(effect -> effect.age(0) > (effect.impact ? 14 : effect.visual.duration()));
@@ -929,7 +986,8 @@ public final class ArcaneScene {
         TEMPORAL_LOOPS.values().removeIf(view -> view.finished(tick));
         BUBBLE_PRISONS.values().removeIf(view->{
             var target=world.getEntity(view.cue().target());
-            return view.finished(tick)||target!=null&&!target.isAlive();
+            if(target!=null&&!target.isAlive()){release(view);return true;}
+            return view.finished(tick);
         });
         WATER_SHELLS.values().removeIf(view->{var target=world.getEntity(view.cue().target());return view.expired(tick)||target!=null&&!target.isAlive();});
         ACCELERATED.entrySet().removeIf(entry -> {
@@ -950,8 +1008,12 @@ public final class ArcaneScene {
         NOVAS.values().removeIf(nova -> nova.finished(tick));
         LEVIATHANS.values().removeIf(bite -> bite.finished(tick));
         DELUGES.values().removeIf(deluge -> deluge.finished(tick));
+        DELUGES.forEach((key, deluge) -> TideGestures.deluge(world, key.caster(), deluge.age(tick)));
+        TideGestures.tick(world, tick);
         updateDelugeCamera(client);
         SURFS.values().removeIf(surf->{ if(surf.update(tick)) return false; surf.close(); return true; });
+        REMNANTS.removeIf(remnant -> remnant.finished(tick));
+        BREATHS.values().removeIf(breath -> tick - breath.start >= GASP);
         VORTICES.values().removeIf(vortex -> {
             if (!vortex.finished(tick)) { return false; }
             vortex.close();
@@ -1022,9 +1084,11 @@ public final class ArcaneScene {
         StoneView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
+        PillarFallView.clear();
         THORN_LASHES.clear();
         THORN_LEAPS.clear();
-        SABER_BLADES.clear();
+        SaberView.clear();
+        ExcaliburWielder.clear();
         DROPS.clear();
         WALL_FLASHES.clear();
         MAGMA_STUNS.clear();
@@ -1049,6 +1113,11 @@ public final class ArcaneScene {
         VORTICES.values().forEach(AbyssalVortexView::close);
         SURFS.values().forEach(SurfDashView::close);
         SURFS.clear();
+        REMNANTS.clear();
+        VICTIM_FITS.clear();
+        BOARDS.clear();
+        BREATHS.clear();
+        TideGestures.clear();
         VORTICES.clear();
         BLACK_HOLES.values().forEach(BlackHoleView::close);
         BLACK_HOLES.clear();
@@ -1138,6 +1207,10 @@ public final class ArcaneScene {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
+            for (CinemaScript script : ExcaliburWielder.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
             for (CinemaScript script : CollapseView.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
@@ -1213,7 +1286,9 @@ public final class ArcaneScene {
             spellScreens(graphics, client.player.getEyePosition(partial), partial);
             CinemaScript script = ownCinema(client, partial, AT_END);
             if (script != null) {
+                if (script instanceof ExcaliburCinema sword) sword.flash(graphics, sword.age(tick + partial));
                 SpellCinema.bars(graphics, script, script.age(tick + partial));
+                if (script instanceof ExcaliburCinema sword) sword.hint(graphics, sword.age(tick + partial));
                 if (script instanceof RitualCinema choice) choice.overlay(graphics, choice.age(tick + partial));
             }
         }
@@ -1326,6 +1401,68 @@ public final class ArcaneScene {
                 .anyMatch(view->view.cue().target()==entity.getId()&&view.suspended(tick));
     }
 
+    private static BubblePrisonView bubble(Entity entity) {
+        if (BUBBLE_PRISONS.isEmpty() || entity.level() != world) { return null; }
+        for (var view : BUBBLE_PRISONS.values()) { if (view.cue().target() == entity.getId() && !view.finished(tick)) { return view; } }
+        return null;
+    }
+    /** The prison bursts and its victim breathes again. */
+    private static void release(BubblePrisonView view) {
+        if (view == null) { return; }
+        var target = world.getEntity(view.cue().target());
+        var pop = view.burst(target, VICTIM_HEADS.get(view.cue().target()), fit(view), tick);
+        VICTIM_FITS.remove(view.cue().target());
+        if (pop != null) { REMNANTS.add(pop); }
+        float drowned = view.drowning(tick, 0);
+        if (target != null && target.isAlive() && drowned >= 0) { BREATHS.put(target.getId(), new Breath(drowned, tick)); }
+    }
+
+    /** Whether someone is in the water of a prison, or has just got out of it. */
+    static boolean drowning(Entity entity) {
+        var prison = bubble(entity);
+        return prison != null && prison.drowning(tick, 1) >= 0 || entity.level() == world && BREATHS.containsKey(entity.getId());
+    }
+    /** For how many ticks. */
+    static float drowned(Entity entity, float partial) {
+        var prison = bubble(entity);
+        if (prison != null) { return Math.max(0, prison.drowning(tick, partial)); }
+        var breath = BREATHS.get(entity.getId());
+        return breath.drowned + tick - breath.start + partial;
+    }
+    /** How far the water has taken over what they do, from 0 to 1. */
+    static float drowns(Entity entity, float partial) {
+        float drowned = drowned(entity, partial);
+        var breath = BREATHS.get(entity.getId());
+        if (bubble(entity) != null || breath == null) { return ShockPose.smooth(drowned / 4); }
+        float left = GASP - (tick - breath.start + partial);
+        return ShockPose.smooth(left / (breath.whole() ? 4 : GASP));
+    }
+    /** The prison hurts so often that its victim would be red all the time: between one squeeze and the next it goes back to its own colour. */
+    public static boolean recovers(LivingEntity entity) {
+        return entity.hurtTime > 0 && entity.hurtTime < 6 && entity.deathTime == 0 && drowning(entity);
+    }
+
+    private static float fit(BubblePrisonView view) { return VICTIM_FITS.getOrDefault(view.cue().target(), 1F); }
+
+    /** Measures whoever is in the prison, as posed on this frame. @param body gives every corner of it, from the camera or in the world */
+    static void victimBody(Entity entity, float partial, boolean fromCamera, Consumer<Consumer<Vector3f>> body) {
+        var prison = bubble(entity);
+        if (bootCamera == null || prison == null || !prison.suspended(tick)) { return; }
+        var middle = entity.getPosition(partial).add(0, entity.getBbHeight() * .5, 0).subtract(fromCamera ? bootCamera : Vec3.ZERO).toVector3f();
+        float wide = (float) BubblePrisonView.wide(entity.getBbWidth(), entity.getBbHeight()), tall = (float) BubblePrisonView.tall(entity.getBbWidth(), entity.getBbHeight());
+        float[] far = {0};
+        body.accept(at -> far[0] = Math.max(far[0], Mth.square((at.x - middle.x) / wide) + Mth.square((at.y - middle.y) / tall) + Mth.square((at.z - middle.z) / wide)));
+        // It gives way as they move, and never closes again.
+        VICTIM_FITS.merge(entity.getId(), Mth.clamp(Mth.sqrt(far[0]) * 1.07F, 1, 3), (before, now) -> Math.max(before, Mth.lerp(.15F, before, now)));
+    }
+
+    /** @param at the middle of the head, where the model was drawn, from the camera or in the world */
+    static void victimHead(Entity entity, Vector3f at, float size, boolean fromCamera) {
+        if (bootCamera == null) { return; }
+        var middle = new Vec3(at);
+        VICTIM_HEADS.put(entity.getId(), new BubblePrisonView.Head(fromCamera ? middle.add(bootCamera) : middle, Mth.clamp(size * 1.06F, .3F, Math.max(.6F, entity.getBbHeight()))));
+    }
+
     /** Ticks since the slag gate of this cast closed, or -1 while the caster is still channelling. */
     static float meteorRelease(CastView cast, float partial) {
         var gate = METEOR_GATES.get(new MeteorCast(cast.cue.player(), cast.cue.sequence()));
@@ -1368,7 +1505,7 @@ public final class ArcaneScene {
                                         MultiBufferSource buffers, boolean right, float partial) {
         Avatar avatar = avatar(player);
         if (avatar == null || avatar.cast == null || avatar.cast.visual.shape() != SpellVisual.Shape.WATER_DRAGON) { return; }
-        LeviathanBiteView.armFoam(stack, buffers, arm, right, avatar.cast.poseAge(partial));
+        LeviathanBiteView.armFoam(stack, buffers, arm, right, avatar.cast.poseAge(partial), player.getEyePosition(partial));
     }
 
     static void capturePlayerPose(AbstractClientPlayer player, PoseStack stack, PlayerModel<?> model, float partial) {
@@ -1441,12 +1578,11 @@ public final class ArcaneScene {
                 && ThornBeastLayer.renderHands(lash, leap, player, stack, buffers, light, thornTime(partial), partial);
     }
 
-    static void renderWaterShellHead(AbstractClientPlayer player,PoseStack stack,ModelPart head,MultiBufferSource buffers,float partial){
+    static void captureWaterShellHead(AbstractClientPlayer player,PoseStack stack,ModelPart head,float partial){
         if(bootCamera==null||ChronostasisGrade.capturing()||WATER_SHELLS.isEmpty()||!player.isAlive()||player.isSpectator()||WaterShellView.firstPerson(player))return;
         for(var shell:WATER_SHELLS.values()){
             if(!shell.head()||shell.cue().target()!=player.getId()||!shell.visible(tick,partial))continue;
-            if(shell.transferring(tick,partial))WATER_SHELL_HEADS.put(player.getId(),WaterShellView.headCenter(stack,head,bootCamera));
-            else shell.renderHead(stack,buffers,player,head,tick,partial);
+            WATER_SHELL_HEADS.put(player.getId(),WaterShellView.headFrame(stack,head,bootCamera));
         }
     }
 
@@ -1508,22 +1644,16 @@ public final class ArcaneScene {
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) { novaShake = novaShake.add(rift.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(SaberView.shake(position, partial));
         novaShake = novaShake.add(WellView.shake(position, tick + partial));
         novaShake = novaShake.add(ImbueView.shake(position, tick + partial));
         novaShake = novaShake.add(CollapseView.shake(position, tick + partial));
         novaShake = novaShake.add(RiseView.shake(position, tick + partial));
         novaShake = novaShake.add(PlungeView.shake(position, tick + partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
-        novaShake = novaShake.add(CrimsonScene.shake(position, partial));
+        novaShake = novaShake.add(CrimsonScene.shake(position, partial)).add(PillarFallView.shake(position, tick + partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
-    }
-
-    public static void saberBlade(com.arcanegrimoires.boss.SaberBossEntity saber, Vec3 heel, Vec3 tip,
-                                  float scale, float partial) {
-        if (saber.level() != world || !Double.isFinite(tip.lengthSqr()) || heel.distanceToSqr(saber.position()) > 16) return;
-        SABER_BLADES.computeIfAbsent(saber.getId(), ignored -> new SaberBladeView())
-                .sample(saber.action(), heel, tip, scale, tick + partial);
     }
 
     static float excaliburReleaseAge(int playerId, float partial) {
@@ -1563,7 +1693,7 @@ public final class ArcaneScene {
         var cast = avatar.cast;
         boolean mainRight = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
         if (mainRight == right && SteelScene.firing(player)) { SteelScene.aimHand(stack, right); return; }
-        if(!CastChoreography.active(cast,cast.poseAge(partial),partial))return;
+        if(!CastChoreography.active(cast,cast.poseAge(partial),partial)||TideGestures.draws(cast.visual.shape()))return;
         CastChoreography.firstPerson(stack, cast, cast.poseAge(partial), mainRight == right, right, partial);
     }
 

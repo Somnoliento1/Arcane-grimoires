@@ -26,6 +26,8 @@ public final class BubblePrison {
     public static final int FIRST_HEAD=LAUNCH+MAIN, SECOND_HEAD=FIRST_HEAD+HEAD, END=SECOND_HEAD+HEAD;
     public static final double LIFT=2.2;
     public static final float DPS=3F;
+    /** Ticks a mob can hold someone: less than a third of what a player does, and nothing stays on the head. */
+    public static final int MOB_HOLD=20;
     private static final Map<LivingEntity,BubblePrison> ACTIVE=new IdentityHashMap<>();
     private static long nextId;
     private final long id=++nextId;
@@ -87,6 +89,7 @@ public final class BubblePrison {
     private boolean advance(int age){
         if(closed)return false;
         if(!valid()){close(false);return false;}
+        if(cast.player==null&&age>=LAUNCH+MOB_HOLD){close(true);return false;}
         if(age==LAUNCH){
             sealed=true;originalAir=target.getAirSupply();base=target.position();
             target.stopRiding();target.ejectPassengers();target.stopUsingItem();
@@ -148,7 +151,6 @@ public final class BubblePrison {
 
     private Vec3 head(){return target.position().add(0,target.getEyeHeight(),0);}
     private void burst(Vec3 p,boolean sound){
-        cast.level.sendParticles(ParticleTypes.SPLASH,p.x,p.y,p.z,22,.48,.32,.48,.12);
         cast.level.sendParticles(ParticleTypes.BUBBLE_POP,p.x,p.y,p.z,12,.44,.28,.44,.045);
         if(sound){
             cast.sound(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,p,.92F,1.05F);

@@ -82,7 +82,7 @@ public record SteelCue(Kind kind, int player, long sequence, Vec3 point, Vec3 ot
     }
 
     public static SteelCue of(Cast cast, Kind kind, Vec3 point, Vec3 other, int a, int b, int c) {
-        return new SteelCue(kind, cast.player.getId(), cast.visualSequence, point, other, a, b, c);
+        return new SteelCue(kind, cast.caster.getId(), cast.visualSequence, point, other, a, b, c);
     }
 
     public static void send(Cast cast, Kind kind, Vec3 point, Vec3 other, int a, int b, int c) {

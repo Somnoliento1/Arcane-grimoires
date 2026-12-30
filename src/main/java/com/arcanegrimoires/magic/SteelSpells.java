@@ -113,7 +113,7 @@ public final class SteelSpells {
         c.particles(ParticleTypes.CRIT, center, 17, .56, .1);
         for (var hit : c.enemies(center, GUILLOTINE_RADIUS)) {
             if (c.damage(hit, 17)) {
-                c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, GUILLOTINE_SLOW_TICKS, GUILLOTINE_SLOW_AMPLIFIER);
+                c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, GUILLOTINE_SLOW_TICKS, c.player == null ? 1 : GUILLOTINE_SLOW_AMPLIFIER);
             }
             c.push(hit, new Vec3(0, .25, 0));
         }

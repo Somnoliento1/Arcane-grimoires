@@ -106,6 +106,24 @@ Vive en el campamento goblin, junto al tótem, y ocupa el lugar de uno de sus oc
 
 Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts/shaman_assets.py` genera el modelo, las animaciones y la textura a partir del goblin; hay que volver a ejecutarlo si cambia el goblin.
 
+## Magos corruptos
+
+Son nueve, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
+
+| Mago | Vida | Dónde aparece | Hechizos |
+| --- | --- | --- | --- |
+| **Mago corrupto** (Mareas Abisales) | 45 | Llanuras, bosques, taigas, costas y pantanos | Un ahogado con una medusa de sombrero y un báculo de coral, que pelea de lejos. Lanza tres hechizos del grimorio debilitados: Ráfaga Abisal, Prisión de Burbuja, que suelta al segundo, y Fauces del Leviatán. Los otros tres son suyos: tres tentáculos que caen sobre la franja marcada en el piso, una ola que se salta y un charco en el que se vuelve para escapar |
+| **De ceniza** (Llama Ceniza) | 45 | Desiertos, badlands y sabanas | Tres brasas seguidas, un meteorito que marca el piso antes de caer y un látigo de fuego si te acercás |
+| **De roca** (Roca Primordial) | 70 | Montañas, praderas y arboledas de cerezos | Una hilera de púas, una roca arrancada del suelo, un puñetazo al piso que se esquiva saltando y una coraza de tres piedras: cada una frena un golpe |
+| **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el de Mareas Abisales, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |
+| **Del vendaval** (Vendaval Cortante) | 36 | Llanuras, praderas, playas, costas de piedra y colinas y sabanas azotadas por el viento | Un errante con sombrero de paja, bufanda y una guadaña con filo de viento, que retrocede si te acercás. Del grimorio: dos ráfagas cortantes, un ciclón que avanza en línea recta y una onda que te aleja. Suyo: las cinco plumas de su hombro, que cortan al salir y otra vez al volver |
+| **De espinas** (Bosque Espinado) | 54 | Bosques, junglas y manglares | Un ciervo de madera que casi no camina. Del grimorio: dardos de espina, raíces que viajan bajo tierra y te sujetan, y esporas. Suyo: una semilla que hace crecer un zarzal donde cae |
+| **De escarcha** (Invierno Eterno) | 56 | Llanuras, taigas, montañas y playas nevadas | Lento y con una guja. Del grimorio: un carámbano y un anillo de escarcha que congela y se salta. Suyos: cinco témpanos que marcan el piso antes de caer y un tajo si te acercás |
+| **De sombra** (Eclipse Sombrío) | 48 | Bosques oscuros, pantanos y taigas | Pelea con las manos. Del grimorio: un tajo, cadenas que salen del círculo marcado y un agujero negro que atrae. Suyo: su sombra se arrastra hasta vos y se cierra como una garra |
+| **De acero** (Acero Fantasmal) | 60 | Badlands, sabanas, llanuras y montañas de piedra | Una armadura vacía que flota sobre un anillo de seis espadas, con un mandoble, y que va hacia vos. Del grimorio: tres dagas y la guillotina. Suyos: una jaula de espadas que se cierra y una estocada en línea recta |
+
+Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json`, `has_thunder_mage.json`, `has_gale_mage.json`, `has_thorn_mage.json`, `has_frost_mage.json`, `has_shadow_mage.json` y `has_steel_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos, cada uno tiene su huevo generador en el modo creativo y su nombre en `/grimorios mago`.
+
 ## Coliseo en ruinas
 
 Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
@@ -120,6 +138,34 @@ Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con tru
 - **Red del Gladiador.** La suelta siempre el Campeón. El clic derecho la lanza: retiene 4 segundos a una criatura, 2 a un jugador y 1,5 a un jefe. Recarga en 15 segundos, no gasta maná y se repara con hilo en el yunque.
 
 `scripts/coliseum_assets.py` genera el modelo, las animaciones y las texturas del Campeón, la red y el altar. `scripts/colossus_assets.py` genera el Coloso. Sus movimientos se calculan en `coliseum/ColossusPose.java`, que usan tanto el dibujo como las zonas de golpe.
+
+## Castillo en ruinas
+
+El castillo de Saber: un gran salón sin techo, con una torre en cada esquina y el **Santo Grial** sobre una tarima, frente al rosetón. Aparece en llanuras, praderas, arboledas de cerezos y bosques comunes y de abedules, sobre terreno llano. `/locate structure arcane_grimoires:ruined_castle` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
+
+- **El duelo.** Con Acero Fantasmal activo a nivel 100, el clic derecho en el Grial llama a Saber, que aparece en el círculo del centro del salón. El Grial se apaga mientras dura el duelo y vuelve a encenderse cuando termina. No se puede romper. Reemplaza a la mesa de herrería.
+- **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur. Cada una aguanta un rayo: después se derrumba y no vuelve.
+- **Las torres.** Dos siguen en pie, con una escalera hasta arriba y un cofre cada una.
+
+### La pelea con Saber
+
+Llega arrodillada en una columna de luz, con una escena corta que se salta con Shift. Tiene tres fases:
+
+1. **Aire Invisible.** El viento esconde la espada, así que hay que leerle el cuerpo. Usa un combo de tres cortes y una estocada con avance, y a veces para el golpe o salta hacia atrás.
+2. **Martillo del Rey del Viento (60 % de vida).** Suelta el viento en una ráfaga recta que empuja, y la espada queda a la vista. Desde ahí es más rápida y encadena ataques. A quien se trepa lo baja con la misma ráfaga.
+3. **Avalon y Excalibur (30 % de vida).** La vaina se abre en placas que la cubren de frente durante 25 segundos. Cuatro golpes por la espalda la rompen y dejan a Saber de rodillas, donde recibe un 50 % más de daño. Después junta la luz en Excalibur: hay que cubrirse detrás de una columna o salir de la línea antes de que baje la espada.
+
+La primera Excalibur también tiene escena, que devuelve el control con tiempo para cubrirse. La vida y el daño de Saber son los de antes del rework.
+
+### Excalibur en tus manos
+
+Es la misma luz que usa Saber. Mantené **clic derecho** para levantar la espada con las dos manos: el lugar se oscurece, el suelo se vuelve dorado y la hoja crece hasta el cielo. A los 2 segundos está completa y la podés sostener cuanto quieras. Al soltar, la espada baja y el rayo sale hacia donde mirás, arranca el suelo y levanta un pilar donde pega.
+
+**Rompe bloques**: deja un surco de 2 bloques con los bordes escalonados y atraviesa hasta 6 bloques de pared, con lo que haya detrás. Lo que rompe queda roto y no suelta ítems. Lo que se queda sin pie se derrumba: un pilar se quiebra y cae en tambores, y un tronco también. Una pared con un agujero se sostiene de los costados. El suelo del castillo de Saber, con sus alfombras y la tarima del Grial, no se rompe nunca, así se puede volver a pelear ahí. No toca bloques con contenido (cofres, estandartes), los que están al lado de un líquido, ni la obsidiana y lo que sea igual de duro o más. El rayo de Saber también abre el surco, pero las paredes lo frenan: te cubren esa vez y se rompen cuando se apaga. Con `mobGriefing` en falso, el de ella no rompe nada.
+
+Quien la usa lo ve como una cinemática: las manos, el perfil y después su propia espalda, con una mira dorada para apuntar con el mouse. Al soltar se ven el tajo, el rayo desde arriba y el pilar, y la cámara vuelve a los ojos en menos de 2 segundos. **Shift** la salta. Los demás jugadores ven todo desde su propia cámara. El daño (de 12 a 32, según la carga), el alcance de 28 bloques y la recarga de 120 segundos no cambiaron.
+
+La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. La pelea está en `boss/SaberBossEntity.java`, lo que rompe Excalibur en `magic/ExcaliburScar.java`, lo que se derrumba en `magic/PillarFall.java`, y las escenas en `client/SaberCinematic.java`. Los movimientos de Saber y de la vaina están hechos en Blender: `blender/saber_clips.py` tiene las poses y los momentos de cada golpe, que el juego lee del mismo archivo que la animación. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
 
 ## Taller del gnomo
 
@@ -144,7 +190,7 @@ Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con 
 | Anillo del Manantial | El maná se regenera un 25 % más rápido | Mesa de trabajo: piedra mágica, 3 lingotes de oro y esencia de maná |
 | Anillo de Presteza | Las técnicas recargan un 12 % antes | Igual, con un reloj en el centro |
 | Anillo de Mesura | Las técnicas cuestan un 10 % menos | Igual, con un bloque de lapislázuli en el centro |
-| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y mago corrupto (5 %) |
+| Anillo del Segador | Cada enemigo derrotado devuelve 8 MP | Campeón del Coliseo (20 %) y magos corruptos (5 %) |
 | Anillo de Resonancia | Los combos hacen un 50 % más de daño y los elementos duran 4 s más | Cofres del Coliseo (15 %) y de los campamentos goblin (5 %) |
 | Amuleto de la Reserva | +40 de maná máximo | Coloso o yeti astado (20 %) |
 | Amuleto del Ímpetu | Las técnicas hacen un 20 % más de daño y cuestan un 15 % más | Coloso |
@@ -173,13 +219,13 @@ Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los m
 | Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
 | Gravedad Soberana | Puño Soberano | **Planeta Moribundo:** donde pega queda un núcleo que atrae a todos y estalla | 20 | 6 |
 
-La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
+La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y los magos corruptos (2 %). Los dos últimos, solo si los derrota un jugador.
 
 La técnica de cada página, los enemigos que pide y la vida que cobra están en `page/ForbiddenPage.java`. Lo que hace cada forma está en `magic/ForbiddenForms.java`. `scripts/page_assets.py` dibuja el ícono.
 
 ## Duelos de grimorio
 
-Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. Acero Fantasmal conserva el duelo con Saber en la mesa de herrería.
+Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. A Saber, la rival de Acero Fantasmal, se la llama en su [castillo en ruinas](#castillo-en-ruinas).
 
 | Grimorio | Altar | Guardián | Cómo se le gana | Reliquia (clic derecho) |
 | --- | --- | --- | --- | --- |
@@ -289,6 +335,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
+- `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
