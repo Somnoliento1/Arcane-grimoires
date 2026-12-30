@@ -445,7 +445,8 @@ public final class ArcaneScene {
             selectWorld(context.client().level);
             if (world == null || !Float.isFinite(packet.length()) || packet.length() < 0 || packet.length() > 32
                     || !Double.isFinite(packet.axis().lengthSqr()) || packet.axis().lengthSqr() < .5) return;
-            SABER_EFFECTS.add(new SaberCombatView(packet, tick));
+            SABER_EFFECTS.add(SaberCombatView.of(packet, tick, world));
+            if (packet.effect() == ArcaneVisuals.SaberEffect.PLAYER_BEAM) ExcaliburWielder.release(packet, tick, world);
             if (SABER_EFFECTS.size() > 64) SABER_EFFECTS.removeFirst();
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLeap.ID, (packet, context) -> {
@@ -659,8 +660,7 @@ public final class ArcaneScene {
             stack.translate(-eye.x, -eye.y, -eye.z);
             boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
             boolean lifted = AVATARS.values().stream().anyMatch(avatar -> avatar.lift != null);
-            boolean swordCharge = world.players().stream().anyMatch(com.arcanegrimoires.boss.ExcaliburItem::isCharging);
-            if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
+            if (ExcaliburWielder.visible() || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
                     || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
                     || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()
                     || !SOLAR_PILLARS.isEmpty()
@@ -681,6 +681,12 @@ public final class ArcaneScene {
                 }
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
                 var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
+                if (ExcaliburWielder.visible() && buffers instanceof MultiBufferSource.BufferSource pending) {
+                    // The sword in the hand has to be there before its light, or it would go over it.
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.translucentCullBlockSheet());
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+                    pending.endBatch(net.minecraft.client.renderer.Sheets.cutoutBlockSheet());
+                }
                 var ash = new AshFire(stack, effectBuffers, eye);
                 PRESSURE_BURSTS.render(mesh,eye,tick,partial);
                 var saberMesh = mesh.twoSided();
@@ -695,17 +701,10 @@ public final class ArcaneScene {
                         }
                     }
                 });
-                if (swordCharge) {
-                    for (var player : world.players()) {
-                        if (!player.isInvisible() && player.distanceToSqr(eye) <= 48 * 48
-                                && com.arcanegrimoires.boss.ExcaliburItem.isCharging(player)) {
-                            SaberCombatView.playerCharge(saberMesh, player, partial);
-                        }
-                    }
-                }
                 // Without depth, so that the lights that cross do not cut each other.
                 var saberLight = new SaberView.Brush(ash.light, ash.pigment, eye);
                 SaberView.render(saberLight, partial);
+                ExcaliburWielder.render(saberLight, partial);
                 for (var effect : SABER_EFFECTS) {
                     if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberLight, tick + partial);
                 }
@@ -917,6 +916,8 @@ public final class ArcaneScene {
         SteelScene.update(world);
         CrimsonScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(tick));
+        for (var effect : SABER_EFFECTS) effect.tick(world, tick);
+        ExcaliburWielder.tick(world, tick);
         SaberView.update(world);
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
@@ -1034,6 +1035,7 @@ public final class ArcaneScene {
         THORN_LASHES.clear();
         THORN_LEAPS.clear();
         SaberView.clear();
+        ExcaliburWielder.clear();
         DROPS.clear();
         WALL_FLASHES.clear();
         MAGMA_STUNS.clear();
@@ -1147,6 +1149,10 @@ public final class ArcaneScene {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
+            for (CinemaScript script : ExcaliburWielder.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
             for (CinemaScript script : CollapseView.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
@@ -1222,7 +1228,9 @@ public final class ArcaneScene {
             spellScreens(graphics, client.player.getEyePosition(partial), partial);
             CinemaScript script = ownCinema(client, partial, AT_END);
             if (script != null) {
+                if (script instanceof ExcaliburCinema sword) sword.flash(graphics, sword.age(tick + partial));
                 SpellCinema.bars(graphics, script, script.age(tick + partial));
+                if (script instanceof ExcaliburCinema sword) sword.hint(graphics, sword.age(tick + partial));
                 if (script instanceof RitualCinema choice) choice.overlay(graphics, choice.age(tick + partial));
             }
         }

@@ -139,6 +139,12 @@ Llega arrodillada en una columna de luz, con una escena corta que se salta con S
 
 La primera Excalibur también tiene escena, que devuelve el control con tiempo para cubrirse. La vida y el daño de Saber son los de antes del rework.
 
+### Excalibur en tus manos
+
+Es la misma luz que usa Saber. Mantené **clic derecho** para levantar la espada con las dos manos: el lugar se oscurece, el suelo se vuelve dorado y la hoja crece hasta el cielo. A los 2 segundos está completa y la podés sostener cuanto quieras. Al soltar, la espada baja y el rayo sale hacia donde mirás, abre el suelo a los costados y levanta un pilar donde pega. No rompe bloques.
+
+Quien la usa lo ve como una cinemática: las manos, el perfil y después su propia espalda, con una mira dorada para apuntar con el mouse. Al soltar se ven el tajo, el rayo desde arriba y el pilar, y la cámara vuelve a los ojos en menos de 2 segundos. **Shift** la salta. Los demás jugadores ven todo desde su propia cámara. El daño (de 12 a 32, según la carga), el alcance y la recarga de 120 segundos no cambiaron.
+
 La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. La pelea está en `boss/SaberBossEntity.java`, y las escenas en `client/SaberCinematic.java`. Los movimientos de Saber y de la vaina están hechos en Blender: `blender/saber_clips.py` tiene las poses y los momentos de cada golpe, que el juego lee del mismo archivo que la animación. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
 
 ## Taller del gnomo

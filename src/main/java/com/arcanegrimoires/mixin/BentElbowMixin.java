@@ -1,5 +1,7 @@
 package com.arcanegrimoires.mixin;
 
+import com.arcanegrimoires.boss.ExcaliburItem;
+import com.arcanegrimoires.client.vfx.ExcaliburWielder;
 import com.arcanegrimoires.client.vfx.WeightPose;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.EntityModel;
@@ -25,5 +27,12 @@ abstract class BentElbowMixin<T extends LivingEntity, M extends EntityModel<T>> 
     private void arcane$followElbow(LivingEntity entity, ItemStack item, ItemDisplayContext context, HumanoidArm arm, PoseStack stack,
                                     MultiBufferSource buffers, int light, CallbackInfo ci) {
         WeightPose.grasp(stack, getParentModel(), arm);
+    }
+
+    @Inject(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void arcane$raiseExcalibur(LivingEntity entity, ItemStack item, ItemDisplayContext context, HumanoidArm arm, PoseStack stack,
+                                       MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (item.getItem() instanceof ExcaliburItem) ExcaliburWielder.grip(entity, arm, stack);
     }
 }

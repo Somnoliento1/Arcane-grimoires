@@ -377,19 +377,14 @@ public final class SaberView {
         var action = saber.action();
         float raised = action.mark("alza"), locked = action.mark("fija"), falls = action.mark("suelta");
         float gone = ease((time - falls) / 5), grown = ease((time - raised + 4) / (locked - raised));
-        float gathered = ease((time - 8) / 40) * (1 - gone);
-        Vec3 floor = here.feet.add(0, .06, 0), east = new Vec3(1, 0, 0), south = new Vec3(0, 0, 1);
-        if (gathered > 0) {
-            brush.ring(floor, east, south, 1.5 + 1.5 * grown, .34, GOLD, .5F * gathered, 0, Mth.TWO_PI);
-            brush.ring(floor, east, south, 1.2 + 1.3 * grown, .1, WHITE, .6F * gathered, now * .05, now * .05 + 5);
-            brush.ring(floor, east, south, 2.1 + 2.1 * grown, .08, PALE, .5F * gathered, -now * .04, 4 - now * .04);
-            for (int i = 0; i < 12; i++) {
-                double angle = i * Mth.TWO_PI / 12 + now * .03;
-                Vec3 ray = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-                brush.stroke(floor.add(ray.scale(1.4 + 1.4 * grown)), floor.add(ray.scale(2.2 + 2.4 * grown)), .09, PALE, .55F * gathered, 0);
-            }
-        }
+        float gathered = ease((time - 8) / 40) * (1 - ease((time - falls) / 9));
+        Vec3 floor = here.feet.add(0, .06, 0);
         var blade = sword(Math.min(time, falls + 1));
+        double length = 1.3 + 25 * grown;
+        ExcaliburLight.gather(brush, floor, blade == null ? null : blade.heel, blade == null ? UP : blade.way(), length, now, gathered, grown);
+        // She plants her foot, and all the light of the ground answers.
+        for (int i = 0; i < 3; i++) ExcaliburLight.burst(brush, floor.add(0, .03 + .01 * i, 0), 7 + 2.5 * i, (time - locked - 3F * i) / 15, 90 + 9 * i, 1);
+        ExcaliburLight.rays(brush, floor.add(0, .05, 0), ExcaliburLight.EAST, ExcaliburLight.SOUTH, 1.2, 2 + 8 * outCubic((time - locked) / 6), 30, .4, 21, time < locked ? 0 : 1 - ease((time - locked - 4) / 12));
         if (blade == null) return;
         // Small lights leave the ground all around her.
         for (int i = 0; i < 110; i++) {
@@ -402,38 +397,34 @@ public final class SaberView {
             brush.mote(at, .07 + .05 * AshFire.noise(i + 50), i % 4 == 0 ? WHITE : i % 2 == 0 ? GOLD : PALE, light);
             if (i % 5 == 0) brush.stroke(at.add(0, -.45 * run, 0), at, .03, PALE, 0, light * .6F);
         }
-        for (int i = 0; i < 3; i++) {
-            double offset = i * Mth.TWO_PI / 3 + now * .13;
-            brush.path(u -> ArcaneMesh.radial(floor.add(0, .1 + 2.7 * u, 0), east, south, (1.35 - .75 * u) * (1 + .4 * grown), offset + u * 4.4), 20, .13, i == 1 ? WHITE : GOLD,
-                    .5F * gathered, u -> Math.sin(Math.PI * u));
-        }
-        if (grown <= 0 || gone >= 1) return;
-        double length = 1.3 + 25 * grown, beat = 1 + .05 * Math.sin(now * 1.3) + .04 * Math.sin(now * 2.9);
-        float power = (1 - gone) * Math.min(1, grown * 2.2F);
-        Vec3 way = blade.way(), end = blade.heel.add(way.scale(length));
-        // As narrow as the steel at the hilt, and closed in a point at the other end.
-        DoubleUnaryOperator shape = u -> beat * Math.min(1, .16 + Math.pow(u * length / 5.5, .8)) * Math.min(1, Math.pow((1 - u) * length / 7, .6)) * (1 + .06 * Math.sin(u * 40 - now * 1.4));
-        DoubleUnaryOperator open = u -> Math.min(1, .25 + u * length / 1.6);
-        brush.paint().shaft(blade.heel, end, AMBER, 30, u -> (.6 + 3.1 * grown) * shape.applyAsDouble(u), u -> .8 * power * open.applyAsDouble(u));
-        brush.shaft(blade.heel, end, GOLD, 30, u -> (.8 + 4.4 * grown) * shape.applyAsDouble(u), u -> .5 * power * open.applyAsDouble(u));
-        brush.shaft(blade.heel, end, PALE, 30, u -> (.3 + 1.5 * grown) * shape.applyAsDouble(u), u -> .7 * power * open.applyAsDouble(u));
-        brush.shaft(blade.heel, end, WHITE, 30, u -> (.14 + .62 * grown) * shape.applyAsDouble(u), u -> power * open.applyAsDouble(u));
-        brush.glow(blade.along(.6), (1.3 + 1.6 * grown) * beat, GOLD, .55F * power);
-        Vec3 side = across(way), other = way.cross(side);
-        for (int i = 0; i < 9; i++) {
-            double run = (now * .045 + i / 9.0) % 1;
-            brush.ring(blade.heel.add(way.scale(1 + (length - 1) * run)), side, other, (.42 + 1.25 * grown) * shape.applyAsDouble(run) + .1, .2, i % 2 == 0 ? PALE : GOLD,
-                    .7F * power * (float) Math.sin(Math.PI * run), 0, Mth.TWO_PI);
-        }
-        // What it gathers climbs around it.
-        for (int i = 0; i < 4; i++) {
-            double turn = i * Mth.HALF_PI + now * .21;
-            brush.path(u -> {
-                double wide = (.35 + 1.15 * grown) * shape.applyAsDouble(u) + .12, angle = turn - u * length * .5;
-                return blade.heel.add(way.scale(length * u)).add(side.scale(Math.cos(angle) * wide)).add(other.scale(Math.sin(angle) * wide));
-            }, 34, .1 + .1 * grown, i % 2 == 0 ? WHITE : GOLD, .6F * power, u -> Math.sin(Math.PI * Math.min(1, .06 + u)));
+        if (grown > 0 && gone < 1) {
+            float power = (1 - gone) * Math.min(1, grown * 2.2F);
+            fall(brush, time, falls, length, power);
+            ExcaliburLight.blade(brush, blade.heel, blade.way(), length, .5 + 3 * grown, now, power);
         }
         warn(brush, here, now, ease((time - 84) / 10) * (time < locked ? .3F : 1) * (1 - gone), time >= locked);
+    }
+
+    /** The whole blade of light comes down with the sword, and leaves what it cut in the air. */
+    private void fall(Brush brush, float time, float falls, double length, float power) {
+        float head = Math.min(time, falls + 1), tail = Math.max(falls - 6, time - 2.4F);
+        if (head - tail < .1F || time < falls - 6) return;
+        int steps = Mth.ceil((head - tail) / .16F);
+        Edge last = null;
+        for (int i = 0; i <= steps; i++) {
+            var edge = sword(Mth.lerp(i / (float) steps, tail, head));
+            if (edge == null) return;
+            if (last != null) {
+                float before = power * (i - 1) / steps, after = power * i / steps;
+                for (int band = 0; band < 3; band++) {
+                    double near = length * (band == 0 ? .05 : band == 1 ? .3 : .62), far = length * (band == 0 ? 1 : band == 1 ? .93 : .85);
+                    int color = band == 0 ? ExcaliburLight.RIM : band == 1 ? ExcaliburLight.FLAME : ExcaliburLight.CORE;
+                    brush.colors.shaded(last.heel.add(last.way().scale(near)), color, 0, edge.heel.add(edge.way().scale(near)), color, 0,
+                            edge.heel.add(edge.way().scale(far)), color, .8F * after, last.heel.add(last.way().scale(far)), color, .8F * before);
+                }
+            }
+            last = edge;
+        }
     }
 
     /** Where the beam is going to pass. */
@@ -535,11 +526,11 @@ public final class SaberView {
 
     // The place.
 
-    /** From 0 to 1, how dark it is around whoever looks because she is taking the light. */
+    /** From 0 to 1, how dark it is around whoever looks because she, or a player with her sword, is taking the light. */
     public static float dusk(float partial) {
         var camera = Minecraft.getInstance().getCameraEntity();
-        if (VIEWS.isEmpty() || camera == null) return 0;
-        float dusk = 0;
+        if (camera == null) return 0;
+        float dusk = ExcaliburWielder.dusk(camera.position(), partial);
         for (var view : VIEWS.values()) {
             float near = Mth.clamp(2 - (float) Math.sqrt(view.saber.distanceToSqr(camera)) / 32, 0, 1);
             if (near > 0) dusk = Math.max(dusk, near * view.takes(view.saber.clipTime(partial)));

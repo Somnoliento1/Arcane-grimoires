@@ -2,6 +2,7 @@ package com.arcanegrimoires.boss;
 
 import com.arcanegrimoires.net.ArcaneVisuals;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,9 +22,18 @@ final class ExcaliburBeam {
                 ClipContext.Fluid.NONE, caster)).getLocation();
         double length = from.distanceTo(end);
         ArcaneVisuals.saber(caster, effect, from, aim, length);
-        caster.playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 2.2F, 1.18F);
-        caster.playSound(SoundEvents.GENERIC_EXPLODE.value(), 2.5F, .66F);
+        sound(level, caster, from, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.2F, 1.18F);
+        sound(level, caster, from, SoundEvents.GENERIC_EXPLODE.value(), 2.5F, .66F);
+        sound(level, caster, from, SoundEvents.WARDEN_SONIC_BOOM, 2.2F, .74F);
+        // And where it ends, the pillar.
+        sound(level, caster, end, SoundEvents.GENERIC_EXPLODE.value(), 3.5F, .5F);
+        sound(level, caster, end, SoundEvents.TRIDENT_THUNDER.value(), 3, .8F);
         return end;
+    }
+
+    /** For everybody, whoever lets it go included. */
+    private static void sound(ServerLevel level, LivingEntity caster, Vec3 at, SoundEvent sound, float volume, float pitch) {
+        level.playSound(null, at.x, at.y, at.z, sound, caster.getSoundSource(), volume, pitch);
     }
 
     static AABB bounds(Vec3 from, Vec3 end) {

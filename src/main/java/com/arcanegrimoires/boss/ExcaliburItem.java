@@ -3,10 +3,10 @@ package com.arcanegrimoires.boss;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.magic.SpellEffects;
 import com.arcanegrimoires.net.ArcaneVisuals;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -49,7 +49,7 @@ public final class ExcaliburItem extends SwordItem {
         }
         if (player instanceof ServerPlayer serverPlayer) {
             if (syncCooldown(serverPlayer)) return InteractionResultHolder.fail(stack);
-            player.playSound(SoundEvents.BEACON_POWER_SELECT, 1, .85F);
+            sound(serverPlayer, SoundEvents.BEACON_POWER_SELECT, 1, .85F);
         }
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(stack);
@@ -62,17 +62,17 @@ public final class ExcaliburItem extends SwordItem {
 
     @Override
     public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
-        if (!(level instanceof ServerLevel server) || !(user instanceof ServerPlayer player)) return;
+        if (!(level instanceof ServerLevel) || !(user instanceof ServerPlayer player)) return;
         if (!SpellEffects.canAttack(player) || player.isSpectator()) {
             player.stopUsingItem();
             return;
         }
         int held = USE_TICKS - remaining;
-        if (held == FULL_CHARGE) player.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1, 1.12F);
-        if (held >= MIN_CHARGE && held % 5 == 0) {
-            server.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getEyeY() + .5, player.getZ(),
-                    3, .37, .34, .37, .065);
-        }
+        if (held == MIN_CHARGE) sound(player, SoundEvents.BEACON_ACTIVATE, 1.4F, .85F);
+        if (held > MIN_CHARGE && held < FULL_CHARGE && held % 6 == 0) sound(player, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F, .6F + .9F * held / FULL_CHARGE);
+        // The foot comes down.
+        if (held == 29) sound(player, SoundEvents.GENERIC_EXPLODE.value(), .5F, 1.3F);
+        if (held == FULL_CHARGE) sound(player, SoundEvents.TRIDENT_RIPTIDE_3.value(), 1.3F, .7F);
     }
 
     @Override
@@ -103,6 +103,11 @@ public final class ExcaliburItem extends SwordItem {
                 target.knockback(1.15, -aim.x, -aim.z);
             }
         }
+    }
+
+    /** Also for whoever holds it: the sounds that a player makes on the server are only for the others. */
+    private static void sound(ServerPlayer player, SoundEvent sound, float volume, float pitch) {
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound, player.getSoundSource(), volume, pitch);
     }
 
     boolean syncCooldown(ServerPlayer player) {
