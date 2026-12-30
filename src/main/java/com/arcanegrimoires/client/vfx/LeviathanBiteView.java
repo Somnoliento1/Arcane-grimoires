@@ -1,26 +1,15 @@
 package com.arcanegrimoires.client.vfx;
 
-import com.arcanegrimoires.book.Grimoires;
-import com.arcanegrimoires.client.model.LeviathanModel;
 import com.arcanegrimoires.magic.LeviathanBite;
 import com.arcanegrimoires.net.ArcaneVisuals.LeviathanCue;
 import com.arcanegrimoires.net.ArcaneVisuals.LeviathanStage;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -28,23 +17,14 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Random;
 
 final class LeviathanBiteView {
-    static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("arcane_grimoires", "textures/entity/leviathan_water.png");
-    static final RenderType MATERIAL = RenderType.entityTranslucent(TEXTURE);
-    static final float SCALE = 1.45F;
-    static final int COLOR = 0x9EFFFFFF;
-    static final int BODY_SECTIONS = 4; // neck + body_1, body_2 and body_3
-    static final int EXTRA_RINGS = 2;
+    /** Length of the head, in blocks. */
+    static final double HEAD = 2.7;
     private static final Vec3 UP = new Vec3(0, 1, 0), X = new Vec3(1, 0, 0);
-    private static final int WATER = 0x49C9F1, FOAM = 0xE6FAFF;
     private static final int BITE_TICKS = 2;
     private static final int RETRACT_TICKS = 12;
     private static final int SEAL_CLOSE_TICKS = 4;
     private static final int FINISH_TICKS = BITE_TICKS + RETRACT_TICKS + SEAL_CLOSE_TICKS;
     private static final int SPLASH_TICKS = 9;
-    private static final double HEAD_PIXELS = 30, TIP_PIXELS = 22, SECTION_PIXELS = 14;
-    private static LeviathanModel<Entity> model;
-    private static EntityModelSet modelSet;
-
     private final LeviathanCue cue;
     private final LeviathanBite.Path path;
     private final int received;
@@ -57,27 +37,15 @@ final class LeviathanBiteView {
 
     LeviathanCue cue() { return cue; }
 
-    static void register() {
-        EntityModelLayerRegistry.registerModelLayer(LeviathanModel.LAYER_LOCATION, LeviathanModel::createBodyLayer);
-        LeviathanDelugeHead.register();
-    }
-
-    private static void prepareModel() {
-        var set = Minecraft.getInstance().getEntityModels();
-        if (model != null && set == modelSet) return;
-        modelSet = set;
-        model = new LeviathanModel<>(set.bakeLayer(LeviathanModel.LAYER_LOCATION));
-    }
-
     boolean finished(int tick) {
         int elapsed = tick - received;
         return cue.stage() == LeviathanStage.START ? elapsed > LeviathanBite.WINDUP + cue.flight() + FINISH_TICKS
                 : elapsed >= FINISH_TICKS;
     }
 
-    void render(PoseStack stack, MultiBufferSource buffers, ArcaneMesh mesh, Vec3 eye, int tick, float partial) {
+    void render(AbyssWater water, int tick, float partial) {
         float elapsed = tick - received + partial;
-        if (elapsed < 0 || cue.origin().distanceToSqr(eye) > 80 * 80) return;
+        if (elapsed < 0 || cue.origin().distanceToSqr(water.eye) > 80 * 80) return;
         boolean travelling = cue.stage() == LeviathanStage.START;
         float returnFraction = travelling ? 1 : 1 - ProceduralPlayerPose.inOutSine((elapsed - BITE_TICKS) / RETRACT_TICKS);
         float age = travelling ? elapsed : LeviathanBite.WINDUP + cue.progress() * cue.flight() + elapsed;
@@ -85,7 +53,10 @@ final class LeviathanBiteView {
         if (!travelling) {
             sealOpening *= 1 - ProceduralPlayerPose.inOutSine((elapsed - BITE_TICKS - RETRACT_TICKS) / SEAL_CLOSE_TICKS);
         }
-        seal(mesh, age, sealOpening);
+        water.lightAt(cue.origin());
+        // Whoever calls it has the seal next to the face: a smaller one lets them see where it goes.
+        boolean own = AbyssWater.through(cue.player());
+        gate(water, age, sealOpening, own ? .43F : 1);
 
         float progress = travelling ? Mth.clamp((elapsed - LeviathanBite.WINDUP) / cue.flight(), 0, 1) : cue.progress() * returnFraction;
         // Retain the exact existing collision and return path. Only the rendered skin changes.
@@ -100,20 +71,70 @@ final class LeviathanBiteView {
         }
         var curve = new Curve(path, progress, correction, age);
         if (curve.length > .04) {
-            prepareModel();
-            float gape = jawAngle(travelling ? progress : cue.progress(), travelling, elapsed);
-            model.animate(age, gape);
-            // The camera-space clipping plane prevents even an articulated claw or horn
-            // from being rendered on the wrong side of the world-space portal.
-            var clipped = new LeviathanPortalClip(buffers.getBuffer(MATERIAL), stack.last().pose(), cue.origin(), cue.facing(),
-                    wall==null?null:wall.point, wall==null?null:wall.normal);
-            renderCreature(stack, clipped, mesh, curve, eye, age);
-            secondaryRings(mesh, curve, age, sealOpening);
+            creature(water.lightAt(curve.at(curve.length)), curve, wall, jawAngle(travelling ? progress : cue.progress(), travelling, elapsed), age, own);
         }
-        if (cue.stage() == LeviathanStage.IMPACT && elapsed < SPLASH_TICKS) {
-            Vec3 impactDirection = path.direction(cue.progress());
-            Vec3 impactSide = side(impactDirection);
-            splash(mesh, cue.point(), impactSide, impactDirection.cross(impactSide).normalize(), impactDirection, elapsed);
+        if (cue.stage() == LeviathanStage.IMPACT && elapsed < SPLASH_TICKS + 5) {
+            Vec3 way = path.direction(cue.progress()), back = way.scale(-1);
+            int seed = (int) (cue.sequence() % 97);
+            water.crown(cue.point(), back, 1.9, 1.7, elapsed, SPLASH_TICKS + 3, seed, 1);
+            water.crown(cue.point(), way, 1.1, 1.3, elapsed - 1, SPLASH_TICKS, seed + 5, .9);
+            water.ripple(cue.point(), way, .3 + 1.9 * AbyssWater.out(elapsed / SPLASH_TICKS), .42, .8 * (1 - elapsed / (SPLASH_TICKS + 1)));
+            water.glow(cue.point(), 1.7 * (1 - elapsed / 8), AbyssWater.BURST, AbyssWater.LUMEN, 1 - elapsed / 7);
+            water.spray(cue.point(), AbyssWater.UP, 26, .30, 2.2, elapsed, SPLASH_TICKS + 5, .10, seed + 9);
+        }
+    }
+
+    /** The mouth of the seal: water that turns and falls into it, and the foam that the body drags out. */
+    private void gate(AbyssWater water, float age, float opening, float size) {
+        if (opening <= .001F) { return; }
+        float open = opening * size;
+        Vec3 way = cue.facing(), x = AbyssWater.side(way), y = way.cross(x), at = cue.origin();
+        water.seal(at.add(way.scale(.03)), x, y, 1.75 * open, age * .07, opening);
+        water.sheet(28, 5, (u, v) -> {
+            double a = u * AbyssWater.TURN + v * 1.4, r = Mth.lerp(v, 1.32, .02) * open;
+            return at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale((-.55 * v * v + .08) * size));
+        }, AbyssWater.WATER.tint(AbyssWater.ABYSS, AbyssWater.TEAL).tile(5, 2).flow(.05, -.06).dense(.80, .95), (u, v) -> opening);
+        for (int arm = 0; arm < 4; arm++) {
+            double phase = arm * AbyssWater.TURN / 4 - age * .28;
+            water.thread(t -> {
+                double a = phase + t * 2.6, r = (1.55 - 1.05 * t) * open;
+                return at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale((.14 - .3 * t) * size));
+            }, 14, t -> .16 * open * (1 - .7 * t), 4, -.05, t -> opening * (1 - t * .8));
+        }
+        water.ripple(at.add(way.scale(.10)), way, 1.42 * open, .34 * size, opening);
+        for (int i = 0; i < 12; i++) {
+            double t = Mth.frac(age * .06 + AbyssWater.noise(i)), a = i * AbyssWater.GOLDEN + age * .1, r = 1.3 * open;
+            Vec3 p = at.add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r)).add(way.scale(.9 * t)).add(0, -1.1 * t * t, 0);
+            water.sprite(p, .055 + .05 * AbyssWater.noise(i + 40), i % 3 == 0 ? AbyssWater.BUBBLE : AbyssWater.DROP, AbyssWater.SHALLOW, opening * (1 - t) * 1.4);
+        }
+    }
+
+    private void creature(AbyssWater water, Curve curve, WallContact wall, double gape, float age, boolean own) {
+        double size = headReserve(curve.length), neck = curve.length - size;
+        Vec3 mouth = curve.at(curve.length), socket = curve.at(neck), way = cue.facing();
+        if (mouth.distanceTo(socket) < .05) { return; }
+        // It takes shape as it crosses the seal, and what would go into a wall stays out of sight.
+        java.util.function.ToDoubleFunction<Vec3> shown = p -> {
+            double seen = AbyssWater.ease((p.subtract(cue.origin()).dot(way) + .05) / .35);
+            if (own) { seen *= .30 + .70 * AbyssWater.ease((p.distanceTo(water.eye) - .9) / 2.2); }
+            return wall == null ? seen : seen * AbyssWater.ease((p.subtract(wall.point).dot(wall.normal) + .22) / .12);
+        };
+        AbyssLife.leviathan(water, d -> d < neck ? curve.at(neck - d) : cue.origin().subtract(way.scale(d - neck)), neck + .3, 1e6, socket, mouth, AbyssWater.UP, size,
+                gape, AbyssWater.out((neck - 1) / 3), age, shown);
+        // Water that the body tears away as it swims.
+        for (int lane = 0; lane < 3; lane++) {
+            double phase = lane * AbyssWater.TURN / 3 - age * .5;
+            if (neck < .4) { break; }
+            water.thread(t -> {
+                double d = neck * t, a = phase + d * 1.7, r = .62 + .22 * Math.sin(d * 2.1 + age * .3);
+                Vec3 axis = curve.tangent(d), x = AbyssWater.side(axis), y = axis.cross(x);
+                return curve.at(d).add(x.scale(Math.cos(a) * r)).add(y.scale(Math.sin(a) * r));
+            }, Math.max(8, (int) (neck * 5)), t -> .10 * Math.min(1, t * 6), neck * 1.4, -.12, t -> .55 * Math.min(1, t * 5) * Math.pow(.5 + .5 * Math.sin(neck * t * 2.6 - age * .7 + phase), 2));
+        }
+        for (int i = 0; i < 18; i++) {
+            double t = Mth.frac(age * .05 + AbyssWater.noise(i * 3)), d = curve.length * AbyssWater.noise(i * 3 + 1);
+            Vec3 p = curve.at(d).add(AbyssWater.signed(i) * .7, .4 - 1.6 * t * t + .5 * t, AbyssWater.signed(i + 50) * .7);
+            water.sprite(p, .05 + .06 * AbyssWater.noise(i + 9), i % 4 == 0 ? AbyssWater.BUBBLE : AbyssWater.DROP, i % 2 == 0 ? AbyssWater.FOAM : AbyssWater.SHALLOW, (1 - t) * 1.3);
         }
     }
 
@@ -193,180 +214,35 @@ final class LeviathanBiteView {
         }
     }
 
-    static double headReserve(double length) { return Math.min(length, HEAD_PIXELS * SCALE / 16); }
-    static double bodySpan(double available,float scale) { return Math.max(SECTION_PIXELS*scale/16, available/BODY_SECTIONS); }
+    static double headReserve(double length) { return Math.min(length, HEAD); }
 
-    private void renderCreature(PoseStack stack, VertexConsumer vertices, ArcaneMesh mesh, Curve curve, Vec3 eye, float age) {
-        double neckEnd = Math.max(0,curve.length - headReserve(curve.length));
-        Vec3 mouth = curve.at(curve.length), neckBase = curve.at(neckEnd);
-        Vec3 axis = mouth.subtract(neckBase).normalize();
-        if(axis.lengthSqr()<.001)axis = cue.facing();
-        // The skull's +8px neck joint and -22px snout exactly span this chord.
-        float scale = (float)Math.min(SCALE, mouth.distanceTo(neckBase) * 16 / HEAD_PIXELS);
-        if(scale < .015F)return;
-        Vec3 up = axis.cross(side(axis)).normalize();
-        Vec3 offset = up.scale(3*scale/16);
-        stack.pushPose();
-        stack.translate(mouth.x,mouth.y,mouth.z);
-        orient(stack,axis);
-        stack.scale(-scale,-scale,scale);
-        // Model -Z is forward; the bite plane (y=3px) is centred on the contact.
-        stack.translate(0,-3/16.0,TIP_PIXELS/16);
-        model.renderSection(0,stack,vertices,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,COLOR);
-        stack.popPose();
-
-        if(neckEnd > .005){
-            double span = bodySpan(neckEnd,scale);
-            for(int part=0;part<BODY_SECTIONS;part++){
-                double front=neckEnd-part*span;
-                if(front<=.003)break;
-                double back=Math.max(0,front-span);
-                Vec3 a=bodyPoint(curve,front,neckEnd,offset);
-                Vec3 b=bodyPoint(curve,back,neckEnd,offset);
-                Vec3 heading=a.subtract(b).normalize();
-                if(heading.lengthSqr()<.001)continue;
-                double visible=front-back;
-                // The final partially-emerged section still has its original longitudinal
-                // proportions: the clipping plane (not a growing cap) hides its rear.
-                float stretch=(float)(a.distanceTo(b)*span/visible*16/SECTION_PIXELS);
-                stack.pushPose();
-                stack.translate(a.x,a.y,a.z);
-                orient(stack,heading);
-                stack.scale(-scale,-scale,stretch);
-                model.renderSection(part+1,stack,vertices,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,COLOR);
-                stack.popPose();
-
-                if(part==1){
-                    Vec3 shoulder=a.subtract(heading.scale(3*stretch/16));
-                    stack.pushPose();
-                    stack.translate(shoulder.x,shoulder.y,shoulder.z);
-                    orient(stack,heading);
-                    stack.scale(-scale,-scale,scale);
-                    model.renderClaws(stack,vertices,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,COLOR);
-                    stack.popPose();
-                    if(front>1.05*scale)clawFoam(mesh,shoulder,heading,scale,age,eye);
-                }
-            }
-            bodyFoam(mesh,curve,neckEnd,offset,scale,age,eye);
+    /** A few bubbles of the game, emitted once on the authoritative impact packet. */
+    static void impactParticles(ClientLevel level, LeviathanCue cue) {
+        if (cue.stage() != LeviathanStage.IMPACT) { return; }
+        var random = new Random(cue.sequence() * 31 + cue.player());
+        Vec3 at = cue.point();
+        for (int i = 0; i < 14; i++) {
+            double a = random.nextDouble() * Math.PI * 2, fast = .10 + random.nextDouble() * .25;
+            level.addParticle(ParticleTypes.BUBBLE_POP, at.x, at.y, at.z, Math.cos(a) * fast, .05 + random.nextDouble() * .2, Math.sin(a) * fast);
         }
     }
 
-    private static Vec3 bodyPoint(Curve curve,double distance,double end,Vec3 offset){
-        return curve.at(distance).add(offset.scale(ProceduralPlayerPose.inOutSine((float)(distance/end))));
-    }
-
-    private void bodyFoam(ArcaneMesh mesh,Curve curve,double end,Vec3 offset,float scale,float age,Vec3 eye){
-        double growth=Math.min(1,end/.8);
-        for(int lane=0;lane<2;lane++){
-            double phase=lane*Math.PI-age*.54;
-            mesh.ribbon(t->{
-                double d=end*t;
-                Vec3 center=bodyPoint(curve,d,end,offset);
-                Vec3 tangent=curve.tangent(d), side=side(tangent), up=tangent.cross(side).normalize();
-                double r=.55*scale*(.72+.28*Math.sin(t*Math.PI)) * Math.min(1,t*6);
-                double angle=phase+d*2.9;
-                // The loops start at the seal and stay on its forward side.
-                return forwardOnly(center.add(side.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r)));
-            },Math.max(8,(int)Math.ceil(end*7)),eye.subtract(curve.at(end*.55)).normalize(),
-                    .064*scale*growth,WATER,FOAM,.82F);
-        }
-    }
-
-    private void clawFoam(ArcaneMesh mesh,Vec3 shoulder,Vec3 heading,float scale,float age,Vec3 eye){
-        Vec3 side=side(heading),up=heading.cross(side).normalize();
-        for(int sign:new int[]{-1,1}){
-            Vec3 root=shoulder.add(side.scale(sign*.43*scale)).add(up.scale(-.26*scale));
-            Vec3 tip=root.add(side.scale(sign*.82*scale)).add(up.scale(-.40*scale)).add(heading.scale(.36*scale));
-            double phase=age*.62+sign*.8;
-            mesh.ribbon(t->{
-                Vec3 center=root.lerp(tip,t);
-                double r=.13*scale*Math.sin(Math.PI*t);
-                return forwardOnly(center.add(up.scale(Math.cos(phase+t*7)*r)).add(heading.scale(Math.sin(phase+t*7)*r)));
-            },13,eye.subtract(shoulder).normalize(),.055*scale,WATER,FOAM,.88F);
-        }
-    }
-
-    private Vec3 forwardOnly(Vec3 p){
-        Vec3 normal=cue.facing();
-        double distance=p.subtract(cue.origin()).dot(normal);
-        return distance>=0?p:p.subtract(normal.scale(distance));
-    }
-
-    private void secondaryRings(ArcaneMesh mesh, Curve curve, float age, float opening) {
-        for(int i=0;i<EXTRA_RINGS;i++){
-            double at=curve.length*(i==0?.30:.62);
-            float expand=opening*ProceduralPlayerPose.outCubic((float)((curve.length-(i==0?1.1:2.3))/2.1));
-            if(expand<=.01)continue;
-            Vec3 center=curve.at(at),direction=curve.tangent(at),side=side(direction),up=direction.cross(side).normalize();
-            double radius=(i==0?1.01:.91)*expand;
-            mesh.ring(center,side,up,radius,age*.09*(i==0?1:-1),36,.075,WATER,expand*.65F);
-            mesh.ring(center,side,up,radius,0,36,.027,FOAM,expand*.95F);
-            mesh.ring(center,side,up,radius*.89,-age*.12,32,.020,WATER,expand*.80F);
-            for(int wave=0;wave<3;wave++){
-                double phase=age*.36+wave*Math.PI*2/3+i;
-                mesh.ribbon(t->ArcaneMesh.radial(center,side,up,radius*(.86+.13*t),phase+t*1.9),
-                        9,direction,.042,WATER,FOAM,expand*.82F);
-            }
-        }
-    }
-
-    /** Local-only particles, emitted once on the authoritative impact packet. */
-    static void impactParticles(ClientLevel level,LeviathanCue cue){
-        if(cue.stage()!=LeviathanStage.IMPACT)return;
-        Vec3 center=cue.point(),direction=LeviathanBite.Path.toward(cue.origin(),cue.target(),cue.facing()).direction(cue.progress());
-        Vec3 side=side(direction),up=direction.cross(side).normalize();
-        Random random=new Random(cue.sequence()*31+cue.player());
-        for(int i=0;i<70;i++){
-            double theta=random.nextDouble()*Math.PI*2, radius=.10+random.nextDouble()*.27;
-            Vec3 radial=side.scale(Math.cos(theta)).add(up.scale(Math.sin(theta)));
-            Vec3 start=center.add(radial.scale(radius));
-            Vec3 motion=radial.scale(.12+random.nextDouble()*.30).add(direction.scale(.04+random.nextDouble()*.12));
-            var particle=i<42?ParticleTypes.SPLASH:i<58?ParticleTypes.BUBBLE_POP:ParticleTypes.CLOUD;
-            level.addParticle(particle,start.x,start.y,start.z,motion.x,motion.y+.055,motion.z);
-        }
-    }
-
-    private void seal(ArcaneMesh mesh, float age, float opening) {
-        if (opening <= .001F) { return; }
-        float alpha = opening;
-        Vec3 normal = cue.facing(), side = side(normal), up = normal.cross(side).normalize();
-        Vec3 origin = cue.origin();
-        RunicSeal.draw(mesh, Grimoires.get("abyssal_tides"), origin, side, up, 1.16 * opening, age * 16, alpha * .88F);
-        for (int wave = 0; wave < 3; wave++) {
-            double phase = age * .65 + wave * Math.PI * 2 / 3;
-            mesh.ribbon(t -> ArcaneMesh.radial(origin, side, up, (.62 + t * .57) * opening, phase + t * 1.7),
-                    13, normal, .09, WATER, FOAM, alpha);
-        }
-    }
-
-    private static void splash(ArcaneMesh mesh, Vec3 origin, Vec3 side, Vec3 up, Vec3 direction, float age) {
-        float progress = Mth.clamp(age / SPLASH_TICKS, 0, 1);
-        float fade = 1 - progress;
-        double spread = .34 + 2.12 * ProceduralPlayerPose.outCubic(progress);
-        mesh.ring(origin, side, up, spread, 0, 40, .09, WATER, fade * .55F);
-        mesh.ring(origin, side, up, spread, 0, 40, .024, FOAM, fade);
-        for (int i = 0; i < 10; i++) {
-            double angle = i * Math.PI * 2 / 10 + .26;
-            Vec3 radial = side.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            Vec3 start = origin.add(radial.scale(spread * .75));
-            Vec3 end = origin.add(radial.scale(spread + .28)).add(direction.scale(.48 * progress)).add(0, -.48 * progress * progress, 0);
-            mesh.cross(start, end, .035, FOAM, fade * .85F);
-        }
-    }
-
-    static void armFoam(PoseStack stack, MultiBufferSource buffers, ModelPart arm, boolean right, float age) {
+    /** Water that winds around the arm that calls the leviathan. @param place where in the world it is, for its light */
+    static void armFoam(PoseStack stack, MultiBufferSource buffers, ModelPart arm, boolean right, float age, Vec3 place) {
         if (age < 0 || age >= LeviathanBite.GESTURE_TICKS) { return; }
-        float alpha = ProceduralPlayerPose.outCubic((age + 1) / 2) * (1 - ProceduralPlayerPose.inOutSine((age - 4) / 6));
+        double alpha = AbyssWater.out((age + 1) / 2) * (1 - AbyssWater.ease((age - 4) / 6)), x = right ? -.04 : .04;
+        // The arm goes first, so that the water is seen through and not under it.
+        if (buffers instanceof MultiBufferSource.BufferSource batch) { batch.endBatch(); }
         stack.pushPose();
         arm.translateAndRotate(stack);
-        var mesh = new ArcaneMesh(stack, buffers.getBuffer(RenderType.lightning())).twoSided();
-        double centerX = right ? -.04 : .04;
-        for (int i = 0; i < 3; i++) {
-            double phase = age * .92 + i * Math.PI * 2 / 3;
-            mesh.ribbon(t -> new Vec3(centerX + Math.cos(phase + t * 2.3) * .17,
-                            .09 + t * .55, Math.sin(phase + t * 2.3) * .17),
-                    11, X, .060, WATER, FOAM, alpha * .91F);
+        var water = AbyssWater.local(stack, age).lightAt(place);
+        water.stream(t -> new Vec3(x, .05 + .72 * t, 0), 8, 10, t -> (.165 + .02 * Math.sin(t * 9 - age)) * (1 + .3 * t * t), AbyssWater.WATER.tile(2, 2).flow(.03, -.12).dense(.38, .85), t -> alpha * Math.min(1, t * 4), false);
+        for (int lane = 0; lane < 3; lane++) {
+            double phase = age * .92 + lane * AbyssWater.TURN / 3;
+            water.thread(t -> new Vec3(x + Math.cos(phase + t * 4) * (.20 + .05 * t), .05 + t * .74, Math.sin(phase + t * 4) * (.20 + .05 * t)), 14, t -> .055, 2, -.1, t -> alpha);
         }
+        water.glow(new Vec3(x, .74, 0), .26, AbyssWater.LUMEN, alpha * .7);
+        water.finish();
         stack.popPose();
     }
 
@@ -374,12 +250,4 @@ final class LeviathanBiteView {
         Vec3 side = UP.cross(direction).normalize();
         return side.lengthSqr() > .001 ? side : X;
     }
-
-    static void orient(PoseStack stack, Vec3 forward) {
-        float yaw = (float) Math.toDegrees(Math.atan2(-forward.x, forward.z));
-        float pitch = (float) Math.toDegrees(Math.atan2(-forward.y, forward.horizontalDistance()));
-        stack.mulPose(Axis.YP.rotationDegrees(180 - yaw));
-        stack.mulPose(Axis.XP.rotationDegrees(-pitch));
-    }
-
 }

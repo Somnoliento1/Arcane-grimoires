@@ -27,7 +27,7 @@ final class PlayerFootLayer {
                                        float walk, float strength, float partial, float age, float yaw, float pitch) {
                         var model = getParentModel();
                         ArcaneScene.capturePlayerPose(player, stack, model, partial);
-                        ArcaneScene.renderWaterShellHead(player,stack,model.head,buffers,partial);
+                        ArcaneScene.captureWaterShellHead(player,stack,model.head,partial);
                         boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
                         ArcaneScene.leviathanArmFoam(player, stack, right ? model.rightArm : model.leftArm, buffers, right, partial);
                         ImbueView.fist(player, stack, right ? model.rightArm : model.leftArm, buffers, right, light);

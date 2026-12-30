@@ -80,12 +80,11 @@ public final class ChronostasisChecks {
                 &&com.arcanegrimoires.magic.LeviathanDeluge.FLOOD_TICKS==140
                 &&com.arcanegrimoires.magic.LeviathanDeluge.RADIUS==18
                 &&com.arcanegrimoires.magic.LeviathanDeluge.IMPACT_DAMAGE==34,"Original impact, flood and dive with 75-tick manifestation");
-        require(LeviathanDelugeView.SEGMENTS==19&&LeviathanDelugeView.HEAD_SCALE==6.75F&&LeviathanDelugeView.MODEL_COLOR==0xE6FFFFFF,
-                "Colossal full model with requested size and dense ARGB");
+        require(LeviathanDelugeView.HEAD_LENGTH>12&&LeviathanDelugeView.FULL_LENGTH==125,"Colossal leviathan");
         require(view.pathLength()>LeviathanDelugeView.FULL_LENGTH+20,"The complete tail clears the portal before collision");
-        require(LeviathanDelugeView.visibleSections(24)==0&&LeviathanDelugeView.visibleSections(35)==1
-                &&LeviathanDelugeView.visibleSections(50)==4&&LeviathanDelugeView.visibleSections(74)==4
-                &&LeviathanDelugeView.visibleSections(75)==19,"Progressive head then front body, followed by all nineteen sections");
+        require(LeviathanDelugeView.emergence(24,view.pathLength())==0
+                &&LeviathanDelugeView.emergence(42,view.pathLength())==LeviathanDelugeView.HEAD_LENGTH
+                &&LeviathanDelugeView.emergence(50,view.pathLength())==LeviathanDelugeView.PREVIEW_LENGTH,"First the head and then the front of the body");
         require(LeviathanDelugeView.emergence(50,view.pathLength())==LeviathanDelugeView.emergence(75,view.pathLength())
                 &&LeviathanDelugeView.emergence(145,view.pathLength())==view.pathLength(),
                 "The front half pauses at the seal and reaches the ground exactly at impact");
@@ -93,15 +92,6 @@ public final class ChronostasisChecks {
                 &&LeviathanCinema.weight(70)==0&&Math.abs(LeviathanCinema.weight(76)-.5F)<.001
                 &&LeviathanCinema.weight(82)==1,"Three camera planes and smooth twelve-tick return");
         require(LeviathanDelugeView.gape(59)>.9&&LeviathanDelugeView.gape(147)==0,"Rugido and impact jaw animation");
-        var root=com.arcanegrimoires.client.model.LeviathanModel.createBodyLayer().bakeRoot();
-        var model=new com.arcanegrimoires.client.model.LeviathanModel<net.minecraft.world.entity.Entity>(root,true);
-        require(model.sectionCount()==19,"All exported joints included");
-        var parts=root.getChild("leviathan");
-        for(int i=1;i<=13;i++)require(parts.getChild("body_"+i).visible,"All thirteen body parts visible");
-        for(int i=1;i<=4;i++)require(parts.getChild("tail_"+i).visible,"All four tail parts visible");
-        model.animateDeluge(51,.8F,1,1,1);
-        require(parts.getChild("head").getChild("jaw").xRot==.8F&&parts.getChild("body_8").yRot!=parts.getChild("body_2").yRot,
-                "Jaw and phase-offset wave across exported joints");
     }
 
     private static void verifyLeviathanBite(){
@@ -112,59 +102,11 @@ public final class ChronostasisChecks {
             require(curve.at(0).distanceToSqr(p.origin())<1e-8
                     &&curve.at(curve.length).distanceToSqr(p.position(progress).add(correction))<1e-8,
                     "Leviathan visual curve keeps exact portal and server impact endpoints");
-            double available=curve.length-LeviathanBiteView.headReserve(curve.length);
-            require(available>=0&&LeviathanBiteView.bodySpan(available,LeviathanBiteView.SCALE)*4+1e-6>=available,
-                    "The four visible body sections can always reach the portal without a gap");
+            double head=LeviathanBiteView.headReserve(curve.length);
+            require(head>0&&head<=curve.length&&head<=LeviathanBiteView.HEAD,"The head fits between the portal and the mouth");
         }
-        require(LeviathanBiteView.SCALE==1.45F&&LeviathanBiteView.COLOR==0x9EFFFFFF
-                &&LeviathanBiteView.BODY_SECTIONS==4&&LeviathanBiteView.EXTRA_RINGS==2,
-                "Requested scale, ARGB, four front sections and two additional rings");
         require(LeviathanBiteView.jawAngle(.9F,true,0)>.7
                 &&LeviathanBiteView.jawAngle(.9F,false,1)==0,"Jaw rapidly closes on confirmed collision");
-        var root=com.arcanegrimoires.client.model.LeviathanModel.createBodyLayer().bakeRoot();
-        var model=new com.arcanegrimoires.client.model.LeviathanModel<net.minecraft.world.entity.Entity>(root);
-        var parts=root.getChild("leviathan");
-        for(int n=4;n<=13;n++)require(!parts.getChild("body_"+n).visible,"No rear body parts rendered");
-        for(int n=1;n<=4;n++)require(!parts.getChild("tail_"+n).visible,"No tail parts rendered");
-        for(String name:new String[]{"head","neck","body_1","body_2","body_3"})require(parts.getChild(name).visible,"All front parts preserved");
-        model.animate(4,.8F);
-        require(parts.getChild("head").getChild("jaw").xRot==.8F,"Exported jaw pivot animated");
-        require(parts.getChild("body_1").getChild("arm_l").visible&&parts.getChild("body_1").getChild("arm_r2").visible,
-                "Both original claws remain visible");
-
-        // Clip a quad crossing the seal: exact intersections, no vertices behind it,
-        // and no corruption of the original RGB, UVs, light or surface normals.
-        class Recorder implements com.mojang.blaze3d.vertex.VertexConsumer {
-            final java.util.List<Vec3> positions=new java.util.ArrayList<>();
-            final java.util.List<Float> uv=new java.util.ArrayList<>();
-            @Override public void addVertex(float x,float y,float z,int color,float u,float v,int overlay,int light,float nx,float ny,float nz){
-                require(color==0x9EFFFFFF&&light==15728880&&nx==0&&ny==1&&nz==0,"Directional shading and ARGB retained by clipping");
-                positions.add(new Vec3(x,y,z));uv.add(u);
-            }
-            public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x,float y,float z){throw new UnsupportedOperationException();}
-            public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r,int g,int b,int a){throw new UnsupportedOperationException();}
-            public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u,float v){throw new UnsupportedOperationException();}
-            public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u,int v){throw new UnsupportedOperationException();}
-            public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u,int v){throw new UnsupportedOperationException();}
-            public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x,float y,float z){throw new UnsupportedOperationException();}
-        }
-        var out=new Recorder();
-        var clip=new LeviathanPortalClip(out,new org.joml.Matrix4f(),Vec3.ZERO,new Vec3(0,0,1));
-        for(float[] v:new float[][]{{-1,0,-1},{1,0,-1},{1,1,1},{-1,1,1}})
-            clip.addVertex(v[0],0,v[2],0x9EFFFFFF,v[1],0,0,15728880,0,1,0);
-        require(out.positions.size()==4&&out.positions.stream().noneMatch(v->v.z<0)
-                &&out.positions.stream().filter(v->Math.abs(v.z)<1e-6).count()==2
-                &&out.uv.stream().filter(v->Math.abs(v-.5F)<1e-6).count()==2,
-                "Crossing face is precisely clipped and interpolates texture coordinates");
-        for(int i=0;i<4;i++)clip.addVertex(i,0,-1,0x9EFFFFFF,0,0,0,15728880,0,1,0);
-        require(out.positions.size()==4,"Fully hidden faces emit no geometry");
-        var wallOut=new Recorder();
-        var both=new LeviathanPortalClip(wallOut,new org.joml.Matrix4f(),Vec3.ZERO,new Vec3(0,0,1),
-                new Vec3(0,0,.75),new Vec3(0,0,-1));
-        for(float[] v:new float[][]{{-1,0,-1},{1,0,-1},{1,1,2},{-1,1,2}})
-            both.addVertex(v[0],0,v[2],0x9EFFFFFF,v[1],0,0,15728880,0,1,0);
-        require(wallOut.positions.size()==4&&wallOut.positions.stream().allMatch(v->v.z>=-1e-6&&v.z<=.750001),
-                "Texture geometry stays between the seal and contacted solid wall");
     }
 
     private static void verifyPressureBurst(){
@@ -241,8 +183,6 @@ public final class ChronostasisChecks {
             var decoded=com.arcanegrimoires.net.ArcaneNetwork.Cooldowns.CODEC.decode(buffer);
             require(decoded.oxygenPersonal()==41&&decoded.oxygenAlly()==63&&decoded.secret()==907,"Client receives independent oxygen and secret technique timers");
         }finally{buffer.release();}
-        require(WaterShellView.BODY_WIDTH==1.45F&&WaterShellView.BODY_HEIGHT==1.6F&&WaterShellView.HEAD_SCALE==.62F
-                &&WaterShellView.BODY_COLOR==0x587DD3FC&&WaterShellView.HEAD_COLOR==0x45A5F3FC,"Exact protective bubble scale and colors");
         require(WaterShellView.transfer(Vec3.ZERO,new Vec3(0,2,4),6).distanceToSqr(new Vec3(0,2,4))<1e-7,"Ally bubble reaches the exact head at tick six");
         var stack=new com.mojang.blaze3d.vertex.PoseStack();
         var head=new net.minecraft.client.model.geom.ModelPart(java.util.List.of(),java.util.Map.of());
@@ -255,11 +195,6 @@ public final class ChronostasisChecks {
         stack.popPose();
         var center=WaterShellView.headCenter(stack,head,Vec3.ZERO);
         require(center.distanceToSqr(new Vec3(expected.x,expected.y,expected.z))<1e-9,"Helmet follows rotated animated head within horizontal swimming root");
-        WaterShellView.centerHead(stack,head);
-        stack.scale(WaterShellView.HEAD_SCALE,WaterShellView.HEAD_SCALE,WaterShellView.HEAD_SCALE);
-        stack.translate(0,-.75F,0);
-        var modelPivot=stack.last().pose().transformPosition(new org.joml.Vector3f(0,.75F,0));
-        require(center.distanceToSqr(new Vec3(modelPivot.x,modelPivot.y,modelPivot.z))<1e-9,"WaterBubble exported pivot is exactly compensated at head center");
         require(WaterShellVignette.edgeWidth(320,180)<=12&&WaterShellVignette.edgeWidth(1920,1080)==18,"First-person vignette stays within a narrow peripheral band");
     }
 
@@ -275,7 +210,7 @@ public final class ChronostasisChecks {
         require(!view.suspended(7)&&view.suspended(8)&&view.suspended(77)&&!view.suspended(78),
                 "Client only blocks movement during the main capsule");
         require(BubblePrisonView.LAUNCH_COUNT==6&&Math.abs(BubblePrisonView.bodyScale(.6F,1.8F)-2.43F)<.001F,
-                "Six launched models and dynamic capsule scaling");
+                "Six launched streams and a prison that fits its victim");
         for(int lane=0;lane<6;lane++)
             require(BubblePrisonView.launchPoint(cue.origin(),cue.center(),new Vec3(1,0,0),new Vec3(0,1,0),1,lane)
                     .distanceToSqr(cue.center())<1e-8,"all six bubbles converge on victim");

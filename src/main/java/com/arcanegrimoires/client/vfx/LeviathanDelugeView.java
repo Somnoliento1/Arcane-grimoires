@@ -1,51 +1,19 @@
 package com.arcanegrimoires.client.vfx;
 
-import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.magic.LeviathanDeluge;
-import com.arcanegrimoires.client.model.LeviathanModel;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.geom.EntityModelSet;
 import com.arcanegrimoires.net.ArcaneVisuals.DelugeState;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderStateShard;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 final class LeviathanDelugeView {
-    static final int SEGMENTS = 19;
-    static final float HEAD_SCALE = 4.5F * 1.5F;
-    static final int MODEL_COLOR=0xE6FFFFFF;
-    private static final RenderType DRAGON_MATERIAL=RenderType.entityTranslucent(LeviathanBiteView.TEXTURE);
-    private static final double HEAD_LENGTH=30*HEAD_SCALE/16.0;
-    private static final double BODY_STEP=14*HEAD_SCALE/16.0;
-    static final double FULL_LENGTH=HEAD_LENGTH+17*BODY_STEP+45*HEAD_SCALE/16.0;
-    static final double PREVIEW_LENGTH=HEAD_LENGTH+3*BODY_STEP;
+    static final double HEAD_LENGTH = 12.65;
+    /** From the snout to the end of the tail, and what shows while it roars at the seal. */
+    static final double FULL_LENGTH = 125, PREVIEW_LENGTH = HEAD_LENGTH + 17.7;
     private static final double SKY_HEIGHT = LeviathanDeluge.SKY_HEIGHT;
-    private static final int PATH_STEPS = 480, SEALS = 5;
+    private static final int PATH_STEPS = 480, RINGS = 4;
     private static final Vec3 EAST = new Vec3(1, 0, 0), SOUTH = new Vec3(0, 0, 1), UP = new Vec3(0, 1, 0);
-    private static final int ABYSS = 0x164B91, WATER = 0x27C6E6, FOAM = 0xE9FFFF;
     private static final double TURN = Math.PI * 2;
-    // Blending the flood without writing depth keeps the submerged bubbles
-    // and currents visible while still respecting solid terrain depth.
-    private static final RenderType FLOOD_MATERIAL = RenderType.create("arcane_deluge_volume", DefaultVertexFormat.NEW_ENTITY,
-            VertexFormat.Mode.QUADS, 131072, false, true, RenderType.CompositeState.builder()
-                    .setShaderState(RenderStateShard.RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
-                    .setTextureState(new RenderStateShard.TextureStateShard(LeviathanDelugeHead.TEXTURE, false, false))
-                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                    .setCullState(RenderStateShard.NO_CULL).setLightmapState(RenderStateShard.LIGHTMAP)
-                    .setOverlayState(RenderStateShard.OVERLAY).setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .createCompositeState(false));
-    private static LeviathanModel<Entity> model;
-    private static EntityModelSet modelSet;
-
     private final Vec3 center, origin;
     private final Vec3[] path = new Vec3[PATH_STEPS + 1];
     private final double[] distances = new double[PATH_STEPS + 1];
@@ -87,85 +55,93 @@ final class LeviathanDelugeView {
     Vec3 origin(){return origin;}
     Vec3 portal(){return center.add(0,SKY_HEIGHT,0);}
     double pathLength(){return length;}
-    private static void prepareModel(){
-        var set=Minecraft.getInstance().getEntityModels();
-        if(model!=null&&modelSet==set)return;
-        modelSet=set;
-        model=new LeviathanModel<>(set.bakeLayer(LeviathanModel.LAYER_LOCATION),true);
-    }
 
-    void render(PoseStack stack, MultiBufferSource buffers, ArcaneMesh mesh, Vec3 eye, Entity caster, int tick, float partial) {
+    void render(AbyssWater water, Entity caster, int tick, float partial) {
         float age = age(tick + partial);
         if (age < 0 || age >= LeviathanDeluge.DURATION) { return; }
-        if (age < LeviathanDeluge.DESCENT_TICKS + 10 && origin.distanceToSqr(eye) < 80 * 80) {
+        if (age < LeviathanDeluge.DESCENT_TICKS + 10 && origin.distanceToSqr(water.eye) < 80 * 80) {
             Vec3 feet = caster == null ? origin : caster.getPosition(partial);
-            invocation(mesh, feet, eye, age);
+            invocation(water.lightAt(feet.add(0, 1, 0)), feet, age);
         }
-        if (center.distanceToSqr(eye) > 112 * 112) { return; }
+        if (center.distanceToSqr(water.eye) > 112 * 112) { return; }
+        water.lightAt(center.add(0, 8, 0));
         float impactAge = age - LeviathanDeluge.DESCENT_TICKS;
-        if (impactAge < 12) { seals(mesh, age, impactAge); }
-        if (impactAge < 16) { dragon(stack, buffers, mesh, age, impactAge); }
+        if (impactAge < 12) { gate(water, age, impactAge); }
+        if (impactAge < 16) { dragon(water, age, impactAge); }
         if (impactAge >= 0) {
-            if (impactAge < 22) { impact(mesh, impactAge); }
-            inundation(stack, buffers, mesh, eye, impactAge);
+            if (impactAge < 30) { impact(water, impactAge); }
+            inundation(water, impactAge);
         }
     }
 
-    private void invocation(ArcaneMesh mesh, Vec3 feet, Vec3 eye, float age) {
-        float alpha = ProceduralPlayerPose.outCubic(age / 7) * (1 - ProceduralPlayerPose.inOutSine((age - LeviathanDeluge.DESCENT_TICKS) / 10));
+    /** The sea answers at the feet of the caster: threads of water rise from the seal and drops float upwards. */
+    private void invocation(AbyssWater water, Vec3 feet, float age) {
+        // Whoever looks from inside of it has to see the sky.
+        double open = AbyssWater.out(age / 7) * (1 - AbyssWater.ease((age - LeviathanDeluge.DESCENT_TICKS) / 10));
+        double alpha = open * (.2 + .8 * AbyssWater.ease((water.eye.subtract(feet).horizontalDistance() - 1) / 2));
         Vec3 floor = new Vec3(feet.x, origin.y + .05, feet.z);
-        RunicSeal.draw(mesh, Grimoires.get("abyssal_tides"), floor, EAST, SOUTH, 1.75 * alpha, age * 3.5, alpha * .74F);
-        for (int i = 0; i < 7; i++) {
-            double angle = i * TURN / 7 + age * .035;
-            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-            Vec3 base = floor.add(radial.scale(1.5 + .23 * Math.sin(i * 2.4)));
-            Vec3 top = base.add(0, 5.7 + 1.7 * Math.sin(i * 1.8 + .3), 0);
-            Vec3 side = new Vec3(-radial.z, 0, radial.x);
-            double width = .10 + .055 * (i % 3);
-            mesh.gradient(base.subtract(side.scale(width)), base.add(side.scale(width)), top.add(side.scale(width * .36)),
-                    top.subtract(side.scale(width * .36)), WATER, alpha * .32F, FOAM, 0);
-            mesh.line(base.add(0, .3, 0), top.subtract(0, .7, 0), side, .043, FOAM, alpha * .68F);
+        water.seal(floor, EAST, SOUTH, 2.6 * open, age * .05, open);
+        water.ripple(floor.add(0, .02, 0), UP, 2.35 + .15 * Math.sin(age * .2), .7, alpha * .8);
+        water.ripple(floor.add(0, .03, 0), UP, 2.6 * Mth.frac(age * .05), .4, alpha * (1 - Mth.frac(age * .05)));
+        for (int i = 0; i < 5; i++) {
+            double phase = i * TURN / 5 + age * .05, tall = (3.4 + 1.3 * Math.sin(i * 1.8)) * AbyssWater.out((age - i * 2) / 14);
+            if (tall < .1) { continue; }
+            water.stream(t -> AbyssWater.around(floor.add(0, tall * t, 0), 1.85 - .75 * t + .12 * Math.sin(t * 5 - age * .2), phase + t * 2.4), 18, 7,
+                    t -> .15 * Math.pow(1 - t, .6) * (1 + .2 * Math.sin(t * 12 - age * .5)) + .01, AbyssWater.WATER.tile(1, 5).flow(0, -.09).dense(.6, .97).lit(.8), t -> alpha * Math.min(1, (1 - t) * 4), false);
+            Vec3 top = AbyssWater.around(floor.add(0, tall, 0), 1.1, phase + 2.4);
+            water.glow(top, .22, AbyssWater.LUMEN, alpha * .8);
         }
-        for (int i = 0; i < 14; i++) {
-            double a = i * 2.399963 + age * .085;
-            double t = (age * .045 + i * .137) % 1;
-            Vec3 point = floor.add(Math.cos(a) * (1.05 + .4 * (i % 3)), t * 6.0, Math.sin(a) * (1.05 + .4 * (i % 3)));
-            bubble(mesh, point, eye, .095 + .055 * (i % 4), alpha * (float) Math.sin(t * Math.PI));
+        for (int i = 0; i < 26; i++) {
+            double t = Mth.frac(age * .022 * (.7 + .6 * AbyssWater.noise(i)) + AbyssWater.noise(i + 30));
+            Vec3 point = AbyssWater.around(floor.add(0, t * 4.6, 0), .8 + 1.5 * AbyssWater.noise(i + 60), i * AbyssWater.GOLDEN + age * .04);
+            water.sprite(point, .05 + .09 * AbyssWater.noise(i + 9), i % 3 == 0 ? AbyssWater.DROP : AbyssWater.BUBBLE, AbyssWater.FOAM, alpha * AbyssWater.hill(t) * 1.4);
         }
     }
 
-    private void seals(ArcaneMesh mesh, float age, float impactAge) {
-        float dissolve = 1 - ProceduralPlayerPose.inOutSine(impactAge / 12);
-        for (int i = 0; i < SEALS; i++) {
-            float openingAge=i==0?age:age-LeviathanDeluge.DIVE_START-(i-1)*6;
-            float open = ProceduralPlayerPose.outCubic(openingAge / (i==0?19:8)) * dissolve;
-            if (open <= .01) { continue; }
-            double radius = (20.25 - i * 2.02) * open;
-            Vec3 at = center.add(0, SKY_HEIGHT - i * (SKY_HEIGHT-5.6)/4, 0);
-            double spin = age * (i % 2 == 0 ? 5.2 : -6.1) + 23 * i;
-            mesh.ring(at, EAST, SOUTH, radius * 1.035, spin * .01, 64, .23, ABYSS, open * .62F);
-            RunicSeal.draw(mesh, Grimoires.get("abyssal_tides"), at, EAST, SOUTH, radius, spin, open * .95F);
-            mesh.ring(at.add(0, .11, 0), EAST, SOUTH, radius * .96, 0, 72, .035, FOAM, open * .88F);
-            mesh.glowDisc(at, EAST, SOUTH, radius * .71, ABYSS, open * .14F);
-            for (int arm = 0; arm < 4; arm++) {
-                double phase = arm * TURN / 4 - age * .13 * (i % 2 == 0 ? 1 : -1);
-                vortex(mesh, at, radius, phase, open * (i == 0 ? .88F : .52F));
-                mesh.ribbon(t -> ArcaneMesh.radial(at.add(0, .09 + .10 * t, 0), EAST, SOUTH,
-                                radius * (.08 + .69 * t), phase + 2.7 * t),
-                        20, UP, radius * .052, WATER, FOAM, open * (i == 0 ? .92F : .65F));
+    /** A whirlpool hangs from the sky. The rings of water below it open as the leviathan dives through them. */
+    private void gate(AbyssWater water, float age, float impactAge) {
+        double fade = 1 - AbyssWater.ease(impactAge / 12), open = AbyssWater.out(age / 19) * fade;
+        if (open > .01) {
+            Vec3 at = portal();
+            double wide = 21.5 * open, spin = -age * .055;
+            AbyssWater.Patch bowl = (u, v) -> {
+                double r = Mth.lerp(v, wide, wide * .17), a = u * TURN + spin + v * v * 2.2;
+                double swell = .45 * Math.sin(u * TURN * 5 + v * 9 - age * .2) * (1 - v);
+                return AbyssWater.around(at.add(0, 1.2 - 6.5 * v * v * v + swell, 0), r, a);
+            };
+            water.sheet(72, 14, bowl, AbyssWater.WATER.tint(AbyssWater.ABYSS, AbyssWater.TEAL).tile(18, 7).flow(.02, -.05).dense(.86, .97).lit(.55), (u, v) -> open * AbyssWater.ease(v * 9 + .1));
+            for (int arm = 0; arm < 6; arm++) {
+                double phase = arm / 6.0;
+                water.lace(34, (u, v) -> {
+                    double k = .04 + .92 * u;
+                    Vec3 p = bowl.at(phase + u * .42 + v * .035 * (1 + u), k);
+                    return p.add(0, -.12, 0);
+                }, 12, .03, (u, v) -> open * AbyssWater.ease(u * 6) * (1 - .35 * u));
+            }
+            water.lace(72, (u, v) -> AbyssWater.around(at.add(0, 1.1 + .4 * Math.sin(u * TURN * 7 + age * .15), 0), wide * (1.0 + .07 * v), u * TURN + spin), 40, .03, (u, v) -> open);
+            water.lace(40, (u, v) -> AbyssWater.around(at.add(0, -5.35 - 1.6 * v, 0), wide * (.19 + .03 * v), u * TURN - age * .12), 8, .05, (u, v) -> open);
+            water.seal(at.add(0, -1.1, 0), EAST, SOUTH, 17.5 * open, age * .02, open * .95);
+            water.glow(at.add(0, -4, 0), 9 * open, AbyssWater.SHALLOW, open * .5);
+            // Rain that falls from the rim, and lights that circle in the depth.
+            for (int i = 0; i < 54; i++) {
+                double t = Mth.frac(age * .035 * (.7 + .5 * AbyssWater.noise(i)) + AbyssWater.noise(i + 80));
+                Vec3 p = AbyssWater.around(at.add(0, -t * 26, 0), wide * (.25 + .74 * AbyssWater.noise(i + 7)), i * AbyssWater.GOLDEN - age * .02);
+                water.sprite(p, .22 + .22 * AbyssWater.noise(i + 3), AbyssWater.DROP, i % 3 == 0 ? AbyssWater.FOAM : AbyssWater.SHALLOW, open * (1 - t) * 1.2);
+                if (i % 3 == 0) { water.glow(bowl.at(AbyssWater.noise(i) - age * .004, .12 + .8 * AbyssWater.noise(i + 21)).add(0, -.4, 0), .8, i % 2 == 0 ? AbyssWater.LUMEN : AbyssWater.VIOLET, open * (.4 + .4 * Math.sin(age * .2 + i))); }
             }
         }
-    }
-
-    private static void vortex(ArcaneMesh mesh, Vec3 at, double radius, double phase, float alpha) {
-        for (int section = 0; section < 22; section++) {
-            double t = section / 22.0, next = (section + 1.0) / 22;
-            double r = radius * (.08 + .69 * t), r2 = radius * (.08 + .69 * next);
-            double w = radius * .105 * Math.sin(Math.PI * t), w2 = radius * .105 * Math.sin(Math.PI * next);
-            double a = phase + 2.7 * t, a2 = phase + 2.7 * next;
-            Vec3 p = ArcaneMesh.radial(at, EAST, SOUTH, r - w, a), q = ArcaneMesh.radial(at, EAST, SOUTH, r + w, a);
-            Vec3 p2 = ArcaneMesh.radial(at, EAST, SOUTH, r2 - w2, a2), q2 = ArcaneMesh.radial(at, EAST, SOUTH, r2 + w2, a2);
-            mesh.gradient(p, p2, q2, q, ABYSS, alpha * .23F, WATER, alpha * .18F);
+        for (int i = 1; i <= RINGS; i++) {
+            double grown = AbyssWater.out((age - LeviathanDeluge.DIVE_START - (i - 1) * 6) / 8) * fade;
+            if (grown <= .01) { continue; }
+            double radius = (18.2 - i * 2.0) * grown;
+            Vec3 at = center.add(0, SKY_HEIGHT - i * (SKY_HEIGHT - 5.6) / 4, 0);
+            int turn = i % 2 == 0 ? 1 : -1;
+            water.sheet(64, 8, (u, v) -> {
+                double a = u * TURN, b = v * TURN, thick = (.75 + .22 * Math.sin(a * 6 + age * .3)) * grown;
+                return AbyssWater.around(at.add(0, Math.sin(b) * thick + .4 * Math.sin(a * 3 + age * .12), 0), radius + Math.cos(b) * thick, a);
+            }, AbyssWater.WATER.tile(26, 2).flow(.09 * turn, .02).dense(.6, .95).lit(.8), (u, v) -> grown);
+            water.lace(64, (u, v) -> AbyssWater.around(at.add(0, .4 * Math.sin(u * TURN * 3 + age * .12), 0), radius - .5 - v * (1.5 + .7 * Math.sin(u * TURN * 7 + age * .1) + .4 * Math.sin(u * TURN * 17)), u * TURN + v * .16 * turn), 44, .06 * turn, (u, v) -> grown * (.62 + .3 * Math.sin(u * TURN * 5 - age * .13)));
+            water.seal(at, EAST, SOUTH, radius * .93, age * .035 * turn, grown * .75);
         }
     }
 
@@ -197,13 +173,6 @@ final class LeviathanDelugeView {
         return Mth.lerp(Math.pow(fraction,1.18),PREVIEW_LENGTH,pathLength);
     }
 
-    static int visibleSections(float age){
-        if(age<LeviathanDeluge.HEAD_START)return 0;
-        if(age<LeviathanDeluge.HEAD_END)return 1;
-        if(age<LeviathanDeluge.DIVE_START)return 4;
-        return SEGMENTS;
-    }
-
     private Vec3 swimPoint(double distance,float age){
         Vec3 p=along(distance);
         if(distance<=0||distance>=length)return p;
@@ -222,230 +191,119 @@ final class LeviathanDelugeView {
         return roar*(1-ProceduralPlayerPose.outCubic((age-LeviathanDeluge.DESCENT_TICKS)/2));
     }
 
-    private void dragon(PoseStack stack, MultiBufferSource buffers, ArcaneMesh mesh, float age, float impactAge) {
-        int available=visibleSections(age);
-        if(available==0)return;
-        double distance=emergence(age,length);
-        if(impactAge>=0)distance=length+FULL_LENGTH*impactAge/16;
-        if(distance<.01)return;
-        prepareModel();
-        float scan=ProceduralPlayerPose.inOutSine((age-25)/4)*(1-ProceduralPlayerPose.inOutSine((age-72)/6));
-        float arms=ProceduralPlayerPose.outCubic((age-42)/8);
-        float swim=age<LeviathanDeluge.DIVE_START?.25F:.25F+.75F*ProceduralPlayerPose.inOutSine((age-75)/14);
-        model.animateDeluge(age,gape(age),scan,arms,swim);
-        int alpha=impactAge<0?230:Math.round(230*(1-ProceduralPlayerPose.inOutSine(impactAge/16)));
-        if(alpha<=0)return;
-        int color=impactAge<0?MODEL_COLOR:(alpha<<24)|0xFFFFFF;
-        // The same geometric plane clipping used by Fauces, now with the requested
-        // dense alpha on ALL faces and a second plane at the ground to dissolve the dive.
-        VertexConsumer clipped=new LeviathanPortalClip(buffers.getBuffer(DRAGON_MATERIAL),stack.last().pose(),
-                portal(),new Vec3(0,-1,0),center,UP,false);
-        Vec3 mouth=swimPoint(distance,age),socket=swimPoint(distance-HEAD_LENGTH,age);
-        Vec3 heading=mouth.subtract(socket).normalize();
-        if(heading.lengthSqr()<.001)heading=new Vec3(0,-1,0);
-        if(impactAge<5){
-            stack.pushPose();stack.translate(mouth.x,mouth.y,mouth.z);
-            orientDragon(stack,heading);stack.scale(-HEAD_SCALE,-HEAD_SCALE,HEAD_SCALE);
-            stack.translate(0,0,22/16.0);
-            model.renderDelugeSection(0,stack,clipped,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,color);
-            stack.popPose();
+    private void dragon(AbyssWater water, float age, float impactAge) {
+        if (age < LeviathanDeluge.HEAD_START) { return; }
+        double distance = impactAge >= 0 ? length + FULL_LENGTH * impactAge / 16 : emergence(age, length);
+        if (distance < .01) { return; }
+        double alpha = 1 - AbyssWater.ease(impactAge / 16);
+        Vec3 mouth = swimPoint(distance, age), neck = swimPoint(distance - HEAD_LENGTH, age), heading = mouth.subtract(neck).normalize();
+        // Before the dive it looks around, as if searching for its prey.
+        double search = AbyssWater.ease((age - 27) / 6) * (1 - AbyssWater.ease((age - 70) / 6));
+        Vec3 facing = center.subtract(origin).multiply(1, 0, 1).normalize();
+        if (facing.lengthSqr() < .01) { facing = SOUTH; }
+        Vec3 aside = UP.cross(facing), aim = heading.add(aside.scale(.34 * search * Math.sin((age - 27) * .13))).add(facing.scale(-.22 * search)).normalize();
+        mouth = neck.add(aim.scale(HEAD_LENGTH));
+        double top = portal().y - 4.2, low = center.y;
+        double fins = AbyssWater.out((age - LeviathanDeluge.HEAD_END) / 8);
+        AbyssLife.leviathan(water, d -> swimPoint(distance - HEAD_LENGTH - d, age), Math.min(Math.max(0, distance - HEAD_LENGTH), FULL_LENGTH - HEAD_LENGTH), FULL_LENGTH - HEAD_LENGTH,
+                neck, mouth, facing.scale(-1), HEAD_LENGTH, gape(age), fins, age, p -> alpha * AbyssWater.ease((top + 1.8 - p.y) / 3.2) * AbyssWater.ease((p.y - low + 1.5) / 1.5));
+        // Water drags along the whole body while it dives.
+        double wake = AbyssWater.ease((age - LeviathanDeluge.DIVE_START) / 10) * alpha;
+        for (int lane = 0; lane < 4 && wake > .01; lane++) {
+            double phase = lane * TURN / 4 - age * .3, from = Math.max(0, distance - 58), to = Math.min(length, distance - 3);
+            if (to <= from) { break; }
+            water.thread(t -> {
+                double d = Mth.lerp(t, from, to), a = phase + d * .17;
+                Vec3 axis = direction(d), x = AbyssWater.side(axis), y = axis.cross(x);
+                return swimPoint(d, age).add(x.scale(Math.cos(a) * 4.4)).add(y.scale(Math.sin(a) * 4.4));
+            }, 60, t -> .85 * t + .1, 16, -.1, t -> wake * t);
         }
-        for(int section=1;section<available;section++){
-            double front=distance-HEAD_LENGTH-(section-1)*BODY_STEP;
-            double back=front-BODY_STEP;
-            // Skip wholly unmanifested sections and sections that have already
-            // submerged. Border sections are cut at the exact portal/ground planes.
-            if(front < -BODY_STEP*.18)break;
-            if(back>length+BODY_STEP && section!=SEGMENTS-1)continue;
-            if(section==SEGMENTS-1&&front-45*HEAD_SCALE/16.0>length+1)continue;
-            Vec3 a=swimPoint(front,age),b=swimPoint(back,age);
-            Vec3 axis=a.subtract(b).normalize();
-            if(axis.lengthSqr()<.001)axis=new Vec3(0,-1,0);
-            stack.pushPose();stack.translate(a.x,a.y,a.z);
-            orientDragon(stack,axis);
-            // Uniform model scale. The original dorsal plates, claws and fins
-            // never stretch into invented rectangular body pieces.
-            stack.scale(-HEAD_SCALE,-HEAD_SCALE,HEAD_SCALE);
-            model.renderDelugeSection(section,stack,clipped,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,color);
-            stack.popPose();
-            if(front>0&&back<length&&section<SEGMENTS-1){
-                Vec3 side=LeviathanBiteView.side(axis),up=axis.cross(side).normalize();
-                double radius=(3.65-2.75*(section/(double)(SEGMENTS-1)));
-                double phase=age*.26-section*.86;
-                Vec3 start=swimPoint(Math.min(length,front),age),end=swimPoint(Math.max(0,back),age);
-                for(int lane=0;lane<2;lane++){
-                    double spin=phase+lane*Math.PI;
-                    mesh.ribbon(t->{
-                        Vec3 p=start.lerp(end,t).add(side.scale(Math.cos(spin+t*2.1)*radius))
-                                .add(up.scale(Math.sin(spin+t*2.1)*radius*.85));
-                        return new Vec3(p.x,Math.clamp(p.y,center.y,portal().y),p.z);
-                    },10,axis,.13,WATER,FOAM,(alpha/230F)*.71F);
-                }
-            }
-        }
-        if(age>=LeviathanDeluge.ARMS_END&&age<LeviathanDeluge.DIVE_START+4)roarFoam(mesh,age,mouth,heading);
+        if (age >= LeviathanDeluge.ARMS_END && age < LeviathanDeluge.DIVE_START + 4) { roar(water, age, mouth, aim); }
     }
 
-    /** Keep a stable roll axis while the dragon hangs almost vertically. Vanilla
-     * yaw from an almost-zero horizontal tangent otherwise spins the head and claws. */
-    private void orientDragon(PoseStack stack,Vec3 axis){
-        Vec3 ref=center.subtract(origin).multiply(1,0,1).normalize();
-        if(ref.lengthSqr()<.01)ref=SOUTH;
-        float nearVertical=ProceduralPlayerPose.inOutSine((float)((Math.abs(axis.y)-.78)/.20));
-        Vec3 dorsal=UP.scale(1-nearVertical).add(ref.scale(nearVertical));
-        dorsal=dorsal.subtract(axis.scale(dorsal.dot(axis))).normalize();
-        if(dorsal.lengthSqr()<.001)dorsal=ref.subtract(axis.scale(ref.dot(axis))).normalize();
-        if(dorsal.lengthSqr()<.001)dorsal=axis.cross(EAST).normalize();
-        Vec3 side=dorsal.cross(axis).normalize(),up=axis.cross(side).normalize();
-        var basis=new org.joml.Matrix3f()
-                .setColumn(0,(float)-side.x,(float)-side.y,(float)-side.z)
-                .setColumn(1,(float)up.x,(float)up.y,(float)up.z)
-                .setColumn(2,(float)-axis.x,(float)-axis.y,(float)-axis.z);
-        stack.mulPose(new org.joml.Quaternionf().setFromNormalized(basis));
-    }
-
-    private void roarFoam(ArcaneMesh mesh,float age,Vec3 mouth,Vec3 heading){
-        Vec3 side=LeviathanBiteView.side(heading),up=heading.cross(side).normalize();
-        for(int i=0;i<3;i++){
-            float t=Mth.clamp((age-LeviathanDeluge.ARMS_END-i*6)/15,0,1);
-            if(t<=0||t>=1)continue;
-            Vec3 at=mouth.add(heading.scale(t*5.5));
-            double radius=2.6+9*ProceduralPlayerPose.outCubic(t);
-            float alpha=(1-t)*ProceduralPlayerPose.outCubic(t*5);
-            mesh.ring(at,side,up,radius,0,64,.24,WATER,alpha*.7F);
-            mesh.ring(at,side,up,radius,0,64,.055,FOAM,alpha);
+    /** The roar pushes the air in rings of torn foam. */
+    private void roar(AbyssWater water, float age, Vec3 mouth, Vec3 heading) {
+        for (int i = 0; i < 4; i++) {
+            double t = (age - LeviathanDeluge.ARMS_END - i * 5) / 15;
+            if (t <= 0 || t >= 1) { continue; }
+            double fade = (1 - t) * Math.min(1, t * 6);
+            Vec3 at = mouth.add(heading.scale(t * 9 - 1));
+            water.ripple(at, heading, 2.4 + 11 * AbyssWater.out(t), 2.6, fade);
+            water.spray(at, heading, 22, .75, 1.4, t * 15, 15, .22, i * 9);
         }
+        double breath = AbyssWater.hill((age - LeviathanDeluge.ARMS_END) / 25);
+        water.glow(mouth.subtract(heading.scale(3)), 5.5 * breath, AbyssWater.LUMEN, breath * .8);
     }
 
-    private void impact(ArcaneMesh mesh, float age) {
-        float power = 1 - ProceduralPlayerPose.inOutSine(age / 22);
-        double radius = .4 + LeviathanDeluge.RADIUS * ProceduralPlayerPose.outCubic(age / 16);
-        Vec3 floor = center.add(0, .09, 0);
-        mesh.glowDisc(floor, EAST, SOUTH, radius, WATER, power * .20F);
-        mesh.ring(floor, EAST, SOUTH, radius, 0, 72, .35 + power * .30, WATER, power * .7F);
-        mesh.ring(floor.add(0, .16, 0), EAST, SOUTH, radius, 0, 72, .10, FOAM, power);
+    private void impact(AbyssWater water, float age) {
+        Vec3 floor = center.add(0, .06, 0);
+        water.crown(floor, UP, LeviathanDeluge.RADIUS * .92, 11, age + .6, 26, 3, 1);
+        water.crown(floor, UP, 8, 17, age - 1, 24, 8, .95);
+        water.ripple(floor, UP, 1 + 23 * AbyssWater.out(age / 20), 5, 1 - age / 26);
+        water.ripple(floor.add(0, .05, 0), UP, 1 + 17 * AbyssWater.out((age - 4) / 20), 3, 1 - age / 28);
+        water.seal(floor, EAST, SOUTH, 15 * AbyssWater.out(age / 6), age * .03, 1 - AbyssWater.ease((age - 8) / 14));
+        // A column goes up where the leviathan went into the ground.
+        double tall = 20 * Math.sin(Math.PI * Math.pow(Mth.clamp((age + 1) / 28, 0, 1), .6)), fade = 1 - AbyssWater.ease((age - 14) / 13);
+        water.spout(floor, 2.7, tall, age, fade, 6);
+        water.spray(floor.add(0, 2, 0), UP, 70, 1.05, 1.1, age, 30, .28, 5);
         for (int i = 0; i < 12; i++) {
-            double angle = i * TURN / 12 + age * .027;
-            Vec3 radial = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-            Vec3 normal = UP.cross(radial);
-            double height = (3.8 + 8.6 * Math.sin(Math.PI * (i + .5) / 12)) * Math.sin(Math.PI * Mth.clamp((age + 1) / 22, 0, 1));
-            mesh.ribbon(t -> floor.add(radial.scale(radius * (.05 + t * .70))).add(0, height * Math.sin(Math.PI * t), 0),
-                    20, normal, .49 + .5 * power, WATER, FOAM, power * .88F);
-        }
-        double plume = 13 * Math.sin(Math.PI * Mth.clamp((age + 1) / 22, 0, 1));
-        for (int i = 0; i < 6; i++) {
-            double phase = i * TURN / 6 + age * .15;
-            Vec3 base = ArcaneMesh.radial(center, EAST, SOUTH, 1.15, phase);
-            Vec3 tip = ArcaneMesh.radial(center.add(0, plume, 0), EAST, SOUTH, 2.9, phase + .76);
-            Vec3 tangent = new Vec3(-Math.sin(phase), 0, Math.cos(phase));
-            mesh.gradient(base.subtract(tangent.scale(.65)), base.add(tangent.scale(.65)), tip.add(tangent.scale(.14)),
-                    tip.subtract(tangent.scale(.14)), WATER, power * .34F, FOAM, 0);
-            mesh.ribbon(t -> ArcaneMesh.radial(center.add(0, plume * t, 0), EAST, SOUTH, .36 + t * 2.35, phase + t * 2.8),
-                    14, UP, .65 * power, WATER, FOAM, power * .94F);
+            double t = age / 30;
+            water.sprite(AbyssWater.around(floor.add(0, 1.5 + 4 * t, 0), 5 + 13 * AbyssWater.out(t), i * TURN / 12), 2.2 + 3 * t, AbyssWater.VAPOUR, AbyssWater.FOAM, .55 * (1 - t));
         }
     }
 
-    private void inundation(PoseStack stack, MultiBufferSource buffers, ArcaneMesh mesh, Vec3 eye, float age) {
-        float drain = 1 - ProceduralPlayerPose.inOutSine((age - LeviathanDeluge.FLOOD_TICKS) / LeviathanDeluge.DRAIN_TICKS);
-        float rise = ProceduralPlayerPose.outCubic((age + 1) / 10);
-        double radius = LeviathanDeluge.RADIUS * ProceduralPlayerPose.outCubic((age + 1) / 8) * (.35 + .65 * drain);
-        double height = LeviathanDeluge.HEIGHT * rise * drain;
-        if (height < .025 || drain <= .001F) { return; }
-        VertexConsumer vertices = buffers.getBuffer(FLOOD_MATERIAL);
-        int slices = 64, rows = 8;
-        int surface = argb(0xC5F5FF, .32F * drain);
-        int deep = argb(0x488BC4, .21F * drain);
-        int rim = argb(0xC3EFFB, .32F * drain);
-        for (int step = 0; step < slices; step++) {
-            double a = step * TURN / slices, b = (step + 1) * TURN / slices;
-            for (int band = 0; band < rows; band++) {
-                double inner = radius * band / rows, outer = radius * (band + 1) / rows;
-                waterQuad(stack, vertices, surface(inner, a, height, age), surface(outer, a, height, age),
-                        surface(outer, b, height, age), surface(inner, b, height, age), UP, surface, surface);
-            }
-            Vec3 topA = surface(radius, a, height, age), topB = surface(radius, b, height, age);
-            Vec3 bottomA = new Vec3(topA.x, center.y, topA.z), bottomB = new Vec3(topB.x, center.y, topB.z);
-            Vec3 normal = new Vec3(Math.cos((a + b) / 2), 0, Math.sin((a + b) / 2));
-            for (int layer = 0; layer < 3; layer++) {
-                double low = layer / 3.0, high = (layer + 1) / 3.0;
-                waterQuad(stack, vertices, bottomA.lerp(topA, low), bottomB.lerp(topB, low),
-                        bottomB.lerp(topB, high), bottomA.lerp(topA, high), normal, deep, layer == 2 ? rim : deep);
-            }
-        }
-        for (int flow = 0; flow < 6; flow++) {
-            double phase = flow * TURN / 6 + age * .052;
-            mesh.ribbon(t -> surface(radius * (.17 + .81 * t), phase + 2.9 * t, height, age).add(0, .056, 0),
-                    28, UP, .29, WATER, FOAM, drain * rise * .81F);
-            double depth = height * (.27 + .19 * (flow % 3));
-            mesh.ribbon(t -> ArcaneMesh.radial(center.add(0, depth + .18 * Math.sin(t * 7 + age * .05), 0), EAST, SOUTH,
-                            radius * (.21 + .68 * t), phase - t * 2.1),
-                    16, UP, .15, ABYSS, WATER, drain * rise * .52F);
-        }
-        for (int wave = 0; wave < 3; wave++) {
-            double phase = wave * TURN / 3 + age * .073;
-            double bandRadius = radius * (.25 + .27 * wave);
-            for (int section = 0; section < slices; section++) {
-                double a = phase + section * TURN / slices, b = phase + (section + 1) * TURN / slices;
-                float brightness = (float) Math.pow(.5 + .5 * Math.sin(a * 3 - age * .09 + wave), 2);
-                double r1 = bandRadius + .42 * Math.sin(a * 4 + age * .08);
-                double r2 = bandRadius + .42 * Math.sin(b * 4 + age * .08);
-                mesh.line(surface(r1, a, height, age).add(0, .06, 0), surface(r2, b, height, age).add(0, .06, 0),
-                        UP, .15, FOAM, drain * rise * brightness * .52F);
+    private void inundation(AbyssWater water, float age) {
+        double drain = 1 - AbyssWater.ease((age - LeviathanDeluge.FLOOD_TICKS) / LeviathanDeluge.DRAIN_TICKS);
+        double rise = AbyssWater.out((age + 1) / 10);
+        double radius = LeviathanDeluge.RADIUS * AbyssWater.out((age + 1) / 8) * (.35 + .65 * drain), height = LeviathanDeluge.HEIGHT * rise * drain;
+        if (height < .025 || drain <= .001) { return; }
+        AbyssWater.Patch top = (u, v) -> surface(radius * v, u * TURN, height, age);
+        // Flat rings keep the current in blocks; the same water stands as a wall at the rim.
+        water.sheet(56, 12, top, AbyssWater.WATER.tile(18, 6).flow(.010, .012).dense(.44, .90).lit(.75), (u, v) -> drain);
+        AbyssWater.Patch wall = (u, v) -> {
+            Vec3 lip = surface(radius, u * TURN, height, age);
+            double lean = .55 * hillock(v) + .18 * Math.sin(u * TURN * 9 + v * 5 - age * .16);
+            return AbyssWater.around(new Vec3(center.x, center.y + (lip.y - center.y) * v, center.z), radius + lean, u * TURN);
+        };
+        water.sheet(64, 6, wall, AbyssWater.WATER.tile(28, 2).flow(.012, -.02).dense(.46, .90).lit(.7), (u, v) -> drain);
+        water.lace(96, (u, v) -> wall.at(u, 1 - v * (.13 + .08 * Math.sin(u * TURN * 7 + age * .05) + .05 * Math.sin(u * TURN * 17))).add(0, .06, 0), 30, .02, (u, v) -> drain * (.72 + .28 * Math.sin(u * TURN * 5 - age * .06)));
+        water.lace(96, (u, v) -> surface(radius * (1 - v * (.08 + .05 * Math.sin(u * TURN * 6 - age * .04))), u * TURN, height, age).add(0, .05, 0), 30, .02, (u, v) -> drain * .85);
+        water.ripple(center.add(0, .05, 0), UP, radius * (1.01 + .015 * Math.sin(age * .12)), 1.3, drain * .85);
+        water.flecks(56, 10, (u, v) -> top.at(u, .08 + .88 * v).add(0, .04, 0), 14, 5, .010, .012, (u, v) -> drain * rise * .62);
+        // Arms of foam turn over where the leviathan sank.
+        for (int arm = 0; arm < 5; arm++) {
+            double phase = arm * TURN / 5 + age * .035;
+            for (int half = -1; half < 2; half += 2) {
+                int turn = half;
+                water.lace(30, (u, v) -> surface(Math.max(.1, radius * (.07 + .82 * u) + turn * v * (.8 + .4 * Math.sin(u * 21 + phase))), phase + 2.7 * u, height, age).add(0, .07, 0), 9, .02, (u, v) -> drain * rise * .8 * AbyssWater.ease(u * 5) * (1 - .6 * u));
             }
         }
-        for (int i = 0; i < slices; i++) {
-            double a = i * TURN / slices, b = (i + 1) * TURN / slices;
-            mesh.line(surface(radius, a, height, age).add(0, .046, 0), surface(radius, b, height, age).add(0, .046, 0),
-                    UP, .073, FOAM, drain * rise * .84F);
+        // Life under the surface.
+        for (int i = 0; i < 6; i++) {
+            double lane = i * 1.31, r = radius * (.30 + .10 * i), deep = height * (.25 + .5 * AbyssWater.noise(i)), pace = age * (.030 + .006 * (i % 3)) * (i % 2 == 0 ? 1 : -1);
+            int turn = i % 2 == 0 ? 1 : -1;
+            AbyssLife.eel(water, t -> AbyssWater.around(center.add(0, deep + .22 * Math.sin(t * 9 - age * .35), 0), r + .3 * Math.sin(t * 7 - age * .3), lane + pace - t * turn * 3.4 / r), .16, age, drain * rise * .95);
         }
-        for (int i = 0; i < 42; i++) {
-            double t = (age * (.022 + .003 * (i % 4)) + i * .137) % 1;
-            double a = i * 2.399963 + age * .041;
-            double r = radius * (.14 + .82 * Math.sqrt((i + .8) / 42));
-            Vec3 point = center.add(Math.cos(a) * r, t * height, Math.sin(a) * r);
-            if (age > LeviathanDeluge.FLOOD_TICKS) { point = point.add(0, (1 - drain) * (1.5 + i % 4), 0); }
-            bubble(mesh, point, eye, .13 + .075 * (i % 5), drain * rise * (float) Math.sin(t * Math.PI));
+        for (int i = 0; i < 5; i++) {
+            AbyssLife.jelly(water, AbyssWater.around(center.add(0, height * (.42 + .22 * Math.sin(age * .02 + i)), 0), radius * (.36 + .12 * i), i * AbyssWater.GOLDEN + age * .006), .55 + .12 * (i % 3), age, i, drain * rise * .9);
         }
-        if (age > LeviathanDeluge.FLOOD_TICKS) {
-            double progress = (age - LeviathanDeluge.FLOOD_TICKS) / LeviathanDeluge.DRAIN_TICKS;
-            for (int i = 0; i < 24; i++) {
-                double angle = i * 2.399963;
-                double band = LeviathanDeluge.RADIUS * (.18 + .68 * Math.sqrt((i + .5) / 24));
-                Vec3 at = ArcaneMesh.radial(center.add(0, height + progress * (2.8 + i % 5), 0), EAST, SOUTH,
-                        band + progress * .55, angle);
-                bubble(mesh, at, eye, .12 + .11 * (i % 3), drain * .95F);
-            }
+        for (int i = 0; i < 60; i++) {
+            double t = Mth.frac(age * .016 * (.7 + .6 * AbyssWater.noise(i)) + AbyssWater.noise(i + 70)), r = radius * .95 * Math.sqrt(AbyssWater.noise(i + 140));
+            double up = age > LeviathanDeluge.FLOOD_TICKS ? (1 - drain) * (1.5 + i % 5) : 0;
+            water.sprite(AbyssWater.around(center.add(0, t * height + up, 0), r, i * AbyssWater.GOLDEN + age * .02), .10 + .16 * AbyssWater.noise(i + 5), AbyssWater.BUBBLE, 0xFFFFFF, Math.min(1, drain * 2) * AbyssWater.hill(t) * 1.6);
+        }
+        for (int i = 0; i < 26; i++) {
+            double a = i * AbyssWater.GOLDEN + age * .008, r = radius * Math.sqrt(AbyssWater.noise(i + 33)) * .95;
+            water.glow(AbyssWater.around(center.add(0, height * AbyssWater.noise(i + 66), 0), r, a), .20, i % 3 == 0 ? AbyssWater.VIOLET : AbyssWater.LUMEN, drain * (.45 + .4 * Math.sin(age * .12 + i)));
         }
     }
+
+    private static double hillock(double v) { return Math.sin(Math.PI * v); }
 
     private Vec3 surface(double radius, double angle, double height, float age) {
-        double wave = (.28 * Math.sin(radius * 1.05 - age * .25) + .16 * Math.sin(angle * 5 + radius * .77 + age * .16))
-                * Math.min(1, height / 2) * Math.min(1, radius);
+        double wave = (.30 * Math.sin(radius * 1.05 - age * .25) + .18 * Math.sin(angle * 5 + radius * .77 + age * .16))
+                * Math.min(1, height / 2) * Math.min(1, radius * .5) - 1.3 * Math.exp(-radius * radius * .06) * Math.min(1, height / 4);
         return center.add(Math.cos(angle) * radius, height + wave, Math.sin(angle) * radius);
-    }
-
-    private static void bubble(ArcaneMesh mesh, Vec3 point, Vec3 eye, double radius, float alpha) {
-        Vec3 toward = eye.subtract(point).normalize();
-        Vec3 side = LeviathanBiteView.side(toward), up = toward.cross(side).normalize();
-        mesh.ring(point, side, up, radius, 0, 12, .040, WATER, alpha * .62F);
-        mesh.ring(point, side, up, radius, 0, 12, .014, FOAM, alpha * .88F);
-        mesh.glowDisc(point.add(side.scale(-radius * .36)).add(up.scale(radius * .40)), side, up, radius * .29, FOAM, alpha * .89F);
-    }
-
-    private static int argb(int rgb, float alpha) { return ((int) (255 * Mth.clamp(alpha, 0, 1)) << 24) | rgb; }
-
-    private static void waterQuad(PoseStack stack, VertexConsumer vertices, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
-                                  Vec3 normal, int lower, int upper) {
-        waterVertex(stack, vertices, a, normal, lower);
-        waterVertex(stack, vertices, b, normal, lower);
-        waterVertex(stack, vertices, c, normal, upper);
-        waterVertex(stack, vertices, d, normal, upper);
-    }
-
-    private static void waterVertex(PoseStack stack, VertexConsumer vertices, Vec3 p, Vec3 normal, int color) {
-        vertices.addVertex(stack.last().pose(), (float) p.x, (float) p.y, (float) p.z)
-                .setColor(color).setUv(.94F, .94F).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
-                .setNormal(stack.last(), (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     Vec3 shake(Vec3 position, float tick) {

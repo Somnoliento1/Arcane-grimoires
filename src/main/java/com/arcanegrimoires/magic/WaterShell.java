@@ -68,7 +68,8 @@ public final class WaterShell {
     }
 
     static void body(Cast c){
-        c.effect(c.caster,MobEffects.ABSORPTION,BODY_TICKS,2);
+        // The same absorption, without the swirls of the game over the water of the bubble.
+        c.caster.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,BODY_TICKS,2,false,false,true),c.caster);
         var old=BODIES.get(c.caster);if(old!=null)old.close(false);
         var ward=new Ward(c,c.caster,BODY);
         BODIES.put(c.caster,ward);ward.sync();
@@ -154,22 +155,11 @@ public final class WaterShell {
             int age=age();
             if(mode==BODY){
                 if(age>=BODY_TICKS||target.getAbsorptionAmount()<=.001F){close(true);return;}
-                if(age%4==0)healingSpiral(age);
             }else{
                 target.setAirSupply(target.getMaxAirSupply());
                 vision();
             }
             if(age%20==0)sync();
-        }
-        void healingSpiral(int age){
-            // A few points rising around the bubble instead of the old horizontal rings.
-            for(int i=0;i<3;i++){
-                double t=(age*.018+i/3.0)%1,a=age*.16+i*Math.PI*2/3;
-                double radius=.77+.15*Math.sin(Math.PI*t);
-                Vec3 p=target.position().add(Math.cos(a)*radius,.15+2*t,Math.sin(a)*radius);
-                var type=i==0?ParticleTypes.NAUTILUS:i==1?ParticleTypes.GLOW:ParticleTypes.BUBBLE_POP;
-                level.sendParticles(type,p.x,p.y,p.z,1,.025,.045,.025,.008);
-            }
         }
         void vision(){
             if(!target.isEyeInFluid(FluidTags.WATER)){clearVision();return;}
@@ -210,7 +200,6 @@ public final class WaterShell {
                 Vec3 p=point();
                 level.playSound(null,p.x,p.y,p.z,SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,SoundSource.PLAYERS,.92F,1.18F);
                 double spread=mode==BODY?.66:.23;
-                level.sendParticles(ParticleTypes.SPLASH,p.x,p.y,p.z,mode==BODY?24:12,spread,spread,spread,.06);
                 level.sendParticles(ParticleTypes.BUBBLE_POP,p.x,p.y,p.z,mode==BODY?16:8,spread,spread,spread,.04);
             }
             var packet=cue(-1);

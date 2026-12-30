@@ -80,15 +80,13 @@ public final class PressureBurst {
                 if(cast.strike(target,source,DAMAGE))ElementalCombos.touch(cast,target);
                 if(target.isAlive())cast.push(target,direction.scale(PUSH));
                 impacts.add(contact.point());
-                cast.particles(ParticleTypes.SPLASH,contact.point(),7,.18,.055);
             }
             Vec3 tail=from.lerp(to,.48);
             cast.particles(ParticleTypes.BUBBLE_POP,tail,5,.12,.022);
-            cast.particles(ParticleTypes.SPLASH,tail,5,.13,.025);
             remaining-=travel;
             boolean blocked=route==null&&block.getType()!=HitResult.Type.MISS;
             boolean end=blocked||remaining<=1e-6;
-            if(blocked)cast.particles(ParticleTypes.SPLASH,to,12,.20,.065);
+            if(blocked)cast.particles(ParticleTypes.BUBBLE_POP,to,8,.20,.045);
             ArcaneVisuals.pressureTrace(cast,shot,step,from,to,direction,end,impacts);
             if(route!=null){cursor=route.exit();redirectDelay=step+3;}else cursor=to;
             step++;

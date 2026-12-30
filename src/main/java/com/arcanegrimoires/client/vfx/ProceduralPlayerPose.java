@@ -150,7 +150,8 @@ public final class ProceduralPlayerPose {
         add(model.rightLeg, base.rightLeg * (1 - moving) + sprint * .18F, .035F * (element - 5), .03F, weight);
         add(model.leftLeg, base.leftLeg * (1 - moving) + sprint * .18F, -.035F * (element - 5), -.03F, weight);
         // Fin del Espacio moves with its own animation, see SpellPose.
-        if (casting && cast.visual.shape() != SpellVisual.Shape.BIG_BANG && !CrimsonScene.draws(cast.visual.shape())) {
+        if (casting && cast.visual.shape() != SpellVisual.Shape.BIG_BANG && !CrimsonScene.draws(cast.visual.shape())
+                && (firstPersonHand || !TideGestures.draws(cast.visual.shape()))) {
             CastChoreography.paint(model, cast, poseAge, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
                     moving, !player.onGround(), partial);
         }
@@ -239,7 +240,7 @@ public final class ProceduralPlayerPose {
         }
         CasterGesture.root(player, stack, partial);
         var cast = avatar.cast;
-        if (cast == null) { return; }
+        if (cast == null || TideGestures.draws(cast.visual.shape())) { return; }
         float age = cast.poseAge(partial);
         if (CastChoreography.active(cast, age, partial)) { CastChoreography.root(stack, cast, age, yaw, partial); }
     }

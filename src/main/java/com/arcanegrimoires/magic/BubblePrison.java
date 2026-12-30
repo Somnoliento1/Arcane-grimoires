@@ -148,7 +148,6 @@ public final class BubblePrison {
 
     private Vec3 head(){return target.position().add(0,target.getEyeHeight(),0);}
     private void burst(Vec3 p,boolean sound){
-        cast.level.sendParticles(ParticleTypes.SPLASH,p.x,p.y,p.z,22,.48,.32,.48,.12);
         cast.level.sendParticles(ParticleTypes.BUBBLE_POP,p.x,p.y,p.z,12,.44,.28,.44,.045);
         if(sound){
             cast.sound(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP,p,.92F,1.05F);

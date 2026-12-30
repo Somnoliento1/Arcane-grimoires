@@ -29,20 +29,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
- * Makes the victims of Sobrecarga Neural convulse, each with the clip that suits how its body is built. It works on any
- * vanilla-style model, also those of other mods, and on the GeckoLib creatures of this one.
+ * Makes the victims of Sobrecarga Neural convulse and those of Prisión de Burbuja drown, each with the clip that suits how
+ * its body is built. It works on any vanilla-style model, also those of other mods, and on the GeckoLib creatures of this one.
  */
 public final class ShockPose {
     /** From this health on nobody falls: the discharge only makes them stagger. */
     private static final float STRONG = 100;
+    static final String SHOCK = "shock", DROWN = "drown";
+    private static final Pattern HEAD = Pattern.compile("(center_|main_|real_)?head[23]?|cabeza");
 
     private record Label(String name, WeakReference<ModelPart> parent) {}
 
     private record Saved(ModelPart part, PartPose pose) {}
 
-    private record Beat(float time, boolean mirrored, float weight) {}
+    private record Beat(String folder, float time, boolean mirrored, float weight) {
+        ShockClip clip(ShockBody body) { return ShockClip.of(folder, body.build.clip); }
+    }
 
     private record Joint(ModelPart part, String name, int parent) implements ShockBody.Joint {
         @Override public float side() { return part.getInitialPose().x; }
@@ -121,15 +127,18 @@ public final class ShockPose {
     private static Beat beat(LivingEntity entity, float partial) {
         float age = CrimsonScene.convulsion(entity.getId(), partial);
         int ticks = CrimsonScene.convulsionTicks(entity.getId());
-        if (age < 0 || age >= ticks || entity.isDeadOrDying()) { return null; }
+        boolean shocked = age >= 0 && age < ticks;
+        if (!shocked && !ArcaneScene.drowning(entity) || entity.isDeadOrDying()) { return null; }
         // Whoever is crushed by Gravedad Soberana cannot even convulse: two poses at once would not come undone in order.
         if (WeightPose.sample(entity, partial) != null) { return null; }
+        boolean mirrored = (entity.getId() & 1) == 1;
+        if (!shocked) { return new Beat(DROWN, ArcaneScene.drowned(entity, partial), mirrored, ArcaneScene.drowns(entity, partial)); }
         // The last blow arrives to everyone at once, but until then nobody trembles exactly like the one beside.
         float drift = age < 40 ? 2.4F * Mth.sin(entity.getId() * 2.4F) * Mth.sin(age / 40 * Mth.PI) : 0;
-        return new Beat(age + drift, (entity.getId() & 1) == 1, smooth(age / 2) * smooth((ticks - age) / 8));
+        return new Beat(SHOCK, age + drift, mirrored, smooth(age / 2) * smooth((ticks - age) / 8));
     }
 
-    private static float smooth(float value) {
+    static float smooth(float value) {
         float t = Mth.clamp(value, 0, 1);
         return t * t * (3 - 2 * t);
     }
@@ -146,7 +155,7 @@ public final class ShockPose {
         if (beat == null) { return; }
         var parts = PARTS.computeIfAbsent(model, ShockPose::joints);
         var body = BODIES.computeIfAbsent(model, ignored -> new ShockBody(parts, entity.getMaxHealth() >= STRONG, model instanceof CreeperModel));
-        var clip = ShockClip.of(body.build.clip);
+        var clip = beat.clip(body);
         float force = force(entity, body);
         boolean held = entity.isPassenger() || entity.hasPose(Pose.SLEEPING) || entity instanceof TamableAnimal pet && pet.isInSittingPose();
         drawing = model;
@@ -163,6 +172,55 @@ public final class ShockPose {
         move(tried, clip.pivot() / 16, grow);
         MOVE.y -= Math.max(0, lowest(model, parts, tried) - floor);
         move(stack, clip.pivot() / 16, grow);
+        if (beat.folder.equals(DROWN)) {
+            var pose = new PoseStack();
+            pose.mulPose(stack.last().pose());
+            ArcaneScene.victimBody(entity, partial, true, each -> corners(model, parts, pose, each));
+            if (body.build == ShockBody.Build.BLOB) { whole(entity, each -> corners(model, parts, pose, each)); }
+            else { tell(entity, parts, stack, partial); }
+        }
+    }
+
+    /** Where the head of whoever drowns has ended up: the water has to close around it. */
+    private static void tell(LivingEntity entity, List<Joint> parts, PoseStack stack, float partial) {
+        if (entity.isBaby()) { return; }
+        int head = -1;
+        float bulk = 0;
+        for (int i = 0; i < parts.size(); i++) {
+            float size = HEAD.matcher(parts.get(i).name).matches() ? ShockFloor.bulk(parts.get(i).part) : 0;
+            if (size > bulk) {
+                head = i;
+                bulk = size;
+            }
+        }
+        if (head < 0) {
+            faceless(entity, partial);
+            return;
+        }
+        var pose = new PoseStack();
+        pose.mulPose(stack.last().pose());
+        var chain = new ArrayList<ModelPart>();
+        for (int i = head; i >= 0; i = parts.get(i).parent) { chain.addFirst(parts.get(i).part); }
+        for (var part : chain) { part.translateAndRotate(pose); }
+        var box = ShockFloor.box(parts.get(head).part, pose);
+        ArcaneScene.victimHead(entity, box[0], box[1].distance(box[0]), true);
+    }
+
+    /** Slimes and the like are only a head: all of it goes under. */
+    private static void whole(LivingEntity entity, Consumer<Consumer<Vector3f>> body) {
+        var low = new Vector3f(Float.POSITIVE_INFINITY);
+        var high = new Vector3f(Float.NEGATIVE_INFINITY);
+        body.accept(corner -> {
+            low.min(corner);
+            high.max(corner);
+        });
+        ArcaneScene.victimHead(entity, low.add(high, new Vector3f()).mul(.5F), high.distance(low) * .5F, true);
+    }
+
+    /** Nobody has said which part of this one is the head. */
+    private static void faceless(LivingEntity entity, float partial) {
+        var middle = entity.getPosition(partial).add(0, entity.getBbHeight() / 2, 0);
+        ArcaneScene.victimHead(entity, middle.toVector3f(), Math.max(entity.getBbWidth(), entity.getBbHeight()) * .66F, false);
     }
 
     private static void move(PoseStack stack, float height, float grow) {
@@ -173,14 +231,18 @@ public final class ShockPose {
     }
 
     private static float lowest(EntityModel<?> model, List<Joint> parts, PoseStack stack) {
+        float[] low = {Float.NEGATIVE_INFINITY};
+        corners(model, parts, stack, corner -> low[0] = Math.max(low[0], corner.y));
+        return low[0];
+    }
+
+    private static void corners(EntityModel<?> model, List<Joint> parts, PoseStack stack, Consumer<Vector3f> each) {
         if (model.young && model instanceof AgeableListModel<?>) {
             // The game draws these at half their size, except for the head.
             stack.scale(.5F, .5F, .5F);
             stack.translate(0, ShockFloor.VANILLA, 0);
         }
-        float low = Float.NEGATIVE_INFINITY;
-        for (var part : parts) { if (part.parent < 0) { low = ShockFloor.lowest(part.part, stack, low); } }
-        return low;
+        for (var part : parts) { if (part.parent < 0) { ShockFloor.corners(part.part, stack, each); } }
     }
 
     /** Wool, clothes and other copies of the body, which the game has posed again on their own. */
@@ -204,7 +266,7 @@ public final class ShockPose {
                 || layer instanceof CrossedArmsItemLayer)) { return; }
         var body = BODIES.get(drawing);
         if (body == null || SAVED.isEmpty()) { return; }
-        var centre = body.trunk(ShockClip.of(body.build.clip), beat.time, beat.mirrored, force(entity, body), TURN);
+        var centre = body.trunk(beat.clip(body), beat.time, beat.mirrored, force(entity, body), TURN);
         stack.translate(centre.x / 16, centre.y / 16, centre.z / 16);
         stack.mulPose(new Quaternionf().slerp(TURN, beat.weight));
         stack.translate(-centre.x / 16, -centre.y / 16, -centre.z / 16);
@@ -270,7 +332,7 @@ public final class ShockPose {
         var root = bones.iterator().next();
         while (root.getParent() != null) { root = root.getParent(); }
         var body = GEO_BODIES.computeIfAbsent(root, ignored -> new ShockBody(geoJoints(bones), entity.getMaxHealth() >= STRONG, false));
-        var clip = ShockClip.of(body.build.clip);
+        var clip = now.clip(body);
         float force = force(entity, body);
         BENT.put(model, bones.stream().map(bone -> new Bent(bone, bone.getRotX(), bone.getRotY(), bone.getRotZ(), bone.getPosX(), bone.getPosY(), bone.getPosZ())).toList());
         var roots = roots(bones);
@@ -280,6 +342,32 @@ public final class ShockPose {
         float lift = Math.max(0, floor - lowest(roots)) * 16;
         for (var bone : roots) { bone.setPosY(bone.getPosY() + lift); }
         for (var bone : bones) { bone.resetStateChanges(); }
+        if (now.folder.equals(DROWN)) {
+            tell(entity, bones, partial);
+            var feet = new PoseStack();
+            feet.translate(entity.getX(), entity.getY(), entity.getZ());
+            feet.scale(entity.getScale(), entity.getScale(), entity.getScale());
+            ArcaneScene.victimBody(entity, 1, false, each -> { for (var bone : roots) { ShockFloor.corners(bone, feet, each); } });
+        }
+    }
+
+    private static void tell(LivingEntity entity, Iterable<GeoBone> bones, float partial) {
+        GeoBone head = null;
+        int bulk = 0;
+        for (var bone : bones) {
+            if (HEAD.matcher(bone.getName().toLowerCase(java.util.Locale.ROOT)).matches() && bone.getCubes().size() > bulk) {
+                head = bone;
+                bulk = bone.getCubes().size();
+            }
+        }
+        if (head == null) {
+            faceless(entity, partial);
+            return;
+        }
+        var box = ShockFloor.box(head);
+        float yaw = Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot);
+        var at = box[0].rotateY((180 - yaw) * Mth.DEG_TO_RAD, new Vector3f()).mul(entity.getScale()).add(entity.getPosition(partial).toVector3f());
+        ArcaneScene.victimHead(entity, at, box[1].distance(box[0]) * entity.getScale(), false);
     }
 
     private static float lowest(Set<GeoBone> roots) {
