@@ -19,6 +19,8 @@ import net.minecraft.util.Mth;
 import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
 
 /** Depth-tested immune-player mask. The final shader preserves the ORIGINAL pixels under the silhouette. */
 final class ChronostasisGrade {
@@ -27,6 +29,7 @@ final class ChronostasisGrade {
     private static RenderTarget target;
     private static int width,height;
     private static ByteBufferBuilder vertices;
+    private static LinkedHashMap<RenderType,ByteBufferBuilder> glints;
     private static boolean maskReady,capturing;
     private ChronostasisGrade(){}
 
@@ -39,7 +42,8 @@ final class ChronostasisGrade {
     private static void reset(){
         if(chain!=null)chain.close();
         if(vertices!=null)vertices.close();
-        chain=null;target=null;vertices=null;width=height=0;maskReady=false;capturing=false;
+        if(glints!=null)glints.values().forEach(ByteBufferBuilder::close);
+        chain=null;target=null;vertices=null;glints=null;width=height=0;maskReady=false;capturing=false;
     }
     private static boolean prepare(Minecraft client){
         RenderTarget main=client.getMainRenderTarget();
@@ -62,7 +66,14 @@ final class ChronostasisGrade {
         RenderTarget main=client.getMainRenderTarget(),mask=chain.getTempTarget("chronostasis_immune");
         if(mask==null)return;
         if(vertices==null)vertices=new ByteBufferBuilder(262144);
-        var buffers=MultiBufferSource.immediate(vertices);
+        if(glints==null){
+            // An enchanted item writes its glint and its own model at once. Like in vanilla, each glint needs a buffer
+            // of its own: with a single one, asking for the second closes the first and the game crashes.
+            glints=new LinkedHashMap<>();
+            for(var type:List.of(RenderType.armorEntityGlint(),RenderType.glint(),RenderType.glintTranslucent(),
+                    RenderType.entityGlint(),RenderType.entityGlintDirect()))glints.put(type,new ByteBufferBuilder(type.bufferSize()));
+        }
+        var buffers=MultiBufferSource.immediateWithBuffers(glints,vertices);
         // Copy scene depth after world entities and terrain so bodies behind walls
         // cannot mark foreground pixels. Clear only the offscreen color/depth.
         mask.setClearColor(0,0,0,0);
