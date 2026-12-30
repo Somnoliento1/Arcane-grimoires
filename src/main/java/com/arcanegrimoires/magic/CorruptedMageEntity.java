@@ -44,7 +44,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.EnumSet;
 
-public final class CorruptedMageEntity extends Monster implements GeoEntity {
+public final class CorruptedMageEntity extends Monster implements GeoEntity, GrimoireMage {
     public static final double ATTACK_RANGE = 20;
     public static final float SPELL_DAMAGE_SCALE = .35F;
     private static final int OPEN_TICKS = 40, CLOSE_TICKS = 24;
@@ -112,16 +112,17 @@ public final class CorruptedMageEntity extends Monster implements GeoEntity {
         goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this,.65));
         goalSelector.addGoal(4, new LookAtPlayerGoal(this,Player.class,8));
         goalSelector.addGoal(5, new RandomLookAroundGoal(this));
-        targetSelector.addGoal(1, new HurtByTargetGoal(this,CorruptedMageEntity.class));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this,GrimoireMage.class));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this,Player.class,true));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this,IronGolem.class,true));
     }
 
     @Override public boolean isAlliedTo(Entity entity) {
-        return entity instanceof CorruptedMageEntity || super.isAlliedTo(entity);
+        return entity instanceof GrimoireMage || super.isAlliedTo(entity);
     }
 
-    boolean spellEnemy(LivingEntity entity) {
+    @Override
+    public boolean spellEnemy(LivingEntity entity) {
         if (entity == this || !entity.isAlive() || entity.level() != level() || entity.isSpectator()
                 || isAlliedTo(entity) || entity.isAlliedTo(this)) return false;
         if (entity instanceof Player player) return !player.isCreative();

@@ -85,6 +85,10 @@ public final class Cast {
                 CorruptedMageEntity.SPELL_DAMAGE_SCALE, 1);
     }
 
+    Cast(ElementalMageEntity mage, LivingEntity target, AbstractGrimoire book) {
+        this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(), 1, 1);
+    }
+
     private Cast(ServerPlayer player, LivingEntity caster, AbstractGrimoire book, int visualSlot, Vec3 direction, float damageScale, double radiusScale) {
         this.player = player;
         this.caster = caster;
@@ -111,7 +115,7 @@ public final class Cast {
     }
 
     Vec3 currentAim() {
-        if (caster instanceof CorruptedMageEntity mage && mage.getTarget() != null && enemy(mage.getTarget())) {
+        if (caster instanceof GrimoireMage mage && mage.getTarget() != null && enemy(mage.getTarget())) {
             return mage.getTarget().getBoundingBox().getCenter().subtract(caster.getEyePosition()).normalize();
         }
         return player == null ? look : player.getLookAngle().normalize();
@@ -204,14 +208,14 @@ public final class Cast {
     }
 
     public boolean enemy(LivingEntity entity) {
-        return player != null ? SpellEffects.validTarget(player, entity) : ((CorruptedMageEntity) caster).spellEnemy(entity);
+        return player != null ? SpellEffects.validTarget(player, entity) : ((GrimoireMage) caster).spellEnemy(entity);
     }
 
     boolean allied(LivingEntity entity) {
         return entity == caster || caster.isAlliedTo(entity)
                 || (player != null && (SpellEffects.alliedSummon(player, entity)
                     || entity instanceof ServerPlayer other && (!level.getServer().isPvpAllowed() || !player.canHarmPlayer(other))))
-                || (player == null && entity instanceof CorruptedMageEntity);
+                || (player == null && entity instanceof GrimoireMage);
     }
 
     public boolean hostileProjectile(Projectile projectile) {
@@ -493,7 +497,7 @@ public final class Cast {
             Vec3 from = cursor[0];
             Vec3 to = from.add(velocity);
             var block = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE, player));
+                    ClipContext.Fluid.NONE, caster));
             Vec3 impact = block.getLocation();
             var route = age >= redirectDelay[0] ? SpatialPortals.route(level, from, impact, velocity) : null;
             if (route != null) { impact = route.crossing(); }
