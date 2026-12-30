@@ -143,6 +143,7 @@ public final class SaberChallenge {
         saber.setYBodyRot(facing);
         saber.setYHeadRot(facing);
         if (duel) saber.challenge(player);
+        saber.arrive();
         return player.serverLevel().addFreshEntity(saber);
     }
 

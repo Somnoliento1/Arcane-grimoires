@@ -99,6 +99,7 @@ public final class BlenderClipChecks {
         plunge();
         planet();
         well();
+        saber();
 
         var places = StoneOrbit.places();
         int left = (1 << StoneOrbit.STONES) - 1;
@@ -140,6 +141,56 @@ public final class BlenderClipChecks {
         require(GravityWell.entry(new Vec3(3, 1, 0), new Vec3(9, 1, 0), middle, 6) == 0, "what is already inside is caught at once");
         require(GravityWell.entry(new Vec3(9, 1, 0), new Vec3(12, 1, 0), middle, 6) > 1 && GravityWell.entry(new Vec3(9, 1, 7), new Vec3(-9, 1, 7), middle, 6) > 1
                 && GravityWell.entry(new Vec3(12, 1, 0), new Vec3(9, 1, 0), middle, 6) > 1, "what goes away, passes by or is still far is left alone");
+    }
+
+    /** Everything that Saber does in her duel. The game takes the time of each blow from these files. */
+    private static void saber() {
+        var marks = java.util.Map.of(
+                "combo", List.of("corte 1", "corte 2", "corte 3", "encadena"), "estocada", List.of("sale", "llega", "encadena"),
+                "martillo", List.of("suelta", "encadena"), "avalon", List.of("aparece", "abre"), "quiebra", List.of("cae", "levanta"),
+                "excalibur", List.of("alza", "fija", "suelta", "termina"), "llegada", List.of("levanta", "ojos", "guardia"),
+                "derrota", List.of("rodilla", "alza", "disuelve"), "esquiva", List.of("salta", "cae"), "vaina_abre", List.of("abre"));
+        var bones = new java.util.HashSet<String>();
+        read("geo/saber.geo").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")
+                .forEach(bone -> bones.add(bone.getAsJsonObject().get("name").getAsString()));
+        for (var name : SaberRig.clips()) {
+            var clip = new BlenderClip(read("saber/" + name));
+            var game = com.arcanegrimoires.boss.SaberClip.of(name);
+            require(game.ticks() == clip.mark("fin"), name + " lasts the same for the game and for who sees it");
+            int before = 0;
+            for (var mark : marks.getOrDefault(name, List.of())) {
+                require(game.mark(mark) > before && game.mark(mark) < game.ticks(), name + " has its marks in order: " + mark);
+                before = game.mark(mark);
+            }
+            clip.parts().keySet().forEach(part -> require(bones.contains(part) || part.equals("avance"), name + " moves " + part + ", which the model does not have"));
+            boolean plates = name.startsWith("vaina");
+            clip.parts().keySet().forEach(part -> require(part.startsWith(SaberRig.PLATE) == plates, name + " moves " + part + ", which is of the other animation"));
+            if (plates) { for (int i = 0; i < 10; i++) { require(clip.part(SaberRig.PLATE + i) != null, name + " moves the plate " + i); } }
+            else { attached("saber", clip, 1); }
+            for (float tick = 0; tick <= game.ticks(); tick += .25F) {
+                float drawn = clip.part("avance") == null ? 0 : clip.part("avance").at(BlenderClip.Z, tick) / 16;
+                require(Math.abs(game.ahead(tick) - drawn) < 1E-3, name + " takes her as far as it is drawn");
+            }
+        }
+        for (var loop : List.of("guardia", "reposo", "avanza", "costado", "corre", "vaina")) {
+            var clip = new BlenderClip(read("saber/" + loop));
+            same(loop, clip, 0, clip.mark("fin"));
+        }
+        for (var walk : List.of("avanza", "costado", "corre")) { require(new BlenderClip(read("saber/" + walk)).mark("zancada") > 0, walk + " says how long its stride is"); }
+        // The guard is where everything starts and ends, so no attack begins with a jump.
+        var guard = new BlenderClip(read("saber/guardia"));
+        for (var name : List.of("combo", "estocada", "martillo", "excalibur", "avalon", "quiebra", "esquiva")) {
+            var clip = new BlenderClip(read("saber/" + name));
+            for (var part : List.of("torso", "head", "right-arm", "left-arm", "right-leg", "left-leg", "excalibur")) {
+                float[] still = new float[BlenderClip.CHANNELS], pose = new float[BlenderClip.CHANNELS];
+                for (int frame : new int[]{0, clip.mark("fin")}) {
+                    guard.part(part).sample(0, still);
+                    clip.part(part).sample(frame, pose);
+                    BlenderClip.nearest(pose, still[BlenderClip.RX], still[BlenderClip.RY], still[BlenderClip.RZ]);
+                    for (int i = BlenderClip.RX; i <= BlenderClip.RZ; i++) { require(Math.abs(pose[i] - still[i]) < .2F, name + ": " + part + " is not in guard on frame " + frame); }
+                }
+            }
+        }
     }
 
     /** Every body against the wall, and the caster and the ground that stands up. */
@@ -223,7 +274,9 @@ public final class BlenderClipChecks {
     }
 
     /** Bones turn around their joints. Only what hangs straight from the root may move away, like a skirt that stays on the ground. */
-    private static void attached(String name, BlenderClip clip) {
+    private static void attached(String name, BlenderClip clip) { attached(name, clip, .5F); }
+
+    private static void attached(String name, BlenderClip clip, float most) {
         var parents = new HashMap<String, String>();
         read("geo/" + name.replace("_desarmada", "") + ".geo").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> {
             var parent = bone.getAsJsonObject().get("parent");
@@ -234,7 +287,7 @@ public final class BlenderClipChecks {
             for (int frame = 0; frame <= clip.mark("fin"); frame++) {
                 for (int i = BlenderClip.X; i <= BlenderClip.Z; i++) {
                     float gap = Math.abs(track.at(i, frame));
-                    require(gap < .5F, name + ": " + part + " comes off " + parents.get(part) + " by " + gap + " on frame " + frame);
+                    require(gap < most, name + ": " + part + " comes off " + parents.get(part) + " by " + gap + " on frame " + frame);
                 }
             }
         });

@@ -291,7 +291,8 @@ public final class ArcaneVisuals {
                 buf.readResourceLocation());
     }
 
-    public enum SaberEffect { SLASH, CHARGE, BEAM, DODGE, DRAW, SHEATHE, PLAYER_BEAM, DEFEAT }
+    /** What happens away from her body. The rest is drawn from the animation she is playing. */
+    public enum SaberEffect { GUST, BEAM, DEFLECT, PLAYER_BEAM }
 
     public record ThornLeap(int player, Phase phase) implements CustomPacketPayload {
         public enum Phase { RISE, SLAM, CANCEL }

@@ -58,7 +58,6 @@ public final class ArcaneScene {
     private static final List<SaberCombatView> SABER_EFFECTS = new ArrayList<>();
     private static final Map<Integer, ThornBeastView.Leap> THORN_LEAPS = new HashMap<>();
     private static final Map<Integer, ThornBeastView> THORN_LASHES = new HashMap<>();
-    private static final Map<Integer, SaberBladeView> SABER_BLADES = new HashMap<>();
     private static final List<FallingMagic> DROPS = new ArrayList<>();
     private static final List<WallFlash> WALL_FLASHES = new ArrayList<>();
     private static final Map<Integer, Integer> MAGMA_STUNS = new HashMap<>();
@@ -661,7 +660,7 @@ public final class ArcaneScene {
             boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
             boolean lifted = AVATARS.values().stream().anyMatch(avatar -> avatar.lift != null);
             boolean swordCharge = world.players().stream().anyMatch(com.arcanegrimoires.boss.ExcaliburItem::isCharging);
-            if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || !SABER_BLADES.isEmpty() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
+            if (swordCharge || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
                     || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
                     || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()
                     || !SOLAR_PILLARS.isEmpty()
@@ -704,10 +703,12 @@ public final class ArcaneScene {
                         }
                     }
                 }
+                // Without depth, so that the lights that cross do not cut each other.
+                var saberLight = new ArcaneMesh(stack, effectBuffers.getBuffer(AshFire.LIGHT));
+                SaberView.render(saberLight, eye, partial);
                 for (var effect : SABER_EFFECTS) {
-                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberMesh, tick + partial);
+                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberLight, eye, tick + partial);
                 }
-                SABER_BLADES.values().forEach(blade -> blade.render(saberMesh, eye, tick + partial));
                 ChronostasisClient.render(stack,effectBuffers,mesh.twoSided(),dark.twoSided(),eye,tick,partial);
                 STORAGE_RIFTS.forEach((id,opening)->{
                     var entity=world.getEntity(id);
@@ -906,12 +907,11 @@ public final class ArcaneScene {
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
         CrimsonScene.update(world);
-        SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
+        SABER_EFFECTS.removeIf(effect -> effect.finished(tick));
+        SaberView.update(world);
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
         THORN_LASHES.values().removeIf(lash -> lash.expired(tick));
-        SABER_BLADES.entrySet().removeIf(entry -> entry.getValue().stale(tick)
-                || world.getEntity(entry.getKey()) == null);
         STORAGE_RIFTS.entrySet().removeIf(e->tick-e.getValue().start()>=14);
         ChronostasisClient.tick(client, world, tick);
         EFFECTS.removeIf(effect -> effect.age(0) > (effect.impact ? 14 : effect.visual.duration()));
@@ -1024,7 +1024,7 @@ public final class ArcaneScene {
         SABER_EFFECTS.clear();
         THORN_LASHES.clear();
         THORN_LEAPS.clear();
-        SABER_BLADES.clear();
+        SaberView.clear();
         DROPS.clear();
         WALL_FLASHES.clear();
         MAGMA_STUNS.clear();
@@ -1508,6 +1508,7 @@ public final class ArcaneScene {
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) { novaShake = novaShake.add(rift.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(SaberView.shake(position, partial));
         novaShake = novaShake.add(WellView.shake(position, tick + partial));
         novaShake = novaShake.add(ImbueView.shake(position, tick + partial));
         novaShake = novaShake.add(CollapseView.shake(position, tick + partial));
@@ -1517,13 +1518,6 @@ public final class ArcaneScene {
         novaShake = novaShake.add(CrimsonScene.shake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
-    }
-
-    public static void saberBlade(com.arcanegrimoires.boss.SaberBossEntity saber, Vec3 heel, Vec3 tip,
-                                  float scale, float partial) {
-        if (saber.level() != world || !Double.isFinite(tip.lengthSqr()) || heel.distanceToSqr(saber.position()) > 16) return;
-        SABER_BLADES.computeIfAbsent(saber.getId(), ignored -> new SaberBladeView())
-                .sample(saber.action(), heel, tip, scale, tick + partial);
     }
 
     static float excaliburReleaseAge(int playerId, float partial) {
