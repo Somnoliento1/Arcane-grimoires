@@ -35,6 +35,9 @@ public final class ChannelHud {
     public static boolean dodging() {
         return current != null && current.dodge && current.done < 0;
     }
+    public static boolean laserWindow(){
+        return current!=null && current.laser && current.owner==Minecraft.getInstance().player;
+    }
     private final ChannelTrial trial;
     private static int lastShape = -1;
     private final ChannelLayout layout;

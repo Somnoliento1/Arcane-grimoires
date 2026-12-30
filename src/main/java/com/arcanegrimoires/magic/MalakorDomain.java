@@ -84,12 +84,12 @@ public final class MalakorDomain {
         return p instanceof ServerPlayer && ACTIVE.stream().anyMatch(d->d.transferred ? d.members.containsValue(p) && d.boss.cinematic() : d.player==p);
     }
     public static boolean answer(ServerPlayer p, com.arcanegrimoires.net.ChannelPacket packet) {
-        for (var d : ACTIVE) if (d.player==p && d.transferred && p.level()==d.arena)
-            return d.boss.answer(packet);
+        for (var d : ACTIVE) if (d.transferred && p.level()==d.arena && d.members.containsValue(p))
+            return d.boss.answer(p,packet);
         return false;
     }
     static boolean ambushed(ServerPlayer p) {
-        for (var d : ACTIVE) if (d.player==p && d.boss.evading()) return true;
+        for (var d : ACTIVE) if (d.player==p && d.boss.evading() || d.boss.cutting(p)) return true;
         return false;
     }
     static void begin(ServerPlayer p,BlockPos pos) {

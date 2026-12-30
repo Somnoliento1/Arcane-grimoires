@@ -46,6 +46,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Integer> AMBUSH=SynchedEntityData.defineId(Malakor.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> EVADED=SynchedEntityData.defineId(Malakor.class,EntityDataSerializers.BOOLEAN);
     private DodgeWindow dodge;
+    private final Map<UUID,DodgeWindow> cutTrials=new HashMap<>();
     private Vec3 dashStart, dash;
     public int ambush(){ return entityData.get(AMBUSH); }
     public boolean evaded(){ return entityData.get(EVADED); }
@@ -97,6 +98,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
     }
     void unwatch(ServerPlayer member){
         bar.removePlayer(member);
+        closeCut(member);
         if(member!=room.player) return;
         closeNodes(member);
         if(action()==COPIES && laser>=0){
@@ -192,10 +194,14 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
         t=Mth.clamp(t,0,1);
         return t*t*(3-2*t);
     }
+    public boolean performingPattern(){
+        return action()==PATTERN && !phasing() && elapsed()<HANDS;
+    }
     public boolean immune(){
+        if(frenzy()) return false;
         if(ambush()>0) return !evaded() || ambush()<IMPACT || ambush()>=returnTick();
         return age()<INTRO || action()==DEFEAT || action()==FURY || action()==COPIES || action()==DESCENT
-                || action()==PATTERN && !phasing() && elapsed()<HANDS;
+                || performingPattern();
     }
     // Vanilla caps the computed attribute at 1024. Keep the extra health local to this boss.
     @Override public double getAttributeValue(Holder<Attribute> key) {
@@ -211,6 +217,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
     }
     @Override public boolean hurt(DamageSource src,float amount) {
         if (immune()) return false;
+        if(frenzy()) invulnerableTime=0;
         float before=getHealth();
         boolean hit=super.hurt(src,amount/partyScale);
         if(hit && room!=null && original==null && isAlive() && before>getHealth()
@@ -229,6 +236,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
         super.die(src);
         if (original!=null) original.lostCopy(this);
         else if (room!=null && isDeadOrDying() && action()!=DEFEAT) {
+            closeCuts();
             closeNodes(room.player);
             bolts.clear();
             bar.removeAllPlayers();
@@ -261,6 +269,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
         if(t>=DEATH_TICKS) room.victory();
     }
     @Override public void remove(RemovalReason reason) {
+        if(room!=null && !cutTrials.isEmpty()) closeCuts();
         if(copies!=null) for(var copy:copies) if(copy!=null && !copy.isRemoved()) copy.discard();
         if(room!=null && dodge!=null && !room.player.hasDisconnected()) closeNodes(room.player);
         bar.removeAllPlayers();
@@ -327,7 +336,13 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
         }
         boolean success(){ return correct==2; }
     }
-    boolean answer(ChannelPacket packet) {
+    boolean cutting(ServerPlayer p){return cutTrials.containsKey(p.getUUID());}
+    boolean answer(ServerPlayer p,ChannelPacket packet) {
+        if(action()==CUTS){
+            var trial=cutTrials.get(p.getUUID());
+            return trial!=null && trial.accept(WARNING+elapsed(),packet);
+        }
+        if(room.player!=p) return false;
         return dodge!=null && dodge.accept(action()==COPIES?WARNING+(beam()-ALIGNMENT)%LASER_STEP:ambush(),packet);
     }
 
@@ -615,8 +630,21 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
                         smash(w,p,landing(center(),mark(),seed(),i),9,2.45);
                 }
                 case CUTS -> {
-                    if(t==GUIDE) playSound(SoundEvents.WARDEN_SONIC_BOOM,1,.96f);
-                    if(t>=GUIDE && t<=GUIDE+SLASH) for(var victim:room.fighters()){
+                    if(t==0) beginCuts();
+                    if(t==GUIDE) {
+                        playSound(SoundEvents.WARDEN_SONIC_BOOM,1,.96f);
+                        for(var victim:room.fighters()){
+                            var trial=closeCut(victim);
+                            if(trial==null || !trial.success()) continue;
+                            // Even against a wall the whole sweep misses a successful dodge.
+                            struck.add(victim.getUUID());
+                            Vec3 step=sidestep(w,victim).scale(.39);
+                            victim.push(step.x,.12,step.z);
+                            victim.hurtMarked=true;
+                            w.sendParticles(GREEN,victim.getX(),victim.getY()+1,victim.getZ(),16,.3,.5,.3,.04);
+                        }
+                    }
+                    if(t>=GUIDE && t<=GUIDE+SLASH) for(var victim:List.copyOf(room.fighters())){
                         if(struck.contains(victim.getUUID())) continue;
                         for(int i=0;i<3;i++) {
                             Vec3 delta=victim.position().subtract(cutCenter(center(),seed(),i,t));
@@ -953,6 +981,26 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
         Vec3 goal=mark().subtract(pos).yRot(yaw);
         Vec3 fist=echoOffset(goal,side,frame).add(side*1.68,3.78,.26);
         return pos.add(fist.yRot(-yaw));
+    }
+    private void beginCuts(){
+        playSound(SoundEvents.BEACON_POWER_SELECT,1.4f,1.6f);
+        for(var member:room.fighters()){
+            if(UltimateChannel.active(member) || !ServerPlayNetworking.canSend(member,ChannelPacket.ID)) continue;
+            int pattern=random.nextInt(16);
+            var trial=new DodgeWindow(random.nextInt(),pattern);
+            cutTrials.put(member.getUUID(),trial);
+            ServerPlayNetworking.send(member,new ChannelPacket(trial.session,ChannelPacket.LASER,pattern));
+        }
+    }
+    private DodgeWindow closeCut(ServerPlayer p){
+        var trial=cutTrials.remove(p.getUUID());
+        if(trial!=null && !p.hasDisconnected())
+            ServerPlayNetworking.send(p,new ChannelPacket(trial.session,ChannelPacket.CLOSE,0));
+        return trial;
+    }
+    private void closeCuts(){
+        for(var member:room.fighters()) closeCut(member);
+        cutTrials.clear();
     }
     private void closeNodes(ServerPlayer p) {
         if(dodge!=null && !p.hasDisconnected()) ServerPlayNetworking.send(p,new ChannelPacket(dodge.session,ChannelPacket.CLOSE,0));

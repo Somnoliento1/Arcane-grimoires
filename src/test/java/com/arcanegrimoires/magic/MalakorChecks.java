@@ -202,7 +202,16 @@ public final class MalakorChecks {
                 throw new AssertionError("Rain bounds");
             near(fist(Vec3.ZERO,target,0,i,impact(i)),target.add(0,.48,0));
         }
-        if(targets.size()!=10 || GUIDE!=16) throw new AssertionError("Rain count or warning time");
+        if(targets.size()!=10 || GUIDE!=Malakor.DODGE_TICKS || cutPose(GUIDE)!=16 || cutPose(GUIDE+SLASH)!=16+SLASH)
+            throw new AssertionError("Rain count or laser timing");
+        var first=new Malakor.DodgeWindow(11,0);
+        var second=new Malakor.DodgeWindow(12,0);
+        first.accept(Malakor.WARNING,new ChannelPacket(11,0,1));
+        first.accept(Malakor.WARNING+GUIDE-1,new ChannelPacket(11,1,1));
+        second.accept(Malakor.WARNING,new ChannelPacket(12,0,1));
+        second.accept(Malakor.WARNING+1,new ChannelPacket(11,1,1));
+        second.accept(Malakor.WARNING+GUIDE,new ChannelPacket(12,1,1));
+        if(!first.success() || second.success()) throw new AssertionError("Cut QTE deadline or player isolation");
         int resolved=0;
         Malakor.DodgeWindow trial=null;
         for(int tick=ALIGNMENT;tick<SERIES;tick++) {
