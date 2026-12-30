@@ -22,7 +22,7 @@ import java.util.function.DoubleUnaryOperator;
  * the light go with the blade whatever is changed in Blender. What leaves her, like the gust or the beam, is in {@link SaberCombatView}.
  */
 public final class SaberView {
-    static final int GOLD = 0xFFB029, PALE = 0xFFE58A, WHITE = 0xFFF6DC, SKY = 0x8DDEFF, WIND = 0xD6F1FF, DEEP = 0x3F6BFF;
+    static final int AMBER = 0xFFA51E, GOLD = 0xFFB029, PALE = 0xFFE58A, WHITE = 0xFFF6DC, SKY = 0x8DDEFF, WIND = 0xD6F1FF, DEEP = 0x3F6BFF;
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final double SEEN_FROM = 88;
     /** Ticks that the trail of a cut stays in the air, and ticks around each cut in which there is one. */
@@ -50,6 +50,18 @@ public final class SaberView {
         view.heldAt = saber.tickCount + partial;
     }
 
+    /** How much of its own light the sword has, from the steel in the shade to a blade that is only light. */
+    public static float glowing(SaberBossEntity saber, float partial) {
+        var action = saber.action();
+        if (saber.isVeiled()) return 0;
+        float time = saber.clipTime(partial);
+        return switch (action) {
+            case EXCALIBUR -> Math.max(.25F, ease((time - 10) / 30) * (1 - .75F * ease((time - action.mark("suelta") - 12) / 20)));
+            case HAMMER -> Math.max(.25F, 1 - (time - action.mark("suelta")) / 16);
+            default -> .25F;
+        };
+    }
+
     static void update(ClientLevel level) {
         var viewer = Minecraft.getInstance().getCameraEntity();
         if (viewer == null) return;
@@ -65,8 +77,7 @@ public final class SaberView {
     static boolean visible() { return !VIEWS.isEmpty(); }
     static void clear() { VIEWS.clear(); }
 
-    static void render(ArcaneMesh mesh, Vec3 eye, float partial) {
-        var brush = new Brush(mesh, eye);
+    static void render(Brush brush, float partial) {
         for (var view : VIEWS.values()) if (!view.saber.isInvisible()) view.draw(brush, partial);
     }
 
@@ -189,7 +200,7 @@ public final class SaberView {
             brush.stroke(at, at.add(ray.scale(size)), .07, color, strength, 0);
             brush.stroke(at, at.subtract(ray.scale(size)), .07, color, strength, 0);
         }
-        brush.mote(at, size * .38, WHITE, strength);
+        brush.glow(at, size * .5, WHITE, strength);
     }
 
     /** What a cut leaves in the air: from the blade outwards, further than the steel goes. */
@@ -197,7 +208,7 @@ public final class SaberView {
         float from = mark - BEFORE, to = mark + AFTER, head = Math.min(time, to), tail = Math.max(from, time - TRAIL);
         if (time < from || head - tail < .05F) return;
         boolean veiled = saber.isVeiled();
-        int inner = veiled ? SKY : GOLD, outer = veiled ? WIND : WHITE, steps = Mth.ceil((head - tail) / .22F);
+        int inner = veiled ? SKY : GOLD, outer = veiled ? WIND : WHITE, body = veiled ? WIND : GOLD, steps = Mth.ceil((head - tail) / .22F);
         float strength = veiled ? .34F : .8F;
         Edge last = null;
         float faded = 0;
@@ -207,16 +218,21 @@ public final class SaberView {
             if (edge == null) return;
             float fade = strength * Mth.square(1 - (time - t) / TRAIL) * Mth.clamp((t - from) / 1.6F, 0, 1) * (1 - Mth.square(Mth.clamp((t - mark) / AFTER, 0, 1)) * .7F);
             if (last != null) {
-                double length = edge.tip.distanceTo(edge.heel);
-                Vec3 a = last.along(.3), b = edge.along(.3), c = edge.along(1), d = last.along(1), e = edge.along(reach / length), f = last.along(reach / length);
-                brush.mesh.shaded(a, inner, 0, b, inner, 0, c, outer, fade, d, outer, faded);
-                brush.mesh.shaded(d, outer, faded, c, outer, fade, e, inner, 0, f, inner, 0);
-                brush.stroke(d, c, .1, WHITE, faded, fade);
+                double far = reach / edge.tip.distanceTo(edge.heel);
+                sheet(brush.colors, last, edge, far, body, body, faded * .7F, fade * .7F);
+                sheet(brush.mesh, last, edge, far, inner, outer, faded * .62F, fade * .62F);
+                brush.stroke(last.tip, edge.tip, .1, WHITE, faded, fade);
                 if (veiled && i % 3 == 0) brush.stroke(last.along(1.35), edge.along(1.35), .05, WIND, faded * .8F, fade * .8F);
             }
             last = edge;
             faded = fade;
         }
+    }
+
+    /** Between two places of the sword: nothing at the hilt, the most at the point and nothing again where the cut ends. */
+    private static void sheet(ArcaneMesh mesh, Edge from, Edge to, double far, int inner, int outer, float alphaFrom, float alphaTo) {
+        mesh.shaded(from.along(.3), inner, 0, to.along(.3), inner, 0, to.tip, outer, alphaTo, from.tip, outer, alphaFrom);
+        mesh.shaded(from.tip, outer, alphaFrom, to.tip, outer, alphaTo, to.along(far), inner, 0, from.along(far), inner, 0);
     }
 
     /** The last cut goes into the ground. */
@@ -283,7 +299,7 @@ public final class SaberView {
                 double run = (now * .06 + i / 3.0) % 1;
                 brush.ring(here.feet.add(0, .07, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 3.6 * (1 - run) + .5, .2, WIND, grown * .34F * (float) Math.sin(Math.PI * run), 0, Mth.TWO_PI);
             }
-            brush.mote(heart, .5 + .5 * grown, SKY, .3F * grown);
+            brush.glow(heart, .8 + .7 * grown, SKY, .4F * grown);
             return;
         }
         // The sword comes out of the wind.
@@ -305,8 +321,8 @@ public final class SaberView {
         Vec3 front = front(here), sheath = here.feet.add(front.scale(.82)).add(0, .92, 0);
         float comes = ease((time - 4) / 9) * (1 - ease((time - opens - 1) / 6));
         if (comes > 0) {
-            brush.mote(sheath, 1.5 * comes, DEEP, .5F * comes);
-            brush.mote(sheath, .8 * comes, PALE, .75F * comes);
+            brush.glow(sheath, 2 * comes, DEEP, .6F * comes);
+            brush.glow(sheath, 1.1 * comes, PALE, .8F * comes);
             brush.stroke(sheath.add(0, -1, 0), sheath.add(0, 1.6 + comes, 0), .5 * comes, SKY, 0, .5F * comes);
             for (int i = 0; i < 18; i++) {
                 double run = (time * .05 + i * .618) % 1, angle = i * 2.39996 + run * 2;
@@ -319,7 +335,7 @@ public final class SaberView {
         for (double height : new double[]{.45, 1.15}) {
             ringOut(brush, here.feet.add(0, height, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), age, .8, 4.2, height < 1 ? DEEP : PALE, .85F);
         }
-        brush.mote(sheath, 2.6 * outCubic(age), WHITE, .6F * (1 - age));
+        brush.glow(sheath, 3.2 * outCubic(age), WHITE, .7F * (1 - age));
     }
 
     /** The light that joins the plates while they turn around her. */
@@ -343,7 +359,7 @@ public final class SaberView {
         if (age < 1) {
             var start = at(0);
             Vec3 middle = start.feet.add(0, .9, 0), front = front(start), side = front.cross(UP);
-            brush.mote(middle.add(front.scale(.6)), 2.4 * outCubic(age), WHITE, .7F * Mth.square(1 - age));
+            brush.glow(middle.add(front.scale(.6)), 3 * outCubic(age), WHITE, .8F * Mth.square(1 - age));
             brush.ring(middle, front, side, 1 + 2.6 * outCubic(age), .5 * (1 - age), DEEP, .8F * (1 - age), 0, Mth.TWO_PI);
             for (int i = 0; i < 26; i++) {
                 double angle = (AshFire.noise(i) - .5) * 4.4, rise = AshFire.noise(i + 40) - .35, far = outCubic(age) * (1.6 + 2.2 * AshFire.noise(i + 80));
@@ -392,17 +408,30 @@ public final class SaberView {
                     .5F * gathered, u -> Math.sin(Math.PI * u));
         }
         if (grown <= 0 || gone >= 1) return;
-        double length = 1.3 + 23 * grown, beat = 1 + .07 * Math.sin(now * 1.3) + .05 * Math.sin(now * 2.9);
+        double length = 1.3 + 25 * grown, beat = 1 + .05 * Math.sin(now * 1.3) + .04 * Math.sin(now * 2.9);
         float power = (1 - gone) * Math.min(1, grown * 2.2F);
-        Vec3 end = blade.heel.add(blade.way().scale(length));
-        brush.stroke(blade.heel, end, (1 + 2.6 * grown) * beat, GOLD, .4F * power, .26F * power);
-        brush.stroke(blade.heel, end, (.45 + 1.2 * grown) * beat, PALE, .6F * power, .45F * power);
-        brush.stroke(blade.heel, end, (.16 + .42 * grown) * beat, WHITE, power, .85F * power);
-        brush.mote(end, (.5 + 1.3 * grown) * beat, PALE, .6F * power);
+        Vec3 way = blade.way(), end = blade.heel.add(way.scale(length));
+        // As narrow as the steel at the hilt, and closed in a point at the other end.
+        DoubleUnaryOperator shape = u -> beat * Math.min(1, .16 + Math.pow(u * length / 5.5, .8)) * Math.min(1, Math.pow((1 - u) * length / 7, .6)) * (1 + .06 * Math.sin(u * 40 - now * 1.4));
+        DoubleUnaryOperator open = u -> Math.min(1, .25 + u * length / 1.6);
+        brush.paint().shaft(blade.heel, end, AMBER, 30, u -> (.6 + 3.1 * grown) * shape.applyAsDouble(u), u -> .8 * power * open.applyAsDouble(u));
+        brush.shaft(blade.heel, end, GOLD, 30, u -> (.8 + 4.4 * grown) * shape.applyAsDouble(u), u -> .5 * power * open.applyAsDouble(u));
+        brush.shaft(blade.heel, end, PALE, 30, u -> (.3 + 1.5 * grown) * shape.applyAsDouble(u), u -> .7 * power * open.applyAsDouble(u));
+        brush.shaft(blade.heel, end, WHITE, 30, u -> (.14 + .62 * grown) * shape.applyAsDouble(u), u -> power * open.applyAsDouble(u));
+        brush.glow(blade.along(.6), (1.3 + 1.6 * grown) * beat, GOLD, .55F * power);
+        Vec3 side = across(way), other = way.cross(side);
         for (int i = 0; i < 9; i++) {
-            double run = (now * .055 + i / 9.0) % 1, radius = (.35 + .8 * grown) * (1 - .4 * run);
-            Vec3 way = blade.way(), side = across(way), at = blade.heel.add(way.scale(length * run));
-            brush.ring(at, side, way.cross(side), radius, .16, i % 2 == 0 ? WHITE : GOLD, .55F * power * (float) Math.sin(Math.PI * run), 0, Mth.TWO_PI);
+            double run = (now * .045 + i / 9.0) % 1;
+            brush.ring(blade.heel.add(way.scale(1 + (length - 1) * run)), side, other, (.42 + 1.25 * grown) * shape.applyAsDouble(run) + .1, .2, i % 2 == 0 ? PALE : GOLD,
+                    .7F * power * (float) Math.sin(Math.PI * run), 0, Mth.TWO_PI);
+        }
+        // What it gathers climbs around it.
+        for (int i = 0; i < 4; i++) {
+            double turn = i * Mth.HALF_PI + now * .21;
+            brush.path(u -> {
+                double wide = (.35 + 1.15 * grown) * shape.applyAsDouble(u) + .12, angle = turn - u * length * .5;
+                return blade.heel.add(way.scale(length * u)).add(side.scale(Math.cos(angle) * wide)).add(other.scale(Math.sin(angle) * wide));
+            }, 34, .1 + .1 * grown, i % 2 == 0 ? WHITE : GOLD, .6F * power, u -> Math.sin(Math.PI * Math.min(1, .06 + u)));
         }
         warn(brush, here, now, ease((time - 84) / 10) * (time < locked ? .3F : 1) * (1 - gone), time >= locked);
     }
@@ -449,9 +478,10 @@ public final class SaberView {
         }
         if (light > 0) {
             Vec3 top = floor.add(0, 26, 0);
-            brush.stroke(floor, top, 3.6 * light, DEEP, .42F * light, 0);
-            brush.stroke(floor, top, 1.9 * light, SKY, .55F * light, 0);
-            brush.stroke(floor, top, .7 * light, WHITE, .8F * light, .1F * light);
+            brush.paint().shaft(floor, top, DEEP, 12, u -> 3.4 * light, u -> .5 * light * (1 - u));
+            brush.shaft(floor, top, DEEP, 12, u -> 4 * light, u -> .5 * light * (1 - u));
+            brush.shaft(floor, top, SKY, 12, u -> (1.9 - .5 * u) * light, u -> .55 * light * (1 - u));
+            brush.shaft(floor, top, WHITE, 12, u -> (.7 - .3 * u) * light, u -> .8 * light * (1 - .9 * u));
         }
         ringOut(brush, floor, east, south, time / 16, .6, 6.4, WHITE, .9F);
         float woken = (time - guard) / 12;
@@ -475,7 +505,7 @@ public final class SaberView {
             Vec3 way = new Vec3(AshFire.noise(i) - .5, AshFire.noise(i + 20) - .2, AshFire.noise(i + 40) - .5).normalize();
             brush.stroke(at.add(way.scale(outCubic(age) * .7)), at.add(way.scale(outCubic(age) * (1 + .5 * AshFire.noise(i + 60)))), .05, i % 2 == 0 ? WHITE : PALE, 0, 1 - age);
         }
-        brush.mote(at, .9 * outCubic(age), WHITE, .7F * (1 - age));
+        brush.glow(at, 1.2 * outCubic(age), WHITE, .8F * (1 - age));
     }
 
     private void puff(Brush brush, float time) {
@@ -491,7 +521,7 @@ public final class SaberView {
         float light = ease((time - fades + 16) / 22) * (1 - ease((time - ends + 7) / 7));
         if (light <= 0) return;
         for (int i = 0; i < 46; i++) {
-            double run = (time * (.017 + .012 * AshFire.noise(i)) + AshFire.noise(i + 30)) % 1, angle = i * 2.39996 + run * 1.6, far = .16 + .3 * AshFire.noise(i + 60) + .5 * run;
+            double run = (time * (.017 + .012 * AshFire.noise(i)) + AshFire.noise(i + 30)) % 1, angle = i * 2.39996 + run * 1.6, far = .34 + .3 * AshFire.noise(i + 60) + .4 * run;
             Vec3 at = here.feet.add(Math.cos(angle) * far, .1 + 2.5 * run, Math.sin(angle) * far);
             brush.mote(at, .06 + .04 * AshFire.noise(i + 90), i % 5 == 0 ? WHITE : i % 2 == 0 ? GOLD : PALE, light * (float) Math.sin(Math.PI * run));
         }
@@ -501,6 +531,29 @@ public final class SaberView {
             double run = (time * (.05 + i % 3 * .014) + i * .618) % 1;
             brush.mote(blade.along((i + .5) / 14).add(Math.cos(i * 2.4) * .2 * run, run * .6, Math.sin(i * 2.4) * .2 * run), .06, i % 4 == 0 ? WHITE : GOLD, light * (float) Math.sin(Math.PI * run));
         }
+    }
+
+    // The place.
+
+    /** From 0 to 1, how dark it is around whoever looks because she is taking the light. */
+    public static float dusk(float partial) {
+        var camera = Minecraft.getInstance().getCameraEntity();
+        if (VIEWS.isEmpty() || camera == null) return 0;
+        float dusk = 0;
+        for (var view : VIEWS.values()) {
+            float near = Mth.clamp(2 - (float) Math.sqrt(view.saber.distanceToSqr(camera)) / 32, 0, 1);
+            if (near > 0) dusk = Math.max(dusk, near * view.takes(view.saber.clipTime(partial)));
+        }
+        return dusk;
+    }
+
+    private float takes(float time) {
+        var action = saber.action();
+        return switch (action) {
+            case ARRIVAL -> .62F * ease((time + 1) / 7) * (1 - ease((time - action.mark("guardia")) / 22));
+            case EXCALIBUR -> ease((time - 5) / 34) * (1 - ease((time - action.mark("suelta") - 12) / 24));
+            default -> 0;
+        };
     }
 
     // The camera.
@@ -551,8 +604,32 @@ public final class SaberView {
         brush.ring(at, u, v, from + (to - from) * outCubic(age), (.12 + .1 * to) * (1 - age), color, strength * (float) (1 - age), 0, Mth.TWO_PI);
     }
 
-    /** Light without edges: every stroke is brightest in the middle and nothing at its sides. */
-    record Brush(ArcaneMesh mesh, Vec3 eye) {
+    /**
+     * Light without edges: every stroke is brightest in the middle and nothing at its sides.
+     * Light alone turns white against the sky of midday, so what has to be golden there is painted first with {@link #paint()}.
+     */
+    record Brush(ArcaneMesh mesh, ArcaneMesh colors, Vec3 eye) {
+        Brush paint() { return new Brush(colors, colors, eye); }
+
+        /** A straight light that opens or closes along the way. */
+        void shaft(Vec3 from, Vec3 to, int color, int points, DoubleUnaryOperator width, DoubleUnaryOperator alpha) {
+            Vec3 side = to.subtract(from).cross(eye.subtract(from));
+            if (side.lengthSqr() < 1.0E-9) return;
+            side = side.normalize();
+            Vec3 before = from, beforeSide = side.scale(width.applyAsDouble(0) / 2);
+            float was = (float) alpha.applyAsDouble(0);
+            for (int i = 1; i <= points; i++) {
+                double u = i / (double) points;
+                Vec3 at = from.lerp(to, u), open = side.scale(width.applyAsDouble(u) / 2);
+                float is = (float) alpha.applyAsDouble(u);
+                mesh.shaded(before, color, was, at, color, is, at.add(open), color, 0, before.add(beforeSide), color, 0);
+                mesh.shaded(before, color, was, at, color, is, at.subtract(open), color, 0, before.subtract(beforeSide), color, 0);
+                before = at;
+                beforeSide = open;
+                was = is;
+            }
+        }
+
         void stroke(Vec3 from, Vec3 to, double width, int color, float alphaFrom, float alphaTo) {
             Vec3 way = to.subtract(from), side = way.cross(eye.subtract(from.lerp(to, .5)));
             if (width <= 0 || side.lengthSqr() < 1.0E-9 || alphaFrom <= 0 && alphaTo <= 0) return;
@@ -588,14 +665,32 @@ public final class SaberView {
             }
         }
 
-        void mote(Vec3 at, double size, int color, float alpha) {
+        /** A round light that fades fast from its middle. */
+        void glow(Vec3 at, double size, int color, float alpha) {
             if (alpha <= 0 || size <= 0) return;
-            Vec3 look = eye.subtract(at).normalize(), side = across(look), up = look.cross(side);
-            int sides = size > .4 ? 14 : 6;
-            Vec3 before = at.add(side.scale(size));
+            Vec3 look = eye.subtract(at).normalize(), side = across(look), up = look.cross(side), near = at.add(side.scale(size * .42)), far = at.add(side.scale(size));
+            int sides = 16;
             for (int i = 1; i <= sides; i++) {
-                Vec3 after = ArcaneMesh.radial(at, side, up, size, Mth.TWO_PI * i / sides);
-                mesh.shaded(at, color, alpha, before, color, 0, after, color, 0, at, color, alpha);
+                double angle = Mth.TWO_PI * i / sides;
+                Vec3 nextNear = ArcaneMesh.radial(at, side, up, size * .42, angle), nextFar = ArcaneMesh.radial(at, side, up, size, angle);
+                mesh.shaded(at, color, alpha, near, color, alpha * .38F, nextNear, color, alpha * .38F, at, color, alpha);
+                mesh.shaded(near, color, alpha * .38F, far, color, 0, nextFar, color, 0, nextNear, color, alpha * .38F);
+                near = nextNear;
+                far = nextFar;
+            }
+        }
+
+        /** One of the small lights in the air: a star of four points, golden also at midday. */
+        void mote(Vec3 at, double size, int color, float alpha) {
+            double away = eye.distanceTo(at);
+            size = Math.min(size, away * .028);
+            alpha *= (float) Mth.clamp(away - .6, 0, 1);
+            if (alpha <= .01F || size <= 0) return;
+            Vec3 look = eye.subtract(at).normalize(), side = across(look), up = look.cross(side), before = at.add(side.scale(size));
+            for (int i = 1; i <= 8; i++) {
+                Vec3 after = ArcaneMesh.radial(at, side, up, i % 2 == 0 ? size : size * .42, Mth.TWO_PI * i / 8);
+                colors.shaded(at, color, alpha, before, color, alpha * .25F, after, color, alpha * .25F, at, color, alpha);
+                mesh.shaded(at, WHITE, alpha * .8F, before, color, 0, after, color, 0, at, WHITE, alpha * .8F);
                 before = after;
             }
         }

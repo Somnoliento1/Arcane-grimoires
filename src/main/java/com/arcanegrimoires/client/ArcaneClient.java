@@ -118,7 +118,7 @@ public final class ArcaneClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(ColossusCinematic::tick);
         HudRenderCallback.EVENT.register((graphics, timer) -> ColossusCinematic.bars(graphics));
         ClientTickEvents.END_CLIENT_TICK.register(SaberCinematic::tick);
-        HudRenderCallback.EVENT.register((graphics, timer) -> SaberCinematic.bars(graphics));
+        HudRenderCallback.EVENT.register((graphics, timer) -> SaberCinematic.overlay(graphics, timer.getGameTimeDeltaPartialTick(true)));
         EntityRendererRegistry.register(ArcaneEntities.GNOME_ENGINEER, GnomeEngineerRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.POCKET_TURRET, PocketTurretRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GRAPPLE_HOOK, GrappleHookRenderer::new);

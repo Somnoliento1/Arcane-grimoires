@@ -8,6 +8,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.function.DoubleUnaryOperator;
+
+import static com.arcanegrimoires.client.vfx.SaberView.AMBER;
 import static com.arcanegrimoires.client.vfx.SaberView.GOLD;
 import static com.arcanegrimoires.client.vfx.SaberView.PALE;
 import static com.arcanegrimoires.client.vfx.SaberView.SKY;
@@ -35,10 +38,9 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start) {
 
     boolean finished(int tick) { return tick - start >= duration(); }
 
-    void render(ArcaneMesh mesh, Vec3 eye, float time) {
+    void render(Brush brush, float time) {
         float age = time - start;
         if (age < 0 || age >= duration()) return;
-        var brush = new Brush(mesh, eye);
         Vec3 axis = cue.axis().normalize(), side = SaberView.across(axis), up = side.cross(axis);
         switch (cue.effect()) {
             case GUST -> gust(brush, axis, side, up, age);
@@ -72,7 +74,7 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start) {
         }
         Vec3 head = cue.origin().add(axis.scale(front));
         if (front < cue.length()) {
-            brush.mote(head, 1.5, WIND, .4F);
+            brush.glow(head, 1.9, WIND, .5F);
             brush.ring(head, side, up, 1.15, .7, WHITE, .5F, 0, Mth.TWO_PI);
         } else {
             // Against the wall, or where the wind runs out.
@@ -91,13 +93,16 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start) {
         if (length < .05 || power <= 0) return;
         Vec3 from = cue.origin(), to = from.add(axis.scale(length));
         double wide = WIDE * beat * (.35 + .65 * power);
-        brush.stroke(from, to, wide * 1.55, GOLD, .34F * power, .4F * power);
-        brush.stroke(from, to, wide, GOLD, .62F * power, .66F * power);
-        brush.stroke(from, to, wide * .62, PALE, .85F * power, .85F * power);
-        brush.stroke(from, to, wide * .3, WHITE, power, power);
-        brush.mote(from, 1.5 * power * beat, PALE, .8F * power);
-        brush.mote(to, 2.6 * power * beat, PALE, .75F * power);
-        brush.mote(to, 1.2 * power * beat, WHITE, power);
+        // It opens from the sword and swells in waves that run to the end.
+        DoubleUnaryOperator shape = u -> wide * Math.min(1, .2 + u * length / 3.6) * (1 + .07 * Math.sin(u * length * 1.1 - age * 2.6));
+        brush.paint().shaft(from, to, AMBER, 26, u -> 1.25 * shape.applyAsDouble(u), u -> .92 * power);
+        brush.paint().glow(to, 3.4 * power * beat, AMBER, .8F * power);
+        brush.shaft(from, to, GOLD, 26, u -> 1.6 * shape.applyAsDouble(u), u -> .5 * power);
+        brush.shaft(from, to, PALE, 26, u -> .62 * shape.applyAsDouble(u), u -> .75 * power);
+        brush.shaft(from, to, WHITE, 26, u -> .3 * shape.applyAsDouble(u), u -> power);
+        brush.glow(from, 2 * power * beat, PALE, .8F * power);
+        brush.glow(to, 3.2 * power * beat, GOLD, .8F * power);
+        brush.glow(to, 1.5 * power * beat, WHITE, power);
         for (int i = 0; i < 3; i++) {
             double offset = i * Mth.TWO_PI / 3 + age * .55;
             brush.path(u -> {
@@ -116,14 +121,14 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start) {
             brush.stroke(at, at.add(axis.scale(1.2 + AshFire.noise(i + 210))), .07 + .05 * power, i % 4 == 0 ? WHITE : PALE, 0, .8F * power * (float) Math.sin(Math.PI * run));
         }
         Vec3 floor = from.add(0, -1.08, 0);
-        brush.stroke(floor, floor.add(axis.scale(length)), 5.2 * power, GOLD, .3F * power, .34F * power);
+        brush.stroke(floor, floor.add(axis.scale(length)), 7 * power, GOLD, .3F * power, .34F * power);
         SaberView.ringOut(brush, floor, side, new Vec3(axis.x, 0, axis.z).normalize(), age / 12, .8, 5.5, PALE, .9F);
         SaberView.ringOut(brush, from.add(axis.scale(.4)), side, up, age / 9, .5, 3.4, WHITE, .9F);
     }
 
     private void deflect(Brush brush, Vec3 side, Vec3 up, float age) {
         Vec3 at = cue.origin();
-        brush.mote(at, .9 * outCubic(age * 1.6), WHITE, .8F * (1 - age));
+        brush.glow(at, 1.2 * outCubic(age * 1.6), WHITE, .9F * (1 - age));
         for (int i = 0; i < 3; i++) SaberView.ringOut(brush, at, side, up, age * 1.35 - i * .16, .1, 1.05 + .25 * i, i == 1 ? PALE : SaberView.DEEP, 1);
         for (int i = 0; i < 6; i++) {
             // The six sides of the pattern of the scabbard.
@@ -132,6 +137,16 @@ record SaberCombatView(ArcaneVisuals.SaberCue cue, int start) {
             Vec3 way = ArcaneMesh.radial(Vec3.ZERO, side, up, 1, angle + .5).add(cue.axis().scale(.9));
             brush.stroke(at.add(way.scale(.5 * outCubic(age))), at.add(way.scale(.95 * outCubic(age))), .05, WHITE, 0, 1 - age);
         }
+    }
+
+    /** How much of the light of the beam is on the eyes, from 0 to 1. */
+    float glare(Vec3 eye, float time) {
+        float age = time - start;
+        if (cue.effect() != ArcaneVisuals.SaberEffect.BEAM || age < 0 || age > BEAM) return 0;
+        Vec3 offset = eye.subtract(cue.origin());
+        double along = offset.dot(cue.axis()), away = offset.subtract(cue.axis().scale(Mth.clamp(along, 0, cue.length()))).length();
+        if (along > cue.length() * outCubic((age + .7) / 3.2) + 1) return 0;
+        return (float) Mth.clamp(1.7 - away / (WIDE * .62), 0, 1) * Math.min(1, age / 2 + .3F) * (1 - ease((age - STEADY) / (BEAM - STEADY)));
     }
 
     Vec3 shake(Vec3 position, float time) {

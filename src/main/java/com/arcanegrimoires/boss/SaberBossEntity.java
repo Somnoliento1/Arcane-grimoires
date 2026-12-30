@@ -5,7 +5,6 @@ import com.arcanegrimoires.net.ArcaneVisuals;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -45,7 +44,6 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.AnimatableManager;
@@ -106,7 +104,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     /** Ticks during which the light of Excalibur still burns whoever walks into it. */
     private static final int BURNING = 12;
     /** When the player has the camera back in the first Excalibur. */
-    private static final int SEEN = 84;
+    private static final int SEEN = 76;
 
     private static final TargetingConditions TRACKING = TargetingConditions.forCombat().range(36).ignoreLineOfSight();
     private static final EntityDataAccessor<Long> ACT = SynchedEntityData.defineId(SaberBossEntity.class, EntityDataSerializers.LONG);
@@ -116,7 +114,6 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Boolean> SHIELD = SynchedEntityData.defineId(SaberBossEntity.class, EntityDataSerializers.BOOLEAN);
     private static final RawAnimation BLINK = RawAnimation.begin().thenLoop("parpadeo2");
     private static final RawAnimation EYES = RawAnimation.begin().thenLoop("movimiento_ojos");
-    private static final DustParticleOptions GOLD_DUST = new DustParticleOptions(new Vector3f(1, .77F, .24F), .62F);
 
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private final ServerBossEvent healthBar = new ServerBossEvent(
@@ -144,7 +141,11 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private boolean parryRewarded;
     /** Whether she has already released Excalibur once, and whether she has stepped back for it. */
     private boolean released, steppedBack;
+    /** Whether she has jumped away to come back with a thrust. */
+    private boolean lunges;
     private int shieldTicks, cracks, deflected;
+    /** Ticks that her rival has been out of the reach of the sword. */
+    private int above;
     private int challengerAway;
     private int ticksWithoutTarget;
     private DamageSource defeatSource;
@@ -426,6 +427,14 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         double distance = Math.sqrt(flat(target.position().subtract(position())).lengthSqr());
         boolean sees = hasLineOfSight(target);
         getLookControl().setLookAt(target, 30, 30);
+        // Whoever climbs to where the sword does not reach is brought down with the wind.
+        above = sees && isAbove(target) ? above + 1 : Math.max(0, above - 2);
+        if (above > 50 && recovery == 0 && hammerCooldown == 0 && onGround()) {
+            above = 0;
+            start(Action.HAMMER, target);
+            hammerCooldown = 80;
+            return;
+        }
         if (recovery == 0 && sees && onGround() && attack(target, distance)) return;
         if (!sees || distance > (recovery == 0 ? CUT : CUT + 1.2)) {
             setXxa(0);
@@ -433,13 +442,15 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             return;
         }
         getNavigation().stop();
-        turn(target, isShielded() ? 4.5F : 14);
+        turn(target, isShielded() ? 3.2F : 14);
         if (--circling <= 0) {
             circling = 25 + random.nextInt(35);
             side = random.nextInt(5) == 0 ? 0 : random.nextBoolean() ? 1 : -1;
         }
         getMoveControl().strafe(distance < 2.4 ? -.3F : distance > 3.9 ? .3F : 0, side * .3F);
     }
+
+    private boolean isAbove(Entity target) { return target.getY() - getY() > 2.2; }
 
     private boolean attack(ServerPlayer target, double distance) {
         boolean level = Math.abs(target.getY() - getY()) < 1.6;
@@ -450,6 +461,12 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
                 parryCooldown = PARRY_COOLDOWN;
                 parryRewarded = false;
                 return start(Action.PARRY, target);
+            }
+            // At arm's length she also makes room for what needs it: the wind throws her rival back, or she jumps away and comes with the point.
+            if (phase() > 1 && hammerCooldown == 0 && random.nextFloat() < .4F) return start(Action.HAMMER, target);
+            if (thrustCooldown == 0 && !isShielded() && random.nextFloat() < .4F) {
+                lunges = true;
+                return start(Action.DODGE, target);
             }
             return start(Action.COMBO, target);
         }
@@ -481,6 +498,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         now = before = age;
         stretch = 1;
         struck.clear();
+        if (action != Action.DODGE) lunges = false;
         boolean fast = phase() > 1 && (action.brief || action == Action.HAMMER);
         entityData.set(ACT, level().getGameTime() - age << TIME | (fast ? FAST : 0) | (scene ? SCENE : 0) | action.ordinal());
         getNavigation().stop();
@@ -560,10 +578,16 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
                 if (target == null || distanceTo(target) > CUT || !start(Action.COMBO, target)) rest(4);
             }
             case DODGE -> {
-                if (phase() == 1 || steppedBack && !released || target == null || !link(target)) rest(phase() == 1 ? 8 : 2);
+                if (lunges && target != null && hasLineOfSight(target) && Math.abs(target.getY() - getY()) < 1.6) {
+                    start(Action.THRUST, target);
+                } else if (phase() == 1 || steppedBack && !released || target == null || !link(target)) rest(phase() == 1 ? 8 : 2);
             }
             case EXCALIBUR -> rest(25);
-            case BREAK, AVALON -> rest(4);
+            case AVALON -> {
+                if (level() instanceof ServerLevel level) announce(level, Component.empty(), Component.translatable("message.arcane_grimoires.saber.behind"));
+                rest(4);
+            }
+            case BREAK -> rest(4);
             case PARRY -> rest(6);
             default -> rest(phase() == 1 ? 20 + random.nextInt(10) : 10 + 7 * links + random.nextInt(6));
         }
@@ -581,7 +605,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             case EXCALIBUR -> now < Action.EXCALIBUR.mark("fija") ? 5 : 0;
             default -> 0;
         };
-        if (isShielded()) most *= .4F;
+        if (isShielded()) most *= .33F;
         if (target != null && most > 0) turn(target, most);
         else look(getYRot());
     }
@@ -618,11 +642,11 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             playSound(SoundEvents.TRIDENT_THUNDER.value(), .7F, 1.7F);
         }
         if (passes("levanta")) playSound(SoundEvents.ARMOR_EQUIP_IRON.value(), 1, .85F);
-        if (passes("ojos") && challenger != null) {
-            announce(level, Component.translatable("entity.arcane_grimoires.saber").withStyle(ChatFormatting.GOLD),
-                    Component.translatable("message.arcane_grimoires.saber.title"));
-        }
         if (passes("guardia")) {
+            if (challenger != null) {
+                announce(level, Component.translatable("entity.arcane_grimoires.saber").withStyle(ChatFormatting.GOLD),
+                        Component.translatable("message.arcane_grimoires.saber.title"));
+            }
             wind(SoundEvents.BREEZE_IDLE_GROUND, 1.2F, 1.3F);
             dust(level, 14, .7);
         }
@@ -672,7 +696,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private void hammer(ServerLevel level, ServerPlayer target) {
         if (actionTick == 1) playSound(SoundEvents.BREEZE_INHALE, 1.6F, .75F);
         if (passes("suelta")) {
-            if (phase() == 1) {
+            if (phase() == 1 && getHealth() <= floor() + .01F) {
                 entityData.set(PHASE, 2);
                 announce(level, Component.empty(), Component.translatable("message.arcane_grimoires.saber.hammer").withStyle(ChatFormatting.AQUA));
                 playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.4F, .7F);
@@ -686,11 +710,11 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         if (passes("encadena")) link(target);
     }
 
-    /** Where she faces, a little up or down if that is where her rival is. */
+    /** Where she faces, a little up or down if that is where her rival is, and as much as it takes if they have climbed. */
     private Vec3 towards(ServerPlayer target, Vec3 from) {
         if (target == null) return aim;
         Vec3 way = target.getBoundingBox().getCenter().subtract(from);
-        double slope = Mth.clamp(way.y / Math.max(1, Math.sqrt(flat(way).lengthSqr())), -.45, .45);
+        double slope = Mth.clamp(way.y / Math.max(1, Math.sqrt(flat(way).lengthSqr())), -.45, isAbove(target) ? 3 : .45);
         return aim.add(0, slope, 0).normalize();
     }
 
@@ -702,7 +726,6 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         shieldTicks = SHIELD_TICKS;
         cracks = 0;
         announce(level, Component.empty(), Component.translatable("message.arcane_grimoires.saber.avalon").withStyle(ChatFormatting.GOLD));
-        hint("shield");
         playSound(SoundEvents.BEACON_ACTIVATE, 1.6F, 1.4F);
         playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.8F, .8F);
         push(level, 4, .8);
@@ -727,7 +750,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         int charging = Action.EXCALIBUR.mark("alza"), locks = Action.EXCALIBUR.mark("fija"), falls = Action.EXCALIBUR.mark("suelta");
         if (now > charging && now < falls && actionTick % 9 == 0)
             playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.5F, .6F + .9F * (now - charging) / (falls - charging));
-        if (actionTick == (isScene() ? SEEN : charging)) hint("cover");
+        if (actionTick == (isScene() ? SEEN : charging + 25)) announce(level, Component.empty(), Component.translatable("message.arcane_grimoires.saber.cover"));
         if (passes("fija")) {
             beamAim = towards(target, position().add(0, 1.15, 0));
             playSound(SoundEvents.TRIDENT_RIPTIDE_3.value(), 1.6F, .7F);
@@ -799,12 +822,15 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         }
     }
 
-    private void hint(String key) {
-        if (level() instanceof ServerLevel level)
-            for (ServerPlayer player : duelists(level)) player.displayClientMessage(Component.translatable("message.arcane_grimoires.saber." + key), true);
-    }
-
     // Being hit.
+
+    /** A blow does not take her out of what she is doing, and it never makes her hop. */
+    @Override
+    public void knockback(double strength, double x, double z) {
+        if (action() != Action.IDLE) return;
+        super.knockback(strength, x, z);
+        setDeltaMovement(getDeltaMovement().multiply(1, .25, 1));
+    }
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -835,9 +861,10 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
                 return false;
             }
         }
+        float before = getHealth();
         boolean hit = super.hurt(source, amount);
         if (hit && !level().isClientSide && !dead && !isDyingSequence()) {
-            if (!plain && getHealth() < floor()) setHealth(floor());
+            if (!plain && getHealth() < floor()) setHealth(Math.min(before, floor()));
             if (getHealth() <= life(.01F)) startDefeat(source);
             else if (rewardParry) riposte((ServerLevel) level());
             else if (behind && isShielded()) crack();
@@ -874,7 +901,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             attacker.knockback(.45, -way.x, -way.z);
             attacker.hurtMarked = true;
         }
-        hint("shield");
+        if (attacker instanceof ServerPlayer player) player.displayClientMessage(Component.translatable("message.arcane_grimoires.saber.shield"), true);
     }
 
     /** A blow from behind while Avalon covers her. */
@@ -947,7 +974,6 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             playSound(SoundEvents.ARMOR_EQUIP_IRON.value(), 1.4F, .7F);
             dust(level, 10, .4);
         }
-        int fades = clip.mark("disuelve");
         if (now >= clip.ticks()) {
             var winner = defeatWinner == null ? null : level.getServer().getPlayerList().getPlayer(defeatWinner);
             var source = defeatSource != null ? defeatSource
@@ -957,13 +983,8 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             super.die(source);
             if (defeatWinner != null) SaberChallenge.rewardVictory(level, position(), defeatWinner, winner);
             remove(RemovalReason.KILLED);
-        } else if (now >= fades) {
-            if (passes("disuelve")) playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.12F, .96F);
-            double height = .4 + (now - fades) * .045;
-            level.sendParticles(GOLD_DUST, getX(), getY() + height, getZ(), 6, .29, .36, .34, .038);
-            level.sendParticles(ParticleTypes.GLOW, getX(), getY() + height, getZ(), 2, .32, .30, .32, .025);
-            var sparkle = position().add(Math.cos(now * .83) * .32, height, Math.sin(now * .83) * .32);
-            level.sendParticles(ParticleTypes.END_ROD, sparkle.x, sparkle.y, sparkle.z, 0, 0, .12, 0, 1);
+        } else if (passes("disuelve")) {
+            playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.12F, .96F);
         }
     }
 

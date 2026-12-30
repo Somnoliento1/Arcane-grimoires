@@ -704,10 +704,10 @@ public final class ArcaneScene {
                     }
                 }
                 // Without depth, so that the lights that cross do not cut each other.
-                var saberLight = new ArcaneMesh(stack, effectBuffers.getBuffer(AshFire.LIGHT));
-                SaberView.render(saberLight, eye, partial);
+                var saberLight = new SaberView.Brush(ash.light, ash.pigment, eye);
+                SaberView.render(saberLight, partial);
                 for (var effect : SABER_EFFECTS) {
-                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberLight, eye, tick + partial);
+                    if (effect.cue().origin().distanceToSqr(eye) <= 88 * 88) effect.render(saberLight, tick + partial);
                 }
                 ChronostasisClient.render(stack,effectBuffers,mesh.twoSided(),dark.twoSided(),eye,tick,partial);
                 STORAGE_RIFTS.forEach((id,opening)->{
@@ -886,6 +886,15 @@ public final class ArcaneScene {
             }
             stack.popPose();
         });
+    }
+
+    /** The light of Excalibur on the eyes of whoever is in its way. */
+    public static float saberGlare(float partial) {
+        if (SABER_EFFECTS.isEmpty()) return 0;
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        float glare = 0;
+        for (var effect : SABER_EFFECTS) glare = Math.max(glare, effect.glare(eye, tick + partial));
+        return glare;
     }
 
     static void selectWorld(ClientLevel level) {

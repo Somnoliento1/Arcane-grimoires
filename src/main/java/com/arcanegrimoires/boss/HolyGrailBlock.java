@@ -77,7 +77,6 @@ public final class HolyGrailBlock extends HorizontalDirectionalBlock {
             double angle = i * Math.PI / 24;
             level.sendParticles(GOLD, hall.x + Math.cos(angle) * 3.4, hall.y + .1, hall.z + Math.sin(angle) * 3.4, 2, .05, .1, .05, 0);
         }
-        level.sendParticles(ParticleTypes.END_ROD, hall.x, hall.y + 2.5, hall.z, 90, .25, 2.5, .25, .03);
     }
 
     @Override

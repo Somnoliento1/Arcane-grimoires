@@ -14,8 +14,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.util.Color;
@@ -59,13 +62,26 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
         return 1 - progress * progress * (3 - 2 * progress);
     }
 
+    /** How much of the shade of the bone that is being drawn is gone. */
+    private float glowing;
+
     @Override
     public void renderRecursively(PoseStack stack, SaberBossEntity saber, GeoBone bone, RenderType type,
                                   MultiBufferSource buffers, VertexConsumer vertices, boolean reRender,
                                   float partial, int light, int overlay, int color) {
         // Avalon and the sword without its wind shine on their own.
-        boolean bright = bone.getName().startsWith(SaberRig.PLATE) || bone.getName().equals(SaberRig.BLADE) && saber.phase() > 1;
+        boolean blade = bone.getName().equals(SaberRig.BLADE), bright = bone.getName().startsWith(SaberRig.PLATE) || blade && saber.phase() > 1;
+        float before = glowing;
+        if (blade) glowing = SaberView.glowing(saber, partial);
         super.renderRecursively(stack, saber, bone, type, buffers, vertices, reRender, partial, bright ? LightTexture.FULL_BRIGHT : light, overlay, color);
+        glowing = before;
+    }
+
+    @Override
+    public void createVerticesOfQuad(GeoQuad quad, Matrix4f pose, Vector3f normal, VertexConsumer vertices, int light, int overlay, int color) {
+        // Both lights of the world come from above, so a face that looks up has no shade.
+        if (glowing > 0) normal.lerp(new Vector3f(0, 1, 0), glowing).normalize();
+        super.createVerticesOfQuad(quad, pose, normal, vertices, light, overlay, color);
     }
 
     private static final class Model extends GeoModel<SaberBossEntity> {

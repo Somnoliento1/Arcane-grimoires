@@ -2,6 +2,7 @@ package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.boss.SaberBossEntity.Action;
+import com.arcanegrimoires.client.vfx.ArcaneScene;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -25,17 +26,20 @@ public final class SaberCinematic {
                     new double[]{25, 1.9, .7, 1.9, 0, .95, .1}, new double[]{41, 1.35, 1.3, 1.75, 0, 1.36, .05},
                     new double[]{41, .42, 1.42, 1.35, .02, 1.43, 0}, new double[]{57, .2, 1.44, 1.1, .02, 1.44, 0},
                     new double[]{57, 2.4, .8, 2.9, 0, 1, .2}, new double[]{78, 2.9, 1.3, 4.6, 0, 1.1, .2}),
-            new Scene(Action.EXCALIBUR, 62,
-                    new double[]{0, .62, 1.3, 1.7, 0, 1.38, 0}, new double[]{18, .3, 1.42, 1.25, 0, 1.42, 0},
-                    new double[]{18, -1.5, .3, 2.7, 0, 1.45, .1}, new double[]{35, -1.9, .35, 3.4, 0, 2.1, 0},
-                    new double[]{35, -7, 1.1, 5.2, 0, 3.4, 0}, new double[]{62, -8.4, 2.2, 6.6, 0, 6.2, 0},
-                    new double[]{84, -7, 3, 9, 0, 4.6, 0})};
+            new Scene(Action.EXCALIBUR, 56,
+                    new double[]{0, 1.55, 1.2, 1.35, 0, 1.34, .15}, new double[]{13, 1.45, 1.4, .95, 0, 1.46, .2},
+                    new double[]{13, -1.5, .3, 2.7, 0, 1.45, .1}, new double[]{35, -1.9, .35, 3.4, 0, 2.1, 0},
+                    new double[]{35, -7, 1.1, 5.2, 0, 3.4, 0}, new double[]{56, -8.4, 2.2, 6.6, 0, 6.2, 0},
+                    new double[]{76, -7, 3, 9, 0, 4.6, 0})};
 
     private static SaberBossEntity saber;
     private static int serial;
     private static Scene scene;
     /** On which side of her each shot is, and how much of its distance has nothing in the way. */
     private static double[] sides, frees;
+    /** The shot that is being shown, and whether the player would be in the way. */
+    private static int shown;
+    private static boolean alone;
     private static boolean skipped;
     private static float bars;
 
@@ -94,7 +98,14 @@ public final class SaberCinematic {
         float back = (float) Mth.clamp((tick - scene.back) / (scene.end() - scene.back), 0, 1);
         back = back * back * (3 - 2 * back);
         Vec3 eye = at.lerp(home, back);
-        return new ColossusCinematic.Shot(eye, Mth.rotLerp(back, shotYaw, yaw), Mth.lerp(back, shotPitch, pitch), eye.distanceToSqr(home) > 1.4);
+        if (shown != i) {
+            shown = i;
+            alone = false;
+            var body = Minecraft.getInstance().player.getBoundingBox().inflate(2);
+            for (int k = 0; k <= 4; k++) alone |= body.contains(place(shots[i - 1], shots[i], k / 4.0, 1, sides[i], partial));
+            alone |= i == shots.length - 1;
+        }
+        return new ColossusCinematic.Shot(eye, Mth.rotLerp(back, shotYaw, yaw), Mth.lerp(back, shotPitch, pitch), !alone);
     }
 
     /** A point between two shots, seen from her. @param from 1 for the camera and 4 for what it looks at */
@@ -107,6 +118,7 @@ public final class SaberCinematic {
     /** Puts every shot on the side of her where fewer walls and columns are in the way, and nearer if there still are. */
     private static void scout() {
         var shots = scene.shots;
+        shown = 0;
         sides = new double[shots.length];
         frees = new double[shots.length];
         for (int i = 1; i < shots.length; i++) {
@@ -127,7 +139,13 @@ public final class SaberCinematic {
         return Mth.clamp((from.distanceTo(hit.getLocation()) - (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? 0 : .35)) / whole, .1, 1);
     }
 
-    static void bars(GuiGraphics graphics) {
+    static void overlay(GuiGraphics graphics, float partial) {
+        float glare = ArcaneScene.saberGlare(partial);
+        if (glare > .01F) {
+            int middle = Math.round(95 * glare) << 24 | 0xFFF0B8, edge = Math.round(185 * glare) << 24 | 0xFFB83A, half = graphics.guiHeight() / 2;
+            graphics.fillGradient(0, 0, graphics.guiWidth(), half, edge, middle);
+            graphics.fillGradient(0, half, graphics.guiWidth(), graphics.guiHeight(), middle, edge);
+        }
         if (bars <= .01F) return;
         int height = Math.round(graphics.guiHeight() * .11F * bars);
         graphics.fill(0, 0, graphics.guiWidth(), height, 0xFF000000);

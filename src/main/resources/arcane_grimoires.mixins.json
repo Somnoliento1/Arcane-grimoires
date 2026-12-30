@@ -10,7 +10,7 @@
     "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin", "RealityRiftSoloMixin", "SceneLensMixin",
     "ModelPartCubes", "ShockLabelMixin", "ShockFollowMixin", "ShockPoseMixin", "ShockGeoMixin",
     "BentLimbMixin", "EntityModelSetMixin", "BabyProportions", "WeightPoseMixin", "BentElbowMixin", "WeightSquidMixin",
-    "HollowTerrainMixin", "HollowSodiumMixin", "PlungeTurnMixin"
+    "HollowTerrainMixin", "HollowSodiumMixin", "PlungeTurnMixin", "SaberDuskMixin", "SaberDuskFogMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }

@@ -83,6 +83,8 @@ public final class SaberRig {
     private int ticked = Integer.MIN_VALUE, settled;
     /** Steps taken, in turns of the animation, in the last tick and in this one. */
     private float strideBefore, stride;
+    private boolean covered;
+    private float uncovered = -100;
 
     private SaberRig() {}
 
@@ -204,7 +206,17 @@ public final class SaberRig {
             clip = clip("vaina");
             frame = loop(clip, now);
             plates.play("gira", now, 8);
+        } else {
+            // Its time is over and nobody has broken it: it closes again.
+            if (covered) uncovered = now;
+            BlenderClip opens = clip("vaina_abre");
+            frame = opens.mark("fin") - (now - uncovered) * 2;
+            if (frame > 0) {
+                clip = opens;
+                plates.play("cierra", now, 3);
+            }
         }
+        covered = saber.isShielded();
         float weight = plates.weight(now);
         for (GeoBone bone : model.getAnimationProcessor().getRegisteredBones()) {
             if (!bone.getName().startsWith(PLATE)) continue;
