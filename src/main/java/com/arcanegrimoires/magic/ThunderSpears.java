@@ -149,8 +149,9 @@ public final class ThunderSpears {
         if (!linked(a, b) || cast.clip(a, b).distanceToSqr(b) > .04) { return; }
         for (var contact : cast.projectileContacts(a, b, .22)) {
             LivingEntity crossing = contact.entity();
-            if (nextArc.getOrDefault(crossing.getUUID(), 0L) > now) { continue; }
-            nextArc.put(crossing.getUUID(), now + ARC_INTERVAL);
+            var body = ElementalCombos.body(crossing).getUUID();
+            if (nextArc.getOrDefault(body, 0L) > now) { continue; }
+            nextArc.put(body, now + ARC_INTERVAL);
             if (CrimsonDamage.jolt(cast, crossing, ARC_DAMAGE)) {
                 StaticCharge.add(cast, crossing);
                 CrimsonCue.send(cast, Kind.ROD_HIT, a.distanceToSqr(contact.point()) < b.distanceToSqr(contact.point()) ? a : b,

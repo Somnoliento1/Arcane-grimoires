@@ -1,5 +1,6 @@
 package com.arcanegrimoires.mixin;
 
+import com.arcanegrimoires.magic.GravityWell;
 import com.arcanegrimoires.magic.SpellEffects;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -20,5 +21,6 @@ abstract class ArcaneProjectileMixin {
                 && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, living)) {
             cir.setReturnValue(false);
         }
+        if (cir.getReturnValue() && GravityWell.spares(projectile, target)) { cir.setReturnValue(false); }
     }
 }

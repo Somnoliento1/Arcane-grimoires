@@ -91,7 +91,7 @@ public final class PlasmaStorm {
         cast.effect(cast.player, MobEffects.INVISIBILITY, TOTAL - CHANGE, 0);
         cast.sound(SoundEvents.LIGHTNING_BOLT_THUNDER, feet, 1.4F, 1.1F);
         cast.sound(SoundEvents.GENERIC_EXPLODE.value(), feet, .8F, 1.5F);
-        cast.enemies(feet, CHANGE_RADIUS).forEach(hit -> {
+        LightningSpells.near(cast, feet, CHANGE_RADIUS).forEach(hit -> {
             cast.magicDamage(hit, CHANGE_DAMAGE);
             StaticCharge.add(cast, hit);
             cast.push(hit, hit.position().subtract(feet).multiply(1, 0, 1).normalize().scale(.7).add(0, .34, 0));
@@ -101,12 +101,12 @@ public final class PlasmaStorm {
     private void hunt() {
         long now = cast.level.getGameTime();
         Vec3 center = cast.player.position();
-        LivingEntity prey = cast.enemies(center, REACH).stream()
-                .filter(enemy -> hunted(enemy) && rested.getOrDefault(enemy.getUUID(), 0L) <= now)
+        LivingEntity prey = LightningSpells.near(cast, center, REACH).stream()
+                .filter(enemy -> hunted(enemy) && rested.getOrDefault(ElementalCombos.body(enemy).getUUID(), 0L) <= now)
                 .min(Comparator.comparingInt((LivingEntity enemy) -> -StaticCharge.of(enemy))
-                        .thenComparingLong(enemy -> rested.getOrDefault(enemy.getUUID(), 0L))).orElse(null);
+                        .thenComparingLong(enemy -> rested.getOrDefault(ElementalCombos.body(enemy).getUUID(), 0L))).orElse(null);
         if (prey != null) {
-            rested.put(prey.getUUID(), now + REST);
+            rested.put(ElementalCombos.body(prey).getUUID(), now + REST);
             fall(prey.position(), prey);
             return;
         }
@@ -127,9 +127,9 @@ public final class PlasmaStorm {
         cast.later(WARNING + 1, age -> {
             if (age < WARNING) { return true; }
             cast.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, spot, 1, .8F + cast.player.getRandom().nextFloat() * .5F);
-            for (var hit : cast.enemies(spot, BOLT_RADIUS)) {
+            for (var hit : LightningSpells.near(cast, spot, BOLT_RADIUS)) {
                 // Its charges make the bolt that was looking for it stronger.
-                float extra = hit == prey ? CHARGE_DAMAGE * StaticCharge.spend(cast, hit) : 0;
+                float extra = prey != null && ElementalCombos.body(hit) == ElementalCombos.body(prey) ? CHARGE_DAMAGE * StaticCharge.spend(cast, hit) : 0;
                 CrimsonDamage.jolt(cast, hit, DAMAGE + extra);
                 Vec3 away = hit.position().subtract(spot).multiply(1, 0, 1);
                 cast.push(hit, away.lengthSqr() < .01 ? new Vec3(0, .16, 0) : away.normalize().scale(.22).add(0, .16, 0));

@@ -29,6 +29,8 @@ public final class Progression {
     public String lastAppearance = "";
     public int lastVisualFlags = -1;
     public boolean flightLease;
+    /** Standing on the blocks of Vuelo Gravitacional. It is not saved. */
+    public boolean lifted;
     public int phoenixTicks;
     public int phoenixStartedAt = -1;
     /** Separate from the sixteen ordinary spell slots, including personal rewind. */

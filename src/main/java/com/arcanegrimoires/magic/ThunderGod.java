@@ -99,11 +99,12 @@ public final class ThunderGod {
         AABB area = new AABB(tracks.getFirst().from, tracks.getFirst().to);
         for (var track : tracks) { area = area.minmax(new AABB(track.from, track.to)); }
         for (var target : cast.level.getEntitiesOfClass(LivingEntity.class, area.inflate(TRAIL_REACH), cast::enemy)) {
-            if (nextBurn.getOrDefault(target.getUUID(), 0L) > now) { continue; }
+            var body = ElementalCombos.body(target).getUUID();
+            if (nextBurn.getOrDefault(body, 0L) > now) { continue; }
             Vec3 feet = target.position();
             double reach = TRAIL_REACH + target.getBbWidth() * .5;
             if (tracks.stream().noneMatch(track -> near(feet, track.from, track.to, reach))) { continue; }
-            nextBurn.put(target.getUUID(), now + TRAIL_INTERVAL);
+            nextBurn.put(body, now + TRAIL_INTERVAL);
             if (CrimsonDamage.jolt(cast, target, TRAIL_DAMAGE)) {
                 StaticCharge.add(cast, target);
                 CrimsonCue.send(cast, Kind.ROD_HIT, feet.add(0, .05, 0), target.getBoundingBox().getCenter(), target.getId(), 0, 0);

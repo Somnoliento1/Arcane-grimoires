@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -47,6 +48,9 @@ public final class LightningSpells {
         return slot == 2 && MagneticField.release(player) || slot == ThunderSpears.SLOT && ThunderSpears.press(player);
     }
 
+    /** The enemies of an area, where a colossus counts as one and not as all of its parts. */
+    static List<LivingEntity> near(Cast c, Vec3 center, double radius) { return Weight.once(c.enemies(center, radius)); }
+
     public static void chain(Cast c) {
         var first = c.target(CHAIN_RANGE);
         if (first == null) { c.fail("message.arcane_grimoires.chain.target"); return; }
@@ -59,9 +63,9 @@ public final class LightningSpells {
             CrimsonCue.send(c, Kind.CHAIN, from, to, hit.getId(), i, i * CHAIN_DELAY);
             c.magicDamage(hit, 9 - i);
             StaticCharge.add(c, hit);
-            struck.add(hit.getId());
+            struck.add(ElementalCombos.body(hit).getId());
             from = to;
-            hit = c.enemies(to, CHAIN_REACH).stream().filter(next -> !struck.contains(next.getId()))
+            hit = c.enemies(to, CHAIN_REACH).stream().filter(next -> !struck.contains(ElementalCombos.body(next).getId()))
                     .min(Comparator.comparingDouble(next -> next.distanceToSqr(to))).orElse(null);
         }
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, c.eye, .66F, 1.55F);
@@ -119,9 +123,10 @@ public final class LightningSpells {
         }
         c.focusVisual(end);
         CrimsonCue.send(c, Kind.BLINK, origin, end, hunted ? 1 : 0, hunted ? charged.getId() : -1, 0);
-        var crossed = new ArrayList<>(c.hits(origin.add(0, .7, 0), end.add(0, .7, 0), .65));
-        if (hunted && !crossed.contains(charged)) { crossed.add(charged); }
-        crossed.forEach(hit -> {
+        var crossed = new LinkedHashSet<LivingEntity>();
+        if (hunted) { crossed.add(charged); }
+        crossed.addAll(c.hits(origin.add(0, .7, 0), end.add(0, .7, 0), .65));
+        Weight.once(crossed).forEach(hit -> {
             c.magicDamage(hit, 4);
             StaticCharge.add(c, hit);
             MagicRuntime.pin(c.player, hit, 23);
@@ -133,7 +138,7 @@ public final class LightningSpells {
     public static void overload(Cast c) {
         Vec3 center = c.player.position();
         CrimsonCue.send(c, Kind.OVERLOAD, center, Vec3.ZERO, (int) (OVERLOAD_RADIUS * 100), 0, 0);
-        c.enemies(center, OVERLOAD_RADIUS).forEach(hit -> {
+        near(c, center, OVERLOAD_RADIUS).forEach(hit -> {
             boolean bursts = StaticCharge.full(hit);
             if (bursts) { StaticCharge.spend(c, hit); } else { StaticCharge.add(c, hit); }
             MagicRuntime.pin(c.player, hit, CONVULSION);
@@ -158,7 +163,7 @@ public final class LightningSpells {
         CrimsonCue.send(c, Kind.BURST, heart, host.position(), (int) (BURST_RADIUS * 100), 0, 0);
         c.sound(SoundEvents.GENERIC_EXPLODE.value(), heart, .9F, 1.35F);
         c.sound(SoundEvents.LIGHTNING_BOLT_THUNDER, heart, .5F, 1.6F);
-        var near = c.enemies(host.position(), BURST_RADIUS);
+        var near = near(c, host.position(), BURST_RADIUS);
         CrimsonDamage.jolt(c, host, BURST_DAMAGE);
         for (var hit : near) {
             if (ElementalCombos.body(hit) == ElementalCombos.body(host)) { continue; }
@@ -170,7 +175,7 @@ public final class LightningSpells {
 
     static void strike(Cast c, Vec3 at, double radius, float damage) {
         c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, at, 1.12F, .72F);
-        c.enemies(at, radius).forEach(hit -> {
+        near(c, at, radius).forEach(hit -> {
             c.magicDamage(hit, damage);
             StaticCharge.add(c, hit);
             c.push(hit, hit.position().subtract(at).normalize().scale(.65).add(0, .36, 0));
@@ -185,7 +190,7 @@ public final class LightningSpells {
         c.later(JUDGMENT_DELAY + 1, age -> {
             if (age < JUDGMENT_DELAY) { return true; }
             // Judged before the great bolt, whose own charge does not count.
-            var judged = c.enemies(at, ECHO_REACH).stream().filter(StaticCharge::full)
+            var judged = near(c, at, ECHO_REACH).stream().filter(StaticCharge::full)
                     .sorted(Comparator.comparingDouble(enemy -> enemy.distanceToSqr(at))).limit(MAX_ECHOES).toList();
             judged.forEach(enemy -> StaticCharge.spend(c, enemy));
             strike(c, at, JUDGMENT_RADIUS, JUDGMENT_DAMAGE);
@@ -204,7 +209,7 @@ public final class LightningSpells {
             }
             if (age < delay + ECHO_WAIT) { return true; }
             c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, judged.position(), 1, 1.2F);
-            for (var hit : c.enemies(judged.position(), ECHO_RADIUS)) { CrimsonDamage.jolt(c, hit, ECHO_DAMAGE); }
+            for (var hit : near(c, judged.position(), ECHO_RADIUS)) { CrimsonDamage.jolt(c, hit, ECHO_DAMAGE); }
             return false;
         });
     }

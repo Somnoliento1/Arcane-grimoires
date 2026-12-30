@@ -1,6 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
-import com.arcanegrimoires.mixin.ModelPartChildren;
+import com.arcanegrimoires.mixin.ModelPartCubes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
 import org.joml.Matrix4f;
@@ -22,15 +22,14 @@ final class ShockFloor {
     /** How far down a vanilla model reaches, in blocks. */
     static float lowest(ModelPart part, PoseStack stack, float low) {
         if (!part.visible) { return low; }
-        var inside = (ModelPartChildren) (Object) part;
         stack.pushPose();
         part.translateAndRotate(stack);
         if (!part.skipDraw) {
-            for (var cube : inside.arcane$cubes()) {
+            for (var cube : ((ModelPartCubes) (Object) part).arcane$cubes()) {
                 low = lowest(stack.last().pose(), cube.minX / 16, cube.minY / 16, cube.minZ / 16, cube.maxX / 16, cube.maxY / 16, cube.maxZ / 16, low);
             }
         }
-        for (var child : inside.arcane$children().values()) { low = lowest(child, stack, low); }
+        for (var child : BentLimb.of(part).arcane$children().values()) { low = lowest(child, stack, low); }
         stack.popPose();
         return low;
     }

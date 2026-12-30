@@ -4,7 +4,9 @@ import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.client.vfx.ChronostasisClient;
 import com.arcanegrimoires.client.vfx.ChronostasisCamera;
 import com.arcanegrimoires.client.vfx.EdenScene;
+import com.arcanegrimoires.client.vfx.PlungeView;
 import com.arcanegrimoires.client.vfx.SteelScene;
+import com.arcanegrimoires.client.vfx.WeightPose;
 import com.arcanegrimoires.experimental.WyvernEntity;
 import com.arcanegrimoires.client.WyvernFlightView;
 import net.minecraft.client.player.LocalPlayer;
@@ -69,6 +71,8 @@ abstract class ArcaneCameraMixin {
             setRotation(shot.yaw(),shot.pitch());
             return;
         }
+        float knees = detached ? 0 : WeightPose.eyeDrop(viewer, partial);
+        if (knees != 0) { setPosition(getPosition().x, getPosition().y - knees, getPosition().z); }
         var finale = detached ? SteelScene.finaleShot(level, viewer, getPosition(), partial) : null;
         if (finale != null) {
             setPosition(finale.position().x, finale.position().y, finale.position().z);
@@ -81,6 +85,8 @@ abstract class ArcaneCameraMixin {
             setRotation(getYRot() + (float) shake.x + thornYaw, getXRot() + (float) shake.y);
         }
         float roll = thorn == null ? 0 : thorn.roll();
+        var fall = detached ? null : PlungeView.lean(viewer, getYRot(), partial);
+        if (fall != null) { roll += fall[0]; setRotation(getYRot(), Mth.clamp(getXRot() + fall[1], -90, 90)); }
         if (!detached && viewer instanceof LocalPlayer player && player.isAlive()
                 && player.getVehicle() instanceof WyvernEntity w && w.isAlive()) {
             float air = w.visualAir(partial);

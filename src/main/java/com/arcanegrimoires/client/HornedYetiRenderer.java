@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.mob.HornedYetiEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
@@ -46,6 +47,7 @@ final class HornedYetiRenderer extends GeoEntityRenderer<HornedYetiEntity> {
             boolean alive = !yeti.isDeadOrDying();
             neck.setRotX(alive ? Mth.clamp(look.headPitch(), -20, 20) * Mth.DEG_TO_RAD : 0);
             neck.setRotY(alive ? Mth.clamp(look.netHeadYaw(), -35, 35) * Mth.DEG_TO_RAD : 0);
+            WeightRig.apply("horned_yeti", yeti, this, state.getPartialTick());
         }
     }
 }

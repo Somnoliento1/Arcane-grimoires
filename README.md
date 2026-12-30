@@ -25,7 +25,7 @@ El nivel del portador y el maná se comparten entre sus dos grimorios. La reserv
 Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
 - **Cuerpo Etéreo.** Mantené Avanzar mirando hacia una pared de hasta tres bloques. Hace falta un espacio libre detrás.
-- **Vuelo Gravitacional.** Usá el doble salto para volar. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie.
+- **Vuelo Gravitacional.** Despegás solo, sobre dos bloques del suelo. Saltar sube y Agacharse baja. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie. Al terminar, los bloques te bajan despacio.
 - **Eclipse Total.** Durante el eclipse, apuntá a un lugar libre y pulsá **N** para teletransportarte.
 - **Rebobinar Posición.** Requiere cuatro segundos de historia reciente en la misma dimensión. Restaura posición, vida y maná, y cobra el coste de lanzamiento.
 
@@ -171,7 +171,7 @@ Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los m
 | Eclipse Sombrío | Dimensión Cortante | **Herida Abierta:** el corte queda abierto 5 segundos, arrastra y lastima | 20 | 6 |
 | Vacío Estelar | Destierro Breve | **Destierro Colectivo:** se lleva hasta ocho enemigos juntos | 25 | 4 |
 | Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
-| Gravedad Soberana | Lanzamiento Planetario | **Planeta Moribundo:** al caer atrae a todos y vuelve a estallar | 20 | 6 |
+| Gravedad Soberana | Puño Soberano | **Planeta Moribundo:** donde pega queda un núcleo que atrae a todos y estalla | 20 | 6 |
 
 La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
 

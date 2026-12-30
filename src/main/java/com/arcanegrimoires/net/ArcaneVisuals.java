@@ -879,6 +879,12 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(NovaCue.ID, NovaCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SolarState.ID, SolarState.CODEC);
         PayloadTypeRegistry.playS2C().register(SteelCue.ID, SteelCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(OrbitCue.ID, OrbitCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(WellCue.ID, WellCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(ImbueCue.ID, ImbueCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(RiseCue.ID, RiseCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(PlungeCue.ID, PlungeCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(CollapseCue.ID, CollapseCue.CODEC);
         PayloadTypeRegistry.playS2C().register(StoneCue.ID, StoneCue.CODEC);
         PayloadTypeRegistry.playS2C().register(CrimsonCue.ID, CrimsonCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ComboCue.ID, ComboCue.CODEC);
@@ -899,9 +905,21 @@ public final class ArcaneVisuals {
                 if (nova != null) { send(viewer, nova); }
                 for (SteelCue steel : SteelSpells.snapshots(player)) { send(viewer, steel); }
                 for (CrimsonCue crimson : LightningSpells.snapshots(player)) { send(viewer, crimson); }
+                OrbitCue orbit = com.arcanegrimoires.magic.StoneOrbit.snapshot(player);
+                if (orbit != null) { send(viewer, orbit); }
+                WellCue well = com.arcanegrimoires.magic.GravityWell.snapshot(player);
+                if (well != null) { send(viewer, well); }
+                ImbueCue imbue = com.arcanegrimoires.magic.Imbue.snapshot(player);
+                if (imbue != null) { send(viewer, imbue); }
             }
             CrimsonCue charged = StaticCharge.snapshot(entity);
             if (charged != null) { send(viewer, charged); }
+            RiseCue rise = com.arcanegrimoires.magic.RaisedGround.snapshot(entity);
+            if (rise != null) { send(viewer, rise); }
+            PlungeCue plunge = com.arcanegrimoires.magic.Plunge.snapshot(entity);
+            if (plunge != null) { send(viewer, plunge); }
+            CollapseCue collapse = com.arcanegrimoires.magic.GravityCollapse.snapshot(entity);
+            if (collapse != null) { send(viewer, collapse); }
             int stun = SpellEffects.remaining(entity, SpellEffects.Mark.MAGMA_STUN);
             if (stun > 0) { send(viewer, new MagmaStun(entity.getId(), stun)); }
             int aging = SpellEffects.remaining(entity, SpellEffects.Mark.AGING_RAY);
@@ -929,6 +947,12 @@ public final class ArcaneVisuals {
         sendNear(cast, point, 96, new SolarState(cast.player.getId(), cast.visualSequence, point, age));
     }
 
+    public static void orbit(Cast cast, OrbitCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
+    public static void well(Cast cast, WellCue cue) { sendNear(cast, cast.player.position(), 90, cue); }
+    public static void imbue(Cast cast, Vec3 point, ImbueCue cue) { sendNear(cast, point, 90, cue); }
+    public static void rise(Cast cast, Vec3 point, RiseCue cue) { sendNear(cast, point, 96, cue); }
+    public static void plunge(Cast cast, Vec3 point, PlungeCue cue) { sendNear(cast, point, 96, cue); }
+    public static void collapse(Cast cast, Vec3 point, CollapseCue cue) { sendNear(cast, point, 96, cue); }
     public static void combo(Cast cast, ComboCue cue) { sendNear(cast, cue.points().getFirst(), 80, cue); }
     public static void forbidden(net.minecraft.server.level.ServerLevel level, ForbiddenCue cue) {
         for (ServerPlayer viewer : PlayerLookup.around(level, cue.at(), 80)) { send(viewer, cue); }

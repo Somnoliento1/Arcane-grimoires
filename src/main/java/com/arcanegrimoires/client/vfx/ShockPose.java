@@ -1,6 +1,5 @@
 package com.arcanegrimoires.client.vfx;
 
-import com.arcanegrimoires.mixin.ModelPartChildren;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.CreeperModel;
@@ -113,7 +112,7 @@ public final class ShockPose {
 
     /** Called with every model that the game bakes. */
     public static void label(ModelPart root) {
-        for (var child : ((ModelPartChildren) (Object) root).arcane$children().entrySet()) {
+        for (var child : BentLimb.of(root).arcane$children().entrySet()) {
             LABELS.put(child.getValue(), new Label(child.getKey(), new WeakReference<>(root)));
             label(child.getValue());
         }
@@ -123,6 +122,8 @@ public final class ShockPose {
         float age = CrimsonScene.convulsion(entity.getId(), partial);
         int ticks = CrimsonScene.convulsionTicks(entity.getId());
         if (age < 0 || age >= ticks || entity.isDeadOrDying()) { return null; }
+        // Whoever is crushed by Gravedad Soberana cannot even convulse: two poses at once would not come undone in order.
+        if (WeightPose.sample(entity, partial) != null) { return null; }
         // The last blow arrives to everyone at once, but until then nobody trembles exactly like the one beside.
         float drift = age < 40 ? 2.4F * Mth.sin(entity.getId() * 2.4F) * Mth.sin(age / 40 * Mth.PI) : 0;
         return new Beat(age + drift, (entity.getId() & 1) == 1, smooth(age / 2) * smooth((ticks - age) / 8));
@@ -247,7 +248,7 @@ public final class ShockPose {
     }
 
     private static void collect(ModelPart part, int parent, List<Joint> into) {
-        ((ModelPartChildren) (Object) part).arcane$children().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(child -> {
+        BentLimb.of(part).arcane$children().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(child -> {
             into.add(new Joint(child.getValue(), child.getKey(), parent));
             collect(child.getValue(), into.size() - 1, into);
         });
