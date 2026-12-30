@@ -4,6 +4,7 @@
   "version": "${version}",
   "name": "Arcane Grimoires: Chosen by Fate",
   "description": "Los grimorios eligen a sus portadores.",
+  "icon": "assets/arcane_grimoires/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["com.arcanegrimoires.ArcaneGrimoires"],
