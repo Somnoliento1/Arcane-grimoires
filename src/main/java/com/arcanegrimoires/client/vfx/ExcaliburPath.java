@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -160,7 +161,18 @@ final class ExcaliburPath {
         Vec3 speed = away.scale(.16 + .3 * random.nextDouble()).add(axis.scale(.1 + .4 * random.nextDouble())).add(0, .28 + .34 * random.nextDouble(), 0);
         if (state.getBlock() instanceof SpreadingSnowyDirtBlock) state = Blocks.DIRT.defaultBlockState();
         var spin = new Vector3f(random.nextFloat() - .5F, random.nextFloat() - .5F, random.nextFloat() - .5F).mul(.7F);
-        chunks.add(new Chunk(state, place, speed, spin, (float) (size * (.45 + .8 * random.nextDouble())), age, LevelRenderer.getLightColor(level, BlockPos.containing(at.add(0, 1.2, 0)))));
+        chunks.add(new Chunk(state, place, speed, spin, (float) (size * (.45 + .8 * random.nextDouble())), age, brightest(level, at.add(0, 1.2, 0), place, at.subtract(axis.scale(2.5)))));
+    }
+
+    /** Some of these places may be inside a wall. */
+    private static int brightest(ClientLevel level, Vec3... places) {
+        int block = 0, sky = 0;
+        for (var place : places) {
+            int light = LevelRenderer.getLightColor(level, BlockPos.containing(place));
+            block = Math.max(block, LightTexture.block(light));
+            sky = Math.max(sky, LightTexture.sky(light));
+        }
+        return LightTexture.pack(block, sky);
     }
 
     /** The pieces, before any light. */

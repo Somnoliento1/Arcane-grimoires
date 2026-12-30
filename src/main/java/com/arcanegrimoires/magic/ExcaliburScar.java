@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.net.ArcaneVisuals;
 import com.arcanegrimoires.worldgen.CastleStructure;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +33,7 @@ import java.util.function.Predicate;
 
 /**
  * What the beam of Excalibur does to the world: a shallow furrow along the ground that it goes over, and a hole in every wall in its way.
- * What it breaks stays broken, but for the floor of Saber's castle, where the next duel is fought.
+ * What loses its foot, like a pillar, comes down. What it breaks stays broken, but for the floor of Saber's castle, where the next duel is fought.
  */
 public final class ExcaliburScar {
     /** How far from the middle of the beam it breaks: to the sides and up, down into the ground, and past a wall that stops it. */
@@ -47,11 +49,16 @@ public final class ExcaliburScar {
     /** @param opens ticks after it is let go */
     private record Cut(BlockPos pos, BlockState before, boolean floor, int opens) {}
 
+    /** What falls once the light has taken what held it. */
+    private record Fall(Map<BlockPos, BlockState> before, PillarFall.Mass mass, int starts) {}
+
     private final ServerLevel level;
     private final LivingEntity caster;
     private final Vec3 from, end;
     private final boolean pierces;
     private final Map<BlockPos, Cut> cuts = new HashMap<>();
+    private final List<Fall> falls = new ArrayList<>();
+    private final Direction way;
     private final Predicate<BlockPos> kept;
 
     /** @param pierces whether it goes on behind the walls that it breaks, or they hold until the light goes out @param holds ticks until then */
@@ -60,6 +67,7 @@ public final class ExcaliburScar {
         this.caster = caster;
         this.from = from;
         this.pierces = pierces;
+        way = Direction.getNearest(aim.x, 0, aim.z);
         kept = CastleStructure.floors(level, new AABB(from, from.add(aim.scale(range))).inflate(DOWN + 1));
         boolean allowed = caster instanceof ServerPlayer player ? player.mayBuild() : level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         Vec3 far = from.add(aim.scale(range));
@@ -103,6 +111,15 @@ public final class ExcaliburScar {
             int opens = holding ? late + holds : late + Mth.ceil(arrives(Mth.clamp(along / length, 0, 1)));
             // The ground is what is under the feet of whoever lets it go.
             cuts.put(pos.immutable(), new Cut(pos.immutable(), state, at.y + .5 < caster.getY() - from.y + .3, opens));
+        }
+        for (var mass : PillarFall.of(level::getBlockState, cuts.keySet(), this::breaks)) {
+            var before = new HashMap<BlockPos, BlockState>();
+            int starts = 0;
+            for (var pos : mass.blocks()) {
+                before.put(pos, level.getBlockState(pos));
+                for (var side : Direction.values()) if (cuts.get(pos.relative(side)) instanceof Cut cut) starts = Math.max(starts, cut.opens + 1);
+            }
+            falls.add(new Fall(before, mass, starts));
         }
     }
 
@@ -162,20 +179,38 @@ public final class ExcaliburScar {
     public void open() {
         if (cuts.isEmpty()) return;
         int last = cuts.values().stream().mapToInt(Cut::opens).max().orElse(0);
-        MagicRuntime.scheduleWorld(level, last + 2, this::tick);
+        MagicRuntime.scheduleWorld(level, last + 3, this::tick);
     }
 
     private boolean tick(int age) {
         // What was there may have changed since the beam left.
         var torn = cuts.values().stream().filter(cut -> cut.opens == age && level.getBlockState(cut.pos).equals(cut.before)).toList();
-        // First all of them, and only then what leaned on them: nothing that the light burns is left as an item.
-        torn.forEach(cut -> level.setBlock(cut.pos, GAP, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
-        for (var cut : torn) {
-            level.updateNeighborsAt(cut.pos, cut.before.getBlock());
-            GAP.updateNeighbourShapes(level, cut.pos, Block.UPDATE_ALL);
-        }
+        var gone = new HashMap<BlockPos, BlockState>();
+        torn.forEach(cut -> gone.put(cut.pos, cut.before));
+        clear(gone);
         if (!torn.isEmpty()) tear(torn);
-        return cuts.values().stream().anyMatch(cut -> cut.opens > age);
+        for (var fall : falls) if (fall.starts == age) drop(fall);
+        return cuts.values().stream().anyMatch(cut -> cut.opens > age) || falls.stream().anyMatch(fall -> fall.starts > age);
+    }
+
+    /** First all of them, and only then what leaned on them: nothing of what breaks is left as an item. */
+    private void clear(Map<BlockPos, BlockState> gone) {
+        gone.keySet().forEach(pos -> level.setBlock(pos, GAP, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
+        gone.forEach((pos, before) -> {
+            level.updateNeighborsAt(pos, before.getBlock());
+            GAP.updateNeighbourShapes(level, pos, Block.UPDATE_ALL);
+        });
+    }
+
+    private void drop(Fall fall) {
+        fall.before.entrySet().removeIf(block -> !level.getBlockState(block.getKey()).equals(block.getValue()));
+        if (fall.before.isEmpty()) return;
+        var mass = new PillarFall.Mass(fall.before.keySet());
+        Vec3 at = Vec3.atCenterOf(fall.before.keySet().iterator().next());
+        ArcaneVisuals.pillarFall(level, at, new ArcaneVisuals.PillarFallCue(way, mass.stacks(fall.before::get)));
+        clear(fall.before);
+        sound(SoundEvents.DEEPSLATE_BREAK, at, 2, .5F);
+        if (fall.before.size() > 5) sound(SoundEvents.MACE_SMASH_GROUND, at, 1.6F, .5F);
     }
 
     private void tear(List<Cut> torn) {

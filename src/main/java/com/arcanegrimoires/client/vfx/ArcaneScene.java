@@ -449,6 +449,10 @@ public final class ArcaneScene {
             if (packet.effect() == ArcaneVisuals.SaberEffect.PLAYER_BEAM) ExcaliburWielder.release(packet, tick, world);
             if (SABER_EFFECTS.size() > 64) SABER_EFFECTS.removeFirst();
         });
+        ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.PillarFallCue.ID, (packet, context) -> {
+            selectWorld(context.client().level);
+            if (world != null) PillarFallView.add(packet, tick);
+        });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.ThornLeap.ID, (packet, context) -> {
             selectWorld(context.client().level);
             if (world == null) return;
@@ -660,7 +664,7 @@ public final class ArcaneScene {
             stack.translate(-eye.x, -eye.y, -eye.z);
             boolean phoenix = AVATARS.values().stream().anyMatch(avatar -> avatar.phoenix != null);
             boolean lifted = AVATARS.values().stream().anyMatch(avatar -> avatar.lift != null);
-            if (ExcaliburWielder.visible() || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
+            if (ExcaliburWielder.visible() || PillarFallView.visible() || !THORN_LASHES.isEmpty() || !EFFECTS.isEmpty() || !SABER_EFFECTS.isEmpty() || SaberView.visible() || PRESSURE_BURSTS.active() || !DROPS.isEmpty() || !WALL_FLASHES.isEmpty() || !MAGMA_STUNS.isEmpty()
                     || !AGED_TARGETS.isEmpty() || !STASIS_TARGETS.isEmpty() || !ACCELERATED.isEmpty() || !HEALING_PARADOXES.isEmpty()
                     || !FORESIGHTS.isEmpty() || !FORESIGHT_SPARKS.isEmpty()
                     || !SOLAR_PILLARS.isEmpty()
@@ -682,11 +686,13 @@ public final class ArcaneScene {
                 var mesh = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.lightning()));
                 var dark = new ArcaneMesh(stack, effectBuffers.getBuffer(RenderType.debugQuads()));
                 for (var effect : SABER_EFFECTS) effect.rubble(stack, buffers, tick + partial);
-                if ((ExcaliburWielder.visible() || !SABER_EFFECTS.isEmpty()) && buffers instanceof MultiBufferSource.BufferSource pending) {
+                PillarFallView.render(stack, buffers, eye, world, tick + partial);
+                if ((PillarFallView.visible() || ExcaliburWielder.visible() || !SABER_EFFECTS.isEmpty()) && buffers instanceof MultiBufferSource.BufferSource pending) {
                     // The sword in the hand has to be there before its light, or it would go over it.
                     pending.endBatch(net.minecraft.client.renderer.Sheets.translucentCullBlockSheet());
                     pending.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
                     pending.endBatch(net.minecraft.client.renderer.Sheets.cutoutBlockSheet());
+                    if (PillarFallView.visible()) for (var layer : RenderType.chunkBufferLayers()) pending.endBatch(layer);
                 }
                 var ash = new AshFire(stack, effectBuffers, eye);
                 PRESSURE_BURSTS.render(mesh,eye,tick,partial);
@@ -919,6 +925,7 @@ public final class ArcaneScene {
         SABER_EFFECTS.removeIf(effect -> effect.finished(tick));
         for (var effect : SABER_EFFECTS) effect.tick(world, tick);
         ExcaliburWielder.tick(world, tick);
+        PillarFallView.update(world, tick);
         SaberView.update(world);
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
@@ -1033,6 +1040,7 @@ public final class ArcaneScene {
         StoneView.clear();
         PRESSURE_BURSTS.clear();
         SABER_EFFECTS.clear();
+        PillarFallView.clear();
         THORN_LASHES.clear();
         THORN_LEAPS.clear();
         SaberView.clear();
@@ -1533,7 +1541,7 @@ public final class ArcaneScene {
         novaShake = novaShake.add(RiseView.shake(position, tick + partial));
         novaShake = novaShake.add(PlungeView.shake(position, tick + partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
-        novaShake = novaShake.add(CrimsonScene.shake(position, partial));
+        novaShake = novaShake.add(CrimsonScene.shake(position, partial)).add(PillarFallView.shake(position, tick + partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }

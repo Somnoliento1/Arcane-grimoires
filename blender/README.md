@@ -16,6 +16,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
 | `excalibur/` | Excalibur en manos del jugador: la levanta, la sostiene y la baja, con cuánto gira la espada en la mano (`sword`) | `excalibur.py` |
+| `excalibur/derrumbe.json` | Cómo se quiebra y cae un pilar cuando el rayo le saca el pie: una simulación de cuerpos rígidos para cada altura, de 1 a 16 bloques | `derrumbe.py` |
 | `saber/` | Saber: la llegada, la guardia, los pasos, los ataques y la derrota, y cómo se abre, se cierra y se rompe Avalon (`vaina*`) | `saber.py` |
 
 `shock.py`, `crimson.py` y `saber.py` funcionan distinto: las poses están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
@@ -74,6 +75,8 @@ blender colapso-gravitacional.blend --background --python exportar.py -- carpeta
 blender --background --python colapso.py -- mobs.json colapso-gravitacional-cuerpos.blend cuerpos
 blender colapso-gravitacional-cuerpos.blend --background --python exportar.py -- carpeta
 ```
+
+`python blender/derrumbe.py derrumbe.json` simula cada altura 20 veces y se queda con la caída que hace el montón más bajo y más cerca del pie. Tarda un minuto. Arriba del archivo se cambian la gravedad, lo que tiembla antes de caer y lo que dura; `python blender/derrumbe.py - hoja 11/4` dibuja unos momentos de una.
 
 `mobs.json` son los modelos del juego (partes, cajas y pose de reposo). No está en el repositorio porque es de Mojang.
 Los modelos propios salen de `geo/`. `mobs.py` dice con qué cuerpo cae cada mob y `estructuras.py` tiene las caídas.

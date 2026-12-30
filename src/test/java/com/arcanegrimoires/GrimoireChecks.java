@@ -39,6 +39,7 @@ public final class GrimoireChecks {
         verifySecretTechnique();
         com.arcanegrimoires.magic.MechanicsChecks.verify();
         com.arcanegrimoires.magic.ExcaliburScarChecks.verify();
+        com.arcanegrimoires.magic.PillarFallChecks.verify();
         com.arcanegrimoires.experimental.WyvernFlightChecks.verify();
         com.arcanegrimoires.experimental.WyvernNestChecks.verify();
         com.arcanegrimoires.worldgen.YetiCaveChecks.verify();
