@@ -25,6 +25,15 @@ public final class CastleChecks {
         }
         for (int x : new int[]{-6, 6}) for (int z = -12; z <= 12; z += 6) for (int y = 1; y <= 3; y++)
             check(solid(shape.column(x, z).at(y)), name + " a pillar too low to hide behind");
+        // Excalibur leaves whole what everybody stands on and what holds the Grail, and nothing else.
+        for (int x = -CastleShape.HALL_X; x <= CastleShape.HALL_X; x++) for (int z = -CastleShape.HALL_Z; z <= CastleShape.HALL_Z; z++) {
+            var column = shape.column(x, z);
+            check(column.floor(0) && column.floor(-3), name + " floor that breaks");
+            check(z <= -13 || column.floor(1) == column.at(1).getBlock() instanceof net.minecraft.world.level.block.CarpetBlock, name + " unbreakable over the floor");
+        }
+        for (int y = 0; y < 4; y++) check(shape.column(0, -17).floor(y), name + " the Grail loses what holds it");
+        check(!shape.column(0, -17).floor(4) && !shape.column(6, 0).floor(1) && !shape.column(12, 0).floor(1), name + " unbreakable pillars or walls");
+        check(!shape.column(CastleShape.HALF_X, 0).floor(0), name + " the field around it is no floor");
         // From the middle of the hall, both chests, the dais and the open country must be within reach.
         var open = new ArrayDeque<BlockPos>();
         var seen = new HashSet<BlockPos>();

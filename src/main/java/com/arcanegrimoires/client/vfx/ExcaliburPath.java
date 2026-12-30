@@ -125,14 +125,16 @@ final class ExcaliburPath {
         if (age < 9) for (int i = 0; i < raised; i++) {
             if (ground[i] == null) continue;
             var hit = under(level, i);
-            if (hit.getType() != HitResult.Type.MISS && !hit.isInside() && hit.getLocation().y < bottom[i].y) bottom[i] = hit.getLocation();
+            if (hit.getType() != HitResult.Type.MISS && !hit.isInside() && hit.getLocation().y < bottom[i].y) {
+                // The pieces of the ground, only where it opens: the floor of the castle does not.
+                if (bottom[i] == ground[i] && i > 1) for (int j = 0; j < 5; j++) fling(level, made[i], ground[i].add(0, .2, 0), .5 + j * .54, age, .42);
+                bottom[i] = hit.getLocation();
+            }
         }
         double reached = reach(age);
         for (; raised < ground.length && raised * STEP <= reached; raised++) {
             Vec3 at = ground[raised];
             if (walled[raised] != null) for (int i = 0; i < 9; i++) fling(level, walled[raised], from.add(axis.scale(raised * STEP)), i * 2.4 + raised, age, .5);
-            if (at != null && raised > 1 && made[raised].isCollisionShapeFullBlock(level, BlockPos.containing(at.add(0, -.1, 0))))
-                for (int i = 0; i < 5; i++) fling(level, made[raised], at.add(0, .2, 0), .5 + i * .54, age, .42);
             if (at == null || raised < 2 || made[raised].getRenderShape() == RenderShape.INVISIBLE && made[raised].getFluidState().isEmpty()) continue;
             boolean wet = !made[raised].getFluidState().isEmpty();
             var random = level.random;

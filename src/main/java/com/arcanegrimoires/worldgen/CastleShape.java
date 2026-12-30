@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.LanternBlock;
@@ -76,6 +77,17 @@ public final class CastleShape {
         private boolean buttress() { return ax > WALL_X && ax <= WALL_X + 2 && bay <= 1 && az <= 13; }
         /** Whether anything but fallen stone belongs here. */
         boolean building() { return tower() || hall() || wall() || buttress(); }
+
+        /** Blocks of the dais here: two steps on three sides. */
+        private int dais() {
+            int step = Math.max(ax - 4, z + 15);
+            return !hall() || z > -13 || step > 2 ? 0 : step <= 0 ? 2 : 3 - step;
+        }
+        /** Whether this is what everybody stands on, its carpets included, or holds the Grail. */
+        boolean floor(int y) {
+            return building() && y <= dais() || x == GRAIL.getX() && z == GRAIL.getZ() && y < GRAIL.getY()
+                    || hall() && y <= 3 && at(y).getBlock() instanceof CarpetBlock;
+        }
 
         /** The block at this height, air included, or null to leave the ground as it was. */
         BlockState at(int y) {
@@ -166,12 +178,10 @@ public final class CastleShape {
         }
 
         private BlockState inside(int y) {
-            // The dais: two steps on three sides.
-            int step = Math.max(ax - 4, z + 15);
-            if (z <= -13 && step <= 2 && y <= 2) {
-                int height = step <= 0 ? 3 : 3 - step;
-                if (y < height) return of(y == 2 || step > 0 ? Blocks.POLISHED_DIORITE : Blocks.STONE_BRICKS);
-                if (y == height) return stairs(Blocks.POLISHED_DIORITE_STAIRS, z + 15 >= ax - 4 ? Direction.NORTH : x > 0 ? Direction.WEST : Direction.EAST);
+            if (y <= dais()) {
+                int step = Math.max(ax - 4, z + 15);
+                if (y == 3 - step) return stairs(Blocks.POLISHED_DIORITE_STAIRS, z + 15 >= ax - 4 ? Direction.NORTH : x > 0 ? Direction.WEST : Direction.EAST);
+                return of(y == 2 || step > 0 ? Blocks.POLISHED_DIORITE : Blocks.STONE_BRICKS);
             }
             if (y == 3 && x == 0 && z == GRAIL.getZ()) return of(Blocks.CHISELED_QUARTZ_BLOCK);
             if (y == 3 && ax == 3 && (z == -15 || z == -19)) return of(Blocks.CHISELED_STONE_BRICKS);

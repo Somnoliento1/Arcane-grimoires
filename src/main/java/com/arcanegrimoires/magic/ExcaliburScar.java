@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.worldgen.CastleStructure;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,15 +24,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * What the beam of Excalibur does to the world: a shallow furrow along the ground that it goes over, and a hole in every wall in its way.
- * As in Falla Continental it is made of leased air, so the terrain always comes back, block by block.
+ * What it breaks stays broken, but for the floor of Saber's castle, where the next duel is fought.
  */
 public final class ExcaliburScar {
     /** How far from the middle of the beam it breaks: to the sides and up, down into the ground, and past a wall that stops it. */
@@ -40,34 +40,19 @@ public final class ExcaliburScar {
     static final double PIERCES = 6;
     /** How far into the ground the middle of that light goes before it ends. */
     private static final double PLOUGHS = .9;
-    /** Ticks that everything stays open, and that whoever stands in the way of a wall can hold it back. */
-    public static final int OPEN = 100;
-    private static final int PATIENCE = 500, NEAR = 2, EFFECTS = 5;
+    private static final int NEAR = 2, EFFECTS = 5;
     private static final float HARDEST = 50;
     private static final BlockState GAP = Blocks.AIR.defaultBlockState();
 
-    private static final class Cut {
-        final BlockPos pos;
-        final BlockState before;
-        final boolean floor;
-        final int opens;
-        int closes;
-        boolean open;
-
-        Cut(BlockPos pos, BlockState before, boolean floor, int opens) {
-            this.pos = pos;
-            this.before = before;
-            this.floor = floor;
-            this.opens = opens;
-        }
-    }
+    /** @param opens ticks after it is let go */
+    private record Cut(BlockPos pos, BlockState before, boolean floor, int opens) {}
 
     private final ServerLevel level;
     private final LivingEntity caster;
     private final Vec3 from, end;
     private final boolean pierces;
     private final Map<BlockPos, Cut> cuts = new HashMap<>();
-    private long until;
+    private final Predicate<BlockPos> kept;
 
     /** @param pierces whether it goes on behind the walls that it breaks, or they hold until the light goes out @param holds ticks until then */
     public ExcaliburScar(ServerLevel level, LivingEntity caster, Vec3 from, Vec3 aim, double range, boolean pierces, int late, int holds) {
@@ -75,6 +60,7 @@ public final class ExcaliburScar {
         this.caster = caster;
         this.from = from;
         this.pierces = pierces;
+        kept = CastleStructure.floors(level, new AABB(from, from.add(aim.scale(range))).inflate(DOWN + 1));
         boolean allowed = caster instanceof ServerPlayer player ? player.mayBuild() : level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING);
         Vec3 far = from.add(aim.scale(range));
         var hit = level.clip(new ClipContext(from, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
@@ -107,7 +93,6 @@ public final class ExcaliburScar {
 
     private void plan(Vec3 aim, double length, boolean wall, int late, int holds) {
         var box = new AABB(from, end).inflate(DOWN + 1);
-        var lowest = new HashMap<Long, Integer>();
         for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
             Vec3 at = Vec3.atCenterOf(pos).subtract(from);
             if (!inside(at, aim, length, wall ? pierces ? 1.4 : BEYOND : 0, roughness(pos))) continue;
@@ -119,11 +104,7 @@ public final class ExcaliburScar {
             // The ground is what is under the feet of whoever lets it go.
             cuts.put(pos.immutable(), new Cut(pos.immutable(), state, at.y + .5 < caster.getY() - from.y + .3, opens));
         }
-        cuts.values().forEach(cut -> lowest.merge(column(cut.pos), cut.pos.getY(), Math::min));
-        cuts.values().forEach(cut -> cut.closes = cut.opens + OPEN + 3 * (cut.pos.getY() - lowest.get(column(cut.pos))));
     }
-
-    private static long column(BlockPos pos) { return BlockPos.asLong(pos.getX(), 0, pos.getZ()); }
 
     /** Whole columns are more or less stubborn, so that the edge is torn and nothing is left hanging. */
     private static double roughness(BlockPos pos) {
@@ -153,8 +134,8 @@ public final class ExcaliburScar {
     private boolean breaks(BlockPos pos, BlockState state) {
         if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)) return false;
         float hardness = state.getDestroySpeed(level, pos);
-        if (hardness < 0 || hardness >= HARDEST || state.hasBlockEntity() || TerrainLeases.of(level).contains(pos, state)) return false;
-        // A neighbouring liquid would pour in and keep the ground from coming back.
+        if (hardness < 0 || hardness >= HARDEST || state.hasBlockEntity() || TerrainLeases.of(level).contains(pos, state) || kept.test(pos)) return false;
+        // A neighbouring liquid would pour in.
         if (!state.getFluidState().isEmpty()) return false;
         for (Direction side : Direction.values()) if (!level.getFluidState(pos.relative(side)).isEmpty()) return false;
         return !(caster instanceof ServerPlayer player) || level.mayInteract(player, pos)
@@ -180,25 +161,21 @@ public final class ExcaliburScar {
 
     public void open() {
         if (cuts.isEmpty()) return;
-        until = level.getGameTime() + OPEN + PATIENCE + 100;
-        MagicRuntime.scheduleWorld(level, OPEN + PATIENCE, this::tick, this::finish);
+        int last = cuts.values().stream().mapToInt(Cut::opens).max().orElse(0);
+        MagicRuntime.scheduleWorld(level, last + 2, this::tick);
     }
 
     private boolean tick(int age) {
-        var leases = TerrainLeases.of(level);
-        var opening = new ArrayList<Cut>();
-        var closing = new ArrayList<Cut>();
-        cuts.values().removeIf(cut -> cut.closes < age && !cut.open && cut.opens < age);
-        for (var cut : cuts.values()) {
-            // What was there may have changed since the beam left.
-            if (cut.opens == age && level.getBlockState(cut.pos).equals(cut.before) && leases.glacier(level, cut.pos, GAP, until)) {
-                cut.open = true;
-                opening.add(cut);
-            } else if (cut.open && age >= cut.closes) closing.add(cut);
+        // What was there may have changed since the beam left.
+        var torn = cuts.values().stream().filter(cut -> cut.opens == age && level.getBlockState(cut.pos).equals(cut.before)).toList();
+        // First all of them, and only then what leaned on them: nothing that the light burns is left as an item.
+        torn.forEach(cut -> level.setBlock(cut.pos, GAP, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS));
+        for (var cut : torn) {
+            level.updateNeighborsAt(cut.pos, cut.before.getBlock());
+            GAP.updateNeighbourShapes(level, cut.pos, Block.UPDATE_ALL);
         }
-        if (!opening.isEmpty()) tear(opening);
-        if (!closing.isEmpty()) heal(closing);
-        return cuts.values().stream().anyMatch(cut -> cut.open || cut.opens >= age);
+        if (!torn.isEmpty()) tear(torn);
+        return cuts.values().stream().anyMatch(cut -> cut.opens > age);
     }
 
     private void tear(List<Cut> torn) {
@@ -214,36 +191,6 @@ public final class ExcaliburScar {
             sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, at, 1.4F, .6F);
         }
     }
-
-    /** From the bottom up. The ground lifts whoever is in the furrow, and a wall waits until they are gone. */
-    private void heal(List<Cut> closing) {
-        closing.sort(Comparator.comparingInt(cut -> cut.pos.getY()));
-        int shown = 0;
-        for (var cut : closing) {
-            boolean busy = false;
-            for (var body : level.getEntitiesOfClass(LivingEntity.class, new AABB(cut.pos), body -> !body.isSpectator() && !body.noPhysics && body.isAlive())) {
-                double up = cut.pos.getY() + 1.02 - body.getY();
-                if (cut.floor && level.noCollision(body, body.getBoundingBox().move(0, up, 0))) {
-                    body.teleportTo(body.getX(), body.getY() + up, body.getZ());
-                    body.resetFallDistance();
-                } else busy = true;
-            }
-            if (busy) {
-                cut.closes += 5;
-                continue;
-            }
-            close(cut);
-            if (shown++ < EFFECTS) Pillars.dust(level, cut.before, Vec3.atCenterOf(cut.pos), 4, .35);
-        }
-        if (shown > 0) sound(closing.getFirst().before.getSoundType().getPlaceSound(), Vec3.atCenterOf(closing.getFirst().pos), 1, .7F);
-    }
-
-    private void close(Cut cut) {
-        cut.open = false;
-        TerrainLeases.of(level).thawGlacier(level, cut.pos, until);
-    }
-
-    private void finish() { cuts.values().stream().filter(cut -> cut.open).toList().forEach(this::close); }
 
     private void sound(SoundEvent sound, Vec3 at, float volume, float pitch) {
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, volume, pitch);

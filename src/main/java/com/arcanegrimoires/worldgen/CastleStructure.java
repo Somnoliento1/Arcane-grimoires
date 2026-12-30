@@ -4,15 +4,19 @@ import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.boss.HolyGrailBlock;
 import com.arcanegrimoires.boss.SaberChallenge;
 import com.mojang.serialization.MapCodec;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.DyeColor;
@@ -41,6 +45,7 @@ import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.phys.AABB;
 
 /** Saber's ruined castle, on the level ground of plains, meadows and open woods. */
 public final class CastleStructure extends Structure {
@@ -55,6 +60,18 @@ public final class CastleStructure extends Structure {
     public static void register() {
         Registry.register(BuiltInRegistries.STRUCTURE_TYPE, ArcaneGrimoires.id("ruined_castle"), TYPE);
         Registry.register(BuiltInRegistries.STRUCTURE_PIECE, ArcaneGrimoires.id("ruined_castle"), PIECE);
+    }
+
+    /** What is the floor of a castle, or under it, among the blocks of a box. */
+    public static Predicate<BlockPos> floors(ServerLevel level, AABB box) {
+        var castles = new HashSet<Piece>();
+        for (int x = SectionPos.blockToSectionCoord(box.minX); x <= SectionPos.blockToSectionCoord(box.maxX); x++)
+            for (int z = SectionPos.blockToSectionCoord(box.minZ); z <= SectionPos.blockToSectionCoord(box.maxZ); z++) {
+                if (!level.hasChunk(x, z)) continue;
+                for (var start : level.structureManager().startsForStructure(new ChunkPos(x, z), structure -> structure instanceof CastleStructure))
+                    for (var piece : start.getPieces()) if (piece instanceof Piece castle) castles.add(castle);
+            }
+        return pos -> castles.stream().anyMatch(castle -> castle.floor(pos));
     }
 
     private CastleStructure(StructureSettings settings) { super(settings); }
@@ -97,6 +114,12 @@ public final class CastleStructure extends Structure {
         private static BoundingBox bounds(BlockPos center, Rotation turn) {
             var corner = new BlockPos(CastleShape.HALF_X, 0, CastleShape.HALF_Z).rotate(turn);
             return BoundingBox.fromCorners(center.offset(corner).above(), center.offset(-corner.getX(), CastleShape.TOP, -corner.getZ()));
+        }
+
+        private boolean floor(BlockPos pos) {
+            if (pos.getY() - center.getY() > CastleShape.GRAIL.getY()) return false;
+            var local = YetiCaveShape.unrotate(pos.getX() - center.getX(), pos.getZ() - center.getZ(), turn);
+            return new CastleShape(seed).column(local.getX(), local.getZ()).floor(pos.getY() - center.getY());
         }
 
         @Override protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {

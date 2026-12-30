@@ -126,7 +126,7 @@ Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con tru
 El castillo de Saber: un gran salón sin techo, con una torre en cada esquina y el **Santo Grial** sobre una tarima, frente al rosetón. Aparece en llanuras, praderas, arboledas de cerezos y bosques comunes y de abedules, sobre terreno llano. `/locate structure arcane_grimoires:ruined_castle` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
 
 - **El duelo.** Con Acero Fantasmal activo a nivel 100, el clic derecho en el Grial llama a Saber, que aparece en el círculo del centro del salón. El Grial se apaga mientras dura el duelo y vuelve a encenderse cuando termina. No se puede romper. Reemplaza a la mesa de herrería.
-- **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur. Cada una aguanta un rayo: después revienta, y vuelve a los 5 segundos.
+- **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur. Cada una aguanta un rayo: después revienta y queda rota.
 - **Las torres.** Dos siguen en pie, con una escalera hasta arriba y un cofre cada una.
 
 ### La pelea con Saber
@@ -143,7 +143,7 @@ La primera Excalibur también tiene escena, que devuelve el control con tiempo p
 
 Es la misma luz que usa Saber. Mantené **clic derecho** para levantar la espada con las dos manos: el lugar se oscurece, el suelo se vuelve dorado y la hoja crece hasta el cielo. A los 2 segundos está completa y la podés sostener cuanto quieras. Al soltar, la espada baja y el rayo sale hacia donde mirás, arranca el suelo y levanta un pilar donde pega.
 
-**Rompe bloques**, como Falla Continental pero menos profundo: deja un surco de 2 bloques con los bordes escalonados y atraviesa hasta 6 bloques de pared, con lo que haya detrás. El terreno vuelve solo a los 5 segundos: el suelo levanta a quien siga en el surco, y una pared espera a que salgan del hueco. No toca bloques con contenido (cofres, estandartes), los que están al lado de un líquido, ni la obsidiana y lo que sea igual de duro o más. El rayo de Saber también abre el surco, pero las paredes lo frenan: te cubren esa vez y revientan cuando se apaga. Con `mobGriefing` en falso, el de ella no rompe nada.
+**Rompe bloques**: deja un surco de 2 bloques con los bordes escalonados y atraviesa hasta 6 bloques de pared, con lo que haya detrás. Lo que rompe queda roto y no suelta ítems. El suelo del castillo de Saber, con sus alfombras y la tarima del Grial, no se rompe nunca, así se puede volver a pelear ahí. No toca bloques con contenido (cofres, estandartes), los que están al lado de un líquido, ni la obsidiana y lo que sea igual de duro o más. El rayo de Saber también abre el surco, pero las paredes lo frenan: te cubren esa vez y revientan cuando se apaga. Con `mobGriefing` en falso, el de ella no rompe nada.
 
 Quien la usa lo ve como una cinemática: las manos, el perfil y después su propia espalda, con una mira dorada para apuntar con el mouse. Al soltar se ven el tajo, el rayo desde arriba y el pilar, y la cámara vuelve a los ojos en menos de 2 segundos. **Shift** la salta. Los demás jugadores ven todo desde su propia cámara. El daño (de 12 a 32, según la carga), el alcance de 28 bloques y la recarga de 120 segundos no cambiaron.
 
