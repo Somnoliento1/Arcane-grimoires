@@ -3,7 +3,9 @@ package com.arcanegrimoires.client.vfx;
 import com.google.gson.JsonParser;
 import java.io.InputStreamReader;
 import java.util.List;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /** Every kind of body has its own convulsion, and it starts and ends at rest. */
 public final class ShockChecks {
@@ -31,6 +33,7 @@ public final class ShockChecks {
                 check(in != null, "Missing clip " + file);
                 var json = JsonParser.parseReader(new InputStreamReader(in)).getAsJsonObject();
                 check(json.get("ticks").getAsInt() == 60, "Convulsions last as long as the stun: " + file);
+                if (build == ShockBody.Build.BIPED || build == ShockBody.Build.HEAVY) { stands(ShockClip.read(json), file); }
                 for (var bone : json.getAsJsonObject("bones").entrySet()) {
                     var turns = bone.getValue().getAsJsonArray();
                     for (int at : new int[]{0, turns.size() - 1}) {
@@ -40,6 +43,20 @@ public final class ShockChecks {
                     }
                 }
             } catch (java.io.IOException e) { throw new AssertionError(file, e); }
+        }
+    }
+
+    /** The straight legs of a zombie touch the floor and do not go through it, except for the jump at the beginning. */
+    private static void stands(ShockClip clip, String file) {
+        for (int tick = 0; tick <= clip.ticks(); tick++) {
+            float low = Float.NEGATIVE_INFINITY;
+            for (int side : new int[]{-1, 1}) {
+                var move = clip.move(tick, false, new Vector3f());
+                var pose = new Matrix4f().translate(move.x, move.y + clip.pivot(), move.z).rotate(clip.turn(tick, false, new Quaternionf()))
+                        .translate(side * 1.9F, 12 - clip.pivot(), 0).rotate(clip.bone(side < 0 ? "leg_r" : "leg_l", tick, false, new Quaternionf()));
+                low = ShockFloor.lowest(pose, -2, 0, -2, 2, 12, 2, low);
+            }
+            check(low < 24.1F && (tick < 10 || low > 23.5F), "Feet on the floor: " + file + " at " + tick + " reaches " + low);
         }
     }
 

@@ -18,6 +18,7 @@ from crimson import FPS, ROOT, TO_BLENDER, curves, pixel
 
 OUT = ROOT / "src/main/resources/assets/arcane_grimoires/shock"
 TICKS = 60
+STANDING = ("biped", "jointed", "resist", "heavy", "quadruped", "creeper")
 RED, DARK, SKIN, BLUE = (.6, .1, .13), (.3, .08, .1), (.5, .62, .4), (.25, .28, .45)
 
 
@@ -111,21 +112,22 @@ def slime():
 REST = {}
 # name: rig, keys {tick: {bone: (x, y, z)}}, moves of the whole {tick: (x, up, z)}, scales, tremor {bone: degrees}
 CLIPS = {
-    # Thrown back by the discharge, down on its knees, and one last arch before it lets go.
+    # Thrown back by the discharge, down with one leg ahead and the other behind, since they are in one piece and cannot
+    # kneel, and one last arch before it lets go.
     "biped": (biped(False), {
         0: REST,
         2: {"waist": (-15, 0, 0), "head": (-44, 0, 0), "arm_r": (-18, 0, 76), "arm_l": (-34, 0, -64), "arms": (-30, 0, 0), "leg_r": (10, 0, 7), "leg_l": (-6, 0, -7)},
-        6: {"waist": (-19, 6, 0), "head": (-52, 10, 6), "arm_r": (-6, 0, 52), "arm_l": (-20, 0, -84), "arms": (-44, 0, 0), "leg_r": (18, 0, 8), "leg_l": (4, 0, -8)},
-        12: {"waist": (20, -14, 4), "head": (22, 18, 8), "arm_r": (-74, -36, 8), "arm_l": (-40, 24, -14), "arms": (12, 0, 0), "leg_r": (56, 0, 6), "leg_l": (30, 0, -6)},
-        17: {"waist": (8, -6, -3), "head": (-14, -12, -10), "arm_r": (-48, -20, 26), "arm_l": (-62, 30, -10), "arms": (-20, 0, 6), "leg_r": (82, 4, 7), "leg_l": (80, -4, -7)},
-        23: {"waist": (-16, 26, 9), "head": (-36, -28, 14), "arm_r": (-104, -14, 44), "arm_l": (22, 0, -48), "arms": (-38, 10, 0), "leg_r": (85, 6, 8), "leg_l": (78, -4, -8)},
-        30: {"waist": (18, -28, -9), "head": (30, 24, -14), "arm_r": (16, 0, 38), "arm_l": (-96, 18, -40), "arms": (16, -10, 0), "leg_r": (78, 4, 7), "leg_l": (86, -6, -8)},
-        37: {"waist": (32, 0, 0), "head": (34, 0, 0), "arm_r": (-66, -44, 4), "arm_l": (-66, 44, -4), "arms": (22, 0, 0), "leg_r": (84, 0, 6), "leg_l": (84, 0, -6)},
-        43: {"waist": (-32, 0, 0), "head": (-60, 0, 0), "arm_r": (14, 0, 96), "arm_l": (14, 0, -96), "arms": (-56, 0, 0), "leg_r": (80, 0, 10), "leg_l": (80, 0, -10)},
-        47: {"waist": (-20, 0, 0), "head": (-40, 0, 0), "arm_r": (6, 0, 60), "arm_l": (6, 0, -60), "arms": (-36, 0, 0), "leg_r": (80, 0, 8), "leg_l": (80, 0, -8)},
-        51: {"waist": (34, 0, 0), "head": (40, 0, 0), "arm_r": (-30, 0, 6), "arm_l": (-30, 0, -6), "arms": (8, 0, 0), "leg_r": (74, 0, 5), "leg_l": (70, 0, -5)},
+        6: {"waist": (-19, 6, 0), "head": (-52, 10, 6), "arm_r": (-6, 0, 52), "arm_l": (-20, 0, -84), "arms": (-44, 0, 0), "leg_r": (16, 0, 8), "leg_l": (-8, 0, -8)},
+        12: {"waist": (24, -14, 4), "head": (22, 18, 8), "arm_r": (-74, -36, 8), "arm_l": (-40, 24, -14), "arms": (12, 0, 0), "leg_r": (48, 0, 6), "leg_l": (-36, 0, -6)},
+        17: {"waist": (12, -6, -3), "head": (-14, -12, -10), "arm_r": (-48, -20, 26), "arm_l": (-62, 30, -10), "arms": (-20, 0, 6), "leg_r": (66, 0, 6), "leg_l": (-56, 0, -7)},
+        23: {"waist": (-14, 26, 9), "head": (-36, -28, 14), "arm_r": (-104, -14, 44), "arm_l": (22, 0, -48), "arms": (-38, 10, 0), "leg_r": (62, 0, 9), "leg_l": (-60, 0, -9)},
+        30: {"waist": (20, -28, -9), "head": (30, 24, -14), "arm_r": (16, 0, 38), "arm_l": (-96, 18, -40), "arms": (16, -10, 0), "leg_r": (68, 0, 7), "leg_l": (-54, 0, -9)},
+        37: {"waist": (36, 0, 0), "head": (34, 0, 0), "arm_r": (-66, -44, 4), "arm_l": (-66, 44, -4), "arms": (22, 0, 0), "leg_r": (68, 0, 7), "leg_l": (-60, 0, -7)},
+        43: {"waist": (-32, 0, 0), "head": (-60, 0, 0), "arm_r": (14, 0, 96), "arm_l": (14, 0, -96), "arms": (-56, 0, 0), "leg_r": (54, 0, 12), "leg_l": (-48, 0, -12)},
+        47: {"waist": (-20, 0, 0), "head": (-40, 0, 0), "arm_r": (6, 0, 60), "arm_l": (6, 0, -60), "arms": (-36, 0, 0), "leg_r": (58, 0, 9), "leg_l": (-50, 0, -9)},
+        51: {"waist": (34, 0, 0), "head": (40, 0, 0), "arm_r": (-30, 0, 6), "arm_l": (-30, 0, -6), "arms": (8, 0, 0), "leg_r": (58, 0, 6), "leg_l": (-48, 0, -6)},
         60: REST},
-        {0: (0, 0, 0), 2: (0, 2.4, 0), 6: (0, 1.4, 0), 12: (0, -4.5, 0), 17: (0, -9.4, 0), 43: (0, -8.6, 0), 51: (0, -8.4, 0), 60: (0, 0, 0)}, {},
+        {0: (0, 0, 0), 2: (0, 2.4, 0), 6: (0, 1.4, 0), 9: (0, 0, 0), 60: (0, 0, 0)}, {},
         {"waist": 4, "head": 8, "arm_r": 11, "arm_l": 11, "arms": 6, "leg_r": 3, "leg_l": 3, "whole": 1.4}),
     # The same fall for whoever has elbows and knees.
     "jointed": (biped(True), {
@@ -316,6 +318,28 @@ def animate(armature, name):
                 noise.blend_in, noise.blend_out = 1, 6
 
 
+def corners(armature, rig):
+    """Height over the floor of every corner of the body, in pixels."""
+    for bone, (_, _, boxes) in rig.items():
+        space = armature.pose.bones[bone].matrix @ armature.data.bones[bone].matrix_local.inverted()
+        for start, size, _ in boxes:
+            for bit in range(8):
+                yield (space @ pixel(*(start[a] + size[a] * (bit >> a & 1) for a in range(3)))).z * 16
+
+
+def settle(armature, rig, scene):
+    """Whoever stands keeps something on the floor and nothing below it, except when it is meant to be in the air."""
+    whole = armature.pose.bones["whole"]
+    places = []
+    for tick in range(TICKS + 1):
+        scene.frame_set(tick)
+        gap, up = min(corners(armature, rig)), -whole.location.y * 16
+        places.append(whole.location.y + (gap / 16 if gap < 0 or up <= 0 else 0))
+    for tick, y in enumerate(places):
+        whole.location.y = y
+        whole.keyframe_insert("location", index=1, frame=tick)
+
+
 def sample(armature, rig, scene):
     """How every bone is turned, compared to the rest of the rig and leaving out what the whole body does."""
     tracks = {bone: [] for bone in rig if bone not in ("whole", "waist")}
@@ -349,7 +373,7 @@ def export(name, rig, tracks, whole):
 def preview(armature, name, folder, scene):
     from PIL import Image
     for other in scene.objects:
-        other.hide_render = other is not armature and other.parent is not armature and other.type != "CAMERA"
+        other.hide_render = other is not armature and other.parent is not armature and other.type != "CAMERA" and other.name != "floor"
     camera = bpy.data.objects.get("camera")
     if camera is None:
         camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
@@ -360,6 +384,11 @@ def preview(armature, name, folder, scene):
         scene.display.shading.color_type = "MATERIAL"
         scene.display.shading.show_cavity = True
         scene.render.resolution_x, scene.render.resolution_y = 150, 180
+        ground = bpy.data.meshes.new("floor")
+        ground.from_pydata([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [], [(0, 1, 2, 3)])
+        ground.materials.append(bpy.data.materials.new("floor"))
+        ground.materials[0].diffuse_color = (.12, .2, .1, 1)
+        scene.collection.objects.link(bpy.data.objects.new("floor", ground))
     small = name in ("winged", "swimmer", "blob", "spider")
     camera.location = Vector((2.6, -3.7, 1.7)) * (.62 if small else 1)
     aim = Vector((0, 0, .45 if small else .95))
@@ -388,6 +417,8 @@ def main():
         rig = CLIPS[name][0]
         armature = build(name, rig)
         animate(armature, name)
+        if name in STANDING:
+            settle(armature, rig, scene)
         tracks, whole = sample(armature, rig, scene)
         export(name, rig, tracks, whole)
         if options.preview:

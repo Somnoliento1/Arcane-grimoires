@@ -2,6 +2,7 @@ package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.mixin.ModelPartChildren;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.AgeableListModel;
 import net.minecraft.client.model.CreeperModel;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -150,15 +151,35 @@ public final class ShockPose {
         drawing = model;
         if (held) { return; }
         for (var part : parts) { SAVED.add(new Saved(part.part, part.part.storePose())); }
+        // Some bodies already reach below their feet, or fly.
+        float floor = Math.max(ShockFloor.VANILLA, lowest(model, parts, new PoseStack()));
         body.pose(clip, beat.time, beat.mirrored, beat.weight, force, null, null);
         clip.move(beat.time, beat.mirrored, MOVE).mul(beat.weight * force * body.size() * (entity.isBaby() ? .5F : 1) / 16);
         clip.turn(beat.time, beat.mirrored, TURN);
         clip.scale(beat.time, SCALE);
-        float height = clip.pivot() / 16, grow = beat.weight * force;
+        float grow = beat.weight * force;
+        var tried = new PoseStack();
+        move(tried, clip.pivot() / 16, grow);
+        MOVE.y -= Math.max(0, lowest(model, parts, tried) - floor);
+        move(stack, clip.pivot() / 16, grow);
+    }
+
+    private static void move(PoseStack stack, float height, float grow) {
         stack.translate(MOVE.x, MOVE.y + height, MOVE.z);
         stack.mulPose(new Quaternionf().slerp(TURN, grow));
         stack.scale(Mth.lerp(grow, 1, SCALE.x), Mth.lerp(grow, 1, SCALE.y), Mth.lerp(grow, 1, SCALE.z));
         stack.translate(0, -height, 0);
+    }
+
+    private static float lowest(EntityModel<?> model, List<Joint> parts, PoseStack stack) {
+        if (model.young && model instanceof AgeableListModel<?>) {
+            // The game draws these at half their size, except for the head.
+            stack.scale(.5F, .5F, .5F);
+            stack.translate(0, ShockFloor.VANILLA, 0);
+        }
+        float low = Float.NEGATIVE_INFINITY;
+        for (var part : parts) { if (part.parent < 0) { low = ShockFloor.lowest(part.part, stack, low); } }
+        return low;
     }
 
     /** Wool, clothes and other copies of the body, which the game has posed again on their own. */
@@ -251,20 +272,34 @@ public final class ShockPose {
         var clip = ShockClip.of(body.build.clip);
         float force = force(entity, body);
         BENT.put(model, bones.stream().map(bone -> new Bent(bone, bone.getRotX(), bone.getRotY(), bone.getRotZ(), bone.getPosX(), bone.getPosY(), bone.getPosZ())).toList());
+        var roots = roots(bones);
+        float floor = Math.min(0, lowest(roots));
         clip.move(now.time, now.mirrored, MOVE).mul(force * body.size()).add(0, clip.pivot(), 0);
         body.pose(clip, now.time, now.mirrored, now.weight, force, clip.turn(now.time, now.mirrored, TURN), MOVE);
+        float lift = Math.max(0, floor - lowest(roots)) * 16;
+        for (var bone : roots) { bone.setPosY(bone.getPosY() + lift); }
         for (var bone : bones) { bone.resetStateChanges(); }
     }
 
-    private static List<GeoJoint> geoJoints(Iterable<GeoBone> bones) {
+    private static float lowest(Set<GeoBone> roots) {
+        float low = Float.POSITIVE_INFINITY;
+        for (var root : roots) { low = ShockFloor.lowest(root, new PoseStack(), low); }
+        return low;
+    }
+
+    private static Set<GeoBone> roots(Iterable<GeoBone> bones) {
         var roots = new LinkedHashSet<GeoBone>();
         for (var bone : bones) {
             var root = bone;
             while (root.getParent() != null) { root = root.getParent(); }
             roots.add(root);
         }
+        return roots;
+    }
+
+    private static List<GeoJoint> geoJoints(Iterable<GeoBone> bones) {
         var joints = new ArrayList<GeoJoint>();
-        for (var root : roots) { collect(root, -1, joints); }
+        for (var root : roots(bones)) { collect(root, -1, joints); }
         return joints;
     }
 
