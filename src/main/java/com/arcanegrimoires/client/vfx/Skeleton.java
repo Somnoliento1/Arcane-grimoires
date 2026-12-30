@@ -5,6 +5,7 @@ import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 
 import java.lang.reflect.Modifier;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -18,8 +19,8 @@ public final class Skeleton {
     private static final Map<EntityModel<?>, Optional<Skeleton>> KNOWN = new WeakHashMap<>();
     public final ModelLayerLocation origin;
     public final Map<String, ModelPart> parts = new LinkedHashMap<>();
-    /** What {@link WeightPose} found out about this body. */
-    WeightPose.Fit fit;
+    /** What {@link WeightPose} found out about this body, for each folder of animations. */
+    final Map<String, WeightPose.Fit> fits = new HashMap<>();
 
     private Skeleton(ModelLayerLocation origin) { this.origin = origin; }
 

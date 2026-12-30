@@ -34,8 +34,9 @@ public final class ArcaneGrimoires implements ModInitializer {
     @Override
     public void onInitialize() {
         Registry.register(BuiltInRegistries.SOUND_EVENT, CHRONOSTASIS_TICK.getLocation(), CHRONOSTASIS_TICK);
-        ArcaneSounds.register();
         com.arcanegrimoires.magic.Weight.register();
+        ArcaneSounds.register();
+        com.arcanegrimoires.magic.SealedReliquary.register();
         ArcaneEntities.register();
         com.arcanegrimoires.worldgen.GoblinCampWorldgen.register();
         com.arcanegrimoires.worldgen.GoblinCampSpawns.register();
@@ -47,7 +48,6 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
-        com.arcanegrimoires.magic.SealedReliquary.register();
         com.arcanegrimoires.duel.Duels.register();
         com.arcanegrimoires.mob.ArcaneMobs.register();
         com.arcanegrimoires.coliseum.Coliseum.register();
@@ -79,6 +79,9 @@ public final class ArcaneGrimoires implements ModInitializer {
             ThornBeast.clear(handler.player);
             com.arcanegrimoires.magic.SteelSpells.stop(handler.player);
             com.arcanegrimoires.magic.StoneOrbit.stop(handler.player);
+            com.arcanegrimoires.magic.GravityWell.stop(handler.player);
+            com.arcanegrimoires.magic.Imbue.stop(handler.player);
+            com.arcanegrimoires.magic.GravityCollapse.stop(handler.player);
             SpellEffects.releaseFlight(handler.player);
             SpellEffects.clear(handler.player);
         });
@@ -106,7 +109,11 @@ public final class ArcaneGrimoires implements ModInitializer {
             com.arcanegrimoires.magic.RealityRift.clear(player);
             ThornBeast.clear(player);
             com.arcanegrimoires.magic.SteelSpells.stop(player);
+            com.arcanegrimoires.magic.LightningSpells.stop(player);
             com.arcanegrimoires.magic.StoneOrbit.stop(player);
+            com.arcanegrimoires.magic.GravityWell.stop(player);
+            com.arcanegrimoires.magic.Imbue.stop(player);
+            com.arcanegrimoires.magic.GravityCollapse.stop(player);
             ArcaneVisuals.sendPhoenix(player, player);
         });
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);
@@ -115,6 +122,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(MagicRuntime::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(SpellEffects::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(ThornBeast::afterDamage);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(com.arcanegrimoires.magic.MagneticField::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(com.arcanegrimoires.magic.WaterShell::afterDamage);
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (entity instanceof com.arcanegrimoires.experimental.WyvernEntity && player.getVehicle() == entity)
@@ -122,6 +130,9 @@ public final class ArcaneGrimoires implements ModInitializer {
             if (!SpellEffects.canAttack(player)) return net.minecraft.world.InteractionResult.FAIL;
             if (player instanceof ServerPlayer serverPlayer && ThornBeast.active(serverPlayer)) {
                 ThornBeast.lash(serverPlayer);
+                return net.minecraft.world.InteractionResult.FAIL;
+            }
+            if (player instanceof ServerPlayer serverPlayer && com.arcanegrimoires.magic.Imbue.attack(serverPlayer, entity)) {
                 return net.minecraft.world.InteractionResult.FAIL;
             }
             return net.minecraft.world.InteractionResult.PASS;

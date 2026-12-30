@@ -117,6 +117,11 @@ public final class ArcaneScene {
         int seen = tick;
         Vec3 oldSurface = Vec3.ZERO, surface = Vec3.ZERO;
         float oldVisibility, visibility;
+        /** 1 while standing with the book, 0 while a spell moves the arms. */
+        float oldCalm = 1, calm = 1;
+        /** Stance being left behind after swapping books. */
+        AbstractGrimoire priorBook;
+        int swapped = -100;
         final GrimoireCarry[] carry={new GrimoireCarry(),new GrimoireCarry()};
         CastView cast;
         CastView thermalCast;
@@ -224,8 +229,15 @@ public final class ArcaneScene {
         });
         ArcaneBookArt.register();
         SteelScene.register();
-        StoneView.register();
         OrbitView.register();
+        WellView.register();
+        ImbueView.register();
+        CollapseView.register();
+        ForceView.register();
+        RiseView.register();
+        PlungeView.register();
+        StoneView.register();
+        CrimsonScene.register();
         GrimoireCarryLayer.register();
         VoidSwordLayer.register();
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.StorageRift.ID,(packet,context)->{
@@ -356,9 +368,14 @@ public final class ArcaneScene {
         ClientPlayNetworking.registerGlobalReceiver(ArcaneVisuals.Appearance.ID, (packet, context) -> {
             selectWorld(context.client().level);
             Avatar avatar = AVATARS.computeIfAbsent(packet.player(), id -> new Avatar());
+            var shown = avatar.book();
             avatar.first = Grimoires.get(packet.first());
             avatar.second = Grimoires.get(packet.second());
             avatar.active = packet.active();
+            if (shown != null && shown != avatar.book()) {
+                avatar.priorBook = shown;
+                avatar.swapped = tick;
+            }
             avatar.open = packet.open();
             avatar.focus = net.minecraft.util.Mth.clamp(packet.focus(),0,2);
             avatar.movement = packet.movement();
@@ -374,6 +391,7 @@ public final class ArcaneScene {
                     || shape == SpellVisual.Shape.BLIZZARD || shape == SpellVisual.Shape.ICE_CROWN
                     || shape == SpellVisual.Shape.ICE_PRISM || shape == SpellVisual.Shape.AURORA) return;
             if (shape == SpellVisual.Shape.DRILL || shape == SpellVisual.Shape.HURRICANE) return; // WindCue controls the variable flight duration.
+            if (packet.impact() && CrimsonScene.draws(shape)) { return; }
             if (packet.impact() && (shape == SpellVisual.Shape.FIRE_BOLTS || shape == SpellVisual.Shape.SUN_BEAM || shape == SpellVisual.Shape.STASIS
                     || shape == SpellVisual.Shape.METEORS || shape == SpellVisual.Shape.SUPERNOVA
                     || shape == SpellVisual.Shape.WATER_DRAGON || shape == SpellVisual.Shape.INVERTED_SEA
@@ -397,6 +415,10 @@ public final class ArcaneScene {
                 view.impact = true;
             } else {
                 avatar.cast = view;
+                if (CrimsonScene.draws(shape)) {
+                    CrimsonScene.gesture(packet.player(), shape);
+                    return;
+                }
                 if (shape == SpellVisual.Shape.GRAVITY_FLIGHT) { avatar.liftedAt = tick; }
                 if (shape == SpellVisual.Shape.TORNADO || shape == SpellVisual.Shape.WIND_BLADES) return;
                 if (shape == SpellVisual.Shape.SOMERSAULT || shape == SpellVisual.Shape.PRESSURE_RINGS
@@ -614,7 +636,7 @@ public final class ArcaneScene {
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
             worldFrame++;
             RiftShaders.settle(worldFrame);
-            BangShaders.settle();
+            BangShaders.settle(context);
             WATER_SHELL_HEADS.clear();
             bootCamera = context.world() == world ? context.camera().getPosition() : null;
         });
@@ -646,7 +668,7 @@ public final class ArcaneScene {
                     || !METEOR_GATES.isEmpty() || !METEORS.isEmpty()
                     || !NOVAS.isEmpty() || !TEMPORAL_LOOPS.isEmpty() || !BUBBLE_PRISONS.isEmpty() || !WATER_SHELLS.isEmpty() || !LEVIATHANS.isEmpty() || !DELUGES.isEmpty()
                     || !VORTICES.isEmpty() || !BLACK_HOLES.isEmpty() || !ATOMICS.isEmpty() || !REALITY_RIFTS.isEmpty() || !SURFS.isEmpty() || !STORAGE_RIFTS.isEmpty()
-                    || SteelScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || WeightView.visible() || OrbitView.visible() || lifted || phoenix) {
+                    || SteelScene.visible() || CrimsonScene.visible() || ChronostasisClient.hasZones() || EdenScene.visible() || StranglingRootsView.visible() || GrappleView.visible() || ThornDartView.visible() || WinterView.visible() || GaleView.visible() || StoneView.visible() || WeightView.visible() || OrbitView.visible() || WellView.visible() || ImbueView.visible() || CollapseView.visible() || RiseView.visible() || PlungeView.visible() || lifted || phoenix) {
                 if (effectBuffers == null) {
                     var materials = new LinkedHashMap<RenderType, ByteBufferBuilder>();
                     materials.put(RenderType.debugQuads(), new ByteBufferBuilder(4096));
@@ -784,6 +806,7 @@ public final class ArcaneScene {
                     meteor.render(ash, tick - meteor.start() + partial);
                 }
                 SteelScene.render(mesh.twoSided(), dark, eye, partial);
+                CrimsonScene.render(ash.light, ash.pigment, dark, eye, partial);
                 NOVAS.forEach((key, nova) -> nova.render(ash, mesh, dark, eye, world.getEntity(key.caster()), tick, partial));
                 MAGMA_STUNS.forEach((id, end) -> {
                     var target = world.getEntity(id);
@@ -852,6 +875,11 @@ public final class ArcaneScene {
                     }
                 }
                 OrbitView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                WellView.render(stack, effectBuffers, saberMesh, dark, world, eye, tick, partial);
+                ImbueView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                CollapseView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                RiseView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
+                PlungeView.render(stack, effectBuffers, dark.twoSided(), world, eye, tick, partial);
                 WeightView.render(saberMesh, dark.twoSided(), world, context.camera().isDetached() ? null : context.camera().getEntity(), eye, partial);
                 effectBuffers.endBatch();
             }
@@ -877,6 +905,7 @@ public final class ArcaneScene {
         StoneView.update(world, tick);
         PRESSURE_BURSTS.update(tick);
         SteelScene.update(world);
+        CrimsonScene.update(world);
         SABER_EFFECTS.removeIf(effect -> effect.finished(world, tick));
         THORN_LEAPS.entrySet().removeIf(entry -> entry.getValue().expired(tick)
                 || !(world.getEntity(entry.getKey()) instanceof Player player) || !player.isAlive());
@@ -938,13 +967,20 @@ public final class ArcaneScene {
             strike.update(tick);
             return strike.finished(tick);
         });
-        ritual = RitualCinema.update(ritual, client, tick);
         REALITY_RIFTS.values().removeIf(rift -> {
             rift.update(world, tick);
             return rift.finished(tick);
         });
+        ritual = RitualCinema.update(ritual, client, tick);
+        ImbueView.tick(world, tick);
+        CollapseView.tick(world, tick);
+        GroundCracks.tick(tick);
         updateSpellCamera(client);
+        CasterGesture.tick(tick);
         OrbitView.tick(world, tick);
+        WellView.tick(world, tick);
+        RiseView.tick(world, tick);
+        PlungeView.tick(world, tick);
         for (var iterator = AVATARS.entrySet().iterator(); iterator.hasNext();) {
             var entry = iterator.next();
             Entity entity = world.getEntity(entry.getKey());
@@ -958,6 +994,9 @@ public final class ArcaneScene {
                     if (!player.isAlive() || avatar.phoenix.finished(tick)) { avatar.phoenix = null; }
                 }
                 GrimoireCarryLayer.tick(avatar,player);
+                boolean casting = avatar.cast != null && CastChoreography.active(avatar.cast, avatar.cast.poseAge(0), 0);
+                avatar.oldCalm = avatar.calm;
+                avatar.calm = net.minecraft.util.Mth.lerp(.3F, avatar.calm, casting ? 0 : 1);
                 avatar.oldSurface = avatar.surface;
                 avatar.surface = avatar.surface.lerp(ProceduralPlayerPose.surface(player, avatar.movement), .28);
                 avatar.lift = LiftView.update(avatar.lift, player, avatar.movement, avatar.liftedAt == tick - 1, world, tick);
@@ -1023,7 +1062,15 @@ public final class ArcaneScene {
         SpellCinema.restore(Minecraft.getInstance());
         ChronostasisClient.clear();
         SteelScene.clear();
+        CrimsonScene.clear();
+        CasterGesture.clear();
         OrbitView.clear();
+        WellView.clear();
+        ImbueView.clear();
+        CollapseView.clear();
+        GroundCracks.clear();
+        RiseView.clear();
+        PlungeView.clear();
     }
 
     public static void clearPlayerScreenEffects(int player) {
@@ -1038,6 +1085,7 @@ public final class ArcaneScene {
             avatar.cast = null;
             avatar.thermalCast = null;
         }
+        CrimsonScene.forget(player);
         var surf=SURFS.remove(player); if(surf!=null) surf.close();
         MAGMA_STUNS.remove(player);
         AGED_TARGETS.remove(player);
@@ -1074,11 +1122,23 @@ public final class ArcaneScene {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
+            for (CinemaScript script : CrimsonScene.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
             for (CinemaScript script : BLACK_HOLES.values()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
             for (CinemaScript script : ATOMICS.values()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            for (CinemaScript script : ImbueView.scenes()) {
+                found = pick(found, script, client.player.getId(), partial, phase);
+            }
+
+            for (CinemaScript script : CollapseView.scenes()) {
                 found = pick(found, script, client.player.getId(), partial, phase);
             }
 
@@ -1169,6 +1229,7 @@ public final class ArcaneScene {
         }
 
         LocalPlayer viewer = Minecraft.getInstance().player;
+        if (viewer != null) { CrimsonScene.screen(graphics, viewer, partial); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) {
             if (viewer != null) { rift.screen(graphics, viewer, tick + partial); }
         }
@@ -1404,6 +1465,11 @@ public final class ArcaneScene {
         avatar.cast.lash.captureFirstPerson(new Vec3(palm.x, palm.y, palm.z), worldFrame);
     }
 
+    /** How far the stance of the current book has replaced the one of the previous book. */
+    static float swapBlend(Avatar avatar, float partial) {
+        return avatar.priorBook == null ? 1 : ProceduralPlayerPose.inOutSine((tick - avatar.swapped + partial) / 8);
+    }
+
     public static boolean manifested(Entity player) {
         Avatar avatar = avatar(player);
         return avatar != null && avatar.open;
@@ -1442,7 +1508,13 @@ public final class ArcaneScene {
         for (AtomicView strike : ATOMICS.values()) { novaShake = novaShake.add(strike.shake(position, tick + partial)); }
         for (RealityRiftView rift : REALITY_RIFTS.values()) { novaShake = novaShake.add(rift.shake(position, tick + partial)); }
         for (SaberCombatView saber : SABER_EFFECTS) { novaShake = novaShake.add(saber.shake(position, tick + partial)); }
+        novaShake = novaShake.add(WellView.shake(position, tick + partial));
+        novaShake = novaShake.add(ImbueView.shake(position, tick + partial));
+        novaShake = novaShake.add(CollapseView.shake(position, tick + partial));
+        novaShake = novaShake.add(RiseView.shake(position, tick + partial));
+        novaShake = novaShake.add(PlungeView.shake(position, tick + partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
+        novaShake = novaShake.add(CrimsonScene.shake(position, partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
         return solar.add(novaShake).scale(intensity).add(castShake(viewer, partial));
     }

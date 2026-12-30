@@ -44,7 +44,7 @@ public final class ForbiddenForms {
             case SHADOW_ECLIPSE -> openWound(c);
             case STELLAR_VOID -> massExile(c);
             case ETERNAL_CLOCK -> stolenCenturies(c);
-            case SOVEREIGN_GRAVITY -> dyingPlanet(c);
+            case SOVEREIGN_GRAVITY -> Imbue.start(c, true);
         }
     }
 
@@ -107,13 +107,16 @@ public final class ForbiddenForms {
 
     /** After the hammer, two tremors run outwards over whoever keeps their feet on the ground. */
     private static void collapse(Cast c) {
-        Vec3 center = c.aimGround(29);
-        EarthSpells.hammer(c);
-        c.later(48, age -> {
-            if (age != 35 && age != 47) { return true; }
-            double radius = age == 35 ? 8 : 11;
+        StoneHammer.start(c, center -> tremors(c, center));
+    }
+
+    /** The hammer throws everybody up, and the second tremor waits for them to come down. */
+    private static void tremors(Cast c, Vec3 center) {
+        c.later(31, age -> {
+            if (age != 14 && age != 30) { return true; }
+            double radius = age == 14 ? 8 : 11;
             burst(c, center.add(0, .15, 0), radius);
-            c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.2F, age == 35 ? .5F : .42F);
+            c.sound(SoundEvents.GENERIC_EXPLODE.value(), center, 1.2F, age == 14 ? .5F : .42F);
             for (var hit : c.enemies(center, radius)) {
                 if (!hit.onGround()) { continue; }
                 c.damage(hit, 12);
@@ -305,31 +308,30 @@ public final class ForbiddenForms {
         for (int i = 0; i < cooldowns.length; i++) { cooldowns[i] = Math.max(0, cooldowns[i] - ticks); }
     }
 
-    /** The core survives the crash, swallows its surroundings and dies in a second explosion. */
-    private static void dyingPlanet(Cast c) {
-        GravitySpells.planet(c, at -> {
-            burst(c, at, 5.6);
-            c.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), at, 1.4F, .5F);
-            c.later(34, age -> {
-                if (age < 33) {
-                    if (age % 3 == 0) {
-                        c.particles(ParticleTypes.SQUID_INK, at, 8, .5, .03);
-                        c.ring(at, 9 * (1 - age / 33.0) + .4, 24, age * .3F);
-                    }
-                    for (var hit : c.enemies(at, 11)) {
-                        Vec3 delta = at.subtract(hit.position());
-                        c.move(hit, delta.normalize().scale(Math.min(delta.length() * .3, .62)));
-                    }
-                    return true;
+    /** Wherever the imbued fist lands, or the technique that takes its gravity, a core stays behind, swallows its surroundings and dies in an explosion. */
+    static void dyingPlanet(Cast c, Vec3 ground) {
+        Vec3 at = ground.add(0, .9, 0);
+        burst(c, at, 5.6);
+        c.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), at, 1.4F, .5F);
+        c.later(34, age -> {
+            if (age < 33) {
+                if (age % 3 == 0) {
+                    c.particles(ParticleTypes.SQUID_INK, at, 8, .5, .03);
+                    c.ring(at, 9 * (1 - age / 33.0) + .4, 24, age * .3F);
                 }
-                burst(c, at, 7);
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), at, 1.6F, .45F);
-                for (var hit : c.enemies(at, 7)) {
-                    c.magicDamage(hit, 20);
-                    c.push(hit, hit.position().subtract(at).normalize().scale(1.1).add(0, .3, 0));
+                for (var hit : c.enemies(at, 11)) {
+                    Vec3 delta = at.subtract(hit.position());
+                    c.move(hit, delta.normalize().scale(Math.min(delta.length() * .3, .62)));
                 }
                 return true;
-            });
+            }
+            burst(c, at, 7);
+            c.sound(SoundEvents.GENERIC_EXPLODE.value(), at, 1.6F, .45F);
+            for (var hit : Weight.once(c.enemies(at, 7))) {
+                c.magicDamage(hit, 20);
+                c.push(hit, hit.position().subtract(at).normalize().scale(1.1).add(0, .3, 0));
+            }
+            return true;
         });
     }
 }

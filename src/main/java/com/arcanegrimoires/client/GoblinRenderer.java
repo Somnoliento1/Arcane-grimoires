@@ -31,9 +31,11 @@ public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRende
     @Override protected float getDeathMaxRotation(T goblin) { return 0; }
 
     private static final class Model<T extends GoblinEntity> extends GeoModel<T> {
+        private final String name;
         private final ResourceLocation geo, skin, animations;
 
         Model(String name) {
+            this.name = name;
             geo = ArcaneGrimoires.id("geo/" + name + ".geo.json");
             skin = ArcaneGrimoires.id("textures/entity/" + name + ".png");
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
@@ -45,7 +47,7 @@ public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRende
 
         @Override
         public void setCustomAnimations(T entity, long id, AnimationState<T> state) {
-            WeightRig.apply("goblin", entity, this, state.getPartialTick());
+            WeightRig.apply(name, entity, this, state.getPartialTick());
         }
     }
 }

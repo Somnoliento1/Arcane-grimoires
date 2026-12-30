@@ -106,7 +106,7 @@ public final class ElementalCombos {
     private ElementalCombos() {}
 
     /** Every part of the colossus is the same enemy. */
-    private static LivingEntity body(LivingEntity target) {
+    static LivingEntity body(LivingEntity target) {
         return target instanceof ColossusPartEntity part && part.owner() != null ? part.owner() : target;
     }
 

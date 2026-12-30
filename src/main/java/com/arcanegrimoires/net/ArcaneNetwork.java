@@ -294,6 +294,8 @@ public final class ArcaneNetwork {
         if (!synchrony && !boardMode && slot == 6 && "cutting_gale".equals(book.id)
                 && com.arcanegrimoires.magic.HurricaneLance.detonate(player)) return false;
         if (!synchrony && !boardMode && com.arcanegrimoires.magic.TectonicPrison.press(player, book, slot)) return false;
+        if (!synchrony && !boardMode && "crimson_lightning".equals(book.id)
+                && com.arcanegrimoires.magic.LightningSpells.press(player, slot)) return false;
         if (!synchrony && !boardMode && BladeStorm.isSpell(book, slot) && BladeStorm.active(player)) {
             BladeStorm.stop(player);
             return false;
@@ -325,27 +327,28 @@ public final class ArcaneNetwork {
         } else if (data.mana < mana) {
             tell(player, "message.arcane_grimoires.mana");
         } else {
-            if (nodes) {
-                UltimateChannel.begin(player, cast -> execute(cast, slot, false, false));
+            // Holding Shift for the wave or the volley picks another technique, which no page rewrites.
+            var page = boardMode || volley && plant ? null : ForbiddenPages.wielded(player, book, slot);
+            if (page != null && !ForbiddenPages.affordable(player, page)) {
+                tell(player, "message.arcane_grimoires.page.life", page.title());
                 return false;
             }
-            return execute(new Cast(player, book, slot), slot, boardMode, volley && plant);
+            if (nodes) {
+                UltimateChannel.begin(player, cast -> execute(cast, slot, false, false, null));
+                return false;
+            }
+            return execute(new Cast(player, book, slot), slot, boardMode, volley && plant, page);
         }
         return false;
     }
 
-    private static boolean execute(Cast cast, int slot, boolean boardMode, boolean plantedVolley) {
+    private static boolean execute(Cast cast, int slot, boolean boardMode, boolean plantedVolley, ForbiddenPage page) {
         var player = cast.player;
         var book = cast.book;
         var data = GrimoireHolder.of(player);
         Spell spell = book.spells.get(slot);
-        int cooldown = data.active * 8 + slot;
         int mana = com.arcanegrimoires.mob.YetiMantle.manaCost(player, book, spell);
-        var page = boardMode || plantedVolley ? null : ForbiddenPages.wielded(player, book, slot);
-        if (page != null && !ForbiddenPages.affordable(player, page)) {
-            tell(player, "message.arcane_grimoires.page.life", page.title());
-            return false;
-        }
+        int cooldown = data.active * 8 + slot;
         if (page != null) ForbiddenForms.cast(cast, page);
         else if (boardMode) SurfMagic.summon(cast);
         else if (plantedVolley) WindBarrage.start(cast,true);
@@ -407,7 +410,7 @@ public final class ArcaneNetwork {
         Progression data = GrimoireHolder.of(player);
         if (player.containerMenu instanceof com.arcanegrimoires.storage.DimensionalStorageMenu || !player.isAlive()
                 || player.isSpectator() || player.isChangingDimension() || !data.assigned() || data.binding
-                || !SpellEffects.canAttack(player) || Supernova.charging(player)
+                || !SpellEffects.canAttack(player) || UltimateChannel.active(player) || Supernova.charging(player)
                 || com.arcanegrimoires.magic.SolarPillar.channeling(player)
                 || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player)) { return false; }
         var book = data.activeBook();
@@ -472,8 +475,8 @@ public final class ArcaneNetwork {
         boolean oxygenEnded=false;
         if(data.oxygenPersonalCooldown>0)oxygenEnded|=--data.oxygenPersonalCooldown==0;
         if(data.oxygenAllyCooldown>0)oxygenEnded|=--data.oxygenAllyCooldown==0;
-        if (data.realityRiftCooldown > 0) { oxygenEnded |= --data.realityRiftCooldown == 0; }
         boolean landing = GravitySpells.land(player);
+        if (data.realityRiftCooldown > 0) { oxygenEnded |= --data.realityRiftCooldown == 0; }
         if (data.flightLease && (SpellEffects.movementFlags(player) & 3) == 0) {
             SpellEffects.releaseFlight(player);
         }

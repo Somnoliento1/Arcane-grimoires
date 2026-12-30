@@ -372,7 +372,7 @@ final class StoneView {
         int since = start;
         var rift = RIFTS.computeIfAbsent(key, id -> new Rift(fault, since));
         var gaps = rift.gaps;
-        if (gaps.size() > ContinentalFault.LENGTH) { return; }
+        if (gaps.size() > ContinentalFault.LONGEST) { return; }
         int now = tick - start;
         gaps.add(new Gap(cue.point(), heading.normalize(), half, now + cue.a(), now + cue.b(), gaps.size() % 2 == 1));
         if (cue.id() % 16 == 0) { FAULTS.computeIfAbsent(key, id -> new FaultCinema(cue.player(), rift)); }

@@ -17,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public record OrbitCue(Kind kind, int player, long sequence, int left, int value, Vec3 point, Vec3 way) implements CustomPacketPayload {
+    /** Added to `left` when the stones carry the gravity of Puño Soberano. */
+    public static final int HEAVY = 1 << 7;
     public enum Kind { STATE, END, GUARD, DRAW, THROW, HIT }
 
     public static final Type<OrbitCue> ID = new Type<>(ArcaneGrimoires.id("orbit_cue"));
@@ -31,5 +33,7 @@ public record OrbitCue(Kind kind, int player, long sequence, int left, int value
     }, buf -> new OrbitCue(buf.readEnum(Kind.class), buf.readVarInt(), buf.readVarLong(), buf.readUnsignedByte(), buf.readVarInt(),
             buf.readVec3(), buf.readVec3()));
 
+    public int stones() { return left & ~HEAVY; }
+    public boolean heavy() { return (left & HEAVY) != 0; }
     @Override public Type<OrbitCue> type() { return ID; }
 }

@@ -5,7 +5,6 @@ import com.arcanegrimoires.net.OrbitCue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -13,7 +12,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,6 +45,8 @@ public final class OrbitView {
     private record Look(BlockState top, BlockState under, BlockPos source) {}
 
     private final long sequence;
+    /** Whether the stones carry the gravity of Puño Soberano. */
+    private final boolean heavy;
     private final int start;
     private final Look[] looks = new Look[StoneOrbit.STONES];
     /** How much higher the ground is where each stone comes from than under the caster. */
@@ -61,7 +61,8 @@ public final class OrbitView {
         sequence = cue.sequence();
         this.start = start;
         this.origin = origin;
-        left = cue.left();
+        left = cue.stones();
+        heavy = cue.heavy();
         StoneOrbit.spread(goals, left);
         System.arraycopy(goals, 0, places, 0, places.length);
         System.arraycopy(goals, 0, oldPlaces, 0, places.length);
@@ -114,21 +115,20 @@ public final class OrbitView {
         } else if (cue.kind() == OrbitCue.Kind.DRAW) {
             SHOTS.add(Shot.draw(cue, orbit.looks[stone], stone, from, orbit.turn(stone, tick, 1), tick));
             // One hand after the other, and the first one is the one that it is used to.
-            boolean second = Integer.bitCount(cue.left()) % 2 == 0;
+            boolean second = Integer.bitCount(cue.stones()) % 2 == 0;
             gesture(player, "lanza", player.getMainArm() == HumanoidArm.LEFT != second, tick);
         } else {
             for (int i = 0; i < StoneOrbit.STONES; i++) {
-                if ((cue.left() >> i & 1) != 0) { orbit.drop(player, i, tick); }
+                if ((cue.stones() >> i & 1) != 0) { orbit.drop(player, i, tick); }
             }
             ORBITS.remove(cue.player());
             return;
         }
-        orbit.left = cue.left();
+        orbit.left = cue.stones();
         StoneOrbit.spread(orbit.goals, orbit.left);
     }
 
     static void tick(ClientLevel level, int tick) {
-        GESTURES.values().removeIf(gesture -> gesture.done(tick));
         if (level != world) { return; }
         ORBITS.entrySet().removeIf(entry -> !(level.getEntity(entry.getKey()) instanceof AbstractClientPlayer player)
                 || !entry.getValue().update(player, tick));
@@ -258,90 +258,17 @@ public final class OrbitView {
         RUBBLE.add(new Rubble(looks[stone], at, turn(stone, tick, 0), new Vec3(speed.x, Math.min(speed.y, 0), speed.z), SIZES[stone], tick, true));
     }
 
-    // --- The caster ---
-
-    private static final Map<Integer, Gesture> GESTURES = new HashMap<>();
-
-    /** @param before what it was doing, to go from one to the other */
-    private record Gesture(String name, boolean mirrored, int start, Gesture before) {
-        int length() {
-            var clip = clip();
-            return clip == null ? 0 : clip.mark(name + " fin") - clip.mark(name);
-        }
-        boolean done(int tick) { return tick - start > length(); }
-        float weight(float age) { return ProceduralPlayerPose.inOutSine(age / 2.5F) * (1 - ProceduralPlayerPose.inOutSine((age - length() + 4) / 4)); }
-        float[] at(String part, float age) {
-            var clip = clip();
-            var out = new float[BlenderClip.CHANNELS];
-            clip.part(mirrored ? BlenderClip.opposite(part) : part).sample(clip.mark(name) + Mth.clamp(age, 0, length()), out);
-            if (mirrored) { for (int i : new int[]{BlenderClip.X, BlenderClip.RY, BlenderClip.RZ}) { out[i] = -out[i]; } }
-            return out;
-        }
-    }
-
     private static void gesture(AbstractClientPlayer player, String name, boolean mirrored, int tick) {
-        var before = GESTURES.get(player.getId());
-        GESTURES.put(player.getId(), new Gesture(name, mirrored, tick, before == null || before.done(tick) ? null : new Gesture(before.name, before.mirrored, before.start, null)));
+        if (clip() != null) { CasterGesture.play(player, new CasterGesture.Strip(clip(), name, mirrored), tick); }
     }
 
-    private static Gesture gesture(Player player) {
-        return player.isSpectator() || player.isSleeping() || player.isPassenger() || player.isFallFlying() || player.isSwimming() || clip() == null ? null : GESTURES.get(player.getId());
-    }
-
-    /** How busy the caster's upper body is with the stones. */
-    static float gesture(Player player, float partial) {
-        var gesture = gesture(player);
-        return gesture == null ? 0 : weight(gesture, partial);
-    }
-
-    private static float weight(Gesture gesture, float partial) {
-        float now = ArcaneScene.now() + partial, weight = Mth.clamp(gesture.weight(now - gesture.start), 0, 1);
-        return gesture.before == null ? weight : Math.max(weight, Mth.clamp(gesture.before.weight(now - gesture.before.start), 0, 1) * (1 - ProceduralPlayerPose.inOutSine((now - gesture.start) / 2.5F)));
-    }
-
-    private static float[] sample(Gesture gesture, String part, float now) {
-        var out = gesture.at(part, now - gesture.start);
-        if (gesture.before == null) { return out; }
-        float mix = ProceduralPlayerPose.inOutSine((now - gesture.start) / 2.5F);
-        if (mix < 1) {
-            var old = gesture.before.at(part, now - gesture.before.start);
-            BlenderClip.nearest(old, out[BlenderClip.RX], out[BlenderClip.RY], out[BlenderClip.RZ]);
-            for (int i = 0; i < out.length; i++) { out[i] = Mth.lerp(mix, old[i], out[i]); }
+    /** A block that another technique lets go of. It breaks where it lands. */
+    static void spill(ClientLevel level, BlockState top, BlockState under, BlockPos source, Vec3 at, Quaternionf turn, Vec3 speed, float size, int tick) {
+        if (world != level) {
+            clear();
+            world = level;
         }
-        return out;
-    }
-
-    /** The legs only take part when they have nothing better to do. */
-    private static float planted(Player player, float partial) {
-        return player.onGround() && !player.isCrouching() ? 1 - Mth.clamp(player.walkAnimation.speed(partial) * 2.4F, 0, 1) : 0;
-    }
-
-    static void root(Player player, PoseStack stack, float partial) {
-        var gesture = gesture(player);
-        if (gesture == null) { return; }
-        var hips = sample(gesture, "hips", ArcaneScene.now() + partial);
-        stack.translate(0, hips[BlenderClip.Y] / 16 * weight(gesture, partial) * planted(player, partial), 0);
-    }
-
-    public static void pose(HumanoidModel<?> model, Player player, float partial) {
-        var gesture = gesture(player);
-        if (gesture == null) { return; }
-        var clip = clip();
-        float now = ArcaneScene.now() + partial, weight = weight(gesture, partial), legs = weight * planted(player, partial);
-        // The hips move back and forth too, but the model turns around the feet, so the torso takes it.
-        LiftView.limb(model.rightLeg, sample(gesture, "right_leg", now), clip.part("right_leg"), legs);
-        LiftView.limb(model.leftLeg, sample(gesture, "left_leg", now), clip.part("left_leg"), legs);
-        LiftView.limb(model.body, sample(gesture, "body", now), clip.part("body"), weight);
-        if (!GrimoireCarryLayer.hasShield(player, true)) { LiftView.limb(model.rightArm, sample(gesture, "right_arm", now), clip.part("right_arm"), weight); }
-        if (!GrimoireCarryLayer.hasShield(player, false)) { LiftView.limb(model.leftArm, sample(gesture, "left_arm", now), clip.part("left_arm"), weight); }
-        var head = sample(gesture, "head", now);
-        var rest = model.head.getInitialPose();
-        model.head.x += (head[BlenderClip.X] - rest.x) * weight;
-        model.head.y += (head[BlenderClip.Y] - rest.y) * weight;
-        model.head.z += (head[BlenderClip.Z] - rest.z) * weight;
-        model.head.xRot += head[BlenderClip.RX] * weight * .6F;
-        model.head.yRot += head[BlenderClip.RY] * weight * .6F;
-        model.head.zRot += head[BlenderClip.RZ] * weight * .6F;
+        RUBBLE.add(new Rubble(new Look(top, under, source), at, turn, speed, size, tick, true));
     }
 
     // --- Stones on their own ---
@@ -350,6 +277,7 @@ public final class OrbitView {
     private static final class Shot {
         final int player, stone, start;
         final long sequence;
+        final boolean heavy;
         final Look look;
         final Vec3 from;
         final Quaternionf turn;
@@ -361,6 +289,7 @@ public final class OrbitView {
         private Shot(OrbitCue cue, Look look, int stone, Vec3 from, Quaternionf turn, Vec3 guard, int tick) {
             player = cue.player();
             sequence = cue.sequence();
+            heavy = cue.heavy();
             this.look = look;
             this.stone = stone;
             this.from = from;
@@ -502,6 +431,7 @@ public final class OrbitView {
             if (shot.from.distanceToSqr(eye) > 120 * 120) { continue; }
             var at = shot.at(tick, partial);
             boulder(stack, buffers, shot.look, at, shot.turn(tick, partial), SIZES[shot.stone], (tick + partial) * .3F, shot.speed, 1, at.y);
+            if (shot.heavy) { burden(mesh, at, SIZES[shot.stone], (tick + partial) * .3F + shot.stone * 2, 1); }
             if (shot.launched != null) {
                 // The gravity that pushes it: a tail, and rings that it leaves behind.
                 var way = shot.speed.normalize();
@@ -532,6 +462,7 @@ public final class OrbitView {
             var at = place(player, i, tick, partial);
             float out = ProceduralPlayerPose.inOutSine((age - 9 - i * .8F) / 8);
             boulder(stack, buffers, looks[i], at, turn(i, tick, partial), SIZES[i], time + i * 2, oldDrift.lerp(drift, partial), out, Math.max(at.y, origin.y + ground[i]));
+            if (heavy) { burden(mesh, at, SIZES[i], time + i * 2, out); }
             // Until they come out, the gravity closes in around each one.
             float grip = age / (8 + i * .8F);
             if (grip < 1) {
@@ -551,6 +482,15 @@ public final class OrbitView {
                 before = next;
             }
         }
+    }
+
+    /** The gravity of Puño Soberano around a stone, as it was around the fist. */
+    private static void burden(ArcaneMesh mesh, Vec3 at, float size, float time, float shown) {
+        if (shown <= .02F) { return; }
+        var tilt = new Vec3(0, .45 * Mth.sin(time * .3F), 1).normalize();
+        mesh.ring(at, EAST, tilt, size * 1.05, time * .7, 20, .06, VIOLET, .85F * shown);
+        mesh.ring(at, EAST, tilt, size * (.9 + .08 * Mth.sin(time)), -time * .6, 20, .025, PALE, .9F * shown);
+        mesh.ring(at, new Vec3(1, -.8 * Mth.cos(time * .25F), 0).normalize(), NORTH, size * .98, -time * .8, 18, .035, VIOLET, .6F * shown);
     }
 
     /** A block, and the bits of ground that were torn out with it and go around it. @param lit height at which the light is taken, since inside the ground there is none */

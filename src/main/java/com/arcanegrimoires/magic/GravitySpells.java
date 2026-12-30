@@ -4,16 +4,8 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.ExperienceOrb;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class GravitySpells {
@@ -100,125 +92,5 @@ public final class GravitySpells {
                     java.util.Set.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));
             player.resetFallDistance();
         }
-    }
-
-    public static void inversion(Cast c) {
-        Vec3 center = c.aimGround(24);
-        var targets = c.enemies(center, 8.4);
-        c.ring(center, 8, 33, 0);
-        c.later(26, age -> {
-            for (var target : targets) {
-                if (target.level() != c.level || !c.enemy(target)) { continue; }
-                if (age == 0) { c.move(target, new Vec3(0, 1.0, 0)); }
-                if (age > 0 && age <= 17 && !target.verticalCollision) { c.move(target, new Vec3(0, 0.51, 0)); }
-                if (age % 4 == 0) { c.trace(target.position(), target.getEyePosition(), 8); }
-            }
-            return true;
-        });
-    }
-
-    public static void pressure(Cast c) {
-        Vec3 center = c.aimGround(27);
-        c.later(180, age -> {
-            if (age % 5 == 0) {
-                c.ring(center, 9, 31, age * 0.17F);
-                c.ring(center.add(0, 2.5, 0), 7, 24, -age * 0.17F);
-            }
-            if (age % 10 == 0) {
-                c.enemies(center, 9).forEach(hit -> {
-                    c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 23, 5);
-                    MagicRuntime.pin(c.player, hit, 12);
-                    c.magicDamage(hit, 4.5F);
-                });
-            }
-            return true;
-        });
-    }
-
-    public static void personal(Cast c) {
-        c.later(360, age -> {
-            Vec3 center = c.player.position().add(0, 0.83, 0);
-            for (var entity : c.level.getEntities(c.player, new AABB(center, center).inflate(15),
-                    entity -> entity instanceof ItemEntity || entity instanceof ExperienceOrb)) {
-                Vec3 delta = center.subtract(entity.position());
-                if (delta.lengthSqr() < 225) {
-                    c.move(entity, delta.normalize().scale(Math.min(0.75, 0.07 + delta.length() * 0.12)));
-                }
-            }
-            for (var projectile : c.projectiles(center, 4)) {
-                Vec3 delta = center.subtract(projectile.position());
-                Vec3 tangent = new Vec3(-delta.z, 0, delta.x).normalize();
-                if (delta.lengthSqr() < 5.0) {
-                    c.move(projectile, tangent.scale(0.81).add(delta.normalize().scale(-0.14)).add(0, 0.035, 0));
-                } else {
-                    c.move(projectile, tangent.scale(0.72).add(delta.normalize().scale(0.22)));
-                }
-            }
-            if (age % 4 == 0) { c.ring(center, 1.11, 22, age * 0.31F); }
-            return true;
-        });
-    }
-
-    public static void planet(Cast c) { planet(c, at -> {}); }
-
-    static void planet(Cast c, java.util.function.Consumer<Vec3> crashed) {
-        Vec3[] current = {c.eye.add(c.look.scale(0.7))};
-        c.later(45, age -> {
-            Vec3 from = current[0];
-            if (age < 14) {
-                c.ring(from, 0.43 + age * 0.043, 22, age * 0.24F);
-                return true;
-            }
-            Vec3 destination = from.add(c.look.scale(1.45));
-            Vec3 at = c.clip(from, destination);
-            current[0] = at;
-            c.ring(at, 1.05, 19, age * 0.31F);
-            c.particles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()), at, 14, 0.41, 0.06);
-            if (at.distanceToSqr(destination) > 0.01 || !c.hits(from, at, 0.84).isEmpty() || age == 44) {
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), at, 1.48F, 0.62F);
-                c.enemies(at, 5.6).forEach(hit -> {
-                    c.magicDamage(hit, 26);
-                    c.push(hit, hit.position().subtract(at).normalize().scale(1.35));
-                });
-                c.fx(at, 39);
-                crashed.accept(at);
-                return false;
-            }
-            return true;
-        });
-    }
-
-    public static void collapse(Cast c) {
-        Vec3 ground = c.aimGround(33);
-        c.focusVisual(ground);
-        Vec3 core = ground.add(0, 8, 0);
-        var caught = new java.util.HashSet<Integer>();
-        c.later(126, age -> {
-            if (age % 9 == 0) {
-                c.particles(ParticleTypes.SQUID_INK, core, 8, .48, .033);
-            }
-            if (age < 88) {
-                for (var target : c.enemies(ground, 24)) {
-                    caught.add(target.getId());
-                    Vec3 delta = core.subtract(target.position().add(0, 0.43, 0));
-                    c.move(target, delta.normalize().scale(Math.min(delta.length() * 0.31, 1.24)));
-                }
-            } else if (age == 88) {
-                caught.forEach(id -> {
-                    if (c.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity target && c.enemy(target)) {
-                        c.move(target, new Vec3(0, -2.05, 0));
-                    }
-                });
-            } else if (age == 111) {
-                c.sound(SoundEvents.GENERIC_EXPLODE.value(), ground, 2.0F, 0.53F);
-                c.ring(ground, 12, 49, 0);
-                caught.forEach(id -> {
-                    if (c.level.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity target && c.enemy(target)) {
-                        c.magicDamage(target, 31);
-                    }
-                });
-            }
-            return true;
-        });
     }
 }

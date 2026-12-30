@@ -34,9 +34,11 @@ final class SkeletonGladiatorRenderer<T extends SkeletonGladiatorEntity> extends
     }
 
     private static final class Model<T extends SkeletonGladiatorEntity> extends GeoModel<T> {
+        private final String name;
         private final ResourceLocation geo, texture, animations;
 
         Model(String name) {
+            this.name = name;
             geo = ArcaneGrimoires.id("geo/" + name + ".geo.json");
             texture = ArcaneGrimoires.id("textures/entity/" + name + ".png");
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
@@ -48,7 +50,7 @@ final class SkeletonGladiatorRenderer<T extends SkeletonGladiatorEntity> extends
 
         @Override
         public void setCustomAnimations(T entity, long id, AnimationState<T> state) {
-            WeightRig.apply("skeleton_gladiator", entity, this, state.getPartialTick());
+            WeightRig.apply(name, entity, this, state.getPartialTick());
         }
     }
 }

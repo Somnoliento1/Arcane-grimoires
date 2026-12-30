@@ -6,9 +6,9 @@ Mod independiente para Minecraft Java 1.21.1 con Fabric, Java 21 y estas librer�
 
 Instalá el JAR principal junto con esas cuatro librerías en la carpeta de mods del cliente. En multijugador, instalá lo mismo también en el servidor. Si usás Sodium, Veil pide la versión 0.8.14 o una más nueva. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
 
-Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con X y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, pestañas de nivel y un botón por cada tecla. **X** alterna si te eligieron dos grimorios.
+Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con B y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, una pestaña por nivel y los dos sets de técnicas. **B** alterna si te eligieron dos grimorios.
 
-Lanzá las técnicas directamente con **Z, C, V, B, R, F, Y y H**, en el orden de desbloqueo. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. Mientras se ve el grimorio, **F** tiene prioridad para lanzar la sexta técnica. Podés reasignar la técnica para dejar libre el intercambio de mano de Minecraft.
+Cada grimorio tiene **dos sets de cuatro técnicas**. Lanzá las del set activo con **Z, X, C y V** y pasá de un set al otro con **H**. En el Códice, elegí un nivel y después una ranura para armar los sets a tu gusto. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. La técnica definitiva (nivel 100) pide marcar **cuatro números en 3,2 segundos** con las teclas 1 a 4: con los cuatro aciertos hace un 40 % más de daño, con dos o tres sale con retroceso mágico y con menos colapsa. Esa canalización se puede apagar desde el Códice.
 
 El nivel del portador y el maná se comparten entre sus dos grimorios. La reserva máxima es de **100 MP** en todos los niveles (140 con el Amuleto de la Reserva) y se regenera a un promedio de **3,5 MP por segundo**. Cada técnica tiene su propio enfriamiento. Lanzar técnicas y derrotar enemigos da experiencia. Los ocho niveles de desbloqueo son **1, 10, 20, 35, 50, 65, 80 y 100**.
 
@@ -25,7 +25,7 @@ El nivel del portador y el maná se comparten entre sus dos grimorios. La reserv
 Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
 - **Cuerpo Etéreo.** Mantené Avanzar mirando hacia una pared de hasta tres bloques. Hace falta un espacio libre detrás.
-- **Vuelo Gravitacional.** Usá el doble salto para volar. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie.
+- **Vuelo Gravitacional.** Despegás solo, sobre dos bloques del suelo. Saltar sube y Agacharse baja. Cerca de una pared o del techo, sostené las teclas de movimiento para desplazarte por la superficie. Al terminar, los bloques te bajan despacio.
 - **Eclipse Total.** Durante el eclipse, apuntá a un lugar libre y pulsá **N** para teletransportarte.
 - **Rebobinar Posición.** Requiere cuatro segundos de historia reciente en la misma dimensión. Restaura posición, vida y maná, y cobra el coste de lanzamiento.
 
@@ -43,6 +43,23 @@ Un hechizo deja su elemento durante 6 segundos en cada enemigo que alcanza, y un
 | Estallido de vapor | Invierno Eterno y Llama Ceniza | Hace 10 de daño a 4 bloques a la redonda, empuja y ciega 2 segundos. |
 
 El combo gasta los dos elementos, y ese enemigo no recibe otro hasta 3 segundos después. Los números están al principio de `ElementalCombos`.
+
+## La Carga de Relámpago Carmesí
+
+Cada golpe eléctrico del grimorio le deja una carga al enemigo, hasta 3, durante 12 segundos. Se ven como arcos rojos que giran a su alrededor. Unas técnicas las dejan y otras las aprovechan.
+
+| Técnica | Qué hace con la Carga |
+| --- | --- |
+| Descarga en Cadena | Deja una carga en cada enemigo que toca |
+| Destello Instantáneo | Si apuntás a un enemigo cargado, aparecés detrás de él y lo golpeás |
+| Campo Electromagnético | Frena las flechas en el aire. Repetir la tecla las devuelve electrificadas: hacen 4 de daño más y dejan una carga |
+| Lanzas de Trueno | Cada pulsación de la tecla tira una. Quedan clavadas 8 segundos y la corriente entre ellas daña y carga a quien la cruza |
+| Sobrecarga Neural | Paraliza 3 segundos. Quien tenía 3 cargas las gasta y explota: 13 de daño, y 6 a los que están cerca |
+| Modo Dios del Trueno | Los golpes básicos sueltan un rayo y correr deja un rastro eléctrico; los dos cargan |
+| Juicio Celestial | Después del rayo cae otro, de 10 de daño, sobre cada enemigo con 3 cargas |
+| Tormenta Apocalíptica | Los rayos buscan primero a los enemigos con más cargas y pegan 2 más por cada una |
+
+Los gestos del portador y las convulsiones de Sobrecarga Neural están animados en Blender (`blender/crimson.py` y `blender/shock.py`, que escriben los archivos de `player_animations` y `shock`). Hay una convulsión para cada tipo de cuerpo, y `ShockBody` decide cuál le toca a cada criatura por el nombre de las partes de su modelo. Los jefes y los que tienen 100 de vida o más apenas se sacuden.
 
 ## Técnica secreta de Vacío Estelar
 
@@ -154,7 +171,7 @@ Al abrirla empieza una prueba: derrotar enemigos con esa técnica. Cuentan los m
 | Eclipse Sombrío | Dimensión Cortante | **Herida Abierta:** el corte queda abierto 5 segundos, arrastra y lastima | 20 | 6 |
 | Vacío Estelar | Destierro Breve | **Destierro Colectivo:** se lleva hasta ocho enemigos juntos | 25 | 4 |
 | Reloj Eterno | Rayo de Envejecimiento | **Siglos Robados:** alcanza a siete más y cada uno adelanta 1 segundo tus recargas | 40 | 2 |
-| Gravedad Soberana | Lanzamiento Planetario | **Planeta Moribundo:** al caer atrae a todos y vuelve a estallar | 20 | 6 |
+| Gravedad Soberana | Puño Soberano | **Planeta Moribundo:** donde pega queda un núcleo que atrae a todos y estalla | 20 | 6 |
 
 La sueltan el Coloso (siempre), el yeti astado (25 %), el Campeón del Coliseo (15 %), el mímico de grimorio (5 %) y el mago corrupto (2 %). Los dos últimos, solo si los derrota un jugador.
 

@@ -4,8 +4,11 @@ import com.arcanegrimoires.ArcaneGrimoires;
 import foundry.veil.api.client.render.VeilRenderSystem;
 import foundry.veil.api.client.render.post.PostPipeline;
 import foundry.veil.api.client.render.shader.program.ShaderProgram;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 /** Fin del Espacio drawn with Veil: one screen pass bends the light around the hole and paints its disk. */
 final class BangShaders {
@@ -18,6 +21,9 @@ final class BangShaders {
     private static boolean active;
     private static int lastFrame;
     private static int frame;
+    private static final Matrix4f SCENE = new Matrix4f(), INVERSE = new Matrix4f();
+    /** Where the lines of sight start, seen from the camera: the sway of the walk moves it. */
+    private static Vec3 sight = Vec3.ZERO;
 
     private BangShaders() {}
 
@@ -37,7 +43,9 @@ final class BangShaders {
         if (!manager.isActive(SCREEN)) { manager.add(SCREEN); }
         active = true;
         lastFrame = frame;
-        vector(screen, "HoleCenter", picture.center);
+        screen.getUniformSafe("SceneMatrix").setMatrix(SCENE);
+        screen.getUniformSafe("SceneInverse").setMatrix(INVERSE);
+        vector(screen, "HoleCenter", picture.center.subtract(sight));
         vector(screen, "HoleAxis", picture.axis);
         vector(screen, "HoleEast", picture.east);
         screen.getUniformSafe("HoleSize").setFloat((float) picture.size);
@@ -55,8 +63,15 @@ final class BangShaders {
     }
 
     /** Starts a frame, and takes the screen pass away as soon as one goes by without a hole. */
-    static void settle() {
+    static void settle(WorldRenderContext context) {
         frame++;
+        SCENE.set(context.projectionMatrix()).mul(context.positionMatrix());
+        // The one point that every line of sight goes through is the one the projection cannot place.
+        var start = SCENE.invert(INVERSE).transform(new Vector4f(0, 0, 1, 0));
+        start.div(start.w);
+        sight = new Vec3(start.x, start.y, start.z);
+        SCENE.translate(start.x, start.y, start.z);
+        SCENE.invert(INVERSE);
         if (active && lastFrame < frame - 1) { release(); }
     }
 

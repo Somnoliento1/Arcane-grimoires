@@ -85,6 +85,7 @@ public final class MagicRuntime {
         Pillars.tick(level);
         SpellEffects.tick(level);
         ElementalCombos.tick(level);
+        StaticCharge.tick(level);
         TerrainLeases.of(level).restoreDue(level, false);
         var effects = WORLDS.get(level);
         if (effects == null) {
@@ -167,6 +168,10 @@ public final class MagicRuntime {
         server.getAllLevels().forEach(Chronostasis::stop);
         server.getAllLevels().forEach(TemporalLoop::stop);
         server.getAllLevels().forEach(BubblePrison::stop);
+        server.getAllLevels().forEach(RaisedGround::stop);
+        server.getAllLevels().forEach(Plunge::stop);
+        server.getAllLevels().forEach(GravityCollapse::stop);
+        server.getAllLevels().forEach(Imbue::stop);
         server.getAllLevels().forEach(WaterShell::stop);
         server.getAllLevels().forEach(MistCurtain::stop);
         server.getAllLevels().forEach(level -> TerrainLeases.of(level).restoreDue(level, true));
@@ -178,8 +183,9 @@ public final class MagicRuntime {
         WORLDS.keySet().removeIf(level -> level.getServer() == server);
         RealityRift.stop();
         SpellEffects.stop(server);
-        ElementalCombos.stop(server);
         Pillars.stop(server);
+        ElementalCombos.stop(server);
+        StaticCharge.stop(server);
     }
 
     public static void clearPlayerEffects(ServerPlayer player) {
@@ -192,10 +198,15 @@ public final class MagicRuntime {
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
         StoneOrbit.stop(player);
+        GravityWell.stop(player);
+        Imbue.stop(player);
+        GravityCollapse.stop(player);
         StoneHammer.stop(player);
         TectonicPrison.stop(player);
         TerracottaColossus.dismiss(player);
         Pillars.clear(player);
+        LightningSpells.stop(player);
+        StaticCharge.clear(player);
         SpellEffects.clear(player);
         ElementalCombos.clear(player);
         WORLDS.values().forEach(data -> {
@@ -264,6 +275,7 @@ public final class MagicRuntime {
             }
             Vec3 delta = target.getDeltaMovement();
             target.setDeltaMovement(0, Math.min(0, delta.y), 0);
+            // A mob that was walking keeps its last step while its goals are stopped, and would creep on.
             target.xxa = target.zza = 0;
             return true;
         });
@@ -279,7 +291,7 @@ public final class MagicRuntime {
 
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (MalakorDomain.stunned(player) || MalakorDomain.ambushed(player) || Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || PlasmaStorm.invoking(player) || Imbue.striking(player) || GravityCollapse.casting(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
                 // A net roots a player but leaves the hands free.
@@ -323,7 +335,7 @@ public final class MagicRuntime {
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
                         || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || PlasmaStorm.invoking(player) || Imbue.striking(player) || GravityCollapse.casting(player))
                         && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
@@ -331,6 +343,10 @@ public final class MagicRuntime {
 
     public static void afterDeath(LivingEntity entity, DamageSource source) {
         BubblePrison.died(entity);
+        StaticCharge.clear(entity);
+        RaisedGround.died(entity);
+        Plunge.died(entity);
+        GravityCollapse.died(entity);
         if (!(source.getEntity() instanceof ServerPlayer player) || !SpellEffects.canHarm(player, entity)) {
             return;
         }

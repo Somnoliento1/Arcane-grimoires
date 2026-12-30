@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** Martillo de Montaña: held to grow heavier, it follows the crosshair until released and wakes nearby pillars. */
 public final class StoneHammer {
@@ -35,12 +36,14 @@ public final class StoneHammer {
 
     private final Cast cast;
     private final BlockState stone;
+    private final Consumer<Vec3> landing;
     private Vec3 center;
     private boolean released, landed;
     private int drop = -1;
 
-    private StoneHammer(Cast cast, Vec3 center) {
+    private StoneHammer(Cast cast, Vec3 center, Consumer<Vec3> landing) {
         this.cast = cast;
+        this.landing = landing;
         this.center = center;
         stone = Pillars.rock(cast.level, BlockPos.containing(center).below());
     }
@@ -61,14 +64,17 @@ public final class StoneHammer {
         return floor.getType() == HitResult.Type.MISS ? null : floor.getLocation().add(0, .05, 0);
     }
 
-    public static void start(Cast c) {
+    public static void start(Cast c) { start(c, at -> {}); }
+
+    /** The caster chooses when and where it falls, so whatever follows the blow waits for the landing. */
+    static void start(Cast c, Consumer<Vec3> landing) {
         Vec3 ground = footing(c);
         if (ground == null) {
             c.fail("message.arcane_grimoires.stone.ground");
             return;
         }
         stop(c.player);
-        var hammer = new StoneHammer(c, ground);
+        var hammer = new StoneHammer(c, ground, landing);
         ACTIVE.put(c.player, hammer);
         c.focusVisual(ground);
         var speed = c.player.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -142,6 +148,7 @@ public final class StoneHammer {
             });
         }
         crater(1.6 + power * 1.6);
+        landing.accept(center);
     }
 
     /** One block deep, so the ground coming back never buries anyone. */

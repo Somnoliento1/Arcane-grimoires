@@ -1,6 +1,8 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.AbstractGrimoire;
+import com.arcanegrimoires.data.GrimoireHolder;
+import com.arcanegrimoires.data.SpellSets;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.net.StoneCue;
 import com.arcanegrimoires.net.StoneCue.Kind;
@@ -71,7 +73,8 @@ public final class TectonicPrison {
     static int reach(int prisoners, float width) { return prisoners > 1 || width > 1 ? 2 : 1; }
     static int room(int reach, float height) { return Math.max(reach + 1, (int) Math.ceil(height + .05F)); }
 
-    private static boolean fits(LivingEntity body) { return body.getBbWidth() <= MAX_WIDTH && body.getBbHeight() <= MAX_HEIGHT; }
+    /** Bosses that pass through walls, like the colossus and its parts, cannot be boxed in. */
+    private static boolean fits(LivingEntity body) { return !body.noPhysics && body.getBbWidth() <= MAX_WIDTH && body.getBbHeight() <= MAX_HEIGHT; }
 
     public static void cast(Cast c) {
         var target = c.target(RANGE);
@@ -179,7 +182,16 @@ public final class TectonicPrison {
         cast.sound(SoundEvents.DEEPSLATE_PLACE, center, 1.8F, .5F);
         cast.sound(SoundEvents.GENERIC_EXPLODE.value(), center, .5F, 1.3F);
         enter(HOLD);
-        ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.prison.hint", Component.keybind("key.arcane_grimoires.spell_" + SLOT));
+        ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.prison.hint", key());
+    }
+
+    /** The key that holds this technique in the set the caster is using. */
+    private Component key() {
+        var sets = GrimoireHolder.of(cast.player).sets();
+        for (int i = 0; i < SpellSets.WIDTH; i++) {
+            if (sets.technique(i) == SLOT) { return Component.keybind("key.arcane_grimoires.slot_" + i); }
+        }
+        return cast.book.technique(SLOT);
     }
 
     private AABB outline() { return new AABB(base).inflate(reach, 0, reach).expandTowards(0, room, 0); }

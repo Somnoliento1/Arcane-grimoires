@@ -8,7 +8,9 @@
     "HumanoidModelMixin", "ArcanePlayerRendererMixin", "MalakorCarryMixin", "ArcaneCameraMixin", "ColossusCameraMixin", "CinematicHudMixin", "MalakorLoadingMixin", "ArcaneGameRendererMixin", "DelugeCloudMixin",
     "ArcaneFirstPersonMixin", "ArcaneKeyboardMixin", "ArcaneMouseMixin", "MagmaStunInputMixin", "ThornBeastAttackMixin", "TwinBladesAttackMixin", "ThornBeastArmorMixin", "ThornBeastPilotMixin",
     "ChronostasisClientLevelMixin", "ChronostasisClientMovementMixin", "WaterOxygenVisionMixin", "WaterOxygenFogMixin", "MistOwnerOutlineMixin", "RealityRiftSoloMixin", "SceneLensMixin",
-    "BentLimbMixin", "EntityModelSetMixin", "BabyProportions", "WeightPoseMixin", "BentElbowMixin", "WeightSquidMixin"
+    "ModelPartCubes", "ShockLabelMixin", "ShockFollowMixin", "ShockPoseMixin", "ShockGeoMixin",
+    "BentLimbMixin", "EntityModelSetMixin", "BabyProportions", "WeightPoseMixin", "BentElbowMixin", "WeightSquidMixin",
+    "HollowTerrainMixin", "HollowSodiumMixin", "PlungeTurnMixin"
   ],
   "injectors": {"defaultRequire": 1}
 }

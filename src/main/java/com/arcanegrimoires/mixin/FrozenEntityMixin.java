@@ -3,6 +3,7 @@ package com.arcanegrimoires.mixin;
 import com.arcanegrimoires.magic.SpellEffects;
 import com.arcanegrimoires.magic.Chronostasis;
 import com.arcanegrimoires.magic.AbyssalVortex;
+import com.arcanegrimoires.magic.GravityWell;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -21,12 +22,15 @@ abstract class FrozenEntityMixin {
         if (entity instanceof Projectile projectile) {
             if (com.arcanegrimoires.magic.IceCrown.stop(projectile)) { ci.cancel(); return; }
             Chronostasis.launched(projectile);
+            if (!SpellEffects.frozenBeforeAction(projectile) && com.arcanegrimoires.magic.MagneticField.hold(projectile)) { ci.cancel(); return; }
         }
         if (SpellEffects.frozenBeforeAction(entity) && !(entity instanceof ServerPlayer)) {
             if (entity.invulnerableTime > 0) { entity.invulnerableTime--; }
             ci.cancel();
         } else if (entity instanceof Projectile projectile && AbyssalVortex.captureBeforeTick(projectile)) {
             ci.cancel();
+        } else if (entity instanceof Projectile projectile) {
+            GravityWell.pull(projectile);
         }
     }
 

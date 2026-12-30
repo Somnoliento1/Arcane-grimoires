@@ -53,7 +53,7 @@ final class SpellEffectsRenderer {
             case SOMERSAULT, PRESSURE_RINGS, DRILL, GRANITE, SURF_WAVE, WATER_SHIELD, MIST,
                     ELECTRIC_CAGE, THUNDER_BODY, PLASMA, PETALS, BARK_ROSES, ICE_CROWN, SHIELDS, WEAPON_HALO,
                     SHADOW_MERGE, TENTACLES, CONSTELLATION, TIME_CLOCK, GRAVITY_FLIGHT,
-                    ORBITAL_ROCKS, ITEM_ORBIT -> true;
+                    ORBITAL_ROCKS, ITEM_ORBIT, PLANET -> true;
             default -> false;
         };
     }
@@ -142,11 +142,11 @@ final class SpellEffectsRenderer {
             case WEIGHT_PALM -> { } // WeightView follows the victim.
             case GRAVITY_FLIGHT -> { } // LiftView draws the blocks that carry the caster.
             case ORBITAL_ROCKS -> { } // OrbitView draws the stones.
-            case INVERSION -> { for(int i=0;i<8;i++){ Vec3 p=around(ground,3.4,i*.785,initial(25)*5); weapon(p,UP,1.02,.18,false); } }
-            case GRAVITY_DOME -> { wave(ground,9,4); for(int i=0;i<5;i++){ orbit(ground.add(0, .15+i*.34, 0), 8-i*.94,1,i,52); } }
-            case ITEM_ORBIT -> { vortex(feet,2.6,1.7,false,3); for(int i=0;i<10;i++){ crystal(around(start,1.8,i*.628-time*.19,.14*i-.6),.075,.12,4,true); } }
-            case PLANET -> { Vec3 center=travel(.85).add(0, (1-initial(35))*2.3,0); crystal(center,1.5,2.2,7,true); sphere(center,1.82,1); }
-            case LENS -> { hole(ground.add(0,8,0),3.2,true); if(phase>.64) { column(ground,6.8,1.4,3,false); wave(ground,12,4); } }
+            case INVERSION -> { } // RiseView draws the ground that goes up.
+            case PLUNGE -> { } // PlungeView draws the new gravity.
+            case ITEM_ORBIT -> { } // WellView draws the zone.
+            case PLANET -> { } // ImbueView draws the fist and the blow.
+            case LENS -> { } // CollapseView draws the two halves and the blow.
         }
     }
 

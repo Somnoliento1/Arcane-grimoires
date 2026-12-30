@@ -39,7 +39,7 @@ abstract class HumanoidModelMixin {
             float partial = Mth.clamp(age - entity.tickCount, 0, 1);
             if (!ExcaliburPose.thirdPerson(model, player, partial)) {
                 ProceduralPlayerPose.apply(model, player, walk, strength, partial);
-                com.arcanegrimoires.client.vfx.OrbitView.pose(model, player, partial);
+                com.arcanegrimoires.client.vfx.CasterGesture.pose(model, player, partial);
                 ProceduralPlayerPose.stand(model, player, partial);
                 com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
             }

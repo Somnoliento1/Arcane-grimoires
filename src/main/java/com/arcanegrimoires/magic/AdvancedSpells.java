@@ -18,22 +18,6 @@ public final class AdvancedSpells {
         PressureBurst.cast(c);
     }
 
-    public static void chain(Cast c) {
-        var first = c.target(20);
-        if (first == null) { c.fail("message.arcane_grimoires.chain.target"); return; }
-        var hit = first;
-        var struck = new java.util.HashSet<Integer>();
-        for (int i = 0; i < 4 && hit != null; i++) {
-            Vec3 to = hit.position().add(0, 0.9, 0);
-            c.markChainLink(hit);
-            c.magicDamage(hit, 9 - i);
-            struck.add(hit.getId());
-            hit = c.enemies(to, 6).stream().filter(next -> !struck.contains(next.getId()))
-                    .min(java.util.Comparator.comparingDouble(next -> next.distanceToSqr(to))).orElse(null);
-        }
-        c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, c.eye, 0.66F, 1.55F);
-    }
-
     public static void thorns(Cast c) { thorns(c, hit -> {}); }
 
     static void thorns(Cast c, java.util.function.Consumer<LivingEntity> pierced) {

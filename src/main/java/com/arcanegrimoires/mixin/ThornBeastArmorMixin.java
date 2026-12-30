@@ -19,5 +19,6 @@ abstract class ThornBeastArmorMixin {
     private void arcane$hideBeastEquipment(PoseStack stack, MultiBufferSource buffers, LivingEntity entity,
                                            EquipmentSlot slot, int light, HumanoidModel<?> armor, CallbackInfo ci) {
         if (slot != EquipmentSlot.HEAD && entity instanceof Player player && ThornBeast.active(player)) ci.cancel();
+        if (slot == EquipmentSlot.HEAD && com.arcanegrimoires.client.vfx.CollapseView.headless(entity)) { ci.cancel(); }
     }
 }

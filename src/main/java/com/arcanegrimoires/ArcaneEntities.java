@@ -69,6 +69,12 @@ public final class ArcaneEntities {
                     .sized(2.8F, 4.4F).eyeHeight(3).immuneTo(net.minecraft.world.level.block.Blocks.POWDER_SNOW).clientTrackingRange(10)
                     .build(ArcaneGrimoires.ID + ":horned_yeti"));
 
+    public static final EntityType<com.arcanegrimoires.magic.TerracottaColossus> TERRACOTTA_COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("terracotta_colossus"), EntityType.Builder.<com.arcanegrimoires.magic.TerracottaColossus>of(
+                    com.arcanegrimoires.magic.TerracottaColossus::new, MobCategory.MISC)
+                    .sized(1.5F, 2.95F).eyeHeight(2.7F).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":terracotta_colossus"));
+
     public static final EntityType<com.arcanegrimoires.mob.GladiatorChampionEntity> GLADIATOR_CHAMPION = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("gladiator_champion"), EntityType.Builder.of(com.arcanegrimoires.mob.GladiatorChampionEntity::new, MobCategory.MONSTER)
                     .sized(.9F, 2.8F).eyeHeight(2.4F).clientTrackingRange(10)
@@ -135,11 +141,6 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("grimoire_mimic"), EntityType.Builder.of(com.arcanegrimoires.mob.GrimoireMimicEntity::new, MobCategory.MONSTER)
                     .sized(.95F, .9F).eyeHeight(.6F).clientTrackingRange(8)
                     .build(ArcaneGrimoires.ID + ":grimoire_mimic"));
-    public static final EntityType<com.arcanegrimoires.magic.TerracottaColossus> TERRACOTTA_COLOSSUS = Registry.register(BuiltInRegistries.ENTITY_TYPE,
-            ArcaneGrimoires.id("terracotta_colossus"), EntityType.Builder.<com.arcanegrimoires.magic.TerracottaColossus>of(
-                    com.arcanegrimoires.magic.TerracottaColossus::new, MobCategory.MISC)
-                    .sized(1.5F, 2.95F).eyeHeight(2.7F).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(2)
-                    .build(ArcaneGrimoires.ID + ":terracotta_colossus"));
 
     private ArcaneEntities() {}
 

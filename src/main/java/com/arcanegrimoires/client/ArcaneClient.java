@@ -68,9 +68,9 @@ public final class ArcaneClient implements ClientModInitializer {
     static KeyMapping codex;
     static KeyMapping swap;
     static KeyMapping shadowStep;
+    static KeyMapping secret;
     static KeyMapping toggleSet;
     static final KeyMapping[] SPELL_KEYS = new KeyMapping[com.arcanegrimoires.data.SpellSets.WIDTH];
-    static KeyMapping secret;
 
     @Override
     public void onInitializeClient() {
@@ -87,13 +87,13 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
-        MalakorRenderer.register();
-        com.arcanegrimoires.client.vfx.SpellPose.register();
-        com.arcanegrimoires.client.vfx.BangFlipbook.register();
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override public ResourceLocation getFabricId() { return ArcaneGrimoires.id("blender_clips"); }
             @Override public void onResourceManagerReload(ResourceManager resources) { BlenderClip.forget(); }
         });
+        MalakorRenderer.register();
+        com.arcanegrimoires.client.vfx.SpellPose.register();
+        com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();
         com.arcanegrimoires.metallurgy.WyvernArmor.setTooltipPlayer(() -> net.minecraft.client.Minecraft.getInstance().player);
         net.minecraft.client.gui.screens.MenuScreens.register(Metallurgy.MENU, IndustrialFurnaceScreen::new);
@@ -131,10 +131,10 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SURF_BOARD, SurfBoardRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS, com.arcanegrimoires.client.vfx.TerracottaColossusRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GUARDIAN, GuardianRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.RUPTURE_HERALD, HeraldRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.DUEL_BOLT, net.minecraft.client.renderer.entity.NoopRenderer::new);   // DuelView draws them.
-        EntityRendererRegistry.register(ArcaneEntities.TERRACOTTA_COLOSSUS, com.arcanegrimoires.client.vfx.TerracottaColossusRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {
             if (state != null && (!state.first().isEmpty() || state.binding())
                     && packet.first().isEmpty() && !packet.binding()) {

@@ -184,7 +184,7 @@ final class GrimoireBookScreen extends Screen {
         ForbiddenPage page = ForbiddenPage.of(book);
         if (page != null && state.page() != PageLedger.Stage.NONE) {
             // A drop of blood on the tab of the technique that the page rewrites.
-            int x = levels[page.slot].getX() + levels[page.slot].getWidth() - 4, y = levels[page.slot].getY() + 2;
+            int x = levels[page.slot].getX() + levels[page.slot].getWidth() / 2 - 1, y = levels[page.slot].getY() + 15;
             g.fill(x + 1, y, x + 2, y + 5, 0xFFC3122E);
             g.fill(x, y + 2, x + 3, y + 4, 0xFFC3122E);
         }

@@ -1,9 +1,11 @@
 package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.CrimsonScene;
 import com.arcanegrimoires.boss.ExcaliburItem;
 import com.arcanegrimoires.client.vfx.ExcaliburPose;
 import com.arcanegrimoires.client.vfx.GrimoireCarryLayer;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -64,6 +66,14 @@ abstract class ArcaneFirstPersonMixin {
         if (hand == InteractionHand.MAIN_HAND && ExcaliburPose.firstPerson(player, stack, partial)) return;
         boolean mainRight = player.getMainArm() == HumanoidArm.RIGHT;
         ArcaneScene.firstPersonHand(player, stack, partial, hand == InteractionHand.MAIN_HAND ? mainRight : !mainRight);
+        if (hand == InteractionHand.MAIN_HAND) { com.arcanegrimoires.client.vfx.ImbueView.firstPerson(player, stack, buffers, light, !item.isEmpty(), mainRight, swing, equip, partial); }
+    }
+
+    /** The caster of Tormenta Apocalíptica is invisible, but the plasma that stands in for them has hands. */
+    @ModifyExpressionValue(method = "renderArmWithItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/AbstractClientPlayer;isInvisible()Z"))
+    private boolean arcane$plasmaHands(boolean invisible, AbstractClientPlayer player, float partial) {
+        return invisible && !CrimsonScene.plasma(player, partial);
     }
 
     @Inject(method = "renderArmWithItem", at = @At("RETURN"))

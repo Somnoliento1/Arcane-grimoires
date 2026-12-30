@@ -119,6 +119,58 @@ public final class MechanicsChecks {
         check(!VoidTempest.protectedBlock(Blocks.GRASS_BLOCK.defaultBlockState()), "Grass can orbit");
     }
 
+    private static void verifyLightning() {
+        check(StaticCharge.next(0, 1) == 1 && StaticCharge.next(StaticCharge.MAX, 1) == StaticCharge.MAX
+                && StaticCharge.next(1, -5) == 0 && StaticCharge.MAX == 3, "Charges stay between 0 and 3");
+        Vec3 heart = new Vec3(0, 1, 0);
+        Vec3 in = MagneticField.entry(new Vec3(-10, 1, 0), new Vec3(10, 1, 0), heart, MagneticField.RADIUS);
+        check(in != null && Math.abs(in.x + MagneticField.RADIUS) < 1.0E-9, "A fast arrow stops at the edge of the field instead of jumping it");
+        check(MagneticField.entry(new Vec3(-10, 5, 0), new Vec3(10, 5, 0), heart, MagneticField.RADIUS) == null
+                && MagneticField.entry(new Vec3(-3, 1, 0), new Vec3(-9, 1, 0), heart, MagneticField.RADIUS) == null
+                && MagneticField.entry(new Vec3(-10, 1, 0), new Vec3(-5, 1, 0), heart, MagneticField.RADIUS) == null,
+                "Arrows that miss, leave or have not arrived yet are left alone");
+        for (Vec3 to : List.of(new Vec3(1, 0, 0), new Vec3(-1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1))) {
+            Vec3 from = new Vec3(1, 0, 0), last = from;
+            check(MagneticField.turn(from, to, 0).distanceTo(from) < 1.0E-6 && MagneticField.turn(from, to, 1).distanceTo(to) < 1.0E-6, "A held arrow turns to its target");
+            for (int i = 0; i <= 20; i++) {
+                Vec3 now = MagneticField.turn(from, to, i / 20.0);
+                check(Math.abs(now.length() - 1) < 1.0E-6 && now.distanceTo(last) < .4, "And it turns without a jump");
+                last = now;
+            }
+        }
+        for (double far : new double[]{4, 18, 40}) {
+            // The same steps as an arrow in the air: it moves, loses speed and then feels its weight.
+            double x = 0, drop = 0, speed = MagneticField.RETURN_SPEED, fall = 0;
+            while (x < far) {
+                double step = Math.min(1, (far - x) / speed);
+                x += speed * step;
+                drop += fall * step;
+                speed *= .99;
+                fall = fall * .99 + .05;
+            }
+            check(Math.abs(MagneticField.arch(far, MagneticField.RETURN_SPEED) - drop) < .5, "Returned arrows make up for their fall: " + far);
+        }
+        int waiting = (1 << ThunderSpears.COUNT) - 1;
+        var order = new java.util.HashSet<Integer>();
+        for (int i = 0; i < ThunderSpears.COUNT; i++) {
+            int spear = ThunderSpears.next(waiting);
+            check(spear >= 0 && order.add(spear), "Every spear is thrown once");
+            waiting &= ~(1 << spear);
+        }
+        check(ThunderSpears.next(waiting) == -1, "Then none is left");
+        for (int i = 0; i < ThunderSpears.COUNT; i++) {
+            Vec3 a = ThunderSpears.place(Vec3.ZERO, 0, i), b = ThunderSpears.place(Vec3.ZERO, 0, ThunderSpears.COUNT - 1 - i);
+            check(a.z < 0 && Math.abs(a.x + b.x) < 1.0E-6 && Math.abs(a.y - b.y) < 1.0E-6, "The fan is even and stays behind the caster");
+        }
+        check(ThunderSpears.linked(Vec3.ZERO, new Vec3(ThunderSpears.LINK, 0, 0)) && !ThunderSpears.linked(Vec3.ZERO, new Vec3(ThunderSpears.LINK + .1, 0, 0)), "Rods link within reach");
+        Vec3 from = Vec3.ZERO, to = new Vec3(4, 0, 0);
+        check(ThunderGod.near(new Vec3(2, 0, .5), from, to, ThunderGod.TRAIL_REACH) && !ThunderGod.near(new Vec3(2, 0, 1.5), from, to, ThunderGod.TRAIL_REACH)
+                && !ThunderGod.near(new Vec3(2, 1.1, 0), from, to, ThunderGod.TRAIL_REACH) && !ThunderGod.near(new Vec3(6, 0, 0), from, to, ThunderGod.TRAIL_REACH),
+                "The trail hurts whoever stands on it, not whoever jumps over");
+        check(ThunderSpears.ARC_INTERVAL > 10 && ThunderGod.TRAIL_INTERVAL > 10 && PlasmaStorm.REST > 10, "Repeated currents outlast the invulnerability window");
+        check(PlasmaStorm.CHANGE < PlasmaStorm.INTRO && PlasmaStorm.STORM == 120 && PlasmaStorm.WARNING > 0, "The storm starts after the change");
+    }
+
     private static void verifyStone() {
         check(StoneHammer.power(0) == 0 && StoneHammer.power(StoneHammer.MIN) == 0 && StoneHammer.power(StoneHammer.FULL) == 1
                 && StoneHammer.damage(0) == 18 && StoneHammer.damage(1) == 32
@@ -166,6 +218,7 @@ public final class MechanicsChecks {
                 && ContinentalFault.trace(ground.apply(1), from, ahead, ContinentalFault.LENGTH, 5).getLast().y == 65, "It climbs a step and ends at a wall");
         check(ContinentalFault.half(0, 30, 1.5) < ContinentalFault.half(15, 30, 1.5) && ContinentalFault.half(15, 30, 1.5) == 1.5
                 && ContinentalFault.half(29, 30, 1.5) == ContinentalFault.half(0, 30, 1.5), "It is narrow at both ends");
+        check(ContinentalFault.LONGEST == 37 && ContinentalFault.LONGEST < ContinentalFault.HOLD + ContinentalFault.LENGTH, "A perfect channel opens a longer crack before it shuts");
         check(ContinentalFault.natural(Blocks.GRAVEL.defaultBlockState()) && !ContinentalFault.natural(Blocks.CHEST.defaultBlockState())
                 && !ContinentalFault.natural(Blocks.OAK_PLANKS.defaultBlockState()) && !ContinentalFault.natural(Blocks.BEDROCK.defaultBlockState()),
                 "It never opens under a build");
@@ -185,8 +238,9 @@ public final class MechanicsChecks {
     }
 
     public static void verify() {
-        ChannelTrialChecks.verify();
         verifyStone();
+        verifyLightning();
+        ChannelTrialChecks.verify();
         verifySteel();
         for (var element : ElementalCombos.Element.values()) {
             check(element.partner() != element && element.partner().partner() == element && element.partner().combo() == element.combo()

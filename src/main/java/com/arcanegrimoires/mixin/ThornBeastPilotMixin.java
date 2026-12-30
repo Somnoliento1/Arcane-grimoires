@@ -1,6 +1,7 @@
 package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.vfx.ArcaneScene;
+import com.arcanegrimoires.client.vfx.CollapseView;
 import com.arcanegrimoires.magic.ThornBeast;
 import com.arcanegrimoires.client.vfx.IronwoodLayer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -50,6 +51,7 @@ abstract class ThornBeastPilotMixin {
                                        float pitch, Operation<Void> render) {
         if ((layer instanceof CapeLayer || layer instanceof HumanoidArmorLayer<?, ?, ?>)
                 && entity instanceof AbstractClientPlayer wearer && IronwoodLayer.active(wearer)) return;
+        if (layer instanceof CustomHeadLayer<?, ?> && CollapseView.headless(entity) || layer instanceof ItemInHandLayer<?, ?> && CollapseView.busy(entity)) { return; }
         if (!(entity instanceof AbstractClientPlayer player) || !(layer.getParentModel() instanceof PlayerModel<?> parent)
                 || !ThornBeast.active(player)) {
             render.call(layer, stack, buffers, light, entity, walk, weight, partial, age, yaw, pitch);

@@ -313,6 +313,8 @@ public final class TerracottaColossus extends IronGolem implements GeoEntity {
 
     private boolean hostile(LivingEntity target) {
         if (target instanceof Mob mob && (mob.getTarget() == cast.player || mob.getTarget() == this)) { return true; }
+        // The arena colossus is fought through its parts, which are not monsters themselves.
+        if (target instanceof com.arcanegrimoires.coliseum.ColossusPartEntity) { return true; }
         return target instanceof Enemy && !(target instanceof NeutralMob calm && !calm.isAngry());
     }
 

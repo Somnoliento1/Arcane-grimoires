@@ -34,6 +34,8 @@ VANILLA = {
 }
 PROPIOS = {
     'goblin': ('', bipedo, {}), 'gnome_engineer': ('', bipedo, {}), 'skeleton_gladiator': ('', bipedo, {}), 'saber': ('', resiste, {}), 'saber_desarmada': ('', resiste, dict(armed=False)),
+    'goblin_shaman': ('', bipedo, {}), 'gladiator_champion': ('', bipedo, {}), 'guardian_elemental': ('', resiste, dict(armed='vara')),
+    'terracotta_colossus': ('', coloso, {}), 'grimoire_mimic': ('', mimico, {}),
     'mago_corrupto': ('', tunica, {}), 'horned_yeti': ('', coloso, {}), 'wyvern': ('', wyvern, {}),
 }
 

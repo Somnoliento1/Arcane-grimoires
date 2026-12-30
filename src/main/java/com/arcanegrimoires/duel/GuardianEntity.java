@@ -3,6 +3,7 @@ package com.arcanegrimoires.duel;
 import com.arcanegrimoires.duel.DuelCue.Shape;
 import com.arcanegrimoires.duel.GuardianMoves.Move;
 import com.arcanegrimoires.magic.SpellEffects;
+import com.arcanegrimoires.magic.Weight;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -245,6 +246,7 @@ public final class GuardianEntity extends Monster implements GeoEntity, Duelist 
         }
         away = 0;
         setTarget(player);
+        if (glideTo != null && Weight.grounds(this)) { land(); }
         if (glideTo != null) { advanceGlide(); }
         if (isNoAi() || !SpellEffects.canAttack(this)) { return; }
         spot = player.position();
@@ -341,6 +343,12 @@ public final class GuardianEntity extends Monster implements GeoEntity, Duelist 
         Vec3 from = position().subtract(spot).multiply(1, 0, 1).normalize().yRot((float) side);
         Vec3 to = spot.add(from.scale(Math.max(reach, 2)));
         getNavigation().moveTo(to.x, to.y, to.z, distance < reach - 2 ? 1.1 : .75);
+    }
+
+    /** Under that much gravity no jump gets anywhere. */
+    private void land() {
+        glideTo = null;
+        setNoGravity(false);
     }
 
     private void advanceGlide() {
