@@ -87,6 +87,7 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        MalakorRenderer.register();
         com.arcanegrimoires.client.vfx.SpellPose.register();
         com.arcanegrimoires.client.vfx.BangFlipbook.register();
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {

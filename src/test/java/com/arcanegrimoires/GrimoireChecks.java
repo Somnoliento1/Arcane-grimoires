@@ -26,6 +26,7 @@ public final class GrimoireChecks {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         com.arcanegrimoires.metallurgy.TemperingChecks.verify();
+        com.arcanegrimoires.magic.MalakorChecks.verify();
         verifyCatalogue();
         verifyVisuals();
         verifyRitualOrder();

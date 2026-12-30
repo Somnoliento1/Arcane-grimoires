@@ -47,6 +47,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
+        com.arcanegrimoires.magic.SealedReliquary.register();
         com.arcanegrimoires.duel.Duels.register();
         com.arcanegrimoires.mob.ArcaneMobs.register();
         com.arcanegrimoires.coliseum.Coliseum.register();

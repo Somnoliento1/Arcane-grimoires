@@ -50,6 +50,17 @@ abstract class ArcaneCameraMixin {
 
     @Inject(method = "setup", at = @At("TAIL"))
     private void arcane$shake(BlockGetter level, Entity viewer, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
+        var archive=com.arcanegrimoires.client.MalakorRenderer.shot(viewer,partial);
+        if(archive!=null){
+            float f=(float)archive.weight();
+            Vec3 point=getPosition().lerp(archive.position(),f);
+            Vec3 d=archive.focus().subtract(point);
+            this.detached=true;
+            setPosition(point.x,point.y,point.z);
+            setRotation(Mth.rotLerp(f,getYRot(),(float)Math.toDegrees(Math.atan2(-d.x,d.z))),
+                    Mth.lerp(f,getXRot(),(float)Math.toDegrees(Math.atan2(-d.y,d.horizontalDistance()))));
+            return;
+        }
         var shot=ChronostasisClient.cameraShot(level,viewer,partial);
         boolean temporal=shot!=null;
         if(!temporal)shot=ArcaneScene.delugeCameraShot(level,viewer,partial);
@@ -77,7 +88,7 @@ abstract class ArcaneCameraMixin {
             setPosition(finale.position().x, finale.position().y, finale.position().z);
             this.detached = finale.showBody();
         }
-        var shake = ArcaneScene.shake(viewer, partial);
+        var shake = ArcaneScene.shake(viewer, partial).add(com.arcanegrimoires.client.MalakorRenderer.shake(viewer,partial));
         var thorn = !detached && viewer instanceof LocalPlayer local ? ArcaneScene.thornCamera(local, partial) : null;
         float thornYaw = thorn == null ? 0 : thorn.yawOffset();
         if (shake.lengthSqr() > .0001 || thornYaw != 0) {

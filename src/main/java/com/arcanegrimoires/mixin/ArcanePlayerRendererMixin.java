@@ -16,6 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerRenderer.class)
 abstract class ArcanePlayerRendererMixin {
+    @Inject(method="getRenderOffset(Lnet/minecraft/client/player/AbstractClientPlayer;F)Lnet/minecraft/world/phys/Vec3;",
+            at=@At("RETURN"),cancellable=true)
+    private void arcane$carry(AbstractClientPlayer player,float partial,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.phys.Vec3> ci){
+        var offset=com.arcanegrimoires.client.MalakorRenderer.carryOffset(player,partial);
+        if(offset!=net.minecraft.world.phys.Vec3.ZERO) ci.setReturnValue(ci.getReturnValue().add(offset));
+    }
     @Inject(method = "setModelProperties", at = @At("TAIL"))
     private void arcane$hideThornPilotBody(AbstractClientPlayer player, CallbackInfo ci) {
         if (!ThornBeast.active(player)) return;

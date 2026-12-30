@@ -21,6 +21,8 @@ abstract class RitualMovementMixin {
 
     @ModifyVariable(method = "handleMovePlayer", at = @At("HEAD"), argsOnly = true)
     private ServerboundMovePlayerPacket arcane$freezeDuringBinding(ServerboundMovePlayerPacket packet) {
+        if(player.serverLevel().getServer().isSameThread() && com.arcanegrimoires.magic.MalakorDomain.stunned(player))
+            return new ServerboundMovePlayerPacket.Rot(player.getYRot(),player.getXRot(),player.onGround());
         if (player.serverLevel().getServer().isSameThread()
                 && (Rituals.locked(player) || MagicRuntime.actionsBlocked(player) || Supernova.charging(player) || com.arcanegrimoires.magic.LeviathanDeluge.cinematic(player))) {
             return new ServerboundMovePlayerPacket.Rot(packet.getYRot(player.getYRot()), packet.getXRot(player.getXRot()),
@@ -31,7 +33,7 @@ abstract class RitualMovementMixin {
 
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void arcane$allowSupernovaAscent(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
-        if (player.serverLevel().getServer().isSameThread() && (Supernova.charging(player) || com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player)>=0 || com.arcanegrimoires.magic.SpellEffects.has(player, com.arcanegrimoires.magic.SpellEffects.Mark.ROOT_GRIP)
+        if (player.serverLevel().getServer().isSameThread() && (com.arcanegrimoires.magic.MalakorDomain.stunned(player) || Supernova.charging(player) || com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player)>=0 || com.arcanegrimoires.magic.SpellEffects.has(player, com.arcanegrimoires.magic.SpellEffects.Mark.ROOT_GRIP)
                 || com.arcanegrimoires.magic.BubblePrison.suspended(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player))) {
             clientIsFloating = false;
             aboveGroundTickCount = 0;

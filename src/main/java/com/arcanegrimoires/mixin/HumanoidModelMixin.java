@@ -43,6 +43,7 @@ abstract class HumanoidModelMixin {
                 ProceduralPlayerPose.stand(model, player, partial);
                 com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
             }
+            com.arcanegrimoires.client.MalakorRenderer.impactPose(model,player,partial);
             model.hat.copyFrom(model.head);
         }
     }

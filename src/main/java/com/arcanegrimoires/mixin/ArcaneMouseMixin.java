@@ -14,6 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ArcaneMouseMixin {
     @Shadow @Final private Minecraft minecraft;
 
+    @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
+    private void arcane$lockIntro(double delta, CallbackInfo ci) {
+        if(com.arcanegrimoires.client.MalakorRenderer.inIntro()) ci.cancel();
+    }
+
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void arcane$prioritizeCombat(long window, int button, int action, int modifiers, CallbackInfo ci) {
         if (window == minecraft.getWindow().getWindow() && ArcaneClient.tryCombatBinding(minecraft, button, 0, action, true)) {
