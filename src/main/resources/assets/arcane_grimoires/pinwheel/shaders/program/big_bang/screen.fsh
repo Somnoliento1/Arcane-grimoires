@@ -1,10 +1,11 @@
 // Fin del Espacio: light falls around the black hole, its disk burns, and the blast sends one wave through the picture.
-#include veil:space_helper
-
 uniform sampler2D DiffuseSampler0;
 uniform sampler2D DiffuseDepthSampler;
 
-// Positions are relative to the camera. HoleSize is the radius of the shadow and HoleFire the strength of the disk.
+// The matrices of the world as the game drew it, sway of the walk included. Positions are relative to the point where
+// every line of sight starts, which that sway moves away from the camera. HoleSize is the radius of the shadow and HoleFire the strength of the disk.
+uniform mat4 SceneMatrix;
+uniform mat4 SceneInverse;
 uniform vec3 HoleCenter;
 uniform vec3 HoleAxis;
 uniform vec3 HoleEast;
@@ -43,8 +44,13 @@ float streaks(float angle, float radius) {
 }
 
 vec3 project(vec3 local) {
-    vec4 clip = VeilCamera.ProjMat * VeilCamera.ViewMat * vec4(local, 1.0);
+    vec4 clip = SceneMatrix * vec4(local, 1.0);
     return vec3(clip.xy / max(clip.w, .001) * .5 + .5, clip.w);
+}
+
+vec3 unproject(vec2 uv, float depth) {
+    vec4 local = SceneInverse * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
+    return local.xyz / local.w;
 }
 
 /** Light and cover of the disk at one point of its plane. `x` is the distance in shadow radii. */
@@ -74,8 +80,8 @@ vec3 scene(vec2 uv) { return texture(DiffuseSampler0, clamp(uv, .001, .999)).rgb
 void main() {
     float depth = texture(DiffuseDepthSampler, texCoord).r;
     bool solid = depth < .99999;
-    vec3 place = screenToLocalSpace(texCoord, depth).xyz;
-    vec3 look = normalize(screenToLocalSpace(texCoord, .5).xyz);
+    vec3 place = unproject(texCoord, depth);
+    vec3 look = normalize(unproject(texCoord, .5));
     float wall = solid ? length(place) : 1e6;
     float gap = length(HoleCenter);
 
@@ -137,7 +143,7 @@ void main() {
                     // Whoever stands in front of the hole must not be smeared around it.
                     vec2 safe = clamp(at, .001, .999);
                     float met = texture(DiffuseDepthSampler, safe).r;
-                    if (met > .99999 || length(screenToLocalSpace(safe, met).xyz) > gap - bound) { break; }
+                    if (met > .99999 || length(unproject(safe, met)) > gap - bound) { break; }
                     shift *= .55;
                 }
                 uv += shift;
