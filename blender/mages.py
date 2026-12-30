@@ -28,18 +28,18 @@ HIPS = (0, 10, .5)
 S = "baculo"
 # How the drowned mage rests on his staff.
 HOLD = {R: (-28, 0, 6), E: (-52, 0, 0), S: (4, 0, 0)}
-# The rest of the others: the fan in front of the chest, the root that hangs, the blade out of the way, the two hands too many and the sword on guard.
-FAN = {R: (-22, 0, 14), E: (-62, -16, 0), "abanico": (-34, 0, 20), "ala_der": (0, 0, 4), "ala_izq": (0, 0, -4)}
+# The rest of the others: the scythe over the shoulder, the root that hangs, the blade out of the way, the two hands too many and the sword on guard.
+G = "guadana"
+REAP = {W: (2, 8, 0), H: (-4, -7, 0), R: (-12, 0, 24), E: (-72, 0, 0), G: (-126, 0, -14)}
 ROOT = {W: (10, 0, 3), H: (-7, 0, -2), R: (-6, 0, 9), E: (-10, 0, 0), L: (-4, 0, -7)}
 EDGE = {W: (3, 0, 0), H: (0, 0, 0), R: (-14, 0, 14), E: (-56, 0, 0), "capa": (0, 0, 0)}
 HANDS = {R: (-10, 0, 6), E: (-34, 0, 0), "brazo_der": (0, 0, 14), "codo_der": (-22, 0, 0), "mano_der": (8, 0, 0), "brazo_izq": (0, 0, -14), "codo_izq": (-22, 0, 0), "mano_izq": (8, 0, 0)}
-GUARD = {W: (3, 6, 0), H: (0, -5, 0), R: (-26, 0, 12), E: (-58, 0, 0), "espada": (-62, 0, 0), L: (-4, 0, -6)}
-WINGS = tuple(f"hoja_{side}_{i}" for side in ("der", "izq") for i in (1, 2, 3))
+GUARD = {W: (4, 10, 0), H: (-2, -9, 0), R: (-24, 0, 24), E: (-72, 0, 0), "espada": (-84, 38, 0), L: (-6, 0, -12)}
 
 
-def wings(lift, spread=0):
-    """The swords behind the knight: how much they come up and how much they open."""
-    return {name: (0, 0, (1 if "der" in name else -1) * (lift + spread * int(name[-1]))) for name in WINGS}
+def ring(turn, lift=0):
+    """The six swords that go round under the ghost: how far they have gone and how much the points come up."""
+    return {"aro": (0, turn, 0), **{f"hoja_{i}": (-lift, 0, 0) for i in range(1, 7)}}
 
 
 # The rods of the thunder mage never stop: their ring looks the same every sixty degrees.
@@ -251,57 +251,60 @@ CLIPS = {
             46: HOLD}, {}, {0: 0, 29: 0, 33: 9, 38: 0, 46: 0}),
     },
     "gale_mage": {
-        # Light as a bird: his weight goes from one leg to the other and the sleeves breathe.
+        # Nothing worries him: the scythe rests on his shoulder and the wind moves everything but him.
         "idle": (44, True, {
-            0: {W: (2, 6, 0), H: (0, -5, 0), **FAN, L: (0, 0, -5), "cresta": (0, 0, 0)},
-            11: {W: (3, 7, 1), H: (2, -9, 3), R: (-24, 0, 16), E: (-60, -16, 0), L: (-2, 0, -8), "abanico": (-28, 0, 24), "cresta": (4, 0, 0), "ala_der": (0, 0, 9), "ala_izq": (0, 0, -9)},
-            22: {W: (4, 5, 0), H: (-1, -3, 0), R: (-24, 0, 17), E: (-62, -16, 0), L: (-3, 0, -9), "abanico": (-34, 0, 16), "cresta": (7, 0, 0), "ala_der": (0, 0, 11), "ala_izq": (0, 0, -11)},
-            33: {W: (3, 6, -1), H: (1, -4, -4), R: (-23, 0, 15), E: (-61, -16, 0), L: (-2, 0, -7), "abanico": (-28, 0, 24), "cresta": (3, 0, 0), "ala_der": (0, 0, 7), "ala_izq": (0, 0, -7)}}, {}, None),
+            0: {**REAP, L: (0, 0, -5), "sombrero": (0, 0, 0), "manto": (0, 0, 0)},
+            11: {W: (3, 9, 1), H: (-2, -10, 3), R: (-14, 0, 25), E: (-71, 0, 0), G: (-124, 0, -13), L: (-2, 0, -7), "sombrero": (2, 0, 1), "manto": (0, 0, -3)},
+            22: {W: (4, 7, 0), H: (-5, -6, 0), R: (-15, 0, 26), E: (-70, 0, 0), G: (-123, 0, -14), L: (-4, 0, -8), "sombrero": (1, 0, 0), "manto": (0, 0, -4)},
+            33: {W: (3, 8, -1), H: (-3, -8, -3), R: (-13, 0, 25), E: (-71, 0, 0), G: (-125, 0, -15), L: (-2, 0, -7), "sombrero": (2, 0, -1), "manto": (0, 0, -2)}}, {}, None),
         "walk": (16, True, {
-            0: {W: (12, 5, 0), H: (-10, -4, 0), **FAN, L: (24, 0, -20), RL: (-30, 0, 0), LL: (30, 0, 0), "cresta": (10, 0, 0), "ala_der": (0, 0, 16), "ala_izq": (12, 0, -18)},
-            4: {W: (14, 0, 0), H: (-7, 0, 0), L: (20, 0, -26), R: (-20, 0, 18), E: (-62, -16, 0), "abanico": (-30, 0, 20), "cresta": (16, 0, 0), "ala_der": (0, 0, 22), "ala_izq": (16, 0, -24)},
-            8: {W: (12, -5, 0), H: (-10, 4, 0), **FAN, L: (24, 0, -20), RL: (30, 0, 0), LL: (-30, 0, 0), "cresta": (10, 0, 0), "ala_der": (0, 0, 16), "ala_izq": (12, 0, -18)},
-            12: {W: (14, 0, 0), H: (-7, 0, 0), L: (20, 0, -26), R: (-20, 0, 18), E: (-62, -16, 0), "abanico": (-30, 0, 20), "cresta": (16, 0, 0), "ala_der": (0, 0, 22), "ala_izq": (16, 0, -24)}}, {}, None),
-        # One stroke from his right at 12 and another one back at 20.
+            0: {W: (13, 5, 0), H: (-9, -4, 0), R: (-14, 0, 22), E: (-74, 0, 0), G: (-130, 0, -14), L: (26, 0, -18), RL: (-32, 0, 0), LL: (32, 0, 0), "manto": (10, 0, -8)},
+            4: {W: (15, 0, 0), H: (-8, 0, 0), R: (-18, 0, 24), E: (-70, 0, 0), G: (-126, 0, -14), L: (20, 0, -23), "manto": (16, 0, -14)},
+            8: {W: (13, -5, 0), H: (-9, 4, 0), R: (-22, 0, 22), E: (-74, 0, 0), G: (-126, 0, -14), L: (26, 0, -18), RL: (32, 0, 0), LL: (-32, 0, 0), "manto": (10, 0, -8)},
+            12: {W: (15, 0, 0), H: (-8, 0, 0), R: (-18, 0, 24), E: (-70, 0, 0), G: (-126, 0, -14), L: (20, 0, -23), "manto": (16, 0, -14)}}, {}, None),
+        # He mows from his right at 12, turns the edge over and mows back at 20.
         "blade": (34, False, {
-            0: FAN,
-            6: {W: (-4, 36, 0), H: (0, -30, 0), R: (-78, 58, 20), E: (-44, 0, 0), "abanico": (-30, 0, 0), RL: (15, 0, 0), LL: (-18, 0, 0), "ala_der": (0, 0, 20)},
-            9: {W: (-6, 44, 0), H: (2, -36, 0), R: (-84, 70, 22), E: (-54, 0, 0), "abanico": (-34, 0, 0), RL: (18, 0, 0), LL: (-20, 0, 0), "ala_der": (0, 0, 24)},
-            12: {W: (10, -10, 0), H: (-7, 8, 0), R: (-94, 0, 0), E: (-6, 0, 0), "abanico": (-10, 0, 0), RL: (-12, 0, 0), LL: (15, 0, 0), "ala_der": (30, 0, 10)},
-            15: {W: (12, -38, 0), H: (-8, 32, 0), R: (-84, -46, 0), E: (-24, 0, 0), "abanico": (20, 0, 0), RL: (-20, 0, 0), LL: (22, 0, 0), "ala_der": (20, 0, 10)},
-            17: {W: (8, -42, 0), H: (-6, 36, 0), R: (-88, -54, 0), E: (-34, 0, 0), "abanico": (16, 0, 0), RL: (-20, 0, 0), LL: (22, 0, 0)},
-            20: {W: (8, 4, 0), H: (-6, -3, 0), R: (-96, 8, 0), E: (-4, 0, 0), "abanico": (-10, 0, 0), RL: (-14, 0, 0), LL: (16, 0, 0), "ala_der": (30, 0, 16)},
-            23: {W: (4, 32, 0), H: (-4, -26, 0), R: (-88, 60, 12), E: (-14, 0, 0), "abanico": (-24, 0, 0), RL: (-6, 0, 0), LL: (8, 0, 0), "ala_der": (14, 0, 22)},
-            34: FAN}, {}, None),
-        # He winds the air up over his head and lets it go at 20.
+            0: REAP,
+            6: {W: (6, 44, 0), H: (-4, -36, 0), R: (-74, 62, 16), E: (-30, 0, 0), G: (-14, 0, 0), L: (-30, 20, 0), RL: (18, 0, 0), LL: (-20, 0, 0)},
+            9: {W: (8, 54, 0), H: (-4, -44, 0), R: (-78, 76, 16), E: (-36, 0, 0), G: (-8, 0, 0), L: (-36, 26, 0), RL: (21, 0, 0), LL: (-23, 0, 0)},
+            12: {W: (14, -8, 0), H: (-10, 6, 0), R: (-86, 2, 0), E: (-6, 0, 0), G: (0, 0, 0), L: (24, 0, -26), RL: (-14, 0, 0), LL: (17, 0, 0), "manto": (10, 0, -14)},
+            15: {W: (14, -46, 0), H: (-9, 38, 0), R: (-82, -44, 0), E: (-14, 0, 0), G: (6, 0, 0), L: (34, 0, -30), RL: (-24, 0, 0), LL: (26, 0, 0), "manto": (0, 0, -20)},
+            17: {W: (11, -50, 0), H: (-7, 42, 0), R: (-86, -50, 0), E: (-22, 0, 0), G: (4, 100, 0), L: (30, 0, -28), RL: (-24, 0, 0), LL: (26, 0, 0)},
+            20: {W: (12, 6, 0), H: (-9, -4, 0), R: (-88, 8, 0), E: (-4, 0, 0), G: (0, 180, 0), L: (10, 0, -20), RL: (-14, 0, 0), LL: (16, 0, 0), "manto": (8, 0, -10)},
+            23: {W: (9, 42, 0), H: (-6, -34, 0), R: (-82, 60, 8), E: (-10, 0, 0), G: (6, 180, 0), L: (-10, 0, -14), RL: (10, 0, 0), LL: (-12, 0, 0)},
+            34: {**REAP, G: (-126, 0, -14)}}, {}, None),
+        # The scythe goes round over his head, faster and faster, and he throws what it has gathered at 20.
         "cyclone": (38, False, {
-            0: FAN,
-            6: {W: (6, 26, 0), H: (-12, -18, 0), R: (-128, 20, 26), E: (-40, 0, 0), "abanico": (-60, 0, 0), L: (-40, 0, -40), RL: (10, 0, 0), LL: (-12, 0, 0), "ala_der": (0, 0, 20), "ala_izq": (0, 0, -20)},
-            10: {W: (-4, -16, 6), H: (-20, 10, 0), R: (-160, -24, 10), E: (-30, 0, 0), "abanico": (-60, 0, 40), L: (-50, 0, -50), "ala_der": (0, 0, 24), "ala_izq": (0, 0, -24)},
-            14: {W: (-10, 20, -4), H: (-24, -14, 0), R: (-158, 26, 24), E: (-36, 0, 0), "abanico": (-60, 0, -30), L: (-46, 0, -46), RL: (12, 0, 0), LL: (-14, 0, 0), "ala_der": (0, 0, 24), "ala_izq": (0, 0, -24)},
-            17: {W: (-14, 28, 0), H: (-14, -22, 0), R: (-166, 30, 26), E: (-52, 0, 0), "abanico": (-50, 0, 0), L: (-30, 0, -40), RL: (16, 0, 0), LL: (-18, 0, 0)},
-            20: {W: (20, -18, 0), H: (-15, 14, 0), R: (-72, -8, 0), E: (-8, 0, 0), "abanico": (-6, 0, 0), L: (20, 0, -34), RL: (-26, 0, 0), LL: (28, 0, 0), "ala_der": (34, 0, 0), "ala_izq": (24, 0, -14)},
-            26: {W: (17, -15, 0), H: (-13, 12, 0), R: (-66, -8, 2), E: (-14, 0, 0), "abanico": (-10, 0, 0), L: (14, 0, -28), RL: (-24, 0, 0), LL: (26, 0, 0), "ala_der": (12, 0, 0), "ala_izq": (10, 0, -10)},
-            38: FAN}, {}, None),
-        # Folds over himself and opens both wings at 10.
+            0: REAP,
+            5: {W: (4, 14, 0), H: (-8, -10, 0), R: (-120, 0, 22), E: (-44, 0, 0), G: (-100, 0, 0), L: (-24, 0, -30), RL: (8, 0, 0), LL: (-10, 0, 0)},
+            8: {W: (-4, 6, 0), H: (-14, -4, 0), R: (-164, 0, 12), E: (-14, 0, 0), G: (-92, 100, 0), L: (-30, 0, -46), RL: (10, 0, 0), LL: (-12, 0, 0), "manto": (0, 0, -10)},
+            12: {W: (-7, -4, 3), H: (-16, 4, 0), R: (-170, 0, 10), E: (-6, 0, 0), G: (-92, 340, 0), L: (-34, 0, -58), RL: (12, 0, 0), LL: (-13, 0, 0), "manto": (0, 0, -20)},
+            16: {W: (-10, 6, -3), H: (-15, -4, 0), R: (-172, 0, 12), E: (-8, 0, 0), G: (-92, 650, 0), L: (-32, 0, -62), RL: (14, 0, 0), LL: (-15, 0, 0), "manto": (0, 0, -26)},
+            17: {W: (-12, 10, -2), H: (-14, -8, 0), R: (-172, 0, 12), E: (-14, 0, 0), G: (-86, 720, 0), L: (-30, 0, -58), RL: (15, 0, 0), LL: (-16, 0, 0), "manto": (0, 0, -24)},
+            20: {W: (22, -18, 0), H: (-17, 14, 0), R: (-78, -8, 0), E: (-8, 0, 0), G: (-10, 720, 0), L: (30, 0, -30), RL: (-28, 0, 0), LL: (30, 0, 0), "manto": (14, 0, -10)},
+            26: {W: (19, -15, 0), H: (-15, 12, 0), R: (-74, -8, 2), E: (-12, 0, 0), G: (-14, 720, 0), L: (22, 0, -26), RL: (-26, 0, 0), LL: (28, 0, 0), "manto": (4, 0, -6)},
+            38: {**REAP, G: (-126, 720, -14)}}, {}, None),
+        # Winds himself up and gives a whole turn with the scythe open: the wave leaves at 10.
         "repulse": (26, False, {
-            0: FAN,
-            5: {W: (30, 0, 0), H: (4, 0, 0), R: (-64, -44, 0), E: (-70, 0, 0), "abanico": (-20, 0, 0), L: (-64, 44, 0), RL: (-16, 0, 0), LL: (14, 0, 0), "cresta": (-10, 0, 0)},
-            8: {W: (34, 0, 0), H: (8, 0, 0), R: (-70, -50, 0), E: (-78, 0, 0), "abanico": (-20, 0, 0), L: (-70, 50, 0), RL: (-18, 0, 0), LL: (16, 0, 0), "cresta": (-14, 0, 0)},
-            10: {W: (-16, 0, 0), H: (-12, 0, 0), R: (-30, 0, 96), E: (-6, 0, 0), "abanico": (-10, 0, 0), L: (-30, 0, -96), RL: (10, 0, 6), LL: (-10, 0, -6), "cresta": (-30, 0, 0), "ala_der": (0, 0, 30), "ala_izq": (0, 0, -30)},
-            15: {W: (-13, 0, 0), H: (-10, 0, 0), R: (-26, 0, 88), E: (-10, 0, 0), "abanico": (-14, 0, 0), L: (-26, 0, -88), RL: (9, 0, 6), LL: (-9, 0, -6), "cresta": (-18, 0, 0), "ala_der": (0, 0, 20), "ala_izq": (0, 0, -20)},
-            26: FAN}, {}, None),
-        # Five feathers leave at 14. He keeps the arm up until they are back, at 42.
+            0: {**REAP, B: (0, 0, 0)},
+            5: {W: (26, 34, 0), H: (-8, -26, 0), R: (-60, 60, 10), E: (-40, 0, 0), G: (-10, 0, 0), L: (-50, 34, 0), RL: (-16, 0, 0), LL: (14, 0, 0), B: (0, 14, 0)},
+            7: {W: (28, 40, 0), H: (-10, -30, 0), R: (-62, 68, 10), E: (-44, 0, 0), G: (-8, 0, 0), L: (-56, 40, 0), RL: (-18, 0, 0), LL: (16, 0, 0), B: (0, 20, 0)},
+            10: {W: (14, 4, 0), H: (-8, 0, 0), R: (-66, 34, 30), E: (-4, 0, 0), G: (-6, 0, 0), L: (-10, 0, -74), RL: (-10, 0, 8), LL: (10, 0, -8), B: (0, -190, 0), "manto": (0, 0, -30)},
+            13: {W: (10, -14, 0), H: (-6, 10, 0), R: (-70, 4, 20), E: (-4, 0, 0), G: (-4, 0, 0), L: (-6, 0, -76), RL: (-10, 0, 8), LL: (10, 0, -8), B: (0, -346, 0), "manto": (0, 0, -34)},
+            16: {W: (10, -20, 0), H: (-7, 16, 0), R: (-70, -8, 14), E: (-8, 0, 0), G: (-6, 0, 0), L: (0, 0, -56), RL: (-14, 0, 5), LL: (14, 0, -5), B: (0, -360, 0), "manto": (0, 0, -16)},
+            26: {**REAP, B: (0, -360, 0)}}, {}, None),
+        # The scythe stays on his shoulder. The other arm opens at 14, the five feathers leave the mantle and at 42 they are back on it.
         "feathers": (54, False, {
-            0: FAN,
-            7: {W: (-8, 34, 0), H: (2, -28, 0), R: (-60, 40, 30), E: (-84, 0, 0), "abanico": (-20, 0, 0), RL: (16, 0, 0), LL: (-18, 0, 0), "ala_der": (0, 0, 20)},
-            11: {W: (-10, 40, 0), H: (3, -33, 0), R: (-66, 48, 32), E: (-92, 0, 0), "abanico": (-24, 0, 0), RL: (18, 0, 0), LL: (-20, 0, 0), "ala_der": (0, 0, 24)},
-            14: {W: (14, -26, 0), H: (-10, 21, 0), R: (-92, -20, 0), E: (-4, 0, 0), "abanico": (0, 0, 0), RL: (-24, 0, 0), LL: (26, 0, 0), "ala_der": (34, 0, 0)},
-            20: {W: (4, -8, 0), H: (-8, 6, 0), R: (-108, 0, 8), E: (-16, 0, 0), "abanico": (-20, 0, 0), RL: (-12, 0, 0), LL: (14, 0, 0), "ala_der": (6, 0, 10)},
-            27: {W: (2, -6, 0), H: (-8, 5, 0), R: (-114, 4, 12), E: (-14, 0, 0), "abanico": (-26, 0, 0), RL: (-10, 0, 0), LL: (12, 0, 0), "ala_der": (0, 0, 14)},
-            31: {W: (-14, 22, 0), H: (-2, -18, 0), R: (-116, 34, 30), E: (-86, 0, 0), "abanico": (-10, 0, 0), RL: (15, 0, 0), LL: (-16, 0, 0), "ala_der": (-20, 0, 20)},
-            42: {W: (-10, 16, 0), H: (-2, -13, 0), R: (-92, 26, 26), E: (-88, 0, 0), "abanico": (-14, 0, 0), RL: (12, 0, 0), LL: (-13, 0, 0), "ala_der": (0, 0, 14)},
-            54: FAN}, {}, None),
+            0: REAP,
+            7: {W: (4, 34, 0), H: (-2, -28, 0), R: (-14, 0, 26), E: (-72, 0, 0), G: (-124, 0, -14), L: (-70, 52, 0), RL: (-14, 0, 0), LL: (16, 0, 0), "manto": (0, 0, 0)},
+            11: {W: (6, 42, 0), H: (-3, -35, 0), R: (-14, 0, 27), E: (-72, 0, 0), G: (-124, 0, -14), L: (-76, 62, 0), RL: (-17, 0, 0), LL: (19, 0, 0), "manto": (0, 0, 0)},
+            14: {W: (10, -30, 0), H: (-8, 24, 0), R: (-16, 0, 28), E: (-70, 0, 0), G: (-126, 0, -14), L: (-88, -16, -10), RL: (20, 0, 0), LL: (-22, 0, 0), "manto": (0, 0, -24)},
+            20: {W: (6, -26, 0), H: (-6, 21, 0), R: (-14, 0, 26), E: (-71, 0, 0), G: (-126, 0, -14), L: (-92, -14, -12), RL: (15, 0, 0), LL: (-17, 0, 0), "manto": (0, 0, -14)},
+            30: {W: (5, -25, 0), H: (-6, 20, 0), R: (-15, 0, 26), E: (-70, 0, 0), G: (-125, 0, -14), L: (-95, -16, -12), RL: (14, 0, 0), LL: (-16, 0, 0), "manto": (0, 0, -12)},
+            35: {W: (2, -10, 0), H: (-3, 8, 0), R: (-14, 0, 25), E: (-72, 0, 0), G: (-126, 0, -14), L: (-60, 0, -52), RL: (6, 0, 0), LL: (-8, 0, 0), "manto": (0, 0, -10)},
+            42: {W: (0, -4, 0), H: (-2, 6, 0), R: (-12, 0, 24), E: (-73, 0, 0), G: (-127, 0, -14), L: (-14, 0, -58), RL: (4, 0, 0), LL: (-5, 0, 0), "manto": (0, 0, 8)},
+            46: {W: (4, 2, 0), H: (0, 0, 0), R: (-12, 0, 24), E: (-72, 0, 0), G: (-125, 0, -14), L: (-6, 0, -26), "manto": (0, 0, -12)},
+            54: REAP}, {}, None),
     },
     "thorn_mage": {
         "idle": (64, True, {
@@ -448,53 +451,54 @@ CLIPS = {
             50: {**HANDS, "eclipse": (0, 0, 90)}}, {R: (1.6, 13, 28)}, None),
     },
     "steel_mage": {
+        # He has no weight. The ring gives one sixth of a turn, so it can start again without anyone noticing.
         "idle": (56, True, {
-            0: {**GUARD, **wings(0)},
-            28: {W: (5, 6, 0), H: (-2, -5, 0), R: (-29, 0, 14), E: (-60, 0, 0), "espada": (-58, 0, 0), L: (-7, 0, -8), **wings(3, 2.5)}}, {}, None),
+            0: {**GUARD, **ring(0), "capa": (0, 0, 0)},
+            28: {W: (7, 10, 0), H: (-5, -9, 0), R: (-28, 0, 27), E: (-74, 0, 0), "espada": (-80, 40, 0), L: (-10, 0, -15), **ring(30, 4), "capa": (4, 0, 0), "capa_baja": (5, 0, 0)},
+            56: {**GUARD, **ring(60)}}, {}, {0: 1.4, 28: 3, 56: 1.4}),
         "walk": (24, True, {
-            0: {W: (8, 6, 1), H: (-5, -5, 0), R: (-22, 0, 12), E: (-60, 0, 0), "espada": (-62, 0, 0), L: (-18, 0, -6), RL: (-24, 0, 0), LL: (24, 0, 0), **wings(0)},
-            6: {W: (10, 0, 0), H: (-6, 0, 0), R: (-26, 0, 12), E: (-58, 0, 0), "espada": (-60, 0, 0), L: (0, 0, -6), **wings(4, 1)},
-            12: {W: (8, -6, -1), H: (-5, 5, 0), R: (-32, 0, 11), E: (-54, 0, 0), "espada": (-62, 0, 0), L: (18, 0, -6), RL: (24, 0, 0), LL: (-24, 0, 0), **wings(0)},
-            18: {W: (10, 0, 0), H: (-6, 0, 0), R: (-26, 0, 12), E: (-58, 0, 0), "espada": (-60, 0, 0), L: (0, 0, -6), **wings(4, 1)}}, {}, None),
-        # The sword gives the order and the ones of his back obey: 12, 17 and 22.
+            0: {W: (20, 8, 0), H: (-15, -7, 0), R: (-18, 0, 26), E: (-72, 0, 0), "espada": (-108, 38, 0), L: (18, 0, -16), **ring(0, 8), "capa": (12, 0, 2), "capa_baja": (12, 0, 0)},
+            12: {W: (22, 11, 0), H: (-17, -10, 0), R: (-22, 0, 28), E: (-72, 0, 0), "espada": (-106, 40, 0), L: (13, 0, -19), **ring(30, 12), "capa": (17, 0, -2), "capa_baja": (18, 0, 0)},
+            24: ring(60, 8)}, {}, {0: 2, 12: 3, 24: 2}),
+        # The big sword gives the order and the ring brings the next one to the front: 12, 17 and 22.
         "daggers": (36, False, {
-            0: GUARD,
-            7: {W: (-4, 22, 0), H: (0, -18, 0), R: (-128, 10, 22), E: (-36, 0, 0), "espada": (-20, 0, 0), RL: (12, 0, 0), LL: (-14, 0, 0), **wings(20, 14)},
-            12: {W: (12, -20, 0), H: (-8, 16, 0), R: (-88, -6, 0), E: (-2, 0, 0), "espada": (-4, 0, 0), RL: (-20, 0, 0), LL: (22, 0, 0), **wings(26, 16)},
-            14: {W: (9, -16, 0), H: (-6, 13, 0), R: (-96, -4, 2), E: (-8, 0, 0), "espada": (-8, 0, 0), RL: (-19, 0, 0), LL: (21, 0, 0), **wings(20, 14)},
-            17: {W: (12, -20, 0), H: (-8, 16, 0), R: (-87, -8, 0), E: (-2, 0, 0), "espada": (-4, 0, 0), RL: (-20, 0, 0), LL: (22, 0, 0), **wings(26, 16)},
-            19: {W: (9, -16, 0), H: (-6, 13, 0), R: (-96, -4, 2), E: (-8, 0, 0), "espada": (-8, 0, 0), RL: (-19, 0, 0), LL: (21, 0, 0), **wings(20, 14)},
-            22: {W: (14, -22, 0), H: (-10, 18, 0), R: (-88, -8, 0), E: (0, 0, 0), "espada": (-2, 0, 0), RL: (-22, 0, 0), LL: (24, 0, 0), **wings(28, 16)},
-            27: {W: (10, -15, 0), H: (-7, 12, 0), R: (-78, -6, 2), E: (-14, 0, 0), "espada": (-14, 0, 0), RL: (-18, 0, 0), LL: (20, 0, 0), **wings(8, 6)},
-            36: GUARD}, {}, None),
-        # Up at 12, and down with the big one at 36.
+            0: {**GUARD, **ring(0)},
+            7: {W: (-6, 26, 0), H: (0, -21, 0), R: (-128, 10, 24), E: (-36, 0, 0), "espada": (-20, 0, 0), L: (-20, 0, -30), **ring(-10, 34)},
+            12: {W: (18, -20, 0), H: (-14, 16, 0), R: (-90, -6, 4), E: (-2, 0, 0), "espada": (-4, 0, 0), L: (24, 0, -30), **ring(0, 62), "capa": (14, 0, 0)},
+            14: {W: (12, -14, 0), H: (-9, 11, 0), R: (-100, -4, 6), E: (-10, 0, 0), "espada": (-10, 0, 0), L: (18, 0, -28), **ring(20, 46), "capa": (10, 0, 0)},
+            17: {W: (18, -20, 0), H: (-14, 16, 0), R: (-90, -8, 4), E: (-2, 0, 0), "espada": (-4, 0, 0), L: (24, 0, -30), **ring(60, 62), "capa": (14, 0, 0)},
+            19: {W: (12, -14, 0), H: (-9, 11, 0), R: (-100, -4, 6), E: (-10, 0, 0), "espada": (-10, 0, 0), L: (18, 0, -28), **ring(80, 46), "capa": (10, 0, 0)},
+            22: {W: (21, -23, 0), H: (-16, 19, 0), R: (-90, -8, 4), E: (0, 0, 0), "espada": (-2, 0, 0), L: (28, 0, -32), **ring(120, 66), "capa": (18, 0, 0)},
+            27: {W: (14, -12, 0), H: (-11, 9, 0), R: (-74, -4, 8), E: (-18, 0, 0), "espada": (-20, 0, 0), L: (12, 0, -22), **ring(120, 20), "capa": (6, 0, 0)},
+            36: {**GUARD, **ring(120)}}, {}, {0: 1.4, 7: 3.4, 12: 2.6, 22: 2.4, 36: 1.4}),
+        # He goes up with the ring open as a flower and comes down with the big one at 36.
         "guillotine": (52, False, {
-            0: GUARD,
-            6: {W: (12, 0, 0), H: (2, 0, 0), R: (-10, 0, 18), E: (-66, 0, 0), "espada": (-50, 0, 0), RL: (-8, 0, 0), LL: (8, 0, 0)},
-            12: {W: (-13, 8, 0), H: (-22, -6, 0), R: (-176, 0, 10), E: (-6, 0, 0), "espada": (0, 0, 0), RL: (13, 0, 0), LL: (-13, 0, 0), **wings(14, 10)},
-            31: {W: (-17, 12, 0), H: (-24, -9, 0), R: (-184, 0, 12), E: (-14, 0, 0), "espada": (-4, 0, 0), RL: (16, 0, 0), LL: (-16, 0, 0), **wings(20, 14)},
-            36: {W: (30, -14, 0), H: (-24, 11, 0), R: (-62, -4, 0), E: (-10, 0, 0), "espada": (-30, 0, 0), RL: (-31, 0, 0), LL: (31, 0, 0), **wings(-6, -4)},
-            42: {W: (26, -11, 0), H: (-21, 9, 0), R: (-58, -4, 0), E: (-14, 0, 0), "espada": (-34, 0, 0), RL: (-28, 0, 0), LL: (28, 0, 0), **wings(0)},
-            52: GUARD}, {R: (1.4, 13, 31)}, None),
-        # A circle with the point at 14, and the fist closes at 40.
+            0: {**GUARD, **ring(0)},
+            6: {W: (18, 0, 0), H: (-4, 0, 0), R: (-10, 0, 24), E: (-66, 0, 0), "espada": (-50, 0, 0), L: (10, 0, -14), **ring(-20, -6)},
+            12: {W: (-13, 8, 0), H: (-20, -6, 0), R: (-176, 0, 14), E: (-6, 0, 0), "espada": (0, 0, 0), L: (-20, 0, -50), **ring(60, 60), "capa": (-4, 0, 0)},
+            31: {W: (-18, 12, 0), H: (-22, -9, 0), R: (-184, 0, 16), E: (-14, 0, 0), "espada": (-4, 0, 0), L: (-26, 0, -60), **ring(300, 84), "capa": (4, 0, 0), "capa_baja": (10, 0, 0)},
+            36: {W: (38, -14, 0), H: (-31, 11, 0), R: (-64, -4, 4), E: (-10, 0, 0), "espada": (-20, 0, 0), L: (36, 0, -34), **ring(360, 6), "capa": (36, 0, 0)},
+            42: {W: (33, -11, 0), H: (-27, 9, 0), R: (-60, -4, 6), E: (-14, 0, 0), "espada": (-24, 0, 0), L: (26, 0, -28), **ring(360, 14), "capa": (12, 0, 0)},
+            52: {**GUARD, **ring(360)}}, {R: (1.4, 13, 31)}, {0: 1.4, 6: .8, 12: 7, 31: 9, 36: 1.4, 42: 2.4, 52: 1.4}),
+        # A circle with the point sends the ring away at 14, and the fist closes it at 40.
         "cage": (56, False, {
-            0: GUARD,
-            7: {W: (4, 26, 0), H: (-3, -21, 0), R: (-96, 44, 20), E: (-30, 0, 0), "espada": (-20, 0, 0), RL: (10, 0, 0), LL: (-12, 0, 0), **wings(10, 8)},
-            14: {W: (6, -24, 0), H: (-4, 19, 0), R: (-112, -34, 0), E: (-12, 0, 0), "espada": (-10, 0, 0), RL: (-16, 0, 0), LL: (18, 0, 0), **wings(24, 16)},
-            22: {W: (-6, 4, 0), H: (-6, -3, 0), R: (-138, 0, 16), E: (-20, 0, 0), "espada": (-10, 0, 0), L: (-70, 14, -10), RL: (6, 0, 0), LL: (-6, 0, 0), **wings(22, 14)},
-            35: {W: (-10, 6, 0), H: (-8, -5, 0), R: (-146, 0, 18), E: (-24, 0, 0), "espada": (-12, 0, 0), L: (-76, 16, -12), RL: (10, 0, 0), LL: (-10, 0, 0), **wings(26, 16)},
-            40: {W: (24, -10, 0), H: (-18, 8, 0), R: (-66, -8, 0), E: (-20, 0, 0), "espada": (-24, 0, 0), L: (10, 0, -20), RL: (-26, 0, 0), LL: (26, 0, 0), **wings(-4, -4)},
-            46: {W: (20, -8, 0), H: (-15, 7, 0), R: (-60, -6, 0), E: (-26, 0, 0), "espada": (-28, 0, 0), L: (6, 0, -16), RL: (-23, 0, 0), LL: (23, 0, 0), **wings(0)},
-            56: GUARD}, {R: (1.4, 22, 35)}, None),
-        # Behind the point of his sword from 15 to 21.
+            0: {**GUARD, **ring(0)},
+            7: {W: (4, 26, 0), H: (-3, -21, 0), R: (-96, 44, 24), E: (-30, 0, 0), "espada": (-20, 0, 0), L: (-10, 0, -20), **ring(70, 40)},
+            14: {W: (8, -24, 0), H: (-6, 19, 0), R: (-112, -34, 4), E: (-12, 0, 0), "espada": (-10, 0, 0), L: (10, 0, -30), **ring(240, 86)},
+            22: {W: (-8, 4, 0), H: (-6, -3, 0), R: (-138, 0, 20), E: (-20, 0, 0), "espada": (-10, 0, 0), L: (-74, 14, -14), **ring(240, 30)},
+            35: {W: (-12, 6, 0), H: (-8, -5, 0), R: (-146, 0, 22), E: (-24, 0, 0), "espada": (-12, 0, 0), L: (-80, 16, -16), **ring(240, 30)},
+            40: {W: (30, -10, 0), H: (-24, 8, 0), R: (-66, -8, 4), E: (-20, 0, 0), "espada": (-18, 0, 0), L: (10, 0, -24), **ring(240, 60), "capa": (24, 0, 0)},
+            47: {W: (22, -4, 0), H: (-17, 3, 0), R: (-52, -4, 10), E: (-34, 0, 0), "espada": (-30, 0, 0), L: (4, 0, -18), **ring(240, 40), "capa": (8, 0, 0)},
+            56: {**GUARD, **ring(240)}}, {R: (1.4, 22, 35)}, {0: 1.4, 14: 3, 22: 4.4, 35: 5, 40: 1.6, 56: 1.4}),
+        # He flies behind the point of his sword from 15 to 21, with the ring stretched back.
         "thrust": (38, False, {
-            0: GUARD,
-            7: {W: (14, 42, 0), H: (-8, -35, 0), R: (-30, 30, 20), E: (-104, 0, 0), "espada": (32, 0, 0), RL: (18, 0, 0), LL: (-24, 0, 0), **wings(8, 10)},
-            13: {W: (18, 50, 0), H: (-10, -42, 0), R: (-24, 36, 22), E: (-112, 0, 0), "espada": (32, 0, 0), RL: (22, 0, 0), LL: (-28, 0, 0), **wings(10, 14)},
-            16: {W: (32, -30, 0), H: (-26, 26, 0), R: (-104, -4, 0), E: (-4, 0, 0), "espada": (-8, 0, 0), L: (50, 0, -20), RL: (-38, 0, 0), LL: (42, 0, 0), **wings(-14, -10)},
-            21: {W: (34, -34, 0), H: (-27, 29, 0), R: (-106, -4, 0), E: (0, 0, 0), "espada": (-10, 0, 0), L: (54, 0, -22), RL: (-40, 0, 0), LL: (44, 0, 0), **wings(-14, -10)},
-            27: {W: (24, -24, 0), H: (-19, 20, 0), R: (-84, -4, 2), E: (-18, 0, 0), "espada": (-20, 0, 0), L: (20, 0, -14), RL: (-28, 0, 0), LL: (30, 0, 0), **wings(0)},
-            38: GUARD}, {}, None),
+            0: {**GUARD, **ring(0)},
+            7: {W: (14, 44, 0), H: (-8, -37, 0), R: (-30, 30, 24), E: (-104, 0, 0), "espada": (32, 0, 0), L: (-50, 10, -10), **ring(0, 10)},
+            13: {W: (20, 54, 0), H: (-12, -46, 0), R: (-24, 36, 26), E: (-112, 0, 0), "espada": (32, 0, 0), L: (-60, 14, -10), **ring(-20, 4)},
+            16: {W: (52, -30, 0), H: (-44, 26, 0), R: (-120, -4, 4), E: (-4, 0, 0), "espada": (-12, 0, 0), L: (56, 0, -26), **ring(60, 44), "capa": (24, 0, 0), "capa_baja": (10, 0, 0)},
+            21: {W: (56, -34, 0), H: (-47, 29, 0), R: (-124, -4, 4), E: (0, 0, 0), "espada": (-14, 0, 0), L: (62, 0, -28), **ring(300, 50), "capa": (28, 0, 0), "capa_baja": (14, 0, 0)},
+            27: {W: (30, -22, 0), H: (-24, 18, 0), R: (-88, -4, 6), E: (-18, 0, 0), "espada": (-24, 0, 0), L: (24, 0, -18), **ring(360, 20), "capa": (12, 0, 0)},
+            38: {**GUARD, **ring(360)}}, {}, {0: 1.4, 13: 1.6, 16: 3, 21: 3, 38: 1.4}),
     },
 }
 
@@ -625,7 +629,7 @@ class Rig:
         for curve in curves(action, armature):
             name = curve.data_path.split('"')[1]
             for point in curve.keyframe_points:
-                point.interpolation = "LINEAR" if name == "halo" else "BEZIER"
+                point.interpolation = "LINEAR" if name in ("halo", "aro") else "BEZIER"
                 point.handle_left_type = point.handle_right_type = "AUTO_CLAMPED"
             if loops:
                 curve.modifiers.new("CYCLES")
@@ -640,7 +644,7 @@ class Rig:
         return ticks, loops
 
     def drift(self, ticks, keys, loops):
-        """The strands of a jellyfish, a sash or a plume hang on their own: they sway, trail behind and never go into his back."""
+        """The strands of a jellyfish, a scarf or a ghost hang on their own: they sway, trail behind and never go into his back."""
         strands = [name for name in self.bones if name.startswith("hebra_")]
         times = sorted(keys)
         def lean(tick):
@@ -651,7 +655,7 @@ class Rig:
         turns = max(1, round(ticks / 30))
         for name in strands:
             index = int(name.split("_")[1])
-            low = name.endswith("_baja")
+            low = 1 + name.endswith("_punta") if name.count("_") > 1 else 0
             for tick in range(0, ticks + 1, 3):
                 still = 1 if loops else min(1, tick / 6, (ticks - tick) / 6)
                 phase = math.tau * turns * tick / ticks - index * 1.3 - low * 1.1
@@ -668,7 +672,7 @@ class Rig:
         return low
 
     def settle(self, ticks, air, scene):
-        self.heavy = [(name, self.corners(name, cube)) for name, cube in self.boxes if name in FEET + ("puno", "brazal", E)]
+        self.heavy = [(name, self.corners(name, cube)) for name, cube in self.boxes if name in FEET + ("puno", "brazal", E) or name.startswith("hoja_")]
         root = self.armature.pose.bones[B]
         heights = []
         for tick in range(ticks + 1):
@@ -736,11 +740,17 @@ def thin(track, slack):
     return kept
 
 
-def channel(track, slack):
+def channel(track, slack, whole=None):
+    """Whoever ends some whole turns away from where he began goes back to it at once, or the game would unwind him."""
     if all(abs(v) < slack for value in track for v in value):
         return None
     number = lambda v: round(v, 3) + 0
-    return {f"{t / FPS:.2f}".rstrip("0").ljust(3, "0"): {"vector": [number(v) for v in track[t]]} for t in thin(track, slack)}
+    keys = {f"{t / FPS:.2f}".rstrip("0").ljust(3, "0"): {"vector": [number(v) for v in track[t]]} for t in thin(track, slack)}
+    if whole and any(round((b - a) / whole) for a, b in zip(track[0], track[-1])):
+        time, last = keys.popitem()
+        keys[f"{float(time) - .001:.3f}"] = last
+        keys[time] = {"vector": [number(b - whole * round((b - a) / whole)) for a, b in zip(track[0], track[-1])]}
+    return keys
 
 
 def main():
@@ -760,7 +770,7 @@ def main():
             ticks, loops = rig.animate(clip, scene)
             bones = {}
             for bone, (moves, turns) in rig.sample(ticks, scene).items():
-                parts = {"rotation": channel(turns, .06), "position": channel(moves, .012)}
+                parts = {"rotation": channel(turns, .06, None if loops else 60 if bone == "aro" else 360), "position": channel(moves, .012)}
                 if bone == B and (name, clip) in SQUASH:
                     parts["scale"] = rig.squash(SQUASH[name, clip])
                 if any(parts.values()):

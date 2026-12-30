@@ -28,7 +28,7 @@ import java.util.List;
 /** Relámpago Carmesí: fragile and never where he was. He leaves a discharge behind and shoots from the other side. */
 public final class ThunderMageEntity extends ElementalMageEntity {
     public static final int BOLT = 0, STORM = 1, BLINK = 2;
-    public static final float BOLT_DAMAGE = 8, STORM_DAMAGE = 6, BLINK_DAMAGE = 4;
+    public static final float BOLT_DAMAGE = 5, STORM_DAMAGE = 4, BLINK_DAMAGE = 3;
     public static final double BOLT_RANGE = 24, STORM_RADIUS = 1.7, BLINK_RADIUS = 2.8;
     static final List<Technique> TECHNIQUES = List.of(new Technique("bolt", 32, 50),
             new Technique("storm", 50, 130),

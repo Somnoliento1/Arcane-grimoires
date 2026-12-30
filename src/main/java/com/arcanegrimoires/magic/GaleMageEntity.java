@@ -20,7 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-/** Vendaval Cortante: he fights with a fan and is as light as his feathers. Whoever gets close is sent back. */
+/** Vendaval Cortante: a wanderer who mows the air with his scythe and has five feathers on his shoulder. Whoever gets close is sent back. */
 public final class GaleMageEntity extends ElementalMageEntity {
     public static final int BLADE = 0, CYCLONE = 1, REPULSE = 2, FEATHERS = 3;
     public static final float BLADE_DAMAGE = 4, CYCLONE_DAMAGE = 1.5F, REPULSE_DAMAGE = 3, FEATHER_DAMAGE = 3;
@@ -40,6 +40,9 @@ public final class GaleMageEntity extends ElementalMageEntity {
     public GaleMageEntity(EntityType<? extends GaleMageEntity> type, Level level) { super(type, level, "cutting_gale", TECHNIQUES); }
 
     public static AttributeSupplier.Builder createAttributes() { return attributes(36, .33).add(Attributes.SAFE_FALL_DISTANCE, 24); }
+
+    /** Feathers that are not on his mantle at that tick of the spell he is casting. */
+    public static int thrown(int technique, double age) { return technique == FEATHERS && age >= THROW && age < THROW + FEATHER_BACK ? FEATHER_COUNT : 0; }
 
     @Override protected double near() { return 7; }
     @Override protected double far() { return 19; }
@@ -144,7 +147,7 @@ public final class GaleMageEntity extends ElementalMageEntity {
     /** They cut on the way out and again when they come back to him. */
     private void feathers(ServerLevel level) {
         var cast = cast();
-        Vec3 hand = beside(1, .1, 1.45), aim = aim(hand, 1.4);
+        Vec3 hand = beside(.9, -.5, 1.35), aim = aim(hand, 1.4);
         Vec3[] ends = spread(level, this, hand, aim), last = new Vec3[ends.length];
         java.util.Arrays.fill(last, hand);
         MageCue.show(this, Kind.FEATHERS, 0, hand, aim, FEATHER_BACK);

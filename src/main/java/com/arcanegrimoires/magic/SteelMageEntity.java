@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashSet;
 import java.util.List;
 
-/** Acero Fantasmal: the only one of them who does not run away. The swords of his back do what his own does not reach. */
+/** Acero Fantasmal: the only one of them who does not run away. He floats over a ring of six swords, and they do what the big one does not reach. */
 public final class SteelMageEntity extends ElementalMageEntity {
     public static final int DAGGERS = 0, GUILLOTINE = 1, CAGE = 2, THRUST = 3, SWORDS = 6;
     public static final float CAGE_DAMAGE = 7, THRUST_DAMAGE = 8;
@@ -42,7 +42,7 @@ public final class SteelMageEntity extends ElementalMageEntity {
 
     public static AttributeSupplier.Builder createAttributes() { return attributes(60, .25).add(Attributes.ARMOR, 8).add(Attributes.KNOCKBACK_RESISTANCE, .6); }
 
-    /** Swords that are not on his back at that tick of the spell he is casting. */
+    /** Swords that are not in his ring at that tick of the spell he is casting. */
     public static int thrown(int technique, double age) {
         if (technique == CAGE) { return age >= TRACE && age < CLOSE + 8 ? SWORDS : 0; }
         if (technique != DAGGERS) { return 0; }

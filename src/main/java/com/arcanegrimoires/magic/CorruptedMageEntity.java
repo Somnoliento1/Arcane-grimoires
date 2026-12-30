@@ -35,13 +35,13 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
     private static final int BURST_SLOT = 0, BUBBLE_SLOT = 3, BITE_SLOT = 4;
     private static final float BURST_POWER = .6F, BUBBLE_POWER = .6F, BITE_POWER = .4F;
     public static final float TENTACLE_DAMAGE = 6, WAVE_DAMAGE = 5, GEYSER_DAMAGE = 5;
-    public static final double TENTACLE_REACH = 6, WAVE_WIDTH = 8, WAVE_HEIGHT = .9, WAVE_SPEED = .55, GEYSER_RADIUS = 2.2;
+    public static final double TENTACLE_REACH = 6, WAVE_WIDTH = 8, WAVE_HEIGHT = .9, WAVE_SPEED = .55, GEYSER_RADIUS = 2.2, WAVE_PUSH = .55, FLIGHT = 7;
     static final List<Technique> TECHNIQUES = List.of(new Technique("burst", 30, 50),
-            new Technique("bubble", 38, 220),
+            new Technique("bubble", 38, 340),
             new Technique("bite", 42, 130),
             new Technique("tentacles", 48, 130),
-            new Technique("wave", 40, 110),
-            new Technique("sink", 46, 120));
+            new Technique("wave", 40, 130),
+            new Technique("sink", 46, 220));
     /** Ticks of the clips, the same as in blender/mages.py. */
     public static final int FIRED = 12, PUSHED = 20, STRUCK = 20, SCOOP = 16, MELTED = 9, SETTLED = 24, RISE = 30;
     private static final int[] CALLS = {12, 17, 22};
@@ -142,7 +142,7 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
                 Vec3 apart = hit.position().subtract(foot);
                 double far = apart.dot(along);
                 if (far < -.4 || far > TENTACLE_REACH + .3 || apart.subtract(along.scale(far)).horizontalDistance() > .65 + hit.getBbWidth() / 2) { continue; }
-                if (cast.damage(hit, TENTACLE_DAMAGE)) { cast.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 30, 1); }
+                if (cast.damage(hit, TENTACLE_DAMAGE)) { cast.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, 20, 0); }
             }
             Vec3 middle = foot.add(along.scale(TENTACLE_REACH * .6));
             cast.sound(SoundEvents.PLAYER_SPLASH_HIGH_SPEED, middle, 1, .7F);
@@ -179,7 +179,7 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
                 Vec3 apart = hit.position().subtract(at);
                 if (Math.abs(apart.dot(ahead)) > .5 + hit.getBbWidth() / 2 || Math.abs(apart.dot(side)) > WAVE_WIDTH / 2 + hit.getBbWidth() / 2 || apart.y > WAVE_HEIGHT || apart.y < -1.5) { continue; }
                 if (!struck.add(hit.getUUID())) { continue; }
-                if (cast.damage(hit, WAVE_DAMAGE)) { cast.push(hit, ahead.scale(1.05)); }
+                if (cast.damage(hit, WAVE_DAMAGE)) { cast.push(hit, ahead.scale(WAVE_PUSH)); }
                 hit.clearFire();
             }
             if (age % 5 == 0) { cast.sound(SoundEvents.GENERIC_SPLASH, at, .8F, .7F); }
@@ -231,7 +231,7 @@ public final class CorruptedMageEntity extends ElementalMageEntity {
         Vec3 away = apart.lengthSqr() < .01 ? facing().scale(-1) : apart.normalize().scale(-1);
         Vec3 best = from;
         for (float turn : new float[]{0, .6F, -.6F, 1.2F, -1.2F, 1.9F, -1.9F, 3.1F}) {
-            Vec3 reached = seep(level, away.yRot(turn), 10);
+            Vec3 reached = seep(level, away.yRot(turn), FLIGHT);
             if (reached.distanceToSqr(from) > best.distanceToSqr(from) + 4) { best = reached; }
         }
         to = best;

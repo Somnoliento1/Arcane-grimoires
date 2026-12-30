@@ -19,7 +19,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/arc
 PX = 8            # Pixels of the sheet for each unit of the model.
 GRAIN = 2         # Pixels of the sheet for each visible one.
 WIDTH, FREE, HEIGHT = 128, 128, 160  # In units. The new pieces go below the sheet of the corrupted mage.
-TALL = {"tide_mage": 192, "gale_mage": 192, "thorn_mage": 224, "frost_mage": 192, "shadow_mage": 192, "steel_mage": 224}
+TALL = {"tide_mage": 192, "gale_mage": 288, "thorn_mage": 224, "frost_mage": 192, "shadow_mage": 192, "steel_mage": 288}
 BOOK = 104        # The book is painted from this row on and keeps its colours.
 HAT = range(7, 17)
 
@@ -209,6 +209,44 @@ def edge(rng, w, h, flat, sharp):
     return np.clip(face * np.array([.95 + .1 * rng.random() for _ in range(h)])[:, None, None], 0, 255), np.zeros((h, w), bool)
 
 
+def straw(rng, w, h, palette):
+    """Woven straw: strands that go over and under, some of them already dry."""
+    face = np.zeros((h, w, 3))
+    dry = [rng.random() < .18 for _ in range(w)]
+    for y in range(h):
+        for x in range(w):
+            over = (x // 2 + y) % 2
+            face[y, x] = np.array(palette[2 if over else 1 if not dry[x] else 0]) * (.93 + .14 * rng.random())
+    face[-1] *= .8
+    return np.clip(face, 0, 255), np.zeros((h, w), bool)
+
+
+def wrap(rng, w, h, palette):
+    """Bandages: turns of cloth with a shadow under each one."""
+    face, slope = np.zeros((h, w, 3)), rng.choice((-1, 1))
+    for y in range(h):
+        for x in range(w):
+            turn = (y + (x * slope) // 3) % 3
+            face[y, x] = np.array(palette[turn == 2]) * (.94 + .1 * rng.random())
+    return np.clip(face, 0, 255), np.zeros((h, w), bool)
+
+
+def worn(rng, w, h, colour, bright):
+    """Metal that has been in too many fights: the edges are bare and there are long scratches."""
+    face, lit = plate(rng, w, h, colour)
+    for y in range(h):
+        for x in range(w):
+            if (x in (0, w - 1) or y in (0, h - 1)) and min(w, h) > 3 and rng.random() < .4:
+                face[y, x] = np.array(bright) * (.82 + .18 * rng.random())
+    for _ in range(round(w * h / 160)):
+        x, y, way = rng.randrange(w), rng.randrange(h), rng.choice((-1, 1))
+        for _ in range(rng.randint(2, 5)):
+            if 0 <= x < w and 0 <= y < h:
+                face[y, x] = np.array(bright) * .8
+            x, y = x + way, y + 1
+    return np.clip(face, 0, 255), lit
+
+
 CHAR = [(37, 31, 29), (43, 36, 33), (50, 42, 38), (58, 48, 43)]
 SLATE = [(104, 98, 91), (117, 111, 101), (128, 120, 109), (140, 131, 119)]
 WINE = [(24, 14, 19), (33, 18, 24), (44, 22, 29), (56, 28, 35)]
@@ -220,7 +258,6 @@ JELLY = [(18, 52, 78), (22, 66, 92), (28, 82, 106), (34, 98, 118)]
 GLOW = (118, 246, 232)
 RUST = [(74, 58, 52), (88, 70, 60), (102, 80, 66), (120, 74, 50)]
 REEF = [(196, 66, 74), (214, 84, 82), (232, 108, 94)]
-DOWN = [(196, 208, 204), (214, 224, 220), (230, 238, 234)]
 BARK = [(58, 42, 30), (72, 53, 37), (88, 66, 45), (104, 80, 54)]
 ICE = [(126, 178, 224), (150, 198, 236), (178, 216, 244), (206, 232, 250)]
 FUR = [(218, 228, 238), (232, 240, 246), (246, 250, 253)]
@@ -262,12 +299,18 @@ STYLES = {
     "barnacle": lambda r, w, h: rock(r, w, h, [(150, 148, 134), (172, 168, 150), (194, 188, 168)], amount=.3),
     "feather": lambda r, w, h: feather(r, w, h, (236, 243, 239), (128, 176, 160)),
     "feather_dark": lambda r, w, h: feather(r, w, h, (150, 190, 176), (58, 98, 92)),
-    "down": lambda r, w, h: rock(r, w, h, DOWN, amount=0),
-    "beak": lambda r, w, h: ramp(r, w, h, (226, 166, 62), (246, 204, 110)),
-    "beak_tip": lambda r, w, h: rock(r, w, h, [(58, 52, 50), (74, 66, 60)], amount=0),
-    "sash": lambda r, w, h: cloth(r, w, h, [(222, 142, 58), (236, 164, 78)], h * .1),
-    "sash_end": lambda r, w, h: cloth(r, w, h, [(206, 122, 48), (222, 142, 58)], h * .5),
+    "straw": lambda r, w, h: straw(r, w, h, [(126, 98, 52), (164, 130, 70), (196, 160, 92)]),
+    "straw_under": lambda r, w, h: straw(r, w, h, [(62, 48, 32), (78, 60, 38), (92, 72, 46)]),
+    "wrap": lambda r, w, h: wrap(r, w, h, [(206, 200, 180), (152, 146, 130)]),
+    "scarf": lambda r, w, h: cloth(r, w, h, [(28, 142, 122), (38, 168, 144)]),
+    "scarf_long": lambda r, w, h: ribbon(r, w, h, (30, 146, 126), (52, 184, 156), 0),
+    "scarf_tip": lambda r, w, h: ribbon(r, w, h, (52, 184, 156), (206, 255, 236), .3),
+    "gale_hem": lambda r, w, h: cloth(r, w, h, [(34, 56, 60), (46, 74, 76)], h * .5, [(190, 250, 228), (70, 176, 152)]),
+    "ink": lambda r, w, h: rock(r, w, h, [(32, 44, 50), (40, 54, 60), (50, 66, 70)], amount=.15),
+    "haft": lambda r, w, h: rock(r, w, h, [(46, 34, 30), (58, 43, 36), (70, 52, 43)], amount=.3),
+    "gourd": lambda r, w, h: rock(r, w, h, [(170, 104, 48), (190, 122, 58), (206, 140, 72)], amount=.1),
     "wind_eye": lambda r, w, h: crystal(r, w, h, (140, 240, 200), (238, 255, 248)),
+    "wind_blade": lambda r, w, h: crystal(r, w, h, (54, 178, 150), (240, 255, 248)),
     "bark": lambda r, w, h: rock(r, w, h, BARK, crack=(38, 27, 20), amount=.5),
     "bark_moss": lambda r, w, h: rock(r, w, h, BARK, moss=[(82, 124, 46), (102, 146, 58), (66, 104, 40)], amount=.4),
     "antler": lambda r, w, h: rock(r, w, h, [(150, 124, 88), (170, 144, 104), (190, 166, 124)], amount=.2),
@@ -292,12 +335,18 @@ STYLES = {
     "claw": lambda r, w, h: ramp(r, w, h, (196, 142, 255), (40, 28, 62)),
     "corona": lambda r, w, h: crystal(r, w, h, (134, 66, 226), (238, 210, 255)),
     "void": lambda r, w, h: rock(r, w, h, [(6, 5, 10), (10, 8, 16)], amount=0),
-    "steel": lambda r, w, h: plate(r, w, h, (150, 161, 188)),
     "steel_dark": lambda r, w, h: plate(r, w, h, (76, 84, 108)),
-    "gilt": lambda r, w, h: plate(r, w, h, (206, 168, 90)),
+    "dusk": lambda r, w, h: worn(r, w, h, (88, 97, 128), (146, 158, 194)),
+    "dusk_dark": lambda r, w, h: worn(r, w, h, (46, 50, 72), (84, 92, 122)),
+    "pale": lambda r, w, h: plate(r, w, h, (188, 198, 226)),
+    "ghost": lambda r, w, h: crystal(r, w, h, (84, 132, 255), (228, 240, 255)),
+    "gaze": lambda r, w, h: crystal(r, w, h, (176, 214, 255), (246, 251, 255)),
+    "wisp": lambda r, w, h: ribbon(r, w, h, (206, 224, 255), (110, 156, 255), 1),
+    "wisp_tip": lambda r, w, h: ribbon(r, w, h, (110, 156, 255), (58, 84, 214), 1),
+    "grave_cape": lambda r, w, h: cloth(r, w, h, [(46, 40, 82), (60, 52, 106)], 0),
+    "grave_hem": lambda r, w, h: cloth(r, w, h, [(40, 35, 72), (54, 46, 96)], h * .6, [(170, 196, 255), (84, 104, 206)]),
     "blade": lambda r, w, h: edge(r, w, h, (146, 160, 196), (238, 244, 255)),
     "soul": lambda r, w, h: crystal(r, w, h, (150, 176, 255), (240, 245, 255)),
-    "plume": lambda r, w, h: ribbon(r, w, h, (118, 146, 240), (226, 234, 255), .5),
     "drift": lambda r, w, h: rock(r, w, h, [(104, 92, 80), (128, 116, 100), (152, 140, 122)], moss=[(52, 104, 96), (44, 88, 86)], amount=.35),
     "pearl": lambda r, w, h: crystal(r, w, h, (104, 226, 220), (240, 255, 250)),
     "eye": lambda r, w, h: crystal(r, w, h, (150, 240, 226), (236, 255, 246)),
@@ -538,43 +587,58 @@ def staff(c, x, y, z):
         c("weed", at(-1.5, 4.6, -.6), (1.6, 4.4, .1), (0, 0, -8)), c("weed", at(.2, 5.6, .55), (1.3, 3.4, .1), (0, 0, 10))]
 
 
-# ---------- Vendaval Cortante: a heron's mask, sleeves of feathers and a fan as wide as his chest ----------
+# ---------- Vendaval Cortante: a wanderer under a straw hat, with a scythe whose edge is only wind ----------
 def gale(sheet, bones):
     c = sheet.cube
     bones["head"]["cubes"] = [cube for i, cube in enumerate(bones["head"]["cubes"]) if i not in HAT]
     x, z = .2, .4
+    # Each ring of the hat is four boards that cross: eight sides. The small ones do with two.
+    def ring(w, y, h, style="straw", boards=4, **faces):
+        deep = w * .4142 if boards == 4 else w
+        return [c(style, (x - w / 2, round(y + i * .02, 2), z - deep / 2), (w, h, round(deep, 3)), (0, i * 45, 0), **faces) for i in range(boards)]
     made = [
-        bone("mascara", "head", (x, 20.4, -1.6), [
-            c("down", (-2.9, 18.6, -2.2), (6.2, 3.9, 1.2)), c("down", (-3.1, 21.8, -2), (6.6, 1.2, 4.8)),
-            c("beak", (-.8, 19, -4), (2, 1.6, 2)), c("beak", (-.45, 18.9, -6), (1.3, 1.1, 2.4), (-6, 0, 0)), c("beak_tip", (-.15, 18.7, -7.4), (.7, .7, 1.6), (-10, 0, 0)),
-            c("wind_eye", (-2.4, 20.2, -2.4), (1.2, 1, .4), (0, 0, -14)), c("wind_eye", (1.6, 20.2, -2.4), (1.2, 1, .4), (0, 0, 14)),
-            c("feather_dark", (-3.7, 20.9, -2.5), (2.5, .7, .5), (0, 0, -18)), c("feather_dark", (1.6, 20.9, -2.5), (2.5, .7, .5), (0, 0, 18))]),
-        bone("cresta", "head", (x, 22.6, .6), [
-            c("feather", (x - .8, 22.4, .2), (1.6, 7, .1), (-46, 0, 0), [x, 22.4, .2]), c("feather", (x - 2.3, 22.2, .6), (1.5, 6, .1), (-58, 0, 14), [x - 1.5, 22.2, .6]),
-            c("feather", (x + .8, 22.2, .6), (1.5, 6, .1), (-58, 0, -14), [x + 1.5, 22.2, .6]), c("feather_dark", (x - .6, 21.6, 1.8), (1.2, 7.4, .1), (-84, 0, 0), [x, 21.6, 1.8]),
-            c("feather_dark", (x - 2.6, 21.4, 1.6), (1.2, 5.4, .1), (-82, 0, 22), [x - 2, 21.4, 1.6]), c("feather_dark", (x + 1.4, 21.4, 1.6), (1.2, 5.4, .1), (-82, 0, -22), [x + 2, 21.4, 1.6])]),
-        bone("gorguera", "torso", (x, 17.4, .6), [c("down", (-3.3, 16.6, -2), (7, 1.6, 5.2)), *(
-            c("feather", (-3.2 + i * 1.75, 14.2, -2.15 - .1 * (i % 2)), (1.7, 2.9, .1), (6, 0, (i - 1.5) * -5)) for i in range(4))]),
-        bone("cinturon", "torso", (x, 10.6, .5), [c("sash", (-2.9, 9.6, -1.7), (6.2, 1.5, 4.5)), c("sash_end", (-2.6, 4, -1.95), (1.6, 5.8, .1), (0, 0, 5))]),
+        bone("sombrero", "head", (x, 21.6, z), [
+            *ring(12.8, 21.8, .6, down="straw_under"), *ring(10.6, 22.3, .8), *ring(8.2, 23, .9), *ring(5.4, 23.9, 1, boards=2), *ring(3, 24.9, 1, boards=2), *ring(1.2, 25.9, .7, "haft", 2), *ring(5.7, 23.95, .5, "scarf", 2),
+            *(c("straw_under", (px - .3, 21.6 - long, pz), (.6, long, .1), (0, turn, lean)) for px, pz, long, turn, lean in ((-4.6, -4.2, 1.1, 40, 14), (5.6, -2.4, 1.4, 70, -8), (4, 5, 1.2, 45, 10), (-5.8, 2.6, 1.5, 80, 6)))], (-1, 0, -4)),
+        bone("rostro", "head", (x, 19.8, -1.6), [
+            c("void", (-2.6, 18.3, -1.75), (5.6, 3.6, .3)), c("wind_eye", (-2, 19.7, -1.95), (1.7, .6, .3), (0, 0, -12)), c("wind_eye", (.7, 19.7, -1.95), (1.7, .6, .3), (0, 0, 12))]),
+        # The scarf covers his mouth, and both ends fly behind him.
+        bone("bufanda", "torso", (x, 17.6, .5), [
+            c("scarf", (-3.3, 16.7, -2.2), (7, 1.5, 5.8), (4, 0, 3)), c("scarf", (-3, 18, -2.35), (6.4, 1.3, 5.4), (-3, 0, -4)), c("scarf", (-3.5, 17.3, 2.4), (2.4, 2.2, 1.8), (0, 0, 12))]),
+        bone("cinturon", "torso", (x, 10.6, .5), [c("scarf", (-2.7, 9.8, -1.6), (5.8, 1.2, 4.2)), c("scarf_long", (-2.7, 5.4, -1.9), (1.5, 4.8, .1), (0, 0, 6)), c("scarf_long", (-1.6, 6.4, -1.8), (1.2, 3.8, .1), (0, 0, -9))]),
+        bone("calabaza", "torso", (3.6, 10.2, 2), [
+            c("gourd", (2.8, 6.4, 1.4), (2.4, 2.3, 2.4), (0, 20, -6)), c("gourd", (3.1, 8.5, 1.7), (1.7, 1.4, 1.7), (0, 20, -6)), c("haft", (3.6, 9.8, 2.2), (.7, .7, .7)), c("scarf", (3, 8.1, 1.6), (1.9, .45, 1.9), (0, 20, -6))]),
+        bone("jirones_frente", "skirt-front", (x, 9.7, -1.6), [c("gale_hem", (-2.8, .9, -1.85), (2.7, 8.6, .1), (0, 0, -2)), c("gale_hem", (.5, .9, -1.8), (2.7, 8.6, .1), (0, 0, 2))]),
+        bone("jirones_atras", "skirt-back", (x, 9.7, 2.6), [c("gale_hem", (-2.9, .7, 2.65), (6.2, 8.8, .1))]),
+        bone("vendas_der", "right-forearm", (-3.8, 12, .8), [c("wrap", (-5.35, 9.9, -.65), (3.3, 3.7, 2.9))]),
+        bone("vendas_piernas", "right-leg", (-1, 3, 0), [c("wrap", (-1.75, 1, -.25), (1.5, 4.6, 1.5))]),
+        bone("vendas_pierna_izq", "left-leg", (1.4, 3, 0), [c("wrap", (.65, 1, -.25), (1.5, 4.6, 1.5))]),
+        # Five feathers over one shoulder, the ones he throws. ElementalMageRenderer hides them while they fly.
+        bone("manto", "left-arm", (4.3, 18, .8), [c("ink", (2.4, 17.1, -1.5), (4.2, 1.7, 4.6), (0, 0, -14)), c("scarf", (2.6, 16.6, -1.7), (4.4, .6, 5), (0, 0, -14))]),
     ]
-    # Two rows of feathers hang from each arm and open as a wing when he raises it.
-    for limb, low, side, px, name in (("right-arm2", "right-forearm", -1, -3.9, "der"), ("left-arm", "left-forearm", 1, 4.3, "izq")):
-        made.append(bone("ala_" + name, limb, (px, 17.6, 1.6), [
-            c("down", (px - 1.9, 17, -1), (3.8, 1.6, 3.7), (0, 0, side * -12)), *(
-                c("feather" if i % 2 else "feather_dark", (px - .8 + side * .5, 10.4 + i * 1.2, 2.5 + .12 * i), (1.9, 6, .1), (14 + i * 5, 0, side * (8 + i * 7)), [px, 16.4 + i * .3, 2.4]) for i in range(4))]))
-        made.append(bone("plumas_" + name, low, (px, 12.6, 1.8), [
-            c("feather" if i % 2 else "feather_dark", (px - .8 + side * .6, 5.6 + i * 1.3, 2.4 + .12 * i), (1.8, 5.8, .1), (18 + i * 8, 0, side * (4 + i * 6)), [px, 11.4 + i * .3, 2.3]) for i in range(3)]))
-    # The ends of the sash fly behind him: blender/mages.py moves whatever is called a strand.
-    for i, (px, long) in enumerate(((-1.3, 7), (1.7, 8.2))):
-        name = f"hebra_{i + 1}"
-        made += [bone(name, "torso", (px, 16.8, 2.8), [c("sash", (px - 1, 16.8 - long, 2.75), (2, long, .1))]),
-                 bone(name + "_baja", name, (px, 16.8 - long, 2.8), [c("sash_end", (px - 1, 16.8 - long * 1.9, 2.75), (2, long * .9, .1))])]
-    # The fan: seven feathers from the hand, spread in the plane of the palm.
-    gx, gy, gz = GRIP
-    made.append(bone("abanico", "right-forearm", GRIP, [
-        c("gilt", (gx - .35, gy - 1.3, gz - .35), (.7, 2.4, .7)), c("sash_end", (gx - .4, gy - 4.2, gz), (.9, 3, .1)),
-        *(c("feather" if i % 2 else "feather_dark", (gx - 1.1, gy + .6, gz + (.12 if i % 2 else -.12)), (2.2, 8.6 - abs(i - 3) * .35, .1), (180, 0, (i - 3) * 21), [gx, gy, gz]) for i in range(7)),
-        *(c("beak", (gx - .15, gy + .4, gz - .2), (.3, 5, .4), (180, 0, (i - 3) * 21), [gx, gy, gz]) for i in range(0, 7, 2))]))
+    for i, (px, pz, yaw, lean, long) in enumerate(((4.4, -1.7, 12, -6, 7.4), (6, -.9, 58, -9, 8), (6.5, .9, 90, -10, 8.6), (6, 2.7, 122, -9, 8), (4.4, 3.4, 168, -6, 7.4))):
+        made.append(bone(f"pluma_{i + 1}", "manto", (px, 17.2, pz), [c("feather_dark" if i % 2 else "feather", (px - 1.25, 17.2 - long, pz - .05), (2.5, long, .1))], (lean, -yaw, 0)))
+    # Three stretches each: blender/mages.py moves whatever is called a strand.
+    for i, (px, w, lengths, lean) in enumerate(((-1.4, 2.4, (5.4, 5.4, 5), (46, 0, 14)), (1.6, 2.1, (4.6, 4.6, 4.4), (34, 0, -12)))):
+        y, name = 17.8, f"hebra_{i + 1}"
+        for part, parent, style, long in zip(("", "_baja", "_punta"), ("torso", name, name + "_baja"), ("scarf_long", "scarf_long", "scarf_tip"), lengths):
+            made.append(bone(name + part, parent, (px, y, 3.2), [c(style, (px - w / 2, y - long, 3.15), (w, long, .1))], lean if not part else None))
+            y -= long
+    made.append(bone("guadana", "right-forearm", GRIP, scythe(c, *GRIP)))
+    return made
+
+
+def scythe(c, x, y, z):
+    """Held by the middle, with the head down and the edge towards his left when the arm is raised."""
+    at = lambda dx, dy, dz: (x + dx, y + dy, z + dz)
+    made = [c("haft", at(-.4, -9, -.4), (.8, 9.5, .8)), c("haft", at(-.42, -17, -.42), (.84, 8.1, .84)), c("haft", at(-.4, .5, -.4), (.8, 7.6, .8)), c("ink", at(-.6, 7.8, -.6), (1.2, 1.4, 1.2)),
+            c("wrap", at(-.55, -1.6, -.55), (1.1, 3.4, 1.1)), c("scarf", at(-.6, -13.4, -.6), (1.2, 1, 1.2)), c("ink", at(-1, -17.4, -.8), (2, 2.6, 1.6)), c("ink", at(-2.6, -16.9, -.45), (1.8, 1.5, .9)),
+            c("scarf_tip", at(-1.7, -13.2, .3), (1.3, 3.6, .1), (0, 0, 158), list(at(-.4, -13, .3)))]
+    px, py = .6, -16.2
+    for i, (long, wide, turn) in enumerate(((4.2, 2.5, -10), (3.8, 2.3, 8), (3.4, 1.9, 27), (2.9, 1.4, 47), (2.2, .8, 66))):
+        start = list(at(px, py, 0))
+        made += [c("wind_blade", at(px - .5, py - wide * .35, -.15 - i * .01), (long + 1, wide, .3), (0, 0, -turn), start), c("ink", at(px - .3, py - wide * .35 - .3, -.25 - i * .01), (long + .6, .5, .5), (0, 0, -turn), start)]
+        px, py = px + long * math.cos(math.radians(turn)), py + long * math.sin(math.radians(turn))
     return made
 
 
@@ -696,55 +760,81 @@ def shadow(sheet, bones):
     return made
 
 
-# ---------- Acero Fantasmal: an empty suit of armour that drags along the swords of whoever wore it ----------
+# ---------- Acero Fantasmal: pieces of armour that a ghost holds together, over a ring of swords instead of legs ----------
 def steel(sheet, bones):
     c = sheet.cube
-    bones["head"]["cubes"] = [cube for i, cube in enumerate(bones["head"]["cubes"]) if i not in HAT]
+    # Nobody is inside.
+    for name in ("head", "torso", "amulet", "collar", "right-arm2", "right-forearm", "left-arm", "left-forearm", "right-leg", "right-kneel", "left-leg", "left-kneel", "skirt-left", "skirt-right", "skirt-front", "skirt-back"):
+        bones[name].pop("cubes", None)
     x = .2
+    slim = lambda style, px, py, pz, w, h, d, turn: c(style, (px - w / 2, py, pz - d / 2), (w, h, d), turn, [px, py, pz])
     made = [
-        bone("yelmo", "head", (x, 20.4, .4), [
-            c("steel", (-3.8, 20.6, -2.2), (8, 3, 5.6)), c("steel", (-2.9, 23.4, -1.5), (6.2, 1.1, 4.2)), c("steel", (-3.9, 17.8, .4), (8.2, 3, 3.1)), c("steel_dark", (-3.85, 17.8, -2.2), (3.2, 2, 3.4)), c("steel_dark", (1.05, 17.8, -2.2), (3.2, 2, 3.4)),
-            c("void", (-3.6, 19.7, -2), (7.6, 1.1, .4)), c("soul", (-1.9, 19.95, -2.1), (1.3, .5, .3)), c("soul", (1, 19.95, -2.1), (1.3, .5, .3)), c("gilt", (-.25, 17.8, -2.5), (.9, 6.4, .5)), c("gilt", (-3.95, 20.5, -2.35), (8.3, .5, 5.8)),
-            c("void", (-2.4, 17.9, -2.15), (4.8, 1.8, .2))]),
-        bone("penacho", "head", (x, 24.4, .2), [c("gilt", (-.4, 24.2, -.8), (1.2, .8, 2.4))]),
-        bone("hebra_1", "penacho", (x, 25, .8), [c("plume", (x - 1.3, 18.8, 3.4), (2.6, 6.4, .1)), c("plume", (x - 1.3, 18.8, 3.4), (2.6, 6.4, .1), (0, 90, 0))]),
-        bone("hebra_1_baja", "hebra_1", (x, 19, 3.4), [c("plume", (x - 1.1, 13.4, 3.4), (2.2, 5.8, .1)), c("plume", (x - 1.1, 13.4, 3.4), (2.2, 5.8, .1), (0, 90, 0))]),
+        # A helmet with the front of a ship, one slit for the eyes and a pair of blades that go back.
+        bone("yelmo", "head", (x, 20, .4), [
+            c("dusk", (-2.8, 20.2, -1.2), (6, 4, 4.8)), c("dusk", (-1.9, 20.1, -3), (4.2, 3.6, 4.2), (0, 45, 0)), c("dusk_dark", (-1.75, 19.2, -2.85), (3.9, 1.5, 3.9), (0, 45, 0)), c("dusk", (-2.2, 24, -1.6), (4.8, 1, 5)),
+            c("gaze", (-1.95, 21.4, -3.05), (4.3, .8, 4.3), (0, 45, 0)), c("pale", (-2.05, 22.4, -3.15), (4.5, .5, 4.5), (0, 45, 0)), c("pale", (-.25, 23.2, -3.8), (.9, 2.6, 7.4), (-9, 0, 0)), c("pale", (-.15, 24.6, 1), (.7, 1.8, 4.6), (-22, 0, 0)),
+            *(c("dusk_dark", (x + side * 3.15 - .3, 20.8, -.9), (.6, 2.4, 3.4)) for side in (-1, 1)),
+            *(c("pale", (x + side * 3.5 - .2, 21.6 + up, 0), (.4, 1.4, long), (18 + up * 7, side * 14, 0), [x + side * 3.5, 22 + up, 0]) for side in (-1, 1) for up, long in ((0, 4.6), (1.3, 5.8)))]),
+        bone("cuello_llama", "torso", (x, 18.6, .6), [c("ghost", (-1.2, 18, -.6), (2.8, 2.6, 2.6)), c("ghost", (-1.1, 18.1, -.5), (2.6, 2.4, 2.4), (0, 45, 0))]),
         bone("coraza", "torso", (x, 14, .5), [
-            c("steel", (-3, 13.4, -2), (6.4, 4.2, 5)), c("steel_dark", (-2.7, 10.8, -1.8), (5.8, 2.7, 4.6)), c("gilt", (-3.1, 13.2, -2.1), (6.6, .5, 5.2)), c("soul", (-.35, 15, -2.3), (1.1, 1.1, .5), (0, 0, 45)), c("steel", (-2.4, 17.4, -1.7), (5.2, 1, 4.4))]),
-        bone("faldar", "skirt-front", (x, 9.7, -1.6), [c("steel", (-2.8, 6.4, -2), (2.6, 4, .6), (-4, 0, 4)), c("steel", (.6, 6.4, -2), (2.6, 4, .6), (-4, 0, -4))]),
-        bone("faldar_der", "skirt-right", (-2.8, 9.7, .5), [c("steel_dark", (-3.4, 6.2, -1.1), (.6, 4, 3.4))]),
-        bone("faldar_izq", "skirt-left", (3.2, 9.7, .5), [c("steel_dark", (3.1, 6.2, -1.1), (.6, 4, 3.4))]),
-        bone("bota_der", "right-leg", (-1, 1, 0), [c("steel_dark", (-2.1, 0, -2.2), (2.2, 1.6, 3.6)), c("steel", (-2, 1.5, -1), (2, 4, 2.3))]),
-        bone("bota_izq", "left-leg", (1.4, 1, 0), [c("steel_dark", (.4, 0, -2.2), (2.2, 1.6, 3.6)), c("steel", (.5, 1.5, -1), (2, 4, 2.3))]),
+            c("dusk", (-3.1, 13.6, -1.2), (6.6, 4.2, 4.4)), c("dusk", (-3.5, 13.7, -2.1), (3.9, 4.1, 1.4), (0, 16, 0)), c("dusk", (0, 13.7, -2.1), (3.9, 4.1, 1.4), (0, -16, 0)), c("pale", (-.2, 13.3, -2.75), (.8, 4.8, .8)),
+            c("dusk_dark", (-2.7, 17.6, -1.7), (5.8, 1.2, 4.6)), c("pale", (-3.3, 13.2, -1.4), (7, .5, 4.8)),
+            # The blow that killed him still lets the light out.
+            c("ghost", (.35, 14.8, -2.32), (3.4, .45, .4), (0, -16, 38)), c("ghost", (1.4, 15.9, -2.25), (1.7, .35, .4), (0, -16, 70)),
+            c("ghost", (-1.6, 10.4, -.9), (3.6, 3.4, 2.9)), c("dusk_dark", (-2.3, 9.9, -1.4), (5, 2, 3.9)), c("dusk", (-1.6, 10, -1.8), (3.6, 1.7, .8)), c("pale", (-2.5, 9.6, -1.6), (5.4, .5, 4.3))]),
+        bone("capa", "torso", (x, 17.4, 3.4), [c("grave_cape", (-3.4, 11, 3.3), (7.2, 6.6, .2)), c("dusk_dark", (-3.6, 17, 2.6), (7.6, 1, 1.4))], (9, 0, 0)),
+        bone("capa_baja", "capa", (x, 11.2, 3.4), [c("grave_hem", (-3.9, 3.6, 3.3), (8.2, 7.6, .2))], (8, 0, 0)),
+        bone("escarcela_frente", "skirt-front", (x, 9.7, -1.6), [c("dusk", (-1.4, 5.4, -1.9), (3.2, 4.2, .5), (0, 0, 0)), c("pale", (-1.4, 5, -2), (3.2, .5, .7))]),
+        bone("escarcela_atras", "skirt-back", (x, 9.7, 2.6), [c("dusk_dark", (-1.6, 5.6, 2.3), (3.6, 4, .5))]),
+        bone("escarcela_der", "skirt-right", (-2.6, 9.7, .5), [c("dusk", (-2.9, 6, -.9), (.5, 3.7, 2.8), (0, 0, -8))]),
+        bone("escarcela_izq", "skirt-left", (3, 9.7, .5), [c("dusk", (2.8, 6, -.9), (.5, 3.7, 2.8), (0, 0, 8))]),
     ]
-    for side, limb, low, px, name in ((-1, "right-arm2", "right-forearm", -3.8, "der"), (1, "left-arm", "left-forearm", 4.2, "izq")):
-        made.append(bone("hombrera_" + name, limb, (px, 17.8, .8), [
-            c("steel", (px - 2.4, 16.6, -1.6), (4.8, 2.4, 4.8), (0, 0, side * -10)), c("steel_dark", (px - 2.1, 14.9, -1.3), (4.2, 1.9, 4.2), (0, 0, side * -6)), c("gilt", (px - 2.5, 16.3, -1.7), (5, .5, 5), (0, 0, side * -10))]))
-        made.append(bone("guantelete_" + name, low, (px, 11.6, .8), [c("steel", (px - 1.9, 10, -1.1), (3.8, 2.8, 3.8)), c("gilt", (px - 2, 12.6, -1.2), (4, .5, 4))]))
-    made.append(bone("espada", "right-forearm", GRIP, sword(c, *GRIP, 1.15)))
-    # Three swords behind each shoulder, points down, as the feathers of a wing. MageView hides the ones he has thrown.
-    for side, name in ((-1, "der"), (1, "izq")):
-        for i, (dx, dy, lean) in enumerate(((2.6, 3.4, 26), (4.2, 1.6, 48), (4.9, -.8, 72))):
-            px, py = x + side * dx, 18 + dy
-            made.append(bone(f"hoja_{name}_{i + 1}", "torso", (px, py, 5.4), sword(c, px, py, 5.4, .82), (0, 0, side * -lean)))
+    # What is left of him, from the waist down.
+    y = 9.6
+    for part, parent, style, w, long in (("", "root", "wisp", 3.6, 2.8), ("_baja", "hebra_1", "wisp", 3, 2.6), ("_punta", "hebra_1_baja", "wisp_tip", 2.2, 2.8)):
+        made.append(bone("hebra_1" + part, parent, (x, y, .6), [c(style, (x - w / 2, y - long, .55), (w, long, .1), (0, turn, 0)) for turn in (45, -45)]))
+        y -= long
+    for side, limb, low, px, hx, name in ((-1, "right-arm2", "right-forearm", -5.2, -3.8, "der"), (1, "left-arm", "left-forearm", 5.6, 4.2, "izq")):
+        lean = side * -14
+        made.append(bone("hombrera_" + name, limb, (px, 17.6, .8), [
+            c("dusk", (px - 2.6, 17, -2), (5.2, 1.9, 5.6), (0, 0, lean)), c("dusk_dark", (px - 2.3, 15.5, -1.6), (4.8, 1.8, 4.8), (0, 0, lean)), c("dusk", (px - 1.7, 18.6, -1.2), (3.6, 1.1, 4), (0, 0, lean)), c("pale", (px - 2.75, 16.7, -2.15), (5.5, .5, 5.9), (0, 0, lean)),
+            slim("pale", px + side * 1.2, 18.6, -.4, .5, 3.6, 1.5, (-8, 0, side * -24)), slim("pale", px + side * 1.9, 18.2, 1.8, .5, 2.8, 1.3, (-20, 0, side * -38)), c("ghost", (hx - .5, 13, .3), (1, 3.4, 1))]))
+        made.append(bone("guantelete_" + name, low, (hx, 11.6, .8), [
+            c("dusk", (hx - 2, 10.6, -1.2), (4, 2.6, 4)), c("dusk", (hx - 2.3, 12.4, -1.5), (4.6, 1.2, 4.6), (0, 0, side * 5)), c("pale", (hx - 2.1, 10.3, -1.3), (4.2, .5, 4.2)), c("dusk_dark", (hx - 1.4, 8.8, -.6), (2.8, 1.8, 2.8)),
+            slim("pale", hx + side * 2, 11.4, .8, .5, 3.4, 1.4, (0, 0, side * -16)), c("ghost", (hx - .5, 13.4, .3), (1, 1.4, 1))]))
+    made.append(bone("espada", "right-forearm", GRIP, greatsword(c, *GRIP)))
+    # Six swords with the point down go round where his legs would be. ElementalMageRenderer hides the ones he has thrown.
+    made.append(bone("aro", "root", (x, 10, .5)))
+    for i in range(6):
+        turn = math.radians(i * 60)
+        px, pz = x + 4.8 * math.sin(turn), .5 - 4.8 * math.cos(turn)
+        made.append(bone(f"hoja_{i + 1}", "aro", (px, 10, pz), sword(c, px, 10, pz, .76), (-9, -i * 60, 0)))
     return made
+
+
+def greatsword(c, x, y, z):
+    """As long as he is tall, with a groove that glows. Held by the grip, with the point down."""
+    at = lambda dx, dy, dz: (x + dx, y + dy, z + dz)
+    return [c("dusk_dark", at(-.4, -1.6, -.4), (.8, 4.6, .8)), c("pale", at(-.75, 2.8, -.75), (1.5, 1.2, 1.5), (0, 45, 0)), c("pale", at(-3.2, -2.5, -.6), (6.4, .9, 1.2)), c("dusk", at(-3.6, -3.4, -.45), (1.1, 1.6, .9), (0, 0, -20)), c("dusk", at(2.5, -3.4, -.45), (1.1, 1.6, .9), (0, 0, 20)),
+            c("ghost", at(-.6, -2.7, -.75), (1.2, 1.2, 1.5), (0, 0, 45)), c("dusk", at(-1.5, -6, -.35), (3, 3.6, .7)), c("blade", at(-1.35, -14.6, -.25), (2.7, 8.8, .5)), c("blade", at(-.95, -17, -.22), (1.9, 2.5, .44)), c("blade", at(-.5, -18.4, -.2), (1, 1.5, .4)),
+            c("ghost", at(-.3, -13.6, -.32), (.6, 9.6, .64))]
 
 
 def sword(c, x, y, z, size):
     """Held by the grip, with the point down."""
     at = lambda dx, dy, dz: (x + dx * size, y + dy * size, z + dz * size)
     of = lambda *sizes: tuple(round(v * size, 3) for v in sizes)
-    return [c("steel_dark", at(-.35, -1.4, -.35), of(.7, 2.8, .7)), c("gilt", at(-.55, 1.3, -.55), of(1.1, 1, 1.1)), c("gilt", at(-2.2, -2, -.5), of(4.4, .8, 1)), c("soul", at(-.4, -2.1, -.65), of(.8, .9, 1.3)),
+    return [c("steel_dark", at(-.35, -1.4, -.35), of(.7, 2.8, .7)), c("pale", at(-.55, 1.3, -.55), of(1.1, 1, 1.1)), c("pale", at(-2.2, -2, -.5), of(4.4, .8, 1)), c("soul", at(-.4, -2.1, -.65), of(.8, .9, 1.3)),
             c("blade", at(-.85, -10.6, -.2), of(1.7, 8.8, .4)), c("blade", at(-.55, -12.4, -.18), of(1.1, 1.9, .36))]
 
 
 MAGES = {
     "tide_mage": (tide, {"cloth": (196, .5, .98), "lining": (288, .42, 1.1), "trim": (174, .34, .86), "glow": (174, .55, 1.25), "bone": (170, .14, .86)}),
-    "gale_mage": (gale, {"cloth": (156, .24, 1.35), "lining": (30, .62, 1.35), "trim": (158, .3, 1.5), "glow": (152, .4, 1.4), "bone": (36, .3, 1)}),
+    "gale_mage": (gale, {"cloth": (188, .34, .62), "lining": (184, .3, .7), "trim": (166, .62, .8), "glow": (160, .45, 1.3), "bone": (40, .16, .9)}),
     "thorn_mage": (thorn, {"cloth": (92, .42, .74), "lining": (24, .52, .8), "trim": (84, .56, .9), "glow": (84, .7, 1.25), "bone": (30, .38, .62)}),
     "frost_mage": (frost, {"cloth": (216, .5, 1.05), "lining": (208, .14, 1.9), "trim": (204, .2, 1.5), "glow": (198, .4, 1.4), "bone": (206, .3, 1.02)}),
     "shadow_mage": (shadow, {"cloth": (264, .5, .46), "lining": (276, .62, .9), "trim": (268, .5, .9), "glow": (274, .55, 1.35), "bone": (262, .3, .34)}),
-    "steel_mage": (steel, {"cloth": (226, .34, .72), "lining": (228, .5, 1.1), "trim": (40, .5, 1.05), "glow": (224, .35, 1.4), "bone": (226, .2, .7)}),
+    "steel_mage": (steel, {"cloth": (226, .34, .72), "lining": (228, .5, 1.1), "trim": (226, .16, 1.05), "glow": (224, .35, 1.4), "bone": (226, .2, .7)}),
     "ash_mage": (ash, {"cloth": (16, .34, .74), "lining": (10, .84, 1.5), "trim": (27, .92, .92), "glow": (42, .72, 1.25), "bone": (22, .2, .52)}),
     "stone_mage": (stone, {"cloth": (32, .4, 1.12), "lining": (74, .46, 1.05), "trim": (37, .78, .82), "glow": (43, .7, 1.25), "bone": (38, .2, .88)}),
     "thunder_mage": (thunder, {"cloth": (346, .5, .62), "lining": (350, .88, 1.55), "trim": (352, .86, .86), "glow": (354, .5, 1.25), "bone": (350, .05, .92)}),
