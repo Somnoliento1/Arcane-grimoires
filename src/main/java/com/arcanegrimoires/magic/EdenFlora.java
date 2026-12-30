@@ -20,5 +20,12 @@ public final class EdenFlora {
     public record Site(Kind kind, Vec3 position, int variant, int birth) {}
     public record Roots(Vec3 origin, Vec3 target, int targetId, int start) {}
 
+    /**
+     * What the garden is worth so far.
+     * @param radius of the whole garden @param fruits the age in which each one began to ripen
+     * @param harvest null until it is gathered @param wither the age in which the tree began to dry, or -1
+     */
+    public record Bounty(float radius, java.util.List<Integer> fruits, EdenHarvest.Plan harvest, int wither) {}
+
     private EdenFlora() {}
 }

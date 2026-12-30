@@ -34,7 +34,7 @@ abstract class RitualMovementMixin {
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void arcane$allowSupernovaAscent(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
         if (player.serverLevel().getServer().isSameThread() && (Rituals.locked(player) || com.arcanegrimoires.magic.MalakorDomain.stunned(player) || Supernova.charging(player) || com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player)>=0 || com.arcanegrimoires.magic.SpellEffects.has(player, com.arcanegrimoires.magic.SpellEffects.Mark.ROOT_GRIP)
-                || com.arcanegrimoires.magic.BubblePrison.suspended(player) || com.arcanegrimoires.magic.RaisedGround.carries(player) || com.arcanegrimoires.magic.Plunge.carries(player) || com.arcanegrimoires.magic.GravityCollapse.carries(player) || com.arcanegrimoires.magic.Imbue.striking(player) || com.arcanegrimoires.magic.GravityCollapse.casting(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player))) {
+                || com.arcanegrimoires.magic.BubblePrison.suspended(player) || com.arcanegrimoires.magic.RaisedGround.carries(player) || com.arcanegrimoires.magic.Plunge.carries(player) || com.arcanegrimoires.magic.GravityCollapse.carries(player) || com.arcanegrimoires.magic.Imbue.striking(player) || com.arcanegrimoires.magic.GravityCollapse.casting(player) || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player) || com.arcanegrimoires.magic.EdenGarden.invoking(player) || com.arcanegrimoires.magic.EdenTrunkCollision.carries(player))) {
             clientIsFloating = false;
             aboveGroundTickCount = 0;
         }

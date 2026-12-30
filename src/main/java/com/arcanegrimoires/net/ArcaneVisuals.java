@@ -225,7 +225,7 @@ public final class ArcaneVisuals {
 
     public record EdenState(int player, long sequence, Vec3 seedOrigin, Vec3 center, Vec3 facing, int age,
                             ThornWoodSpecies.Blend palette, List<EdenFlora.Site> sites,
-                            List<EdenFlora.Roots> roots) implements CustomPacketPayload {
+                            List<EdenFlora.Roots> roots, EdenFlora.Bounty bounty) implements CustomPacketPayload {
         public static final Type<EdenState> ID = new Type<>(ArcaneGrimoires.id("eden_state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, EdenState> CODEC = StreamCodec.of((buf, cue) -> {
             buf.writeVarInt(cue.player);
@@ -251,6 +251,22 @@ public final class ArcaneVisuals {
                 buf.writeVarInt(root.targetId());
                 buf.writeVarInt(root.start());
             }
+            var bounty = cue.bounty;
+            buf.writeFloat(bounty.radius());
+            buf.writeVarInt(bounty.wither());
+            buf.writeCollection(bounty.fruits(), (out, birth) -> out.writeVarInt(birth));
+            buf.writeBoolean(bounty.harvest() != null);
+            if (bounty.harvest() != null) {
+                buf.writeVarInt(bounty.harvest().start());
+                buf.writeVarInt(bounty.harvest().grips().size());
+                for (var grip : bounty.harvest().grips()) {
+                    buf.writeVarInt(grip.entity());
+                    writeVec(buf, grip.from());
+                    writeVec(buf, grip.slot());
+                }
+                buf.writeVarInt(bounty.harvest().drops().size());
+                for (Vec3 drop : bounty.harvest().drops()) writeVec(buf, drop);
+            }
         }, buf -> {
             int player = buf.readVarInt();
             long sequence = buf.readLong();
@@ -259,7 +275,7 @@ public final class ArcaneVisuals {
             var primary = readWoodPalette(buf);
             var palette = new ThornWoodSpecies.Blend(primary, buf.readBoolean() ? readWoodPalette(buf) : primary);
             int count = buf.readVarInt();
-            if (count < 0 || count > 13) throw new IllegalArgumentException("Invalid garden flora count");
+            if (count < 0 || count > 20) throw new IllegalArgumentException("Invalid garden flora count");
             List<EdenFlora.Site> sites = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 EdenFlora.Kind kind = buf.readEnum(EdenFlora.Kind.class);
@@ -269,12 +285,30 @@ public final class ArcaneVisuals {
                 sites.add(new EdenFlora.Site(kind, position, variant, birth));
             }
             int snareCount = buf.readVarInt();
-            if (snareCount < 0 || snareCount > 8) throw new IllegalArgumentException("Invalid garden snare count");
+            if (snareCount < 0 || snareCount > 12) throw new IllegalArgumentException("Invalid garden snare count");
             List<EdenFlora.Roots> roots = new ArrayList<>(snareCount);
             for (int i = 0; i < snareCount; i++) {
                 roots.add(new EdenFlora.Roots(readVec(buf), readVec(buf), buf.readVarInt(), buf.readVarInt()));
             }
-            return new EdenState(player, sequence, origin, center, facing, age, palette, List.copyOf(sites), List.copyOf(roots));
+            float radius = buf.readFloat();
+            int wither = buf.readVarInt(), ripe = buf.readVarInt();
+            if (ripe < 0 || ripe > EdenGarden.FRUITS) throw new IllegalArgumentException("Invalid garden fruit count");
+            List<Integer> fruits = new ArrayList<>(ripe);
+            for (int i = 0; i < ripe; i++) fruits.add(buf.readVarInt());
+            com.arcanegrimoires.magic.EdenHarvest.Plan harvest = null;
+            if (buf.readBoolean()) {
+                int start = buf.readVarInt(), gripCount = buf.readVarInt();
+                if (gripCount < 0 || gripCount > 64) throw new IllegalArgumentException("Invalid harvest count");
+                List<com.arcanegrimoires.magic.EdenHarvest.Grip> grips = new ArrayList<>(gripCount);
+                for (int i = 0; i < gripCount; i++) grips.add(new com.arcanegrimoires.magic.EdenHarvest.Grip(buf.readVarInt(), readVec(buf), readVec(buf)));
+                int dropCount = buf.readVarInt();
+                if (dropCount < 1 || dropCount > EdenGarden.FRUITS) throw new IllegalArgumentException("Invalid harvest drops");
+                List<Vec3> drops = new ArrayList<>(dropCount);
+                for (int i = 0; i < dropCount; i++) drops.add(readVec(buf));
+                harvest = new com.arcanegrimoires.magic.EdenHarvest.Plan(start, List.copyOf(grips), List.copyOf(drops));
+            }
+            return new EdenState(player, sequence, origin, center, facing, age, palette, List.copyOf(sites), List.copyOf(roots),
+                    new EdenFlora.Bounty(radius, List.copyOf(fruits), harvest, wither));
         });
 
         @Override public Type<EdenState> type() { return ID; }
@@ -1032,11 +1066,11 @@ public final class ArcaneVisuals {
     }
 
     public static void eden(Cast cast, Vec3 center, int age, ThornWoodSpecies.Blend palette,
-                            List<EdenFlora.Site> sites, List<EdenFlora.Roots> roots) {
+                            List<EdenFlora.Site> sites, List<EdenFlora.Roots> roots, EdenFlora.Bounty bounty) {
         sendNear(cast, center, EdenGarden.VISUAL_RANGE,
                 new EdenState(cast.player.getId(), cast.visualSequence,
                         cast.eye.add(cast.forward.scale(.55)).add(cast.right.scale(.23)).add(0, -.39, 0),
-                        center, cast.forward, age, palette, List.copyOf(sites), List.copyOf(roots)));
+                        center, cast.forward, age, palette, List.copyOf(sites), List.copyOf(roots), bounty));
     }
 
     public static void surf(Cast cast,int age,float bank) {

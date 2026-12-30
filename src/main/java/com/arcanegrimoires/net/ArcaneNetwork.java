@@ -300,6 +300,7 @@ public final class ArcaneNetwork {
             BladeStorm.stop(player);
             return false;
         }
+        if (!synchrony && !boardMode && com.arcanegrimoires.magic.EdenGarden.press(player, book, slot)) return false;
         if (!synchrony && !boardMode && InfiniteForge.isSpell(book, slot) && InfiniteForge.active(player)) {
             return InfiniteForge.pronounce(player);
         }

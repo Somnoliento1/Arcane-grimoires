@@ -1,6 +1,5 @@
 package com.arcanegrimoires.magic;
 
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -10,10 +9,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Moves allied occupants out of the growing trunk over a short, collision-checked route. */
+/** Moves whoever the growing tree would swallow to the nearest free place, over a short, collision-checked route. */
 final class EdenEscape {
     private static final int TICKS = 14;
-    private static final double EXIT_RADIUS = 6.5;
+    private static final double EXIT_RADIUS = 6.5, ROOTS = 13;
 
     private final Cast cast;
     private final Vec3 center;
@@ -28,54 +27,60 @@ final class EdenEscape {
     }
 
     void tick(int age) {
-        double top = Math.min(35, 79 * EdenTrunkCollision.growth(age));
-        if (top < .12) return;
-        AABB trunk = new AABB(center.add(-4.2, -.10, -4.2), center.add(4.2, top, 4.2));
-        for (var ally : cast.level.getEntitiesOfClass(LivingEntity.class, trunk, this::allied)) {
-            if (journeys.containsKey(ally.getUUID()) || !inside(ally, top)) continue;
-            Exit exit = findExit(ally);
-            if (exit != null) journeys.put(ally.getUUID(), new Journey(ally, ally.position(), exit, age));
+        // The leaves only matter while they grow. Later nobody gets inside by walking, but a teleport can.
+        boolean whole = age % 5 == 0;
+        double half = whole ? EdenTree.HALF + 1 : ROOTS;
+        AABB reach = new AABB(center.add(-half, -.10, -half), center.add(half, whole ? EdenTree.HEIGHT : 24, half));
+        for (var body : cast.level.getEntitiesOfClass(LivingEntity.class, reach, this::movable)) {
+            if (journeys.containsKey(body.getUUID()) || free(body, body.position())) continue;
+            Exit exit = findExit(body);
+            if (exit != null) journeys.put(body.getUUID(), new Journey(body, body.position(), exit, age));
         }
         journeys.values().removeIf(journey -> advance(journey, age));
     }
 
-    private boolean inside(LivingEntity entity, double top) {
-        var box = entity.getBoundingBox();
-        double low = Math.max(0, box.minY - center.y);
-        double radius = (low < 10 ? 3.34 : low < 22 ? 2.96 : 2.55) + entity.getBbWidth() * .5;
-        return box.maxY > center.y && box.minY < center.y + top
-                && entity.position().subtract(center).horizontalDistanceSqr() < radius * radius;
+    /** Whether it does not touch the tree there. */
+    private boolean free(LivingEntity entity, Vec3 at) {
+        return !EdenTrunkCollision.blocked(cast.level, entity.getBoundingBox().move(at.subtract(entity.position())).deflate(.02));
     }
 
-    private boolean allied(LivingEntity entity) {
-        return entity.isAlive() && entity.level() == cast.level && !entity.isSpectator()
-                && (entity == cast.player || cast.player.isAlliedTo(entity)
-                || entity instanceof ServerPlayer other && !cast.player.canHarmPlayer(other)
-                || SpellEffects.alliedSummon(cast.player, entity));
+    private boolean movable(LivingEntity entity) {
+        return entity.isAlive() && !entity.isSpectator() && !entity.noPhysics && !entity.isPassenger() && !Weight.rooted(entity) && !Weight.carried(entity);
     }
 
     private Exit findExit(LivingEntity entity) {
         Vec3 delta = entity.position().subtract(center).multiply(1, 0, 1);
+        if (entity.getY() > center.y + 24 || delta.lengthSqr() > ROOTS * ROOTS) return above(entity);
+        double already = delta.length();
         if (delta.lengthSqr() < .001) delta = cast.forward.scale(-1);
         double heading = Math.atan2(delta.z, delta.x);
         Vec3 fallback = null;
-        for (int ring = 0; ring < 3; ring++) {
+        for (int ring = 0; ring < 7; ring++) {
             for (int attempt = 0; attempt < 24; attempt++) {
                 double angle = heading + ((attempt + 1) / 2) * (attempt % 2 == 0 ? -1 : 1) * Math.TAU / 24;
-                double distance = Math.max(EXIT_RADIUS, 3.34 + entity.getBbWidth() * .5 + .75) + ring * 1.0;
+                double distance = Math.max(already, Math.max(EXIT_RADIUS, 3.34 + entity.getBbWidth() * .5 + .75)) + ring * 1.0;
                 Vec3 exit = new Vec3(center.x + Math.cos(angle) * distance, entity.getY(), center.z + Math.sin(angle) * distance);
                 Vec3 ground = cast.ground(exit);
                 if (Math.abs(ground.y - exit.y) <= 1.15) exit = ground;
                 for (double rise : new double[]{0, .5, 1}) {
                     Vec3 candidate = exit.add(0, rise, 0);
-                    if (!cast.canPlace(entity, candidate)) continue;
+                    if (!cast.canPlace(entity, candidate) || !free(entity, candidate)) continue;
                     if (fallback == null && EdenGarden.supported(cast, candidate)) fallback = candidate;
                     if (clearRoute(entity, candidate)) return new Exit(candidate, true);
                 }
             }
         }
         // Real terrain can seal all radial paths. Use a supported exit without crossing solid blocks.
-        return fallback == null ? null : new Exit(fallback, false);
+        return fallback == null ? above(entity) : new Exit(fallback, false);
+    }
+
+    /** On top of the branch or the leaves that grew there. */
+    private Exit above(LivingEntity entity) {
+        for (int rise = 1; rise <= 40; rise++) {
+            Vec3 at = new Vec3(entity.getX(), center.y + Mth.floor(entity.getY() - center.y) + rise, entity.getZ());
+            if (cast.canPlace(entity, at) && free(entity, at)) return new Exit(at, false);
+        }
+        return null;
     }
 
     private boolean clearRoute(LivingEntity entity, Vec3 destination) {
@@ -88,18 +93,12 @@ final class EdenEscape {
 
     private boolean advance(Journey journey, int age) {
         var entity = journey.entity();
-        if (!allied(entity)) return true;
+        if (!movable(entity) || entity.level() != cast.level) return true;
         float progress = journey.exit().clearRoute() ? Mth.clamp((age - journey.start() + 1) / (float) TICKS, 0, 1) : 1;
         float ease = (1 - Mth.cos(progress * Mth.PI)) * .5F;
         Vec3 point = journey.origin().lerp(journey.exit().point(), ease);
         if (!cast.canPlace(entity, point)) return true;
-        if (entity instanceof ServerPlayer player) {
-            player.connection.teleport(point.x, point.y, point.z, player.getYRot(), player.getXRot());
-        } else {
-            entity.setPos(point.x, point.y, point.z);
-        }
-        entity.setDeltaMovement(Vec3.ZERO);
-        entity.resetFallDistance();
+        EdenHarvest.put(entity, point);
         return progress >= 1;
     }
 }

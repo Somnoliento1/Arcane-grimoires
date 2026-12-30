@@ -1,5 +1,7 @@
 package com.arcanegrimoires.magic;
 
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -38,6 +40,8 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
     private static final int BITE = 20;
     private static final int IMPACT = 6;
     private static final int SEARCH_INTERVAL = 4;
+    /** Ticks without prey before it looks for one farther away. */
+    private static final int REST = 14;
     private static final EntityDataAccessor<Integer> SIZE = SynchedEntityData.defineId(CarnivorousPlantEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(CarnivorousPlantEntity.class, EntityDataSerializers.INT);
     // Root yaw, body turn from the root, and head turn from the body.
@@ -50,9 +54,9 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
     private static final Phase[] PHASES = Phase.values();
 
     public enum Size {
-        SMALL(1.25F, 2.25, 3, 16, 31),
-        MEDIUM(2, 3.15, 6, 24, 39),
-        GIANT(8, 4.25 * 8 / 3, 10, 30, 46);
+        SMALL(1.25F, 2.25, 2, 12, 50),
+        MEDIUM(2, 3.15, 4, 18, 60),
+        GIANT(8, 4.25 * 8 / 3, 7, 24, 80);
 
         public final float height;
         private final double range;
@@ -79,6 +83,10 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
     private long nextAttack;
     private long nextSearch;
     private LivingEntity focus;
+    /** Where it is going to come out, and for whom. */
+    private Vec3 burrow;
+    private LivingEntity prey;
+    private long idleSince;
     private UUID victim;
     private float homeYaw;
     private float gazeYaw;
@@ -119,6 +127,29 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
         watchPhase = random.nextFloat() * Mth.TWO_PI;
         moveTo(feet.x, feet.y, feet.z, homeYaw, 0);
         entityData.set(FACING, new Vector3f(homeYaw, 0, 0));
+    }
+
+    /** Whether it has nobody to bite, so that it can go somewhere else. */
+    boolean idle() { return phase() == Phase.IDLE && focus == null && level().getGameTime() - idleSince >= REST; }
+    /** Whether it is after this one, or on its way to it. */
+    boolean after(LivingEntity enemy) { return !isRemoved() && (burrow != null ? prey == enemy : focus == enemy || canReach(enemy)); }
+    double reach() { return plantSize().range; }
+    Vec3 lair() { return burrow != null ? burrow : position(); }
+
+    /** It sinks into the ground and comes out at the new place, where the earth is already moving. */
+    void burrow(Vec3 to, LivingEntity enemy) {
+        burrow = to;
+        prey = enemy;
+        focus = null;
+        change(Phase.DESPAWN);
+        level().playSound(null, to.x, to.y, to.z, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.HOSTILE, 1, .7F);
+    }
+
+    /** The earth moves where it is about to come out, so that whoever pays attention can step aside. */
+    private void warn(ServerLevel level) {
+        var ground = level.getBlockState(net.minecraft.core.BlockPos.containing(burrow.add(0, -.3, 0)));
+        double wide = getBbWidth() * .3;
+        if (!ground.isAir()) level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), burrow.x, burrow.y + .1, burrow.z, 7, wide, .1, wide, .12);
     }
 
     public Size plantSize() { return SIZES[entityData.get(SIZE)]; }
@@ -170,15 +201,25 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
             return;
         }
         if (phase() == Phase.DESPAWN) {
-            if (now - phaseStarted >= EdenGarden.WITHER) discard();
+            if (burrow != null) warn(level);
+            if (now - phaseStarted < EdenGarden.WITHER) return;
+            if (burrow == null) {
+                discard();
+                return;
+            }
+            plantAt(burrow);
+            burrow = null;
+            nextAttack = nextSearch = now + SPAWN;
+            change(Phase.SPAWN);
             return;
         }
-        if (now >= gardenStart + EdenGarden.END_COMBAT || !caster.isAlive() || caster.hasDisconnected() || caster.level() != level) {
+        if (now >= gardenStart + EdenGarden.LONGEST || !caster.isAlive() || caster.hasDisconnected() || caster.level() != level) {
             retire();
             return;
         }
         if (phase() == Phase.SPAWN) {
             if (now - phaseStarted < SPAWN) return;
+            idleSince = now;
             change(Phase.IDLE);
         }
 
@@ -188,6 +229,7 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
             if (now - phaseStarted == IMPACT) bite(level);
             if (now - phaseStarted >= BITE) {
                 change(Phase.IDLE);
+                idleSince = now;
                 nextSearch = now;
             }
             return;
@@ -257,18 +299,22 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
         Size size = plantSize();
         Vec3 forward = Vec3.directionFromRotation(0, biteYaw);
         var source = level.damageSources().indirectMagic(this, caster);
+        boolean fed = false;
         for (LivingEntity target : targets(level)) {
             if (size != Size.GIANT && !target.getUUID().equals(victim)) continue;
             Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1).normalize();
             if (direction.dot(forward) < -.05 || !target.hurt(source, gardenCast.scaledDamage(size.damage))) continue;
             MagicRuntime.pin(caster, target, size.root);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 60), caster);
+            fed = true;
         }
+        if (fed) EdenGarden.bitten(caster);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
                 SoundSource.HOSTILE, .68F, size == Size.GIANT ? .65F : 1.08F);
     }
 
     void retire() {
+        burrow = null;
         if (!isRemoved() && phase() != Phase.DESPAWN) change(Phase.DESPAWN);
     }
 

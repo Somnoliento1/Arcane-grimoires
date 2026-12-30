@@ -27,13 +27,13 @@ final class EdenTreeView {
         return origin.lerp(center.add(0, .15, 0), travel).add(0, Math.sin(travel * Math.PI) * .59, 0);
     }
 
-    static void render(ArcaneMesh glow, ArcaneMesh body, Vec3 eye, Vec3 origin, Vec3 center, float age) {
-        if (age < 0 || age >= EdenGarden.DURATION) return;
-        float decay = Mth.clamp((age - EdenGarden.END_COMBAT) / EdenGarden.TREE_WITHER, 0, 1);
+    static void render(ArcaneMesh glow, ArcaneMesh body, Vec3 eye, Vec3 origin, Vec3 center, float age, float withering, double radius) {
+        if (age < 0) return;
+        float decay = Mth.clamp(withering / EdenGarden.TREE_WITHER, 0, 1);
         float branchOpacity = 1 - ease(decay * 1.33F);
         float field = ease((age - 11) / 24);
         float fade = 1 - ease(decay);
-        if (field > .005F) seal(glow, center.add(0, .055, 0), age, field, fade);
+        if (field > .005F) seal(glow, center.add(0, .055, 0), age, field, fade, radius);
         if (age < 32) seed(glow, body, eye, origin, center, age);
         if (age >= 13 && age < 29) rootLight(glow, center, age);
 
@@ -43,7 +43,7 @@ final class EdenTreeView {
             spores(glow, center, eye, age, shine);
         }
         rings(glow, center, age, fade);
-        if (decay > 0) dissolve(glow, eye, center, decay);
+        if (decay > 0 && decay < 1) dissolve(glow, eye, center, decay);
     }
 
     private static Vec3 polar(double angle, double radius, double height) {
@@ -170,7 +170,7 @@ final class EdenTreeView {
             float open = ease((age - 30 - i * 5) / 13);
             if (open < .005F) continue;
             double radius = (4.7 + i * .68) * open;
-            Vec3 hub = center.add(EdenTreeVoxels.trunkCenter(8.7 + i * 9.9));
+            Vec3 hub = center.add(com.arcanegrimoires.magic.EdenTree.trunkCenter(8.7 + i * 9.9));
             double turn = age * (i % 2 == 0 ? .042 : -.030) + i * .4;
             mesh.ring(hub, EAST, SOUTH, radius, turn, 60, .18, EMERALD, fade * open * .36F);
             mesh.ring(hub, EAST, SOUTH, radius, turn, 60, .049, MINT, fade * open * .66F);
@@ -182,11 +182,11 @@ final class EdenTreeView {
         }
     }
 
-    private static void seal(ArcaneMesh mesh, Vec3 center, float age, float grow, float alpha) {
-        double radius = EdenGarden.RADIUS * grow;
-        mesh.ring(center, EAST, SOUTH, radius, 0, 104, .34, EMERALD, alpha * grow * .16F);
-        mesh.ring(center, EAST, SOUTH, radius, 0, 104, .057, MINT, alpha * grow * .74F);
-        mesh.ring(center, EAST, SOUTH, radius * .945, 0, 88, .043, EMERALD, alpha * grow * .57F);
+    private static void seal(ArcaneMesh mesh, Vec3 center, float age, float grow, float alpha, double reach) {
+        double radius = reach * grow;
+        mesh.ring(center, EAST, SOUTH, radius, 0, 136, .34, EMERALD, alpha * grow * .16F);
+        mesh.ring(center, EAST, SOUTH, radius, 0, 136, .057, MINT, alpha * grow * .74F);
+        mesh.ring(center, EAST, SOUTH, radius * .955, 0, 120, .043, EMERALD, alpha * grow * .57F);
         mesh.ring(center, EAST, SOUTH, 5.55 * grow, -.014 * age, 54, .055, LIGHT_GOLD, alpha * grow * .51F);
         for (int i = 0; i < 24; i++) {
             double a = i * Math.TAU / 24;

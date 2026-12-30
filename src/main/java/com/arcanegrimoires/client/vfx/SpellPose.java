@@ -31,7 +31,9 @@ public enum SpellPose {
     // Mareas Abisales, exported from blender/tide.py.
     TIDE_BURST("tide_burst", 18, 1, 8), TIDE_SURF("tide_surf", 90, 2, 6), TIDE_BOARD("tide_board", 26, 2, 8), TIDE_RIDE("tide_ride", SpellPose.LOOP, 6, 6),
     TIDE_SHELL("tide_shell", 26, 2, 9), TIDE_PRISON("tide_prison", 26, 1, 9), TIDE_BITE("tide_bite", 26, 1, 10), TIDE_MIST("tide_mist", 36, 3, 10),
-    TIDE_VORTEX("tide_vortex", 34, 2, 12), TIDE_DELUGE("tide_deluge", 84, 4, 8), TIDE_DELUGE_FALL("tide_deluge_fall", 30, 3, 10);
+    TIDE_VORTEX("tide_vortex", 34, 2, 12), TIDE_DELUGE("tide_deluge", 84, 4, 8), TIDE_DELUGE_FALL("tide_deluge_fall", 30, 3, 10),
+    // Jardín del Edén Perdido, exported from blender/cosecha.py.
+    EDEN_HARVEST("eden_harvest", 40, 2, 8);
 
     /** The length of a movement that goes on until it is ended. */
     private static final int LOOP = 1 << 20;

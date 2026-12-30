@@ -22,7 +22,9 @@ import java.util.concurrent.Executor;
  */
 final class AbyssModel {
     /** The leviathan and the surf board. */
-    static final String LEVIATHAN = "leviatan", BOARD = "tabla";
+    static final String LEVIATHAN = "abyss/leviatan", BOARD = "abyss/tabla";
+    /** The golden fruit of Jardín del Edén Perdido, from blender/cosecha.py. */
+    static final String FRUIT = "eden/fruto";
     private static Map<String, Map<String, float[]>> loaded = Map.of();
 
     private AbyssModel() {}
@@ -36,7 +38,7 @@ final class AbyssModel {
 
             @Override
             public CompletableFuture<Map<String, Map<String, float[]>>> load(ResourceManager resources, ProfilerFiller profiler, Executor executor) {
-                return CompletableFuture.supplyAsync(() -> Map.of(LEVIATHAN, read(resources, LEVIATHAN), BOARD, read(resources, BOARD)), executor);
+                return CompletableFuture.supplyAsync(() -> Map.of(LEVIATHAN, read(resources, LEVIATHAN), BOARD, read(resources, BOARD), FRUIT, read(resources, FRUIT)), executor);
             }
 
             @Override
@@ -47,7 +49,7 @@ final class AbyssModel {
     }
 
     private static Map<String, float[]> read(ResourceManager resources, String name) {
-        try (var in = resources.openAsReader(ArcaneGrimoires.id("abyss/" + name + ".json"))) {
+        try (var in = resources.openAsReader(ArcaneGrimoires.id(name + ".json"))) {
             var parts = new HashMap<String, float[]>();
             for (var part : JsonParser.parseReader(in).getAsJsonObject().entrySet()) {
                 var numbers = part.getValue().getAsJsonArray();
