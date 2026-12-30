@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.magic.CorruptedMageEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -49,6 +50,7 @@ final class CorruptedMageRenderer extends GeoEntityRenderer<CorruptedMageEntity>
         @Override
         public void setCustomAnimations(CorruptedMageEntity mage,long id,AnimationState<CorruptedMageEntity> state){
             super.setCustomAnimations(mage,id,state);
+            WeightRig.apply("mago_corrupto", mage,this,state.getPartialTick());
             getBone("grimoire2").ifPresent(bone->{
                 boolean hidden=!mage.isAlive()||mage.bookPhase()==CorruptedMageEntity.BookPhase.CLOSED;
                 if(hidden)bone.updateScale(0,0,0);

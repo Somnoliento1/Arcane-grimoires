@@ -1,14 +1,18 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.BentLimb;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.*;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import com.arcanegrimoires.metallurgy.WyvernArmor;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +68,32 @@ public final class WyvernArmorRenderer extends GeoArmorRenderer<WyvernArmor> {
                             partial, LightTexture.FULL_BRIGHT, overlay, 0xFFFFFFFF);
             }
         });
+    }
+
+    /** Folds with the knees and elbows of whoever wears it. */
+    @Override public void renderCubesOfBone(PoseStack poses, GeoBone bone, VertexConsumer buffer, int light, int overlay, int color) {
+        var limb = baseModel == null ? null : limb(bone);
+        if (limb == null || BentLimb.of(limb).arcane$angle() == 0) {
+            super.renderCubesOfBone(poses, bone, buffer, light, overlay, color);
+            return;
+        }
+        float x = bone.getPivotX() / 16, y = bone.getPivotY() / 16, z = bone.getPivotZ() / 16;
+        poses.pushPose();
+        poses.translate(x, y, z);
+        poses.mulPose(Axis.ZP.rotation(Mth.PI));
+        var plain = new PoseStack();
+        plain.mulPose(Axis.ZP.rotation(-Mth.PI));
+        plain.translate(-x, -y, -z);
+        var bend = BentLimb.of(limb);
+        super.renderCubesOfBone(plain, bone, new BentLimb.Cutter(bend.arcane$angle(), bend.arcane$knee() / 16, poses.last(), buffer), light, overlay, color);
+        poses.popPose();
+    }
+
+    private ModelPart limb(GeoBone bone) {
+        if (bone == rightArm) return baseModel.rightArm;
+        if (bone == leftArm) return baseModel.leftArm;
+        if (bone == rightLeg || bone == rightBoot) return baseModel.rightLeg;
+        return bone == leftLeg || bone == leftBoot ? baseModel.leftLeg : null;
     }
 
     @Override public GeoBone getHeadBone(GeoModel<WyvernArmor> m) { return m.getBone("bipedHead").orElseThrow(); }

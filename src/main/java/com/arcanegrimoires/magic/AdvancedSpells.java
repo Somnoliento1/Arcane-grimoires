@@ -120,19 +120,4 @@ public final class AdvancedSpells {
         SpellEffects.mark(target, SpellEffects.Mark.AGING_RAY, AGE_RAY_TICKS);
         ArcaneVisuals.agingRay(target);
     }
-
-    public static void weight(Cast c) {
-        var hit = c.target(21);
-        if (hit == null) { c.fail("message.arcane_grimoires.weight.target"); return; }
-        c.magicDamage(hit, 10);
-        MagicRuntime.pin(c.player, hit, 50);
-        c.move(hit, new Vec3(0, -0.8, 0));
-        c.later(26, age -> {
-            if (age % 3 == 0 && hit.isAlive()) {
-                c.ring(hit.position().add(0, (26 - age) * 0.082, 0), 1.1, 17, age * 0.2F);
-            }
-            return true;
-        });
-        c.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), hit.position(), 0.75F, 0.82F);
-    }
 }

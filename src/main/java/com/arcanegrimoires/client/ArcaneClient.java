@@ -1,5 +1,12 @@
 package com.arcanegrimoires.client;
 
+import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.BlenderClip;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.PackType;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.metallurgy.Metallurgy;
 import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
@@ -80,6 +87,10 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+            @Override public ResourceLocation getFabricId() { return ArcaneGrimoires.id("blender_clips"); }
+            @Override public void onResourceManagerReload(ResourceManager resources) { BlenderClip.forget(); }
+        });
         com.arcanegrimoires.client.vfx.SpellPose.register();
         com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();

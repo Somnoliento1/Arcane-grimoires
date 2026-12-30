@@ -167,6 +167,10 @@ public final class MagicRuntime {
         server.getAllLevels().forEach(Chronostasis::stop);
         server.getAllLevels().forEach(TemporalLoop::stop);
         server.getAllLevels().forEach(BubblePrison::stop);
+        server.getAllLevels().forEach(RaisedGround::stop);
+        server.getAllLevels().forEach(Plunge::stop);
+        server.getAllLevels().forEach(GravityCollapse::stop);
+        server.getAllLevels().forEach(Imbue::stop);
         server.getAllLevels().forEach(WaterShell::stop);
         server.getAllLevels().forEach(MistCurtain::stop);
         server.getAllLevels().forEach(level -> TerrainLeases.of(level).restoreDue(level, true));
@@ -191,6 +195,10 @@ public final class MagicRuntime {
         SurfMagic.cancel(player);
         LeviathanDeluge.cancelInvocation(player);
         SteelSpells.stop(player);
+        StoneOrbit.stop(player);
+        GravityWell.stop(player);
+        Imbue.stop(player);
+        GravityCollapse.stop(player);
         StoneHammer.stop(player);
         TectonicPrison.stop(player);
         TerracottaColossus.dismiss(player);
@@ -263,6 +271,8 @@ public final class MagicRuntime {
             }
             Vec3 delta = target.getDeltaMovement();
             target.setDeltaMovement(0, Math.min(0, delta.y), 0);
+            // A mob that was walking keeps its last step while its goals are stopped, and would creep on.
+            target.xxa = target.zza = 0;
             return true;
         });
     }
@@ -277,7 +287,7 @@ public final class MagicRuntime {
 
     public static boolean actionsBlocked(LivingEntity entity) {
         return entity instanceof ServerPlayer player && (Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || Imbue.striking(player) || GravityCollapse.casting(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)
                 // A net roots a player but leaves the hands free.
@@ -312,6 +322,7 @@ public final class MagicRuntime {
         }
         return !(source.is(DamageTypeTags.IS_FALL) && (ThornBeast.leaping(entity)
                         || SpellEffects.has(entity, SpellEffects.Mark.NOVA_FALL)
+                        || SpellEffects.has(entity, SpellEffects.Mark.GRAVITY_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.FORESIGHT_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.LANCE_FALL)
                         || SpellEffects.has(entity, SpellEffects.Mark.DELUGE_FALL)))
@@ -320,7 +331,7 @@ public final class MagicRuntime {
                         && projectile.getOwner() instanceof ServerPlayer caster && !SpellEffects.validTarget(caster, entity))
                 && !(entity instanceof ServerPlayer player && (Rituals.locked(player) || Chronostasis.invoking(player)
                         || LeviathanDeluge.cinematic(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
-                        || RealityRift.invoking(player))
+                        || RealityRift.invoking(player) || Imbue.striking(player) || GravityCollapse.casting(player))
                         && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
                 && !Chronostasis.deferDamage(entity, source, amount)
                 && SpellEffects.allowDamage(entity, source, amount);
@@ -328,6 +339,9 @@ public final class MagicRuntime {
 
     public static void afterDeath(LivingEntity entity, DamageSource source) {
         BubblePrison.died(entity);
+        RaisedGround.died(entity);
+        Plunge.died(entity);
+        GravityCollapse.died(entity);
         if (!(source.getEntity() instanceof ServerPlayer player) || !SpellEffects.canHarm(player, entity)) {
             return;
         }

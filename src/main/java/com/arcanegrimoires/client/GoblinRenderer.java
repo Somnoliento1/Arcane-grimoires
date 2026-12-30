@@ -1,9 +1,11 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.worldgen.GoblinEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
+import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -29,9 +31,11 @@ public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRende
     @Override protected float getDeathMaxRotation(T goblin) { return 0; }
 
     private static final class Model<T extends GoblinEntity> extends GeoModel<T> {
+        private final String name;
         private final ResourceLocation geo, skin, animations;
 
         Model(String name) {
+            this.name = name;
             geo = ArcaneGrimoires.id("geo/" + name + ".geo.json");
             skin = ArcaneGrimoires.id("textures/entity/" + name + ".png");
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
@@ -40,5 +44,10 @@ public final class GoblinRenderer<T extends GoblinEntity> extends GeoEntityRende
         @Override public ResourceLocation getModelResource(T goblin) { return geo; }
         @Override public ResourceLocation getTextureResource(T goblin) { return skin; }
         @Override public ResourceLocation getAnimationResource(T goblin) { return animations; }
+
+        @Override
+        public void setCustomAnimations(T entity, long id, AnimationState<T> state) {
+            WeightRig.apply(name, entity, this, state.getPartialTick());
+        }
     }
 }

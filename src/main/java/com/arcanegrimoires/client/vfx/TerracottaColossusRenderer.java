@@ -83,9 +83,11 @@ public final class TerracottaColossusRenderer extends GeoEntityRenderer<Terracot
         public void setCustomAnimations(TerracottaColossus colossus, long instanceId, AnimationState<TerracottaColossus> state) {
             var head = getAnimationProcessor().getBone("head");
             var look = state.getData(DataTickets.ENTITY_MODEL_DATA);
-            if (head == null || look == null || colossus.move() != TerracottaColossus.Move.NONE || colossus.crumbling()) { return; }
-            head.updateRotation(head.getRotX() + Mth.clamp(look.headPitch(), -25, 30) * Mth.DEG_TO_RAD,
-                    head.getRotY() + Mth.clamp(look.netHeadYaw(), -45, 45) * Mth.DEG_TO_RAD, head.getRotZ());
+            if (head != null && look != null && colossus.move() == TerracottaColossus.Move.NONE && !colossus.crumbling()) {
+                head.updateRotation(head.getRotX() + Mth.clamp(look.headPitch(), -25, 30) * Mth.DEG_TO_RAD,
+                        head.getRotY() + Mth.clamp(look.netHeadYaw(), -45, 45) * Mth.DEG_TO_RAD, head.getRotZ());
+            }
+            WeightRig.apply("terracotta_colossus", colossus, this, state.getPartialTick());
         }
     }
 }

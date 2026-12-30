@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.duel.Guardian;
 import com.arcanegrimoires.duel.GuardianEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -59,11 +60,13 @@ final class GuardianRenderer extends GeoEntityRenderer<GuardianEntity> {
                 }
             }
             var look = state.getData(DataTickets.ENTITY_MODEL_DATA);
-            if (look == null || guardian.act() != com.arcanegrimoires.duel.Act.IDLE) { return; }
-            getBone("cabeza").ifPresent(head -> {
-                head.setRotX(head.getRotX() + Mth.clamp(look.headPitch(), -40, 40) * Mth.DEG_TO_RAD);
-                head.setRotY(head.getRotY() + Mth.clamp(look.netHeadYaw(), -60, 60) * Mth.DEG_TO_RAD);
-            });
+            if (look != null && guardian.act() == com.arcanegrimoires.duel.Act.IDLE) {
+                getBone("cabeza").ifPresent(head -> {
+                    head.setRotX(head.getRotX() + Mth.clamp(look.headPitch(), -40, 40) * Mth.DEG_TO_RAD);
+                    head.setRotY(head.getRotY() + Mth.clamp(look.netHeadYaw(), -60, 60) * Mth.DEG_TO_RAD);
+                });
+            }
+            WeightRig.apply("guardian_elemental", guardian, this, state.getPartialTick());
         }
     }
 }
