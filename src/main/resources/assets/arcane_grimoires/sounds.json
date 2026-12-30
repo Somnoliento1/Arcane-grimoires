@@ -1,4 +1,18 @@
 {
+  "entity.malakor.malakor_clones": {"sounds": ["arcane_grimoires:entity/malakor/malakor_clones"]},
+  "entity.malakor.malakor_laugh": {"sounds": ["arcane_grimoires:entity/malakor/malakor_laugh"]},
+  "entity.malakor.malakor_grunt": {"sounds": ["arcane_grimoires:entity/malakor/malakor_grunt"]},
+  "entity.malakor.voice_0": {"sounds": ["arcane_grimoires:entity/malakor/voice_0"]},
+  "entity.malakor.voice_1": {"sounds": ["arcane_grimoires:entity/malakor/voice_1"]},
+  "entity.malakor.voice_2": {"sounds": ["arcane_grimoires:entity/malakor/voice_2"]},
+  "entity.malakor.voice_3": {"sounds": ["arcane_grimoires:entity/malakor/voice_3"]},
+  "entity.malakor.voice_4": {"sounds": ["arcane_grimoires:entity/malakor/voice_4"]},
+  "entity.malakor.voice_5": {"sounds": ["arcane_grimoires:entity/malakor/voice_5"]},
+  "entity.malakor.voice_6": {"sounds": ["arcane_grimoires:entity/malakor/voice_6"]},
+  "entity.malakor.voice_7": {"sounds": ["arcane_grimoires:entity/malakor/voice_7"]},
+  "music.malakor_boss": {
+    "sounds": [{"name": "arcane_grimoires:music/malakor_boss", "stream": true}]
+  },
   "supernova.charge": {
     "subtitle": "subtitles.arcane_grimoires.supernova.charge",
     "sounds": ["arcane_grimoires:supernova/charge"]

@@ -20,6 +20,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class TerrainLeases extends SavedData {
+    // Boss arenas live until explicit release. On reload no encounter survives, so restore immediately.
+    static final long DOMAIN = Long.MAX_VALUE - 1;
     private record Lease(BlockState original, BlockState spell, long end, boolean crown, boolean glacier) {
         Lease(BlockState original, BlockState spell, long end) { this(original,spell,end,false,false); }
     }
@@ -214,7 +216,7 @@ final class TerrainLeases extends SavedData {
         leases.forEach((pos, lease) -> {
             CompoundTag entry = new CompoundTag();
             entry.putLong("pos", pos.asLong());
-            entry.putLong("end", lease.end);
+            entry.putLong("end", lease.end == DOMAIN ? 0 : lease.end);
             if (lease.glacier) entry.putBoolean("glacier", true);
             entry.put("original", NbtUtils.writeBlockState(lease.original));
             entry.put("spell", NbtUtils.writeBlockState(lease.spell));
