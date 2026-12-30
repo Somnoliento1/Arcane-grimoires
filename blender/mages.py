@@ -1,6 +1,6 @@
-"""Clips of the corrupted mages of the other grimoires, animated in Blender and exported for GeckoLib.
+"""Clips of the corrupted mages, animated in Blender and exported for GeckoLib.
 
-    python blender/mages.py [--blend file.blend] [ash_mage stone_mage thunder_mage]
+    python blender/mages.py [--blend file.blend] [ash_mage stone_mage thunder_mage tide_mage]
 
 The rig is the model of the game, which scripts/mage_assets.py builds. The keys below use the angles of the game's own
 clips: x < 0 raises an arm to the front, y turns it to the sides once it is raised and z > 0 opens the right arm. Here the
@@ -158,7 +158,66 @@ CLIPS = {
             10: {W: (-6, 8, 0), H: (0, -6, 0), R: (12, 0, 34), E: (-24, 0, 0), L: (10, 0, -20), RL: (-22, 0, 0), LL: (18, 0, 0), "capa": (22, 0, 0), "cola_der": (20, 0, 4), "cola_izq": (20, 0, -4), "halo": (0, 0, 160)},
             16: {R: (0, 0, 6), "halo": (0, 0, 180)}}, {}, None),
     },
+    "tide_mage": {
+        "idle": (60, True, {
+            0: {W: (2, 0, 0), H: (4, 0, 0), R: (2, 0, 4), E: (-4, 0, 0), L: (0, 0, -3), "ancla": (0, 0, -4), "medusa": (0, 0, 0)},
+            15: {W: (3.5, 3, 1), H: (3, -5, 2), R: (-1, 0, 5), E: (-7, 0, 0), L: (-2, 0, -4), "ancla": (5, 0, -5), "medusa": (2, 0, 1.5)},
+            30: {W: (4, 0, 0), H: (1, 0, 0), R: (-3, 0, 6), E: (-9, 0, 0), L: (-3, 0, -5), "ancla": (9, 0, -6), "medusa": (3, 0, 0)},
+            45: {W: (3.5, -3, -1), H: (3, 5, -2), R: (-1, 0, 5), E: (-7, 0, 0), L: (-2, 0, -4), "ancla": (5, 0, -5), "medusa": (1, 0, -1.5)}}, {}, None),
+        # Heavy with water: he drags the feet and the anchor lags behind.
+        "walk": (24, True, {
+            0: {W: (8, 5, 2), H: (-4, -4, -1), R: (10, 0, 6), E: (-8, 0, 0), L: (-12, 0, -4), RL: (-20, 0, 0), LL: (20, 0, 0), "ancla": (6, 0, -6), "medusa": (2, 0, -2)},
+            6: {W: (10, 0, 0), H: (-5, 0, 0), R: (0, 0, 6), E: (-10, 0, 0), L: (0, 0, -4), "ancla": (-6, 0, -6), "medusa": (-3, 0, 0)},
+            12: {W: (8, -5, -2), H: (-4, 4, 1), R: (-10, 0, 6), E: (-12, 0, 0), L: (12, 0, -4), RL: (20, 0, 0), LL: (-20, 0, 0), "ancla": (14, 0, -6), "medusa": (2, 0, 2)},
+            18: {W: (10, 0, 0), H: (-5, 0, 0), R: (0, 0, 6), E: (-10, 0, 0), L: (0, 0, -4), "ancla": (16, 0, -6), "medusa": (-3, 0, 0)}}, {}, None),
+        # Two turns over his head, the throw at 16 and the pull at 28. While it is away, nobody sees the one in his hand unwind.
+        "anchor": (44, False, {
+            0: {},
+            4: {W: (-5, 14, 0), H: (2, -10, 0), R: (-150, 0, 14), "ancla": (38, 0, 0), RL: (8, 0, 0), LL: (-10, 0, 0)},
+            8: {W: (-8, 20, 0), H: (4, -15, 0), R: (-170, 6, 16), "ancla": (46, 300, 0), RL: (12, 0, 0), LL: (-14, 0, 0)},
+            13: {W: (-13, 28, 0), H: (6, -22, 0), R: (-184, 0, 18), "ancla": (50, 720, 0), RL: (18, 0, 0), LL: (-18, 0, 0), "medusa": (6, 0, 0)},
+            16: {W: (22, -26, 0), H: (-14, 20, 0), R: (-96, -4, 0), "ancla": (80, 720, 0), RL: (-26, 0, 0), LL: (28, 0, 0), "medusa": (-12, 0, 0)},
+            21: {W: (17, -20, 0), H: (-11, 16, 0), R: (-88, 0, 0), E: (-8, 0, 0), "ancla": (60, 360, 0), RL: (-22, 0, 0), LL: (24, 0, 0), "medusa": (5, 0, 0)},
+            27: {W: (21, -25, 0), H: (-14, 20, 0), R: (-96, -4, 0), E: (-2, 0, 0), RL: (-26, 0, 0), LL: (28, 0, 0)},
+            31: {W: (-18, 30, 0), H: (8, -22, 0), R: (-64, 26, 18), E: (-78, 0, 0), RL: (22, 0, 0), LL: (-24, 0, 0), "medusa": (12, 0, 0)},
+            37: {W: (-21, 34, 0), H: (8, -26, 0), R: (-54, 28, 20), E: (-92, 0, 0), RL: (25, 0, 0), LL: (-26, 0, 0), "ancla": (60, 0, 0), "medusa": (2, 0, 0)},
+            44: {}}, {R: (2, 20, 28)}, None),
+        # He calls one at 12, another at 17 and another at 22, and brings all of them down with the anchor from 34 on.
+        "tentacles": (48, False, {
+            0: {},
+            6: {W: (14, 0, 0), H: (6, 0, 0), R: (-24, 0, 16), E: (-30, 0, 0), "ancla": (40, 0, 0), RL: (-10, 0, 0), LL: (10, 0, 0)},
+            12: {W: (0, 12, 0), H: (-6, -9, 0), R: (-112, 0, 18), E: (-22, 0, 0), "ancla": (30, 0, 0)},
+            15: {W: (5, 4, 0), H: (-4, -3, 0), R: (-86, 0, 14), E: (-34, 0, 0), "ancla": (52, 0, 0), RL: (-4, 0, 0), LL: (4, 0, 0)},
+            17: {W: (-3, -8, 0), H: (-8, 6, 0), R: (-128, 0, 10), E: (-18, 0, 0), "ancla": (22, 0, 0)},
+            20: {W: (3, -2, 0), H: (-6, 2, 0), R: (-104, 0, 12), E: (-32, 0, 0), "ancla": (46, 0, 0)},
+            22: {W: (-9, 6, 0), H: (-14, -4, 0), R: (-152, 0, 14), E: (-14, 0, 0), "ancla": (16, 0, 0), RL: (10, 0, 0), LL: (-10, 0, 0)},
+            30: {W: (-16, 16, 0), H: (-10, -12, 0), R: (-186, 0, 16), E: (-20, 0, 0), "ancla": (-24, 0, 0), RL: (18, 0, 0), LL: (-16, 0, 0)},
+            34: {W: (27, -16, 0), H: (-20, 12, 0), R: (-80, -4, 0), E: (-6, 0, 0), "ancla": (54, 0, 0), RL: (-30, 0, 0), LL: (30, 0, 0), "medusa": (-10, 0, 0)},
+            40: {W: (24, -13, 0), H: (-18, 10, 0), R: (-74, -3, 0), E: (-12, 0, 0), "ancla": (38, 0, 0), RL: (-27, 0, 0), LL: (27, 0, 0), "medusa": (4, 0, 0)},
+            48: {}}, {R: (3, 23, 30)}, None),
+        # The anchor scoops the water from behind him: the wave leaves at 16.
+        "wave": (40, False, {
+            0: {},
+            7: {W: (16, 44, 0), H: (-8, -34, 0), R: (32, 10, 26), E: (-14, 0, 0), "ancla": (-4, 0, 0), RL: (16, 0, 0), LL: (-20, 0, 0)},
+            12: {W: (19, 52, 0), H: (-9, -40, 0), R: (40, 14, 30), E: (-20, 0, 0), "ancla": (-10, 0, 0), RL: (19, 0, 0), LL: (-23, 0, 0), "medusa": (5, 0, 4)},
+            16: {W: (6, -14, 0), H: (-4, 10, 0), R: (-78, 4, 4), E: (-6, 0, 0), "ancla": (28, 0, 0), RL: (-18, 0, 0), LL: (22, 0, 0), "medusa": (-8, 0, -6)},
+            20: {W: (-13, -34, 0), H: (-4, 27, 0), R: (-158, -14, 6), E: (-8, 0, 0), "ancla": (44, 0, 0), RL: (-22, 0, 0), LL: (24, 0, 0), "medusa": (6, 0, 0)},
+            27: {W: (-15, -37, 0), H: (-4, 30, 0), R: (-166, -16, 8), E: (-12, 0, 0), "ancla": (12, 0, 0), RL: (-22, 0, 0), LL: (24, 0, 0)},
+            40: {}}, {}, None),
+        # Between 9 and 29 he is a puddle. He comes back with a geyser.
+        "sink": (46, False, {
+            0: {},
+            4: {W: (12, 0, 0), H: (14, 0, 0), R: (-30, 0, 20), E: (-40, 0, 0), "ancla": (50, 0, 0)},
+            9: {H: (-20, 0, 0), R: (-176, 0, 8), "ancla": (10, 0, 0)},
+            29: {H: (-26, 0, 0), R: (-180, 0, 6), "ancla": (0, 0, 0)},
+            33: {W: (-10, 0, 0), H: (-24, 0, 0), R: (-180, 0, 10), "ancla": (0, 0, 0), RL: (10, 0, 0), LL: (-6, 0, 0), "medusa": (-10, 0, 0)},
+            38: {W: (18, -10, 0), H: (-14, 8, 0), R: (-70, 0, 14), E: (-24, 0, 0), "ancla": (44, 0, 0), RL: (-20, 0, 0), LL: (20, 0, 0), "medusa": (10, 0, 0)},
+            46: {}}, {}, {0: 0, 29: 0, 33: 9, 38: 0, 46: 0}),
+    },
 }
+
+# How a whole body is stretched, (x, y, z) at each tick. Blender keeps it on the root.
+SQUASH = {("tide_mage", "sink"): {0: (1, 1, 1), 3: (1.1, .88, 1.1), 5: (.86, 1.1, .86), 9: (1.5, .03, 1.5), 10: (.01, .01, .01), 28: (.01, .01, .01), 29: (1.3, .03, 1.3), 31: (.7, 1.3, .7), 34: (1.1, .92, 1.1), 37: (1, 1, 1)}}
 
 
 def mirrored(point):
@@ -224,7 +283,7 @@ class Rig:
         box = bpy.data.objects.new(mesh.name, mesh)
         material = bpy.data.materials.new(mesh.name)
         shade = .25 + (sum(map(ord, bone)) % 9) * .06
-        material.diffuse_color = {"ash_mage": (shade, shade * .45, .1, 1), "stone_mage": (shade, shade * .9, shade * .7, 1), "thunder_mage": (shade, .08, .14, 1)}[self.name]
+        material.diffuse_color = {"ash_mage": (shade, shade * .45, .1, 1), "stone_mage": (shade, shade * .9, shade * .7, 1), "thunder_mage": (shade, .08, .14, 1), "tide_mage": (.08, shade * .8, shade, 1)}[self.name]
         mesh.materials.append(material)
         bpy.context.scene.collection.objects.link(box)
         box.vertex_groups.new(name=bone).add(range(8), 1, "REPLACE")
@@ -250,6 +309,7 @@ class Rig:
             first, last = keys[0], keys.get(ticks, {})
             keys = {**keys, ticks: {**first, **last}}
         used = {name for pose in keys.values() for name in pose} | {W, H, R, E, L, RL, LL}
+        armature.pose.bones[B].scale = (1, 1, 1)
         for name in armature.pose.bones.keys():
             armature.pose.bones[name].location = (0, 0, 0)
             armature.pose.bones[name].rotation_euler = angles(self.rest(name))
@@ -261,6 +321,7 @@ class Rig:
             legs = pose.get(RL, (0, 0, 0))[0], pose.get(LL, (0, 0, 0))[0]
             self.key("skirt-front", (min(0, *legs) * .92, 0, 0), tick)
             self.key("skirt-back", (max(0, *legs) * .92, 0, 0), tick)
+        self.drift(ticks, keys, loops)
         root = armature.pose.bones[B]
         for tick, up in (air or {}).items():
             root.location = (0, up / 16, 0)
@@ -282,6 +343,26 @@ class Rig:
         self.settle(ticks, air, scene)
         return ticks, loops
 
+    def drift(self, ticks, keys, loops):
+        """The strands of the jellyfish hang on their own: they sway, trail behind and never go into his back."""
+        strands = [name for name in self.bones if name.startswith("hebra_")]
+        times = sorted(keys)
+        def lean(tick):
+            after = next((t for t in times if t >= tick), times[-1])
+            before = max((t for t in times if t <= tick), default=0)
+            at = lambda t: sum(keys[t].get(name, (0, 0, 0))[0] for name in (W, H, "medusa"))
+            return at(before) + (at(after) - at(before)) * ((tick - before) / (after - before) if after > before else 0)
+        turns = max(1, round(ticks / 30))
+        for name in strands:
+            index = int(name.split("_")[1])
+            low = name.endswith("_baja")
+            for tick in range(0, ticks + 1, 3):
+                still = 1 if loops else min(1, tick / 6, (ticks - tick) / 6)
+                phase = math.tau * turns * tick / ticks - index * 1.3 - low * 1.1
+                pull = lean(max(0, tick - 2 - 2 * low)) - lean(tick)
+                back = 5 + 4 * math.sin(phase) + still * (max(0, -lean(tick)) * .8 - pull * .7) if index < 6 else -lean(tick) + 4 * math.sin(phase)
+                self.key(name, (max(-2 if index < 6 else -40, min(70, back * (.6 if low else 1))), 0, 3.5 * math.cos(phase)), tick)
+
     def lowest(self):
         """Height of whatever is closest to the floor: the feet, or the fist when it comes down."""
         low = 1e9
@@ -301,6 +382,14 @@ class Rig:
         for tick, up in enumerate(heights):
             root.location = (0, up / 16, 0)
             root.keyframe_insert("location", frame=tick)
+
+    def squash(self, sizes):
+        """After the rest has been sampled, since only the root has it."""
+        root = self.armature.pose.bones[B]
+        for tick, size in sizes.items():
+            root.scale = size
+            root.keyframe_insert("scale", frame=tick)
+        return {f"{tick / FPS:.2f}".rstrip("0").ljust(3, "0"): {"vector": list(size)} for tick, size in sizes.items()}
 
     def sample(self, ticks, scene):
         """Every bone as the game wants it: how far its pivot went and its angles, both compared to its own parent."""
@@ -376,6 +465,8 @@ def main():
             bones = {}
             for bone, (moves, turns) in rig.sample(ticks, scene).items():
                 parts = {"rotation": channel(turns, .06), "position": channel(moves, .012)}
+                if bone == B and (name, clip) in SQUASH:
+                    parts["scale"] = rig.squash(SQUASH[name, clip])
                 if any(parts.values()):
                     bones[bone] = {key: value for key, value in parts.items() if value}
             made["animations"][clip] = {"loop": True if loops else "hold_on_last_frame", "animation_length": ticks / FPS, "bones": bones}

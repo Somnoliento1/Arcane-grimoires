@@ -1,6 +1,7 @@
 package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.magic.AshMageEntity;
+import com.arcanegrimoires.magic.CorruptedMageEntity;
 import com.arcanegrimoires.magic.ElementalMageEntity;
 import com.arcanegrimoires.magic.StoneMageEntity;
 import com.arcanegrimoires.magic.ThunderMageEntity;
@@ -32,6 +33,8 @@ import static com.arcanegrimoires.client.vfx.AshFire.*;
 public final class MageView {
     private static final double FAR = 72 * 72;
     private static final int WHIP_LIFE = 11, BURST_LIFE = 26, CINDER_LIFE = 14, DISCHARGE_LIFE = 10, FALL = 18;
+    /** Ticks an empty anchor takes to come back, and one that drags someone. */
+    private static final int REEL = 7, HAUL = CorruptedMageEntity.PULLED - CorruptedMageEntity.PULL;
 
     /** Where the flame of the head and the palm were in the last frame. */
     private record Joints(Vec3 head, Vec3 palm) {}
@@ -39,9 +42,11 @@ public final class MageView {
     private static final class Moment {
         final MageCue cue;
         final int start;
-        /** For a cinder, where and when it burst. */
+        /** For a cinder and an anchor, where and when it stopped. */
         Vec3 end;
         int ended = -1;
+        /** For an anchor, whom it caught, or -1, and how long it waits until he pulls. */
+        int caught = -1, wait;
 
         Moment(MageCue cue, int start) {
             this.cue = cue;
@@ -56,13 +61,20 @@ public final class MageView {
                 case METEOR -> age > cue.ticks() + BURST_LIFE;
                 case AIM -> age > cue.ticks();
                 case DISCHARGE -> age > DISCHARGE_LIFE;
-                case CINDER_HIT -> true;
+                case ANCHOR_AIM -> age > cue.ticks() + 6;
+                case ANCHOR -> ended >= 0 ? tick - ended > wait + (caught >= 0 ? HAUL + 3 : REEL) : age > cue.ticks() + REEL;
+                case TENTACLE -> age > cue.ticks() + TideView.TENTACLE_REST;
+                case WAVE -> age > cue.ticks() + TideView.WAVE_FADE;
+                case GEYSER -> age > TideView.GEYSER_LIFE;
+                case CINDER_HIT, ANCHOR_HIT -> true;
             };
         }
     }
 
     private static final List<Moment> MOMENTS = new ArrayList<>();
     private static final Map<Integer, Joints> JOINTS = new HashMap<>();
+    /** What each mage is casting and since when. */
+    private static final Map<Integer, int[]> CASTS = new HashMap<>();
     private static final Map<Integer, StoneProp[]> SHELLS = new HashMap<>();
     private static MultiBufferSource.BufferSource solids, inks, lights;
     private static ClientLevel world;
@@ -80,8 +92,14 @@ public final class MageView {
             if (world == null || client.isPaused()) { return; }
             tick++;
             MOMENTS.removeIf(Moment::over);
+            for (var entity : world.entitiesForRendering()) {
+                if (!(entity instanceof ElementalMageEntity mage)) { continue; }
+                var cast = CASTS.get(mage.getId());
+                if (cast == null || cast[0] != mage.casting()) { CASTS.put(mage.getId(), new int[]{mage.casting(), tick}); }
+            }
             if (tick % 40 == 0) {
                 SHELLS.keySet().removeIf(id -> world.getEntity(id) == null);
+                CASTS.keySet().removeIf(id -> world.getEntity(id) == null);
             }
         });
         WorldRenderEvents.AFTER_ENTITIES.register(MageView::shells);
@@ -99,6 +117,17 @@ public final class MageView {
                 }
                 return;
             }
+            case ANCHOR_HIT -> {
+                for (var moment : MOMENTS) {
+                    if (moment.cue.kind() == MageCue.Kind.ANCHOR && moment.cue.mage() == cue.mage() && moment.ended < 0) {
+                        moment.end = cue.point();
+                        moment.ended = tick;
+                        moment.caught = cue.id();
+                        moment.wait = cue.ticks();
+                    }
+                }
+                return;
+            }
             // Only the last place he aimed at counts.
             case AIM, DISCHARGE -> MOMENTS.removeIf(moment -> moment.cue.kind() == MageCue.Kind.AIM && moment.cue.mage() == cue.mage());
             default -> {}
@@ -111,6 +140,7 @@ public final class MageView {
         MOMENTS.clear();
         JOINTS.clear();
         SHELLS.clear();
+        CASTS.clear();
         world = level;
         tick = 0;
     }
@@ -119,6 +149,43 @@ public final class MageView {
     public static void joints(ElementalMageEntity mage, float partial, Vec3 head, Vec3 palm) {
         Vec3 feet = mage.getPosition(partial);
         JOINTS.put(mage.getId(), new Joints(feet.add(head), feet.add(palm)));
+    }
+
+    /** An anchor in the air: where its ring is and where its flukes point to. */
+    public record Flight(Vec3 ring, Vec3 way) {}
+
+    /** The anchor this mage has thrown, or nothing if it is in his hand. */
+    public static Flight anchor(ElementalMageEntity mage, float partial) {
+        if (!(mage instanceof CorruptedMageEntity) || mage.casting() != CorruptedMageEntity.ANCHOR) { return null; }
+        for (var moment : MOMENTS) {
+            if (moment.cue.kind() == MageCue.Kind.ANCHOR && moment.cue.mage() == mage.getId()) { return flight(moment, partial); }
+        }
+        return null;
+    }
+
+    private static Flight flight(Moment moment, float partial) {
+        MageCue cue = moment.cue;
+        double age = tick - moment.start + partial;
+        Vec3 hand = palm(cue.mage(), partial), way = cue.other().normalize();
+        if (hand == null) { hand = cue.point(); }
+        Vec3 far = cue.point().add(cue.other().scale(Math.min(age, cue.ticks())));
+        double back = (age - cue.ticks()) / REEL;
+        if (moment.ended >= 0) {
+            double since = tick - moment.ended + partial - moment.wait;
+            far = moment.end;
+            back = since / REEL;
+            var victim = moment.caught < 0 ? null : world.getEntity(moment.caught);
+            if (victim != null) {
+                far = victim.getPosition(partial).add(0, victim.getBbHeight() * .55, 0);
+                back = (since - HAUL) / 3;
+            }
+            Vec3 taut = far.subtract(hand);
+            if (taut.lengthSqr() > .3) { way = taut.normalize(); }
+        }
+        // What the clue tells is where the flukes are: the ring goes behind.
+        Vec3 ring = far.subtract(way.scale(.35));
+        double t = smooth(Mth.clamp(back, 0, 1));
+        return new Flight(ring.lerp(hand, t), way);
     }
 
     /** An estimate if he was not drawn in this frame, as when he is behind the player. */
@@ -185,13 +252,17 @@ public final class MageView {
         stack.pushPose();
         stack.translate(-eye.x, -eye.y, -eye.z);
         var ash = new AshFire(stack, type -> type == PIGMENT ? inks.getBuffer(type) : type == LIGHT ? lights.getBuffer(type) : solids.getBuffer(type), eye);
+        var water = new TideView(ash, world, time);
         var storm = new CrimsonBolt(ash.light, ash.pigment, ash.solid, eye, time);
         for (var mage : mages) {
             var joints = JOINTS.get(mage.getId());
             // Out of sight.
             if (joints == null) { continue; }
             if (mage instanceof AshMageEntity) { burn(ash, mage, joints, time); }
-            else if (mage instanceof ThunderMageEntity) { charge(storm, mage, joints, partial, time); }
+            else if (mage instanceof CorruptedMageEntity drowned) {
+                var cast = CASTS.get(mage.getId());
+                water.soak(drowned, mage.getPosition(partial), joints.head, joints.palm, cast == null ? 0 : time - cast[1]);
+            } else if (mage instanceof ThunderMageEntity) { charge(storm, mage, joints, partial, time); }
         }
         for (var moment : MOMENTS) {
             MageCue cue = moment.cue;
@@ -203,6 +274,11 @@ public final class MageView {
                 case METEOR -> meteor(ash, cue, age, time);
                 case AIM -> aim(storm, ash, cue, age, partial, time);
                 case DISCHARGE -> discharge(storm, cue, age);
+                case ANCHOR_AIM -> water.aim(cue.point(), cue.other(), age, cue.ticks());
+                case ANCHOR -> haul(water, moment, age, partial);
+                case TENTACLE -> water.tentacle(cue.point(), cue.other(), age, cue.ticks(), cue.mage() * 7 + cue.id() * 31);
+                case WAVE -> water.wave(cue.point(), cue.other(), age, cue.ticks(), cue.mage());
+                case GEYSER -> water.geyser(cue.point(), age, cue.mage() * 5);
                 default -> {}
             }
         }
@@ -211,6 +287,17 @@ public final class MageView {
         lights.endBatch();
         stack.popPose();
         JOINTS.clear();
+    }
+
+    // ---------- Abyssal Tides ----------
+    private static void haul(TideView water, Moment moment, double age, float partial) {
+        if (!(world.getEntity(moment.cue.mage()) instanceof CorruptedMageEntity mage) || mage.casting() != CorruptedMageEntity.ANCHOR) { return; }
+        Vec3 hand = palm(mage.getId(), partial);
+        var flight = flight(moment, partial);
+        boolean pulled = moment.ended >= 0 && tick + partial - moment.ended > moment.wait;
+        water.chain(hand, flight.ring, moment.ended < 0 ? .1 : pulled ? 0 : moment.caught < 0 ? .5 : .25);
+        if (moment.ended < 0 && age <= moment.cue.ticks()) { water.trail(flight.ring.add(flight.way.scale(.6)), flight.way, age); }
+        if (moment.ended >= 0) { water.caught(moment.end, tick + partial - moment.ended, mage.getId()); }
     }
 
     // ---------- Ash Flame ----------

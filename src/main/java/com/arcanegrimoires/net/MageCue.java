@@ -19,11 +19,17 @@ import net.minecraft.world.phys.Vec3;
  * <li>METEOR: ground, (radius, height it falls from, 0), ticks until it lands.</li>
  * <li>AIM: nothing, the point aimed at, ticks until the discharge. Negative when he lost his aim.</li>
  * <li>DISCHARGE: from, to, nothing.</li>
+ * <li>ANCHOR_AIM: his feet, the way it will go, ticks until he throws it.</li>
+ * <li>ANCHOR: where it leaves from, velocity, ticks until he pulls.</li>
+ * <li>ANCHOR_HIT: where it stopped, nothing, ticks until he pulls. The id is whom it caught, or -1.</li>
+ * <li>TENTACLE: where it comes out, how far it reaches when it falls, ticks until it does.</li>
+ * <li>WAVE: where it starts, velocity, ticks it lasts.</li>
+ * <li>GEYSER: where he comes out.</li>
  * </ul>
- * The id tells apart the cinders of the same mage.
+ * The id tells apart the cinders and the tentacles of the same mage.
  */
 public record MageCue(Kind kind, int mage, int id, Vec3 point, Vec3 other, int ticks) implements CustomPacketPayload {
-    public enum Kind { CINDER, CINDER_HIT, WHIP, METEOR, AIM, DISCHARGE }
+    public enum Kind { CINDER, CINDER_HIT, WHIP, METEOR, AIM, DISCHARGE, ANCHOR_AIM, ANCHOR, ANCHOR_HIT, TENTACLE, WAVE, GEYSER }
 
     public static final Type<MageCue> ID = new Type<>(ArcaneGrimoires.id("mage_cue"));
     public static final StreamCodec<RegistryFriendlyByteBuf, MageCue> CODEC = StreamCodec.of((buf, cue) -> {

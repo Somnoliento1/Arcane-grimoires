@@ -126,7 +126,7 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::guard);
         EntityRendererRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinRenderer::shaman);
-        EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, ElementalMageRenderer::tide);
         EntityRendererRegistry.register(ArcaneEntities.ASH_MAGE, ElementalMageRenderer::ash);
         EntityRendererRegistry.register(ArcaneEntities.STONE_MAGE, ElementalMageRenderer::stone);
         EntityRendererRegistry.register(ArcaneEntities.THUNDER_MAGE, ElementalMageRenderer::thunder);

@@ -1,9 +1,9 @@
-"""Builds the corrupted mages of the other grimoires: model, texture and glow, all starting from the corrupted mage.
+"""Builds the corrupted mages: model, texture and glow, all starting from the first one that was made.
 
-They keep his body, his book and the names of his bones, so whatever poses him poses them too. Here his clothes are dyed
+geo/mago_corrupto.geo.json and its texture are no longer a mob of the game, only what the four of them come from. They keep his body, his book and the names of his bones, so whatever poses him poses them too. Here his clothes are dyed
 and each one gets the pieces that tell him apart. Their clips come out of blender/mages.py. Run this again after changing
-the corrupted mage. Usage:
-  python scripts/mage_assets.py [ash_mage stone_mage thunder_mage]
+that model. Usage:
+  python scripts/mage_assets.py [ash_mage stone_mage thunder_mage tide_mage]
 """
 import copy
 import json
@@ -19,6 +19,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/arc
 PX = 8            # Pixels of the sheet for each unit of the model.
 GRAIN = 2         # Pixels of the sheet for each visible one.
 WIDTH, FREE, HEIGHT = 128, 128, 160  # In units. The new pieces go below the sheet of the corrupted mage.
+TALL = {"tide_mage": 192}
 BOOK = 104        # The book is painted from this row on and keeps its colours.
 HAT = range(7, 17)
 
@@ -130,6 +131,38 @@ def cloth(rng, w, h, palette, torn=0, hem=None, trim=None):
     return np.clip(face, 0, 255), lit
 
 
+def bell(rng, w, h, palette, vein, lights=0.0, rim=0):
+    """Skin of a jellyfish: soft veins that run down it, freckles that glow and, below, a lit edge."""
+    face, lit = tones(rng, w, h, palette, .7), np.zeros((h, w), bool)
+    start = rng.randrange(4)
+    for x in range(w):
+        wave = .5 + .5 * math.cos((x + start) * math.tau / 5)
+        face[:, x] = face[:, x] * (.86 + .2 * wave) + np.array(vein) * .16 * wave
+    face *= np.linspace(1.12, .86, h)[:, None, None]
+    for _ in range(round(w * h * lights)):
+        x, y = rng.randrange(w), rng.randrange(h)
+        face[y, x], lit[y, x] = vein, True
+    if rim:
+        face[-rim:] = np.array(vein) * np.array([.8 + .2 * rng.random() for _ in range(w)])[None, :, None]
+        lit[-rim:] = True
+    return np.clip(face, 0, 255), lit
+
+
+def ribbon(rng, w, h, top, tip, light=.3):
+    """A strand that narrows, with ruffled sides and a tip that glows."""
+    face, lit = np.zeros((h, w, 4)), np.zeros((h, w), bool)
+    phase = rng.random() * 6
+    for y in range(h):
+        t = y / max(1, h - 1)
+        for x in range(w):
+            if w > 3 and x in (0, w - 1) and math.sin(y * 1.25 + phase + (x > 0) * 2) > .25:
+                continue
+            shade = (.88 + .2 * rng.random()) * (1.1 if x == w // 2 else 1)
+            face[y, x] = [*np.clip((np.array(top) + (np.array(tip) - np.array(top)) * t ** 1.4) * shade, 0, 255), 255]
+            lit[y, x] = t > 1 - light
+    return face, lit
+
+
 CHAR = [(37, 31, 29), (43, 36, 33), (50, 42, 38), (58, 48, 43)]
 SLATE = [(104, 98, 91), (117, 111, 101), (128, 120, 109), (140, 131, 119)]
 WINE = [(24, 14, 19), (33, 18, 24), (44, 22, 29), (56, 28, 35)]
@@ -137,6 +170,10 @@ MOSS = [(74, 92, 44), (92, 112, 52), (60, 78, 40)]
 EMBER, HOT = (255, 122, 24), (255, 214, 110)
 AMBER, HONEY = (196, 104, 20), (255, 226, 128)
 CRIMSON, ROSE = (196, 12, 36), (255, 96, 108)
+JELLY = [(18, 52, 78), (22, 66, 92), (28, 82, 106), (34, 98, 118)]
+GLOW = (118, 246, 232)
+RUST = [(74, 58, 52), (88, 70, 60), (102, 80, 66), (120, 74, 50)]
+REEF = [(196, 66, 74), (214, 84, 82), (232, 108, 94)]
 STYLES = {
     "char": lambda r, w, h: rock(r, w, h, CHAR, crack=EMBER, amount=.75),
     "iron": lambda r, w, h: rock(r, w, h, [(48, 41, 40), (60, 51, 48), (72, 61, 55)], amount=.2),
@@ -158,6 +195,23 @@ STYLES = {
     "spark": lambda r, w, h: crystal(r, w, h, CRIMSON, ROSE),
     "hat": lambda r, w, h: ramp(r, w, h, (40, 20, 28), (58, 24, 34)),
     "hat_band": lambda r, w, h: rock(r, w, h, [(150, 18, 36), (182, 24, 44)], amount=0),
+    "bell": lambda r, w, h: bell(r, w, h, JELLY, GLOW, .02),
+    "bell_top": lambda r, w, h: bell(r, w, h, JELLY[1:], GLOW, .035),
+    "bell_rim": lambda r, w, h: bell(r, w, h, JELLY, GLOW, .03, 2),
+    "gills": lambda r, w, h: bell(r, w, h, [(70, 34, 92), (92, 44, 112), (112, 58, 130)], (214, 128, 226), .05),
+    "frill": lambda r, w, h: ribbon(r, w, h, (34, 98, 118), GLOW, .4),
+    "strand": lambda r, w, h: ribbon(r, w, h, (40, 104, 126), (70, 170, 178), 0),
+    "strand_tip": lambda r, w, h: ribbon(r, w, h, (70, 170, 178), GLOW, .55),
+    "veil": lambda r, w, h: ribbon(r, w, h, (104, 52, 124), (150, 80, 166), 0),
+    "veil_tip": lambda r, w, h: ribbon(r, w, h, (150, 80, 166), (236, 170, 240), .3),
+    "rust": lambda r, w, h: rock(r, w, h, RUST, moss=[(52, 104, 96), (44, 88, 86)], amount=.2),
+    "chain": lambda r, w, h: rock(r, w, h, RUST, amount=.1),
+    "reef": lambda r, w, h: rock(r, w, h, REEF, amount=.1),
+    "reef_tip": lambda r, w, h: ramp(r, w, h, (232, 108, 94), (255, 206, 176)),
+    "barnacle": lambda r, w, h: rock(r, w, h, [(150, 148, 134), (172, 168, 150), (194, 188, 168)], amount=.3),
+    "eye": lambda r, w, h: crystal(r, w, h, (150, 240, 226), (236, 255, 246)),
+    "hole": lambda r, w, h: rock(r, w, h, [(26, 30, 38), (36, 42, 50)], amount=0),
+    "weed": lambda r, w, h: ribbon(r, w, h, (38, 86, 62), (84, 138, 76), 0),
 }
 
 
@@ -165,8 +219,9 @@ class Sheet:
     """Where the faces of the new pieces go."""
 
     def __init__(self, name, base):
-        self.pixels = np.zeros((HEIGHT * PX, WIDTH * PX, 4))
-        self.light = np.zeros((HEIGHT * PX, WIDTH * PX), bool)
+        self.height = TALL.get(name, HEIGHT)
+        self.pixels = np.zeros((self.height * PX, WIDTH * PX, 4))
+        self.light = np.zeros((self.height * PX, WIDTH * PX), bool)
         self.pixels[:base.shape[0]] = base
         self.rng = random.Random(name)
         self.x, self.y, self.tall = 0, FREE, 0
@@ -176,7 +231,7 @@ class Sheet:
         wide, high = cols * GRAIN / PX, rows * GRAIN / PX
         if self.x + wide > WIDTH:
             self.x, self.y, self.tall = 0, self.y + self.tall + .25, 0
-        assert self.y + high <= HEIGHT, "the sheet is full"
+        assert self.y + high <= self.height, "the sheet is full"
         face, lit = STYLES[style](self.rng, cols, rows)
         if face.shape[-1] == 3:
             face = np.concatenate([face, np.full(face.shape[:2] + (1,), 255.0)], -1)
@@ -202,6 +257,8 @@ class Sheet:
 
 def bone(name, parent, pivot, cubes=(), turn=None):
     made = {"name": name, "parent": parent, "pivot": list(pivot)}
+    if parent is None:
+        del made["parent"]
     if turn:
         made["rotation"] = list(turn)
     if cubes:
@@ -331,7 +388,63 @@ def thunder(sheet, bones):
     return made
 
 
+# ---------- Mareas Abisales: drowned long ago. A jellyfish took him for a reef and he fights with the anchor that sank him ----------
+def tide(sheet, bones):
+    c = sheet.cube
+    bones["head"]["cubes"] = [cube for i, cube in enumerate(bones["head"]["cubes"]) if i not in HAT]
+    x, z = .2, .5
+    box = lambda style, w, y, h, d=None, **faces: c(style, (x - w / 2, y, z - (d or w) / 2), (w, h, d or w), **faces)
+    made = [bone("medusa", "head", (x, 22.2, z), [
+        box("bell_rim", 9.8, 22.3, 1.2, up="bell_top", down="gills"), box("bell", 8.8, 23.4, 1.5, up="bell_top", down="gills"),
+        box("bell", 7.2, 24.8, 1.4, up="bell_top", down="gills"), box("bell_top", 5, 26.1, 1, down="gills"), box("bell_top", 2.6, 27, .5, down="gills")], (5, 0, 0))]
+    # The skirt of the bell, one frill on each side.
+    for name, at, turn in (("frente", (x, 22.4, z - 4.7), 0), ("atras", (x, 22.4, z + 4.7), 0), ("der", (x - 4.7, 22.4, z), 90), ("izq", (x + 4.7, 22.4, z), 90)):
+        short = .8 if name == "frente" else 1.9
+        made.append(bone("volado_" + name, "medusa", at, [c("frill", (at[0] - 4.6, 22.4 - short, at[2] - .05), (9.2, short, .1), (0, turn, 0), list(at))]))
+    # Its arms hang behind him down to the knees; the thin strands, at the sides.
+    for i, (px, pz, w, long, styles) in enumerate(((-2.2, 3.7, 1.8, 5.4, "veil"), (.2, 4.2, 2.2, 6.6, "veil"), (2.6, 3.7, 1.8, 5.9, "veil"),
+                                                  (-4.1, 2.9, 1, 5, "strand"), (4.5, 2.9, 1, 5, "strand"), (-4.3, -1.2, .9, 3.4, "strand"), (4.7, -1.2, .9, 3.4, "strand"))):
+        name, y = f"hebra_{i + 1}", 22.4
+        plane = lambda style, top, size: [c(style, (px - w / 2, top - size, pz - .05), (w, size, .1))] + (
+            [c(style, (px - w / 2, top - size, pz - .05), (w, size, .1), (0, 90, 0))] if styles == "strand" else [])
+        made += [bone(name, "medusa", (px, y, pz), plane(styles, y, long)),
+                 bone(name + "_baja", name, (px, y - long, pz), plane(styles + "_tip", y - long, long * .95))]
+    made.append(bone("ojos", "head", (x, 19.9, -1.5), [c("eye", (x + side * 1.15 - .5, 19.7, -1.42), (1, .5, .1), (0, 0, side * 16)) for side in (-1, 1)]))
+    # A reef on one shoulder and barnacles on the other.
+    twig = lambda px, py, pz, w, h, turn, tip=False: c("reef_tip" if tip else "reef", (px - w / 2, py, pz - w / 2), (w, h, w), turn, [px, py, pz])
+    made += [
+        bone("coral", "left-arm", (4.3, 18, .8), [
+            c("barnacle", (2.8, 17.2, -1), (3.7, 1.6, 3.7), (0, 0, -14)), c("reef", (4.3, 17.7, -.5), (2.2, 1.2, 2.6), (0, 12, -20)),
+            twig(5.4, 18.2, .7, 1, 2.6, (0, 0, -34)), twig(6.8, 20.1, .7, .7, 2.3, (0, 0, -8), True), twig(6.5, 19.7, .7, .7, 2, (0, 0, -74), True),
+            twig(5.9, 17.9, 1.9, .8, 2.8, (26, 0, -48), True), twig(6.1, 17.8, -.5, .8, 2.4, (-26, 0, -54), True), twig(6.1, 17, .8, .7, 1.8, (0, 0, -96), True)]),
+        bone("percebes", "right-arm2", (-3.9, 18, .8), [
+            c("barnacle", (-5.6, 17.6, -.9), (3.4, 1.2, 3.5), (0, 0, 10)), c("barnacle", (-5.8, 18.2, -.6), (1.6, 1.5, 1.6), (0, 0, 18), up="hole"),
+            c("barnacle", (-4.2, 18.6, .6), (1.3, 1.2, 1.3), (12, 20, 0), up="hole"), c("barnacle", (-5.7, 16.4, 1.2), (1.1, 1.2, 1.1), (0, 0, 60), up="hole"),
+            c("weed", (-5.6, 13.6, 2.3), (2.2, 4.4, .1))]),
+        bone("cadena", "torso", (.2, 14, -1), [c("chain", (-2.45 + i * .78, 16.9 - i * .92, -1.75 - .1 * (i % 2)), (1.05, .62, .5), (0, 0, -48 + 84 * (i % 2))) for i in range(7)]
+             + [c("chain", (-2.45 + i * .78, 16.9 - i * .92, 2.15 + .1 * (i % 2)), (1.05, .62, .5), (0, 0, -48 + 84 * (i % 2))) for i in range(7)]),
+        bone("algas_frente", "skirt-front", (.2, 9.7, -1.5), [c("weed", (-2.4, 3.6, -1.75), (1.8, 6, .1)), c("weed", (1.4, 5, -1.75), (1.4, 4.6, .1))]),
+        bone("algas_atras", "skirt-back", (.2, 9.7, 2.5), [c("weed", (-1.9, 2.8, 2.55), (4.4, 6.8, .1))]),
+    ]
+    # The anchor he holds, and the same one when it flies: that one hangs from nothing, so that the game can put it where it is.
+    held = anchor(c, -3.7, 9.8, .8)
+    free = [{**cube, **{key: [round(v - o, 4) for v, o in zip(cube[key], (-3.7, 9.8, .8))] for key in ("origin", "pivot") if key in cube}} for cube in held]
+    made += [bone("ancla", "right-forearm", (-3.7, 9.8, .8), held, (0, 72, 0)), bone("ancla_viva", None, (0, 0, 0), free)]
+    return made
+
+
+def anchor(c, x, y, z):
+    """It hangs from its ring, which is what he holds."""
+    at = lambda dx, dy, dz: (x + dx, y + dy, z + dz)
+    return [c("rust", at(-.8, -.9, -.2), (1.6, .4, .4)), c("rust", at(-.8, .3, -.2), (1.6, .4, .4)), c("rust", at(-.8, -.6, -.2), (.4, 1, .4)), c("rust", at(.4, -.6, -.2), (.4, 1, .4)),
+            c("rust", at(-.45, -7.6, -.45), (.9, 6.8, .9)), c("rust", at(-.35, -2.4, -2), (.7, .7, 4)),
+            c("rust", at(-3.1, -7.9, -.5), (3.2, 1.1, 1), (0, 0, 24), list(at(0, -7.4, 0))), c("rust", at(-.1, -7.9, -.5), (3.2, 1.1, 1), (0, 0, -24), list(at(0, -7.4, 0))),
+            c("rust", at(-3.8, -6.7, -.6), (1.3, 1.9, 1.2), (0, 0, -32)), c("rust", at(2.5, -6.7, -.6), (1.3, 1.9, 1.2), (0, 0, 32)),
+            c("barnacle", at(.1, -5.6, -.7), (.8, .9, .6), (0, 0, 30)), c("weed", at(-.2, -8.2, .5), (1.5, 3.4, .1))]
+
+
 MAGES = {
+    "tide_mage": (tide, {"cloth": (196, .5, .98), "lining": (288, .42, 1.1), "trim": (174, .34, .86), "glow": (174, .55, 1.25), "bone": (170, .14, .86)}),
     "ash_mage": (ash, {"cloth": (16, .34, .74), "lining": (10, .84, 1.5), "trim": (27, .92, .92), "glow": (42, .72, 1.25), "bone": (22, .2, .52)}),
     "stone_mage": (stone, {"cloth": (32, .4, 1.12), "lining": (74, .46, 1.05), "trim": (37, .78, .82), "glow": (43, .7, 1.25), "bone": (38, .2, .88)}),
     "thunder_mage": (thunder, {"cloth": (346, .5, .62), "lining": (350, .88, 1.55), "trim": (352, .86, .86), "glow": (354, .5, 1.25), "bone": (350, .05, .92)}),
@@ -345,7 +458,7 @@ def main():
         dress, colours = MAGES[name]
         geo = copy.deepcopy(source)
         shape = geo["minecraft:geometry"][0]
-        shape["description"].update(identifier="geometry." + name, texture_width=WIDTH, texture_height=HEIGHT, visible_bounds_width=4, visible_bounds_height=4)
+        shape["description"].update(identifier="geometry." + name, texture_width=WIDTH, texture_height=TALL.get(name, HEIGHT), visible_bounds_width=4, visible_bounds_height=4)
         base, glow = dye(skin, colours)
         sheet = Sheet(name, base)
         sheet.light[:glow.shape[0]] = glow
@@ -357,7 +470,7 @@ def main():
         light = np.where(sheet.light[..., None] & (pixels[..., 3:] > 0), pixels, 0).astype(np.uint8)
         for suffix, image in (("", pixels), ("_glowmask", light)):
             Image.fromarray(image).save(ASSETS / f"textures/entity/{name}{suffix}.png", optimize=True)
-        print(name, "used up to row", math.ceil(sheet.y + sheet.tall), "of", HEIGHT)
+        print(name, "used up to row", math.ceil(sheet.y + sheet.tall), "of", sheet.height)
 
 
 if __name__ == "__main__":

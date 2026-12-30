@@ -80,11 +80,6 @@ public final class Cast {
     public double radius(double base) { return base * radiusScale; }
     double radiusSquared(double base) { return radius(base) * radius(base); }
 
-    Cast(CorruptedMageEntity mage, LivingEntity target, AbstractGrimoire book) {
-        this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(),
-                CorruptedMageEntity.SPELL_DAMAGE_SCALE, 1);
-    }
-
     Cast(ElementalMageEntity mage, LivingEntity target, AbstractGrimoire book) {
         this(null, mage, book, -1, target.getBoundingBox().getCenter().subtract(mage.getEyePosition()).normalize(), 1, 1);
     }

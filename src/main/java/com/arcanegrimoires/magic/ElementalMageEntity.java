@@ -1,7 +1,6 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.Grimoires;
-import com.arcanegrimoires.magic.CorruptedMageEntity.BookPhase;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -47,12 +46,13 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * A corrupted mage of one of the other grimoires. He opens his book as the first one does, but every spell is a clip made
- * in Blender: he stops, the clip plays and {@link #act} does what has to happen on each of its ticks.
+ * A corrupted mage. He opens his book when he sees someone to fight, and every spell of his is a clip made in Blender: he stops, the clip plays and {@link #act} does what has to happen on each of its ticks.
  */
 public abstract class ElementalMageEntity extends Monster implements GeoEntity, GrimoireMage {
     /** @param clip name in the animation file; @param ticks how long it is; @param cooldown ticks until he can repeat it, from its end */
     protected record Technique(String clip, int ticks, int cooldown) {}
+
+    public enum BookPhase { CLOSED, OPENING, OPEN, CLOSING }
 
     public static final double SIGHT = 24;
     private static final int OPEN_TICKS = 40, CLOSE_TICKS = 24, STAGGER_REST = 30;

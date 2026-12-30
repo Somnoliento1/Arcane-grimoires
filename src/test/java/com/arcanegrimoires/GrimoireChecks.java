@@ -32,7 +32,6 @@ public final class GrimoireChecks {
         RitualSequenceChecks.verify();
         verifySpellSets();
         verifyLottery();
-        verifyMageArsenal();
         verifyPersistence();
         verifyRebinding();
         verifyManifestFocus();
@@ -60,29 +59,6 @@ public final class GrimoireChecks {
         com.arcanegrimoires.client.vfx.BlenderClipChecks.verify();
         com.arcanegrimoires.magic.MageChecks.verify();
         System.out.println("Verificadas 96 técnicas, textos de interfaz, ritual de 12 tomos únicos, órbita ritual, portación doble, guardado, terreno y portales.");
-    }
-
-    private static void verifyMageArsenal() {
-        var random = RandomSource.create(0xBA51CA);
-        int[] counts = new int[8];
-        for (int draw = 0; draw < 100000; draw++) {
-            int mask = com.arcanegrimoires.magic.MageArsenal.roll(random);
-            require(com.arcanegrimoires.magic.MageArsenal.valid(mask), "A mage must have three distinct spells");
-            for (int slot = 0; slot < 8; slot++) {
-                if ((mask & (1 << slot)) != 0) counts[slot]++;
-            }
-        }
-        for (int count : counts) require(count > 0, "All eight spells must be obtainable");
-        require(counts[7] >= 850 && counts[7] <= 1150, "Ultimate should occur around one percent");
-        require(counts[3] > counts[4] && counts[4] > counts[5] && counts[5] > counts[6], "Advanced spells must be rarer");
-        for (int seed = 0; seed < 10000; seed++) {
-            long variedSeed = seed * 7654321L;
-            boolean expected = RandomSource.create(variedSeed).nextInt(100) == 0;
-            int mask = com.arcanegrimoires.magic.MageArsenal.roll(RandomSource.create(variedSeed));
-            require(((mask & com.arcanegrimoires.magic.MageArsenal.ULTIMATE) != 0) == expected,
-                    "The ultimate must use exactly one independent 1-in-100 draw");
-        }
-        System.out.println("Arsenales de mago verificados: " + Arrays.toString(counts));
     }
 
     private static void verifyRitualOrder() {

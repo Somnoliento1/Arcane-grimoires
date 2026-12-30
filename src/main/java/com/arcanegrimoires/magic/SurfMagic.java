@@ -27,7 +27,6 @@ public final class SurfMagic {
     private static final net.minecraft.resources.ResourceLocation STEP = ArcaneGrimoires.id("surf_step");
     private static final Map<ServerPlayer, Hold> HOLDS = new IdentityHashMap<>();
     private static final Map<ServerPlayer, Dash> DASHES = new IdentityHashMap<>();
-    private static final Set<LivingEntity> MAGE_DASHES = Collections.newSetFromMap(new IdentityHashMap<>());
     private record Hold(long start, net.minecraft.server.level.ServerLevel level, int active) {}
     private SurfMagic() {}
     public static boolean isSpell(AbstractGrimoire book, int slot) {
@@ -108,7 +107,6 @@ public final class SurfMagic {
         c.fail("message.arcane_grimoires.surf.surface");
     }
     public static void dash(Cast c) {
-        if (c.player == null) { mageDash(c); return; }
         if (c.player.isPassenger() || DASHES.containsKey(c.player)) { c.fail("message.arcane_grimoires.surf.riding"); return; }
         Dash dash = new Dash(c); DASHES.put(c.player,dash);
         var step = c.player.getAttribute(Attributes.STEP_HEIGHT);
@@ -122,59 +120,6 @@ public final class SurfMagic {
         MagicRuntime.schedule(c.player,DURATION,dash::tick,dash::finish,false);
     }
 
-    public static boolean mageDashing(LivingEntity mage) { return MAGE_DASHES.contains(mage); }
-
-    /** The mob uses the existing wave as a short, controlled evasive burst. */
-    private static void mageDash(Cast cast) {
-        var mage = (CorruptedMageEntity) cast.caster;
-        if (mage.isPassenger() || MAGE_DASHES.contains(mage)) { cast.fail("message.arcane_grimoires.surf.active"); return; }
-        Vec3 away = cast.forward.scale(-1);
-        Vec3 heading = Vec3.ZERO;
-        for (Vec3 direction : List.of(away, cast.right, cast.right.scale(-1))) {
-            if (safeMageStep(cast, direction)) { heading = direction; break; }
-        }
-        if (heading.lengthSqr() < .01) { cast.fail("message.arcane_grimoires.dodge.space"); return; }
-        Vec3 travel = heading;
-        float yaw = (float) Math.toDegrees(Math.atan2(-travel.x, travel.z));
-        mage.setYRot(yaw);
-        mage.setYBodyRot(yaw);
-        mage.getNavigation().stop();
-        MAGE_DASHES.add(mage);
-        Set<UUID> struck = new HashSet<>();
-        cast.sound(SoundEvents.PLAYER_SPLASH_HIGH_SPEED,mage.position(),1.05F,1.05F);
-        ArcaneVisuals.surf(cast,0,0);
-        cast.schedule(12, age -> {
-            if (!safeMageStep(cast,travel)) return false;
-            mage.getNavigation().stop();
-            mage.setYRot(yaw);
-            mage.setYBodyRot(yaw);
-            Vec3 at=mage.position();
-            double surface=SurfSurface.waterline(cast.level,at,mage,6,3);
-            cast.move(mage,travel.scale(.86).add(0,SurfSurface.dashRise(mage,surface),0));
-            mage.clearFire();
-            mage.resetFallDistance();
-            for(var enemy:cast.level.getEntitiesOfClass(LivingEntity.class,mage.getBoundingBox().expandTowards(travel.scale(1.15)).inflate(.8),cast::enemy)) {
-                if (cast.clip(mage.getEyePosition(),enemy.getBoundingBox().getCenter()).distanceToSqr(enemy.getBoundingBox().getCenter())>.01) continue;
-                if(struck.add(enemy.getUUID())) { cast.magicDamage(enemy,4); cast.push(enemy,travel.scale(.76).add(0,.18,0)); }
-            }
-            cast.particles(ParticleTypes.SPLASH,at.add(travel.scale(.8)),14,.6,.14);
-            cast.particles(ParticleTypes.BUBBLE_POP,at,7,.5,.08);
-            if(age%3==0)ArcaneVisuals.surf(cast,age+1,0);
-            return true;
-        },()->{
-            MAGE_DASHES.remove(mage);
-            if(cast.validCaster())cast.move(mage,mage.getDeltaMovement().multiply(.25,1,.25));
-            ArcaneVisuals.surf(cast,-1,0);
-        },false);
-    }
-
-    private static boolean safeMageStep(Cast cast, Vec3 direction) {
-        var mage=cast.caster;
-        Vec3 next=mage.position().add(direction.scale(.95));
-        if (!cast.level.hasChunkAt(BlockPos.containing(next)) || !cast.level.noBlockCollision(mage,mage.getBoundingBox().move(direction.scale(.95)))) return false;
-        return Double.isFinite(SurfSurface.waterline(cast.level,next,mage,3,3))
-                || cast.level.clip(new ClipContext(next.add(0,.1,0),next.add(0,-1.5,0),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mage)).getType()==HitResult.Type.BLOCK;
-    }
     private static final class Dash {
         final Cast c; final Set<UUID> hit = new HashSet<>();
         Vec3 previous; float yaw, bank, input; int inputAge = -100; boolean finished;

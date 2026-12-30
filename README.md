@@ -108,15 +108,16 @@ Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts
 
 ## Magos corruptos
 
-Al Mago corrupto original, que usa Mareas Abisales, se suman tres con otros grimorios. Los tres llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
+Son cuatro, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
 
 | Mago | Vida | Dónde aparece | Hechizos |
 | --- | --- | --- | --- |
+| **Mago corrupto** (Mareas Abisales) | 45 | Llanuras, bosques, taigas, costas y pantanos | Un ahogado con una medusa de sombrero. Tira un ancla que te engancha y te arrastra, llama tres tentáculos que caen sobre la franja marcada en el piso, manda una ola que se salta y se vuelve un charco para escapar o salir debajo tuyo. Ninguno de sus hechizos es de los jugadores |
 | **De ceniza** (Llama Ceniza) | 45 | Desiertos, badlands y sabanas | Tres brasas seguidas, un meteorito que marca el piso antes de caer y un látigo de fuego si te acercás |
 | **De roca** (Roca Primordial) | 70 | Montañas, praderas y arboledas de cerezos | Una hilera de púas, una roca arrancada del suelo, un puñetazo al piso que se esquiva saltando y una coraza de tres piedras: cada una frena un golpe |
-| **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el Mago corrupto original, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |
+| **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el de Mareas Abisales, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |
 
-Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_ash_mage.json`, `has_stone_mage.json` y `has_thunder_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, y las animaciones, de `blender/mages.py`. Para probarlos hay huevos generadores en el modo creativo, o `/summon arcane_grimoires:ash_mage`, `stone_mage` y `thunder_mage`.
+Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json` y `has_thunder_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos hay huevos generadores en el modo creativo, o `/summon arcane_grimoires:corrupted_mage`, `ash_mage`, `stone_mage` y `thunder_mage`.
 
 ## Coliseo en ruinas
 

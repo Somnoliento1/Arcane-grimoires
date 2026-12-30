@@ -15,7 +15,7 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `crush/` | Colapso Gravitacional Supremo: cómo flota y queda aplastado cada cuerpo entre las dos mitades | `colapso.py` con `cuerpos` |
 | `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
-| `animations/ash_mage`, `stone_mage`, `thunder_mage` | Los magos corruptos de ceniza, de roca y del rayo | `mages.py` |
+| `animations/ash_mage`, `stone_mage`, `thunder_mage`, `tide_mage` | Los magos corruptos de ceniza, de roca, del rayo y de Mareas Abisales | `mages.py` |
 
 `shock.py`, `crimson.py` y `mages.py` funcionan distinto: las poses están escritas en el mismo archivo. Se cambian ahí y, con `pip install bpy`,
 `python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender.
