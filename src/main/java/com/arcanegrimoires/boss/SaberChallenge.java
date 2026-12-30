@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -97,7 +98,7 @@ public final class SaberChallenge {
             }
         }
         com.arcanegrimoires.duel.Duels.record(player, STEEL_GRIMOIRE);
-        hint(player, "reward");
+        SaberBossEntity.announce(player, Component.empty(), Component.translatable("message.arcane_grimoires.saber.reward").withStyle(ChatFormatting.GOLD));
     }
 
     /** Somebody touched the Grail. Saber comes to the middle of the hall, or next to the player where there is no castle. */

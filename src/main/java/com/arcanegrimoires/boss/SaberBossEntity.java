@@ -145,7 +145,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     private boolean released, steppedBack;
     /** Whether she has jumped away to come back with a thrust. */
     private boolean lunges;
-    private int shieldTicks, cracks, deflected;
+    private int shieldTicks, cracks, deflected, told;
     /** Ticks that her rival has been out of the reach of the sword. */
     private int above;
     private int challengerAway;
@@ -828,11 +828,13 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     }
 
     private void announce(ServerLevel level, Component title, Component subtitle) {
-        for (ServerPlayer player : duelists(level)) {
-            player.connection.send(new ClientboundSetTitlesAnimationPacket(5, 28, 12));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
-            player.connection.send(new ClientboundSetTitleTextPacket(title));
-        }
+        for (ServerPlayer player : duelists(level)) announce(player, title, subtitle);
+    }
+
+    static void announce(ServerPlayer player, Component title, Component subtitle) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(5, 28, 12));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(subtitle));
+        player.connection.send(new ClientboundSetTitleTextPacket(title));
     }
 
     // Being hit.
@@ -914,7 +916,10 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             attacker.knockback(.45, -way.x, -way.z);
             attacker.hurtMarked = true;
         }
-        if (attacker instanceof ServerPlayer player) player.displayClientMessage(Component.translatable("message.arcane_grimoires.saber.shield"), true);
+        if (attacker instanceof ServerPlayer player && tickCount - told > 100) {
+            told = tickCount;
+            announce(player, Component.empty(), Component.translatable("message.arcane_grimoires.saber.behind"));
+        }
     }
 
     /** A blow from behind while Avalon covers her. */
