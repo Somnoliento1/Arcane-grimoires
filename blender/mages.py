@@ -770,7 +770,7 @@ def main():
             ticks, loops = rig.animate(clip, scene)
             bones = {}
             for bone, (moves, turns) in rig.sample(ticks, scene).items():
-                parts = {"rotation": channel(turns, .06, None if loops else 60 if bone == "aro" else 360), "position": channel(moves, .012)}
+                parts = {"rotation": channel(turns, .06, None if loops else 60 if bone in ("halo", "aro") else 360), "position": channel(moves, .012)}
                 if bone == B and (name, clip) in SQUASH:
                     parts["scale"] = rig.squash(SQUASH[name, clip])
                 if any(parts.values()):
