@@ -178,7 +178,7 @@ public final class PlungeView {
         /** Whether it ends stretched out along the wall, on its face or on its back, and not on all fours on it. */
         private boolean stretches(LivingEntity entity) {
             var path = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getPath();
-            var name = BlenderClip.shared(FOLDER, path.equals("corrupted_mage") ? "mago_corrupto" : path);
+            var name = BlenderClip.shared(FOLDER, entity instanceof com.arcanegrimoires.magic.GrimoireMage ? "mago_corrupto" : path);
             var clip = name == null ? null : BlenderClip.of(FOLDER, name);
             return clip == null ? body.height() > body.width() * 1.7 : clip.has("espalda choca");
         }

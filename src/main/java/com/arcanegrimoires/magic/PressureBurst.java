@@ -63,7 +63,6 @@ public final class PressureBurst {
         int step,redirectDelay;
         Jet(Cast cast,DamageSource source,int shot,Vec3 origin,Vec3 direction){
             this.cast=cast;this.source=source;this.shot=shot;this.cursor=origin;this.direction=direction;
-            if(cast.player==null)remaining=CorruptedMageEntity.ATTACK_RANGE;
         }
         boolean advance(){
             double travel=stepLength(remaining);if(travel<=1e-6)return false;

@@ -26,6 +26,8 @@ public final class BubblePrison {
     public static final int FIRST_HEAD=LAUNCH+MAIN, SECOND_HEAD=FIRST_HEAD+HEAD, END=SECOND_HEAD+HEAD;
     public static final double LIFT=2.2;
     public static final float DPS=3F;
+    /** Ticks a mob can hold someone: less than a third of what a player does, and nothing stays on the head. */
+    public static final int MOB_HOLD=20;
     private static final Map<LivingEntity,BubblePrison> ACTIVE=new IdentityHashMap<>();
     private static long nextId;
     private final long id=++nextId;
@@ -87,6 +89,7 @@ public final class BubblePrison {
     private boolean advance(int age){
         if(closed)return false;
         if(!valid()){close(false);return false;}
+        if(cast.player==null&&age>=LAUNCH+MOB_HOLD){close(true);return false;}
         if(age==LAUNCH){
             sealed=true;originalAir=target.getAirSupply();base=target.position();
             target.stopRiding();target.ejectPassengers();target.stopUsingItem();

@@ -142,7 +142,7 @@ public final class ArcaneVisuals {
     }
 
     public static void iceShell(Cast cast, int targetId, int ticks) {
-        sendNear(cast,cast.player.position(),64,new IceCue(targetId,IceEffect.FROZEN,Vec3.ZERO,new Vec3(0,ticks,0)));
+        sendNear(cast,cast.caster.position(),64,new IceCue(targetId,IceEffect.FROZEN,Vec3.ZERO,new Vec3(0,ticks,0)));
     }
 
     public static void sculpt(ServerPlayer player, int charges, int ticks) {

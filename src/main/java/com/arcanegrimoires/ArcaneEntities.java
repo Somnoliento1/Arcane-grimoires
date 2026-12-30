@@ -20,6 +20,38 @@ public final class ArcaneEntities {
             ArcaneGrimoires.id("corrupted_mage"), EntityType.Builder.of(CorruptedMageEntity::new,MobCategory.MONSTER)
                     .sized(.6F,1.95F).clientTrackingRange(10).updateInterval(2)
                     .build(ArcaneGrimoires.ID+":corrupted_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.AshMageEntity> ASH_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("ash_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.AshMageEntity::new, MobCategory.MONSTER)
+                    .sized(.65F, 2).fireImmune().clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":ash_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.StoneMageEntity> STONE_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("stone_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.StoneMageEntity::new, MobCategory.MONSTER)
+                    .sized(.95F, 2.4F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":stone_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.ThunderMageEntity> THUNDER_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("thunder_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.ThunderMageEntity::new, MobCategory.MONSTER)
+                    .sized(.6F, 2.05F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":thunder_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.GaleMageEntity> GALE_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("gale_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.GaleMageEntity::new, MobCategory.MONSTER)
+                    .sized(.6F, 2).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":gale_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.ThornMageEntity> THORN_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("thorn_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.ThornMageEntity::new, MobCategory.MONSTER)
+                    .sized(.75F, 2.2F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":thorn_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.FrostMageEntity> FROST_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("frost_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.FrostMageEntity::new, MobCategory.MONSTER)
+                    .sized(.7F, 2.2F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":frost_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.ShadowMageEntity> SHADOW_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("shadow_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.ShadowMageEntity::new, MobCategory.MONSTER)
+                    .sized(.65F, 2.1F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":shadow_mage"));
+    public static final EntityType<com.arcanegrimoires.magic.SteelMageEntity> STEEL_MAGE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("steel_mage"), EntityType.Builder.of(com.arcanegrimoires.magic.SteelMageEntity::new, MobCategory.MONSTER)
+                    .sized(.75F, 2.1F).clientTrackingRange(10).updateInterval(2)
+                    .build(ArcaneGrimoires.ID + ":steel_mage"));
     public static final EntityType<GoblinEntity> GOBLIN = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("goblin"), EntityType.Builder.of(GoblinEntity::new, MobCategory.MONSTER)
                     .sized(.55F, 1.15F).clientTrackingRange(8).updateInterval(2)

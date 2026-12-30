@@ -87,6 +87,7 @@ public final class ArcaneClient implements ClientModInitializer {
             SPELL_KEYS[i] = key("key.arcane_grimoires.slot_" + i, defaults[i]);
         }
         ArcaneScene.register();
+        com.arcanegrimoires.client.vfx.MageView.register();
         ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override public ResourceLocation getFabricId() { return ArcaneGrimoires.id("blender_clips"); }
             @Override public void onResourceManagerReload(ResourceManager resources) { BlenderClip.forget(); }
@@ -128,7 +129,15 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GRIMOIRE_MIMIC, GrimoireMimicRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.GOBLIN, GoblinRenderer::guard);
         EntityRendererRegistry.register(ArcaneEntities.GOBLIN_SHAMAN, GoblinRenderer::shaman);
-        EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, CorruptedMageRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_MAGE, ElementalMageRenderer::tide);
+        EntityRendererRegistry.register(ArcaneEntities.ASH_MAGE, ElementalMageRenderer::ash);
+        EntityRendererRegistry.register(ArcaneEntities.STONE_MAGE, ElementalMageRenderer::stone);
+        EntityRendererRegistry.register(ArcaneEntities.THUNDER_MAGE, ElementalMageRenderer::thunder);
+        EntityRendererRegistry.register(ArcaneEntities.GALE_MAGE, ElementalMageRenderer::gale);
+        EntityRendererRegistry.register(ArcaneEntities.THORN_MAGE, ElementalMageRenderer::thorn);
+        EntityRendererRegistry.register(ArcaneEntities.FROST_MAGE, ElementalMageRenderer::frost);
+        EntityRendererRegistry.register(ArcaneEntities.SHADOW_MAGE, ElementalMageRenderer::shadow);
+        EntityRendererRegistry.register(ArcaneEntities.STEEL_MAGE, ElementalMageRenderer::steel);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);
