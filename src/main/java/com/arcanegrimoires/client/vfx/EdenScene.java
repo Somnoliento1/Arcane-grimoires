@@ -2,6 +2,7 @@ package com.arcanegrimoires.client.vfx;
 
 import com.arcanegrimoires.magic.EdenGarden;
 import com.arcanegrimoires.magic.EdenFlora;
+import com.arcanegrimoires.magic.EdenHarvest;
 import com.arcanegrimoires.magic.EdenTrunkCollision;
 import com.arcanegrimoires.magic.ThornWoodSpecies;
 import com.arcanegrimoires.net.ArcaneVisuals;
@@ -12,6 +13,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -33,9 +35,47 @@ public final class EdenScene {
     private static LocalPlayer cameraOwner;
     private static Scene cameraScene;
 
-    private record Scene(ArcaneVisuals.EdenState cue, long start, List<EdenFlora.Roots> roots,
-                         ThornWoodSpecies.Blend palette) {
+    /** The first cue says where it is; what grows afterwards arrives with the next ones. */
+    private static final class Scene {
+        final ArcaneVisuals.EdenState cue;
+        final long start;
+        final ThornWoodSpecies.Blend palette;
+        final List<EdenFlora.Roots> roots = new ArrayList<>();
+        EdenFlora.Bounty bounty;
+        EdenHarvestView harvest;
+
+        Scene(ArcaneVisuals.EdenState cue) {
+            this.cue = cue;
+            start = world.getGameTime() - cue.age();
+            palette = cue.palette().resolve(world);
+            EdenTrunkCollision.open(world, cue.player(), cue.center(), start);
+            update(cue);
+        }
+
+        void update(ArcaneVisuals.EdenState next) {
+            roots.clear();
+            roots.addAll(next.roots());
+            bounty = next.bounty();
+            if (bounty.harvest() != null && harvest == null) {
+                harvest = new EdenHarvestView(world, cue.center(), bounty.harvest());
+                float late = next.age() - bounty.harvest().start();
+                if (world.getEntity(cue.player()) instanceof net.minecraft.client.player.AbstractClientPlayer caster && late < SpellPose.EDEN_HARVEST.length()) {
+                    SpellPose.EDEN_HARVEST.play(caster, late);
+                }
+            }
+            if (bounty.wither() >= 0) EdenTrunkCollision.close(world, cue.player(), start);
+        }
+
+        ArcaneVisuals.EdenState cue() { return cue; }
         float age(float partial) { return world.getGameTime() - start + partial; }
+        /** Ticks since it began to dry, or less than 0. */
+        float withering(float partial) { return bounty.wither() < 0 ? -1 : Math.max(0, age(partial) - bounty.wither()); }
+
+        /** Whether the harvest is being shown from outside to the caster. */
+        boolean reaping(float partial) {
+            return harvest != null && harvest.plan.scene() && age(partial) < harvest.plan.over() + EdenHarvest.FAREWELL;
+        }
+        boolean filming(float partial) { return age(partial) >= 0 && age(partial) < EdenGarden.INVOCATION || reaping(partial); }
     }
 
     private record Frame(Vec3 position, Vec3 focus, double fov) {
@@ -57,15 +97,13 @@ public final class EdenScene {
             if (packet.age() < 0) {
                 if (existing != null && existing.cue().sequence() == packet.sequence()) {
                     GARDENS.remove(packet.player());
-                    EdenTrunkCollision.close(world, packet.player(), existing.start());
+                    EdenTrunkCollision.close(world, packet.player(), existing.start);
                 }
-            } else if (packet.age() < EdenGarden.DURATION && (existing == null || existing.cue().sequence() < packet.sequence())) {
-                long start = world.getGameTime() - packet.age();
-                GARDENS.put(packet.player(), new Scene(packet, start, new ArrayList<>(packet.roots()), packet.palette().resolve(world)));
-                EdenTrunkCollision.open(world, packet.player(), packet.center(), start);
-            } else if (existing != null && existing.cue().sequence() == packet.sequence()) {
-                existing.roots().clear();
-                existing.roots().addAll(packet.roots());
+            } else if (existing == null || existing.cue().sequence() < packet.sequence()) {
+                if (existing != null) EdenTrunkCollision.close(world, packet.player(), existing.start);
+                GARDENS.put(packet.player(), new Scene(packet));
+            } else if (existing.cue().sequence() == packet.sequence()) {
+                existing.update(packet);
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(EdenScene::tick);
@@ -88,8 +126,9 @@ public final class EdenScene {
         selectWorld(client);
         if (world == null) return;
         GARDENS.values().removeIf(scene -> {
-            if (scene.age(0) < EdenGarden.DURATION) return false;
-            EdenTrunkCollision.close(world, scene.cue().player(), scene.start());
+            // The server says when it is over. This is only for a message that never came.
+            if (scene.age(0) < EdenGarden.LONGEST + EdenGarden.LITTER + 20) return false;
+            EdenTrunkCollision.close(world, scene.cue().player(), scene.start);
             return true;
         });
         var scene = ownScene(client, 0);
@@ -117,21 +156,28 @@ public final class EdenScene {
         if (world == null || client.level != world || client.player == null || !client.player.isAlive()
                 || client.getCameraEntity() != client.player) return null;
         var scene = GARDENS.get(client.player.getId());
-        return scene != null && scene.age(partial) >= 0 && scene.age(partial) < EdenGarden.INVOCATION ? scene : null;
+        return scene != null && scene.filming(partial) ? scene : null;
     }
 
     static boolean visible() { return !GARDENS.isEmpty(); }
 
-    static void render(PoseStack stack, Matrix4f projection, ArcaneMesh glow, ArcaneMesh body, Vec3 eye, float partial) {
+    static void render(PoseStack stack, MultiBufferSource buffers, Matrix4f projection, ArcaneMesh glow, ArcaneMesh body, Vec3 eye, float partial) {
         if (world == null || world != Minecraft.getInstance().level) return;
         for (var scene : GARDENS.values()) {
             if (scene.cue().center().distanceToSqr(eye) <= EdenGarden.VISUAL_RANGE * EdenGarden.VISUAL_RANGE) {
-                float age = scene.age(partial);
+                float age = scene.age(partial), withering = scene.withering(partial);
+                // The rest of the garden gives what it has left to the harvest.
+                float yielding = scene.harvest == null ? withering : (age - scene.harvest.plan.start()) * 1.7F;
                 Vec3 center = scene.cue().center();
-                EdenTreeVoxels.render(stack, projection, glow, center, age, scene.palette());
-                EdenTreeView.render(glow, body, eye, scene.cue().seedOrigin(), center, age);
-                EdenFloraView.render(stack, projection, glow, body, eye, center, scene.cue().sites(), scene.roots(),
-                        age, world, scene.palette());
+                EdenTreeVoxels.render(stack, projection, glow, center, age, withering, scene.palette);
+                EdenTreeView.render(glow, body, eye, scene.cue().seedOrigin(), center, age, withering, scene.bounty.radius());
+                EdenFloraView.render(stack, projection, glow, body, eye, center, scene.cue().sites(), scene.roots,
+                        age, yielding, world, scene.palette);
+                var brush = new EdenBrush(stack, buffers, world, eye);
+                EdenFruits.render(brush, glow, center, scene.bounty.fruits(), scene.harvest == null ? null : scene.harvest.plan, age);
+                if (scene.harvest != null) scene.harvest.render(brush, glow, age, partial, scene.palette);
+                if (withering >= 0) EdenFruits.litter(brush, center, withering, scene.palette);
+                brush.finish();
             }
         }
     }
@@ -142,13 +188,15 @@ public final class EdenScene {
 
     public static CameraType returnCameraType(float partial) {
         var scene = ownScene(Minecraft.getInstance(), partial);
-        return savedCamera != null && scene != null && scene.age(partial) >= EdenGarden.RETURN_CAMERA ? savedCamera : null;
+        return savedCamera != null && scene != null && (scene.reaping(partial)
+                ? scene.age(partial) >= scene.harvest.plan.over() + EdenHarvest.FAREWELL - EdenHarvestView.HOME : scene.age(partial) >= EdenGarden.RETURN_CAMERA) ? savedCamera : null;
     }
 
     public static ChronostasisCamera.Shot cameraShot(BlockGetter level, Entity viewer, float partial) {
         var client = Minecraft.getInstance();
         var scene = ownScene(client, partial);
         if (savedCamera == null || scene == null || viewer != client.player) return null;
+        if (scene.reaping(partial)) return scene.harvest.shot(level, client.player, scene.age(partial), partial);
         float age = scene.age(partial);
         Vec3 center = scene.cue().center();
         Vec3 forward = scene.cue().facing().multiply(1, 0, 1).normalize();
@@ -182,16 +230,20 @@ public final class EdenScene {
             frame = tree.blend(guardians, descend);
             plane = 3;
         }
-        Vec3 pos = frame.position();
-        var hit = level.clip(new ClipContext(frame.focus(), pos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer));
+        float weight = ease((age - EdenGarden.RETURN_CAMERA) / (EdenGarden.INVOCATION - EdenGarden.RETURN_CAMERA));
+        return shot(level, viewer, frame.position(), frame.focus(), frame.fov(), plane, weight);
+    }
+
+    /** Looks at something from somewhere, or from as near as the walls allow. */
+    static ChronostasisCamera.Shot shot(BlockGetter level, Entity viewer, Vec3 pos, Vec3 focus, double fov, int plane, float weight) {
+        var hit = level.clip(new ClipContext(focus, pos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer));
         if (hit.getType() != HitResult.Type.MISS) {
-            pos = hit.getLocation().subtract(pos.subtract(frame.focus()).normalize().scale(.24));
+            pos = hit.getLocation().subtract(pos.subtract(focus).normalize().scale(.24));
         }
-        Vec3 look = frame.focus().subtract(pos);
+        Vec3 look = focus.subtract(pos);
         float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance()));
-        float weight = ease((age - EdenGarden.RETURN_CAMERA) / (EdenGarden.INVOCATION - EdenGarden.RETURN_CAMERA));
-        return new ChronostasisCamera.Shot(pos, yaw, Mth.clamp(pitch, -89, 89), frame.fov(), plane, weight);
+        return new ChronostasisCamera.Shot(pos, yaw, Mth.clamp(pitch, -89, 89), fov, plane, weight);
     }
 
     private static float ease(float t) { return ProceduralPlayerPose.inOutSine(t); }

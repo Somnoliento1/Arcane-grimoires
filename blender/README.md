@@ -17,13 +17,14 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
 | `drown/` | Prisión de Burbuja: cómo flota y se ahoga cada tipo de cuerpo | `drown.py` |
 | `player_animations/tide_*` | Los gestos de Mareas Abisales | `tide.py` |
+| `eden/`, `textures/entity/fruto.png` y `player_animations/eden_harvest.json` | La Cosecha de Jardín del Edén Perdido: el fruto, la garra de las raíces, la cámara y el gesto | `cosecha.py` |
 | `abyss/`, `textures/entity/leviatan.png` y `tabla.png` | Mareas Abisales: el leviatán y la tabla de surf, hechos de cajas como los mobs del juego, y su textura | `abismo.py` |
 | `excalibur/` | Excalibur en manos del jugador: la levanta, la sostiene y la baja, con cuánto gira la espada en la mano (`sword`) | `excalibur.py` |
 | `excalibur/derrumbe.json` | Cómo se quiebra y cae un pilar cuando el rayo le saca el pie: una simulación de cuerpos rígidos para cada altura, de 1 a 16 bloques | `derrumbe.py` |
 | `saber/` | Saber: la llegada, la guardia, los pasos, los ataques y la derrota, y cómo se abre, se cierra y se rompe Avalon (`vaina*`) | `saber.py` |
 
-`shock.py`, `drown.py`, `crimson.py`, `tide.py`, `abismo.py` y `saber.py` funcionan distinto: las poses y las formas están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
-`python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender (en `abismo.py`, `--blend` lleva una carpeta).
+`shock.py`, `drown.py`, `crimson.py`, `tide.py`, `abismo.py`, `cosecha.py` y `saber.py` funcionan distinto: las poses y las formas están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
+`python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender (en `abismo.py` y `cosecha.py`, `--blend` lleva una carpeta).
 `drown.py` usa los cuerpos de `shock.py`, y `tide.py` el jugador de `crimson.py`.
 En Saber, los momentos de `marks` (`corte 1`, `suelta`, `fija`…) son los que usa la pelea: si movés uno, el golpe se mueve con él.
 

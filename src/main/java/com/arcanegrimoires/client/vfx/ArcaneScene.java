@@ -723,7 +723,7 @@ public final class ArcaneScene {
                 var ash = new AshFire(stack, effectBuffers, eye);
                 var saberMesh = mesh.twoSided();
                 ThornDartView.render(dark, saberMesh, eye, partial);
-                EdenScene.render(stack, context.projectionMatrix(), saberMesh, dark, eye, partial);
+                EdenScene.render(stack, buffers, context.projectionMatrix(), saberMesh, dark, eye, partial);
                 THORN_LASHES.forEach((id, lash) -> {
                     if (world.getEntity(id) instanceof AbstractClientPlayer player && !player.isInvisible()
                             && player.distanceToSqr(eye) < 64 * 64 && com.arcanegrimoires.magic.ThornBeast.active(player)) {

@@ -28,16 +28,16 @@ final class EdenFloraView {
     private EdenFloraView() {}
 
     static void render(PoseStack stack, Matrix4f projection, ArcaneMesh glow, ArcaneMesh body, Vec3 eye, Vec3 center,
-                       List<EdenFlora.Site> sites, List<EdenFlora.Roots> roots, float age, ClientLevel world,
+                       List<EdenFlora.Site> sites, List<EdenFlora.Roots> roots, float age, float withering, ClientLevel world,
                        ThornWoodSpecies.Blend palette) {
-        if (age < EdenGarden.GROWTH_PLANE_END || age >= EdenGarden.DURATION) return;
-        float fade = 1 - ease((age - EdenGarden.END_COMBAT) / EdenGarden.TREE_WITHER);
+        if (age < EdenGarden.GROWTH_PLANE_END || withering >= EdenGarden.TREE_WITHER) return;
+        float fade = 1 - ease(withering / EdenGarden.TREE_WITHER);
         int treeIndex = 0, bushIndex = 0;
         for (var site : sites) {
             int index = site.kind() == EdenFlora.Kind.TREE ? treeIndex++ : bushIndex++;
             var wood = index % 2 == 0 ? palette.primary() : palette.secondary();
             if (site.birth() > age || site.position().distanceToSqr(eye) > 116 * 116) continue;
-            EdenTreeVoxels.renderFlora(stack, projection, glow, site, age, wood);
+            EdenTreeVoxels.renderFlora(stack, projection, glow, site, age, withering, wood);
             if (site.kind() == EdenFlora.Kind.TREE) mist(glow, eye, site, age, fade * ease((age - site.birth()) / 12), wood);
         }
         for (EdenFlora.Roots root : roots) {
@@ -47,7 +47,7 @@ final class EdenFloraView {
             Vec3 feet = entity == null ? root.target() : entity.position();
             snare(glow, body, root.origin(), feet, elapsed, fade);
         }
-        falling(glow, body, eye, center, age, fade, palette);
+        falling(glow, body, eye, center, age, withering, fade, palette);
     }
 
     private static void mist(ArcaneMesh mesh, Vec3 eye, EdenFlora.Site site, float age, float alpha,
@@ -119,10 +119,10 @@ final class EdenFloraView {
         }
     }
 
-    private static void falling(ArcaneMesh glow, ArcaneMesh body, Vec3 eye, Vec3 center, float age, float fade,
+    private static void falling(ArcaneMesh glow, ArcaneMesh body, Vec3 eye, Vec3 center, float age, float withering, float fade,
                                 ThornWoodSpecies.Blend palette) {
         if (eye.distanceToSqr(center) > 115 * 115) return;
-        int latest = Math.min(Mth.floor(age), EdenGarden.END_COMBAT - 1);
+        int latest = withering < 0 ? Mth.floor(age) : Mth.floor(age - withering);
         int earliest = Math.max(EdenGarden.GROWTH_PLANE_END, latest - 79);
         for (int born = earliest; born <= latest; born++) {
             float lifetime = age - born;
