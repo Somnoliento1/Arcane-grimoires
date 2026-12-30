@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.coliseum.ColossusPartEntity;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerPlayer;
@@ -163,11 +164,12 @@ public final class EdenHarvest {
         cast.level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y + 1, at.z, 3, 1.6, .7, 1.6, 0);
         cast.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.HONEYCOMB_BLOCK.defaultBlockState()), at.x, at.y + .8, at.z, 60, 1.2, .6, 1.2, .3);
         boolean fed = false;
-        for (var enemy : cast.enemies(at, BLAST)) {
+        var enemies = cast.enemies(at, BLAST);
+        // They come faster than the time in which nobody can be hurt again. The colossus counts it for all its parts together.
+        for (var enemy : enemies) (enemy instanceof ColossusPartEntity part && part.owner() != null ? part.owner() : enemy).invulnerableTime = 0;
+        for (var enemy : enemies) {
             if (cast.player.isAlliedTo(enemy)) continue;
             fed = true;
-            // They come faster than the time in which nobody can be hurt again.
-            enemy.invulnerableTime = 0;
             cast.blastDamage(enemy, DAMAGE);
             if (last && !Weight.rooted(enemy)) {
                 Vec3 away = enemy.position().subtract(center).multiply(1, 0, 1).normalize();
