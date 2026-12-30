@@ -141,7 +141,7 @@ public final class TemporalLoop {
         // All 160 ticks fit exactly into 16 pulses without bypassing vanilla damage cooldown.
         if (pendingDrain > 0 && drainPulse(age)) {
             float health = target.getHealth();
-            if (target.hurt(cast.level.damageSources().indirectMagic(cast.player, cast.player), pendingDrain)) {
+            if (target.hurt(cast.level.damageSources().indirectMagic(cast.player, cast.player), cast.scaledDamage(pendingDrain))) {
                 // No healing for blocked or deferred damage, nor damage above the remaining health.
                 cast.player.heal(Math.max(0, health - target.getHealth()) * HEAL_FRACTION);
             }

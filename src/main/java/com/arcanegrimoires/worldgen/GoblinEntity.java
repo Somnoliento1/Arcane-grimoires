@@ -15,6 +15,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
@@ -33,7 +34,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /** Small camp guard whose server-controlled alert and dagger windup drive the client animations. */
-public final class GoblinEntity extends Monster implements GeoEntity {
+public class GoblinEntity extends Monster implements GeoEntity {
     public static final int ALERT_TICKS = 29;
     public static final int ATTACK_TICKS = 9;
     private static final int IMPACT_TICK = 4;
@@ -43,7 +44,7 @@ public final class GoblinEntity extends Monster implements GeoEntity {
     private static final double REINFORCEMENT_RADIUS = 14;
 
     public enum Expression { NEUTRAL, ALERT, ANGRY }
-    public enum Action { NONE, ATTACK, HURT }
+    public enum Action { NONE, ATTACK, HURT, HEAL, EMPOWER }
     private static final Expression[] EXPRESSIONS = Expression.values();
     private static final Action[] ACTIONS = Action.values();
     private static final EntityDataAccessor<Integer> EXPRESSION = SynchedEntityData.defineId(GoblinEntity.class, EntityDataSerializers.INT);
@@ -65,7 +66,7 @@ public final class GoblinEntity extends Monster implements GeoEntity {
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
     private BlockPos campHome;
     private LivingEntity noticed;
-    private LivingEntity attackTarget;
+    protected LivingEntity attackTarget;
     private int alertTicks;
     private int actionTicks;
     private int renderedAction = -1;
@@ -93,12 +94,14 @@ public final class GoblinEntity extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new DaggerGoal());
+        goalSelector.addGoal(1, combatGoal());
         goalSelector.addGoal(2, new MoveTowardsRestrictionGoal(this, .85));
         goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, .62));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(6, new RandomLookAroundGoal(this));
     }
+
+    protected Goal combatGoal() { return new DaggerGoal(); }
 
     public void guardCamp(BlockPos home) {
         campHome = home.immutable();
@@ -108,7 +111,7 @@ public final class GoblinEntity extends Monster implements GeoEntity {
 
     public boolean hasCampHome() { return campHome != null; }
     public Expression expression() { return EXPRESSIONS[entityData.get(EXPRESSION)]; }
-    public Action action() { return ACTIONS[entityData.get(ACTION) & 3]; }
+    public Action action() { return ACTIONS[entityData.get(ACTION) & 7]; }
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
@@ -129,14 +132,15 @@ public final class GoblinEntity extends Monster implements GeoEntity {
                 renderedAction = synced;
             }
             if (isDeadOrDying()) return state.setAndContinue(DEATH);
-            if (action() == Action.HURT) return state.setAndContinue(HURT);
-            if (action() == Action.ATTACK) return state.setAndContinue(ATTACK);
+            if (action() != Action.NONE) return state.setAndContinue(clip(action()));
             if (isInWater()) return state.setAndContinue(SWIM);
             if (!onGround()) return state.setAndContinue(JUMP);
             if (state.isMoving()) return state.setAndContinue(expression() == Expression.ANGRY ? RUN : WALK);
             return state.setAndContinue(IDLE);
         }));
     }
+
+    protected RawAnimation clip(Action action) { return action == Action.ATTACK ? ATTACK : HURT; }
 
     @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return animations; }
 
@@ -146,6 +150,7 @@ public final class GoblinEntity extends Monster implements GeoEntity {
         if (!(level() instanceof ServerLevel world) || !isAlive() || isNoAi()) return;
         updateAwareness(world);
         if (actionTicks > 0) {
+            channel(world, actionTicks);
             if (action() == Action.ATTACK) {
                 getNavigation().stop();
                 if (attackTarget != null) {
@@ -163,6 +168,9 @@ public final class GoblinEntity extends Monster implements GeoEntity {
             }
         }
     }
+
+    /** Runs on every tick of an action, before its last ones are counted down. */
+    protected void channel(ServerLevel level, int ticksLeft) {}
 
     private void updateAwareness(ServerLevel level) {
         LivingEntity current = getTarget();
@@ -220,7 +228,7 @@ public final class GoblinEntity extends Monster implements GeoEntity {
         noticed = target;
         alertTicks = ALERT_TICKS;
         entityData.set(EXPRESSION, Expression.ALERT.ordinal());
-        playSound(SoundEvents.PILLAGER_AMBIENT, .55F, 1.55F);
+        playSound(SoundEvents.PILLAGER_AMBIENT, .55F, getVoicePitch() * 1.15F);
     }
 
     @Override
@@ -240,11 +248,11 @@ public final class GoblinEntity extends Monster implements GeoEntity {
         return damaged;
     }
 
-    private void changeAction(Action action, int duration) {
+    protected final void changeAction(Action action, int duration) {
         actionTicks = duration;
         // A new sequence number restarts repeated attacks or hurt clips on tracking clients.
-        int sequence = (entityData.get(ACTION) >>> 2) + 1;
-        entityData.set(ACTION, (sequence << 2) | action.ordinal());
+        int sequence = (entityData.get(ACTION) >>> 3) + 1;
+        entityData.set(ACTION, (sequence << 3) | action.ordinal());
     }
 
     private final class DaggerGoal extends MeleeAttackGoal {

@@ -126,6 +126,9 @@ def bipedo(t, both=True):
     for s, side in (('R', -1), ('L', 1)):
         t.plant(s, SUELO, side * (wide + .05), -ahead - .02, .04)
         t.plant(s, CAE, side * (wide + .05), -ahead - .02, .04)
+    # A cape falls over the back and hangs behind.
+    for f, a in ((0, 0), (CEDE, 0), (SUELO, -52), (CAE, -46), (VUELTA + 9, -14)):
+        t.key('capa_baja', f, rot=(a, 0, 0))
     # Tries to push the ground away, gets a hand off it, and one elbow gives in.
     t.body(30, .14, -.44, (lean - 9, 0, 3)); t.head(30, -34, 0, 5)
     t.body(36, .14, -.45, (lean - 6, 0, 2)); t.head(37, -26, 0, -4)
@@ -149,7 +152,8 @@ def bipedo(t, both=True):
 
 
 def resiste(t, armed=True):
-    """Someone who can bear it. It never touches the ground: it takes the blow in a lunge, stands up against the weight and shakes it off."""
+    """Someone who can bear it. It never touches the ground: it takes the blow in a lunge, stands up against the weight and shakes it off.
+    @param armed True with a sword, 'vara' with something as long as itself, which it leans on, or False"""
     t.still('cuerpo', 'cabeza', 'pie.R', 'pie.L')
     t.key('pie.L', 1, (0, 0, 0)); t.key('pie.L', 3, (.04, -.34, .12)); t.key('pie.L', 5, (.10, -.52, 0)); t.key('pie.L', VUELTA + 10, (.10, -.52, 0))
     t.key('pie.R', 2, (0, 0, 0)); t.key('pie.R', 5, (-.06, .52, .05)); t.key('pie.R', VUELTA + 8, (-.06, .52, .05))
@@ -160,7 +164,7 @@ def resiste(t, armed=True):
     # The eyes stay on the enemy.
     for f, nod in ((1, 2), (4, 26), (9, -12), (CEDE, -14), (SUELO, 6), (CAE, -16), (33, -17), (39, -10), (45, -18), (52, -17)):
         t.head(f, nod, 0, 4 if f in (4, SUELO, 39) else 0)
-    grip = t.rig.pose[t.rig.tool].constraints['agarre']
+    grip = t.rig.pose[t.rig.tool].constraints['agarre'] if armed else None
 
     def sword(frame, tilt, turn=0, held=1):
         """@param tilt how far the tip points down @param held 0 while it only follows the hand"""
@@ -169,7 +173,14 @@ def resiste(t, armed=True):
         grip.keyframe_insert('influence', frame=frame)
 
     up = VUELTA
-    if armed:
+    if armed == 'vara':
+        # The staff stays upright at its side, and it hangs from it. The other hand pushes on the knee.
+        spot = (-.56, -.50, .98)
+        sword(0, 0, held=0); sword(1, 0, held=0); sword(5, 3); sword(CEDE, 1); sword(SUELO, 7); sword(CAE, 5); sword(33, 1); sword(39, 4); sword(45, 0); sword(52, 1)
+        t.arm('R', 0, 0); t.arm('R', 2, 10, 12, 14)
+        for f in (5, up + 7):
+            t.plant('R', f, *spot, bend=60)
+    elif armed:
         # The sword goes into the ground and both hands hold on to it.
         right, left = (-.10, -.80, 1.52), (.10, -.62, 1.66)
         sword(0, 0, held=0); sword(1, 0, held=0); sword(4, -34); sword(7, 50); sword(up + 6, 50); sword(up + 9, 22, -10); sword(up + 13, 6, -104); sword(up + 17, 12, -70, held=.7); sword(FIN, 0, held=0)
@@ -178,10 +189,10 @@ def resiste(t, armed=True):
             t.plant('R', f, *right, bend=70); t.plant('L', f, *left, bend=70)
         t.arm('R', up + 9, 48, 6, 40); t.arm('R', up + 13, 24, 72, 8); t.arm('R', up + 17, 10, 34, 12)
         t.arm('L', up + 9, 30, 0, 50); t.arm('L', up + 13, -18, 30, 26); t.arm('L', up + 17, -6, 14, 16)
-    else:
+    if armed is not True:
         # One hand pushes on the knee until it can do without.
         t.key('excalibur', 0, scale=(.001, .001, .001))
-        for f, swing, out, bend in ((0, 0, 0, 0), (2, -12, 16, 12), (5, -26, 34, 34), (10, 6, 28, 78), (CEDE, 8, 28, 84), (SUELO, -10, 40, 60), (CAE, -4, 34, 74), (33, 10, 26, 92), (39, 2, 30, 84), (45, 12, 25, 96), (52, 10, 26, 92),
+        for f, swing, out, bend in () if armed else ((0, 0, 0, 0), (2, -12, 16, 12), (5, -26, 34, 34), (10, 6, 28, 78), (CEDE, 8, 28, 84), (SUELO, -10, 40, 60), (CAE, -4, 34, 74), (33, 10, 26, 92), (39, 2, 30, 84), (45, 12, 25, 96), (52, 10, 26, 92),
                                     (up + 6, 20, 24, 104), (up + 11, -22, 62, 16), (up + 16, -8, 22, 14)):
             t.arm('R', f, swing, out, bend)
         t.arm('L', 0, 0); t.arm('L', 2, 8, 12, 14)
@@ -191,10 +202,13 @@ def resiste(t, armed=True):
             t.arm('L', f, swing, out, bend)
         t.plant('L', 58, .30, -.56, .70, bend=60)
     t.loop()
-    if not armed:
+    if armed == 'vara':
+        sword(up + 7, 0); sword(up + 14, 0, held=0)
+        t.arm('R', up + 14, 8, 10, 16)
+    if armed is not True:
         t.arm('L', up + 6, 20, 24, 100); t.arm('L', up + 11, -22, 62, 16); t.arm('L', up + 16, -8, 22, 14)
-    t.body(up + 2, -.05, -.36, (19, 0, -4)); t.body(up + 6, -.06, -.15, (11, 0, -3)); t.body(up + 11, 0, -.02, (-7, 0, -14 if armed else 0), ease='BACK', way='EASE_OUT'); t.body(up + 17, 0, -.03, (2, 0, -4 if armed else 0))
-    t.head(up + 2, -14); t.head(up + 6, -17); t.head(up + 11, -6, 0, 10 if armed else 0); t.head(up + 17, 0, 0, 2)
+    t.body(up + 2, -.05, -.36, (19, 0, -4)); t.body(up + 6, -.06, -.15, (11, 0, -3)); t.body(up + 11, 0, -.02, (-7, 0, -14 if armed is True else 0), ease='BACK', way='EASE_OUT'); t.body(up + 17, 0, -.03, (2, 0, -4 if armed is True else 0))
+    t.head(up + 2, -14); t.head(up + 6, -17); t.head(up + 11, -6, 0, 10 if armed is True else 0); t.head(up + 17, 0, 0, 2)
     t.key('pie.R', up + 14, (-.02, .20, .10)); t.key('pie.R', up + 17, (0, 0, 0)); t.key('pie.L', up + 15, (.05, -.24, .09)); t.key('pie.L', up + 19, (0, 0, 0))
     t.rest()
     t.tremble('cuerpo', 'rotation_euler', 0, .9, 6, 17, 4); t.tremble('cuerpo', 'rotation_euler', 0, 1.0, CAE, VUELTA, 14); t.tremble('cuerpo', 'rotation_euler', 1, .8, CAE, VUELTA, 9)
@@ -409,6 +423,39 @@ def arana(t):
     t.rest()
     t.tremble('cuerpo', 'rotation_euler', 1, 1.4, 6, 15, 5); t.tremble('cuerpo', 'rotation_euler', 1, .9, CAE, VUELTA, 15)
 
+
+
+def mimico(t):
+    """A book on four legs: they slide out from under it, the lid slams shut and it does not manage to open it again."""
+    drop, legs = t.rig.belly / t.L, t.rig.limbs
+    t.still('cuerpo', 'jaw', 'tongue', *(l.target for l in legs))
+    lid = lambda f, a, side=0, **ease: t.key('jaw', f, rot=(a, 0, side), **ease)
+    t.body(2, 0, -.10, (3, 0, 0)); t.body(6, 0, -drop * .62, (8, 6, 0), ease='BACK', way='EASE_OUT'); t.body(11, 0, -drop * .36, (-4, -6, 0)); t.body(CEDE, 0, -drop * .5, (0, 0, 0), ease='QUAD', way='EASE_IN')
+    t.body(SUELO, 0, -drop, (0, 0, 0), ease='BOUNCE', way='EASE_OUT'); t.body(CAE, 0, -drop, (0, 0, 0))
+    lid(2, -26); lid(5, 0); lid(9, -34, 3); lid(CEDE, -28); lid(SUELO - 1, 0); lid(SUELO + 1, -7); lid(SUELO + 3, 0); lid(CAE, 0)
+    for f, a in ((3, 0), (9, 14), (CEDE, 8), (SUELO, 0), (CAE, 0)):
+        t.key('tongue', f, rot=(a, 0, 0))
+    for i, limb in enumerate(legs):
+        hip, _, foot = limb.points
+        out = (foot - hip) / t.L; out.z = 0; out.normalize()
+        far, late = .30, i % 3
+        t.key(limb.target, 1, (0, 0, 0)); t.key(limb.target, 5 + late * .5, (out.x * .16, out.y * .3, 0)); t.key(limb.target, 11, (out.x * .10, out.y * .2, 0))
+        rest = (out.x * far, out.y * far * 2, 0)
+        t.key(limb.target, SUELO, rest); t.key(limb.target, CAE, rest)
+        for turn in range(2):                                     # by turns, like something stuck to the floor
+            f = CAE + 3 + i * 1.7 + turn * 14
+            t.key(limb.target, f, rest); t.key(limb.target, f + 2, (out.x * .1, out.y * .1 - .10, .34)); t.key(limb.target, f + 4, (out.x * .36, out.y * .8 + .08, 0)); t.key(limb.target, f + 7, rest)
+    # It pushes the lid from inside, and it falls again.
+    t.body(31, 0, -drop + .10, (-6, 4, 0)); t.body(38, 0, -drop + .08, (-4, -5, 0)); t.body(43, 0, -drop, (0, 0, 0))
+    lid(26, 0); lid(31, -15, 2); lid(34, 0); lid(38, -19, -2); lid(43, 0)
+    t.loop()
+    t.settle((SUELO, CAE, 43, VUELTA), only=t.trunk)
+    up = VUELTA
+    t.body(up + 7, 0, -drop * .5, (-7, 4, 0)); t.body(up + 13, 0, -drop * .2, (5, -3, 0)); lid(up + 6, -30); lid(up + 13, -6)
+    for i, limb in enumerate(legs):
+        t.key(limb.target, up + 4 + i, (0, 0, .1)); t.key(limb.target, up + 7 + i, (0, 0, 0))
+    t.rest()
+    t.tremble('cuerpo', 'rotation_euler', 1, 1.4, 6, 15, 5); t.tremble('cuerpo', 'rotation_euler', 1, .9, CAE, VUELTA, 15); t.tremble('m.jaw', 'rotation_euler', 0, .8, CAE, VUELTA, 17)
 
 
 def ave(t):
@@ -833,4 +880,13 @@ GEO_RIGS = {
     'wyvern': dict(limbs=person((['leg_r_thigh', 'leg_r_shin', 'leg_r_foot'], ['leg_l_thigh', 'leg_l_shin', 'leg_l_foot']), ()), head='head',
                    neck=('neck_base', 'neck_1', 'neck_2', 'neck_3')),
 }
+GEO_RIGS['goblin_shaman'] = GEO_RIGS['goblin']
+GEO_RIGS['gladiator_champion'] = GEO_RIGS['skeleton_gladiator']
+# The guardians have the same bones, so they share the clip.
+GEO_RIGS['guardian_elemental'] = dict(file='guardian/ignar', limbs=person((['pierna_d', 'espinilla_d'], ['pierna_i', 'espinilla_i']), (['brazo_d', 'antebrazo_d'], ['brazo_i', 'antebrazo_i'])),
+                                      head='cabeza', tool='arma')
+GEO_RIGS['terracotta_colossus'] = dict(limbs=person((['thigh_r', 'shin_r', 'foot_r'], ['thigh_l', 'shin_l', 'foot_l']), (['arm_r', 'fore_r', 'hand_r'], ['arm_l', 'fore_l', 'hand_l'])), head='head')
+# Its legs come out sideways, with the knee up.
+GEO_RIGS['grimoire_mimic'] = dict(limbs=lambda parts: [Limb(tag, [leg, leg + '_shin'], -1, 0, place) for tag, leg, place in
+                                                       (('1R', 'leg_fl', 'front'), ('1L', 'leg_fr', 'front'), ('2R', 'leg_bl', 'hind'), ('2L', 'leg_br', 'hind'))], hips=(0, 0, 6.4 / 16))
 GEO_RIGS['saber_desarmada'] = dict(GEO_RIGS['saber'], file='saber')

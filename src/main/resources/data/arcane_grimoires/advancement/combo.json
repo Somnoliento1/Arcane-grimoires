@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:lightning_rod"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.combo.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.combo.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "combo"
+      }
+    }
+  }
+}

@@ -22,6 +22,21 @@
         { "type": "minecraft:item", "name": "arcane_grimoires:mana_essence", "weight": 25, "functions": [{"function":"minecraft:set_count","count":{"type":"minecraft:uniform","min":1,"max":2}}] },
         { "type": "minecraft:item", "name": "arcane_grimoires:affinity_essence", "weight": 20 }
       ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.05
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "arcane_grimoires:resonance_ring"
+        }
+      ]
     }
   ]
 }

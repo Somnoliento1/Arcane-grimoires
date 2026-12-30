@@ -1,0 +1,26 @@
+{
+  "parent": "arcane_grimoires:colossus",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:runic_horn"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.yeti.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.yeti.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "yeti"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -252,12 +252,14 @@ def sword(t, armed=True):
         grip.influence = much
         grip.keyframe_insert('influence', frame=frame)
     held(0, 0)
+    # A blade points ahead of the hand, and a staff goes through it.
+    down = (90, 0) if armed == 'vara' else (0, 90)
     for start, turn in ((CHOCA, -28), (OTRA, 152)):
         flat, free_at = start + CONTACTO, start + CONTACTO + AGUANTE
         held(start, 0); held(start + 3, 1); held(free_at + 1, 1); held(free_at + 8, 0)
-        t.key('herramienta', start, rot=(0, 90, turn - 14)); t.key('herramienta', flat, rot=(0, 90, turn)); t.key('herramienta', free_at - 1, rot=(0, 90, turn))
+        t.key('herramienta', start, rot=(*down, turn - 14)); t.key('herramienta', flat, rot=(*down, turn)); t.key('herramienta', free_at - 1, rot=(*down, turn))
         for beat in GOLPES:
-            t.key('herramienta', flat + beat - 1, rot=(-9, 90, turn + 4)); t.key('herramienta', flat + beat + 1, rot=(0, 90, turn))
+            t.key('herramienta', flat + beat - 1, rot=(down[0] - 9, down[1], turn + 4)); t.key('herramienta', flat + beat + 1, rot=(*down, turn))
 
 
 def cuerpo(t, dance, options):

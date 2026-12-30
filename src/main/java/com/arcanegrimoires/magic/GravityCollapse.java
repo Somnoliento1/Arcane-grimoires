@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.coliseum.ColossusPartEntity;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import com.arcanegrimoires.net.CollapseCue;
 import net.minecraft.server.level.ServerLevel;
@@ -8,9 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -21,8 +20,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -90,17 +89,22 @@ public final class GravityCollapse {
     private final List<Body> bodies;
     /** The ones that cannot be dragged, but notice it all the same. */
     private final List<LivingEntity> rest;
+    /** Of those, the one the scene is about when there is nobody to drag, and where it stands. */
+    private final LivingEntity rooted;
+    private final Vec3 footing;
     private final Map<LivingEntity, Float> bitten = new HashMap<>();
     private final long start;
     private int end = SLAM + DOWN;
 
-    private GravityCollapse(Cast cast, Vec3 floor, boolean solid, Vec3 core, List<Body> bodies, List<LivingEntity> rest) {
+    private GravityCollapse(Cast cast, Vec3 floor, boolean solid, Vec3 core, List<Body> bodies, List<LivingEntity> rest, LivingEntity rooted) {
         this.cast = cast;
         this.floor = floor;
         this.solid = solid;
         this.core = core;
         this.bodies = bodies;
         this.rest = rest;
+        this.rooted = rooted;
+        footing = rooted == null ? null : rooted.position();
         from = cast.player.position();
         start = cast.level.getGameTime();
     }
@@ -111,8 +115,9 @@ public final class GravityCollapse {
         enemies.removeIf(enemy -> enemy instanceof ArmorStand);
         if (enemies.isEmpty()) { c.fail("message.arcane_grimoires.collapse.target"); return; }
         enemies.sort(Comparator.comparingDouble(enemy -> enemy.distanceToSqr(aimed)));
-        var free = enemies.stream().filter(GravityCollapse::free).limit(MOST).toList();
-        var scene = new Gather(c, aimed, free).scene(enemies);
+        var all = Weight.once(enemies);
+        var free = all.stream().filter(GravityCollapse::free).limit(MOST).toList();
+        var scene = new Gather(c, aimed, free, free.isEmpty() ? all.stream().filter(Weight::rooted).findFirst().orElse(null) : null).scene(all);
         for (var body : scene.bodies) {
             if (!(c.level.getEntity(body.entity) instanceof LivingEntity enemy)) { continue; }
             enemy.stopRiding();
@@ -130,8 +135,7 @@ public final class GravityCollapse {
     // --- Who takes part ---
 
     private static boolean free(LivingEntity enemy) {
-        return !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker) && !carries(enemy) && !Plunge.carries(enemy)
-                && !RaisedGround.carries(enemy) && !BubblePrison.active(enemy) && !casting(enemy) && !Imbue.striking(enemy);
+        return !Weight.rooted(enemy) && !Weight.carried(enemy) && !BubblePrison.active(enemy) && !casting(enemy) && !Imbue.striking(enemy);
     }
 
     /** Whether nothing else can move this entity. */
@@ -169,8 +173,10 @@ public final class GravityCollapse {
         private record Seat(double aside, double ahead, double up, double cost) {}
         private static final List<Seat> SEATS = seats();
         private final List<double[]> taken = new ArrayList<>(), landed = new ArrayList<>();
+        /** Someone who cannot be brought, when there is nobody else: gravity goes there. */
+        private final LivingEntity rooted;
 
-        Gather(Cast c, Vec3 aimed, List<LivingEntity> enemies) {
+        Gather(Cast c, Vec3 aimed, List<LivingEntity> enemies, LivingEntity rooted) {
             this.c = c;
             this.enemies = enemies;
             var toward = aimed.subtract(c.player.position()).multiply(1, 0, 1);
@@ -178,7 +184,12 @@ public final class GravityCollapse {
             side = new Vec3(-forward.z, 0, forward.x);
             double big = enemies.stream().mapToDouble(LivingEntity::getBbHeight).max().orElse(1.95) / 2;
             double reach = Math.max(big, Math.sqrt(enemies.stream().mapToDouble(e -> e.getBbWidth() * e.getBbHeight()).sum() * .3));
-            find(aimed, toward.length(), reach);
+            this.rooted = rooted instanceof ColossusPartEntity part ? part.owner() : rooted;
+            if (this.rooted == null) { find(aimed, toward.length(), reach); return; }
+            core = this.rooted.getBoundingBox().getCenter();
+            var under = ray(core, core.subtract(0, 14, 0));
+            solid = under.getType() != HitResult.Type.MISS;
+            floor = solid ? under.getLocation() : this.rooted.position();
         }
 
         private static List<Seat> seats() {
@@ -241,7 +252,12 @@ public final class GravityCollapse {
                 var body = seat(enemy, sorted.size() == 1);
                 if (body != null) { bodies.add(body); rest.remove(enemy); }
             }
-            return new GravityCollapse(c, floor, solid, core, List.copyOf(bodies), List.copyOf(rest));
+            // The view needs to know how big it is, even if nobody is going to move it.
+            if (rooted != null) {
+                var feet = rooted.position();
+                bodies.add(new Body(-1, feet, feet, feet, 0, rooted.getBbWidth(), rooted.getBbHeight()));
+            }
+            return new GravityCollapse(c, floor, solid, core, List.copyOf(bodies), List.copyOf(rest), rooted);
         }
 
         private Body seat(LivingEntity enemy, boolean alone) {
@@ -312,9 +328,14 @@ public final class GravityCollapse {
             enemy.setDeltaMovement(Vec3.ZERO);
             if (age == TOUCH + 4 || age == TOUCH + 10 || age == TOUCH + 16) { bite(enemy); }
         }
+        if (rooted != null && !rooted.isRemoved() && age > GRAB && age <= SLAM) {
+            // It cannot be crushed, but it does not walk out of there either.
+            rooted.setPos(footing);
+            rooted.setDeltaMovement(Vec3.ZERO);
+        }
         if (age == TOUCH - 8) {
             // Whoever cannot be dragged there notices the weight where it is.
-            for (var enemy : rest) { if (cast.enemy(enemy) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker) && !carries(enemy)) { Weight.crush(cast, enemy); } }
+            for (var enemy : rest) { if (cast.enemy(enemy) && !Weight.rooted(enemy) && !carries(enemy)) { Weight.crush(cast, enemy); } }
         }
         if (age == SLAM) { slam(); }
         return true;
@@ -330,13 +351,13 @@ public final class GravityCollapse {
     }
 
     private void slam() {
-        var hit = new HashSet<>(rest);
+        var hit = new LinkedHashSet<>(rest);
         for (var body : bodies) {
             var enemy = held(body);
             if (enemy != null) { hit.add(enemy); }
         }
         if (solid) { hit.addAll(cast.enemies(floor, BLAST)); }
-        for (var enemy : hit) {
+        for (var enemy : Weight.once(hit)) {
             if (!enemy.isAlive() || enemy.isRemoved() || enemy.level() != cast.level) { continue; }
             enemy.invulnerableTime = 0;
             cast.magicDamage(enemy, DAMAGE - bitten.getOrDefault(enemy, 0F));

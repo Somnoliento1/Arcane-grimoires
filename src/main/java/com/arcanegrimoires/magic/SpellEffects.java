@@ -50,12 +50,19 @@ public final class SpellEffects {
     }
 
     static boolean canHarm(ServerPlayer caster, LivingEntity target) {
-        return target != caster && !target.isSpectator() && !alliedSummon(caster, target)
+        // The colossus is hit through its parts.
+        return target != caster && !(target instanceof com.arcanegrimoires.coliseum.ColossusEntity) && !target.isSpectator() && !alliedSummon(caster, target)
                 && (!(target instanceof ServerPlayer other)
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
+    /** Anything an area spell may fight. The parts of the colossus are living entities, but not mobs. */
+    static boolean combatant(LivingEntity target) {
+        return target instanceof Mob || target instanceof com.arcanegrimoires.coliseum.ColossusPartEntity
+                || target instanceof net.minecraft.world.entity.player.Player player && !player.isCreative();
+    }
+
     public enum Mark { FROZEN, CONCEALED, HASTE, ECLIPSE, ETHEREAL, GRAVITY, DAZED, MAGMA_STUN, NOVA_FALL, GRAVITY_FALL,
-        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP }
+        AGING_RAY, FORESIGHT_GRACE, FORESIGHT_FALL, LANCE_FALL, DELUGE_FALL, DUELIST_EDGE, ROOT_GRIP, NETTED, NET_GRACE }
     public enum Ward { STASIS, IMMUNE, FORESIGHT, NIGHT_MANTLE, ICE_MIRROR, WATER_SHELL,
         PRESSURE_SHIELDS, TWIN_BLADES, SPECTRAL_SWORDS, STATIC_FIELD, MIST, TEMPEST }
     private record Guard(long end, DamageGuard callback) {}
@@ -102,7 +109,7 @@ public final class SpellEffects {
         }
     }
 
-    static void unmark(Entity entity, Mark effect) {
+    public static void unmark(Entity entity, Mark effect) {
         if (entity.level() instanceof ServerLevel level) {
             var data = LEVELS.get(level);
             var marks = data == null ? null : data.marks.get(entity.getUUID());
@@ -235,6 +242,7 @@ public final class SpellEffects {
     public static int cooldown(ServerPlayer player, int ticks) {
         if (ticks > 0 && com.arcanegrimoires.metallurgy.WyvernArmor.tempered(player))
             ticks = Math.max(1, Math.round(ticks * .85F));
+        ticks = com.arcanegrimoires.charm.Charm.cooldown(GrimoireHolder.of(player).charms(), ticks);
         return has(player, Mark.HASTE) ? Math.max(1, (ticks + 1) / 2) : ticks;
     }
 

@@ -5,7 +5,7 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.client.vfx.SpellVisual;
-import com.arcanegrimoires.data.Progression;
+import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -45,8 +45,8 @@ final class GrimoireHudOverlay {
         int right = Math.min(g.guiWidth() - 2, g.guiWidth() / 2 + RIGHT_OF_CENTER);
         int x = right - WIDTH;
         int y = g.guiHeight() - FOOD_ROW_FROM_BOTTOM - ROW_SPACING * rowsAboveFood(client) - HEIGHT - 3;
-        int mana = Mth.clamp(state.mana(), 0, Progression.MAX_MANA);
-        drawBar(g, book, x, y, mana);
+        int mana = Mth.clamp(state.mana(), 0, state.manaMax());
+        drawBar(g, book, x, y, mana / (float) Math.max(1, state.manaMax()));
 
         var font = client.font;
         int titleWidth = 12 + font.width(book.title().getString());
@@ -58,7 +58,7 @@ final class GrimoireHudOverlay {
         g.drawString(font, book.title().getString(), 12, 1, LABEL_COLOR, true);
         g.pose().popPose();
 
-        String value = mana + " / " + Progression.MAX_MANA + " MP";
+        String value = mana + " / " + state.manaMax() + " MP";
         g.drawString(font, value, x + (WIDTH - font.width(value)) / 2, y + 2, 0xFFF9F1DF, true);
         drawSet(g, client, state, x + WIDTH / 2, y - 23, book.color);
         drawCooldowns(g, client, right, y - 23);
@@ -91,7 +91,7 @@ final class GrimoireHudOverlay {
         COOLDOWNS.clear();
     }
 
-    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly) {
+    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly,int secret) {
         if (state == null || state.binding()) {
             clearCooldowns();
             return;
@@ -106,6 +106,8 @@ final class GrimoireHudOverlay {
             updateExtra(water,SLOTS,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.self"),oxygenPersonal);
             updateExtra(water,SLOTS+1,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.ally"),oxygenAlly);
         }
+        var stars = Grimoires.get(RealityRift.BOOK);
+        if (first == stars || second == stars) { updateExtra(stars, SLOTS, RealityRift.NAME.getString(), secret); }
     }
 
     private static void updateExtra(AbstractGrimoire book,int slot,String name,int remaining){
@@ -175,10 +177,10 @@ final class GrimoireHudOverlay {
         return Math.max(0, mountRows - 1) + (bubbles ? 1 : 0);
     }
 
-    private static void drawBar(GuiGraphics g, AbstractGrimoire book, int x, int y, int mana) {
+    private static void drawBar(GuiGraphics g, AbstractGrimoire book, int x, int y, float share) {
         g.fill(x, y + 1, x + WIDTH + 1, y + HEIGHT + 1, 0xA21A1314);
         g.fillGradient(x, y, x + WIDTH, y + HEIGHT, 0xFF221C21, 0xFF141014);
-        int filled = Math.round((WIDTH - 2) * mana / (float) Progression.MAX_MANA);
+        int filled = Math.round((WIDTH - 2) * share);
         if (filled > 0) {
             int color = 0xFF000000 | book.color;
             int shade = 0xFF000000 | ((book.color & 0xFEFEFE) >>> 1);

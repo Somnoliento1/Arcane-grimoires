@@ -139,7 +139,8 @@ final class HornedYetiMoves extends Goal {
             case CHARGE -> charge();
             case SKID -> {
                 double glide = CHARGE_SPEED * Math.max(0, 1 - tick / 7.0);
-                if (glide > 0) drive(course.scale(glide));
+                if (yeti.overDrop(yeti.position().add(course.scale(2)))) drive(Vec3.ZERO);
+                else if (glide > 0) drive(course.scale(glide));
                 finishAfter(SKID_TICKS);
             }
             case CRASH -> finishAfter(CRASH_TICKS);
@@ -193,7 +194,9 @@ final class HornedYetiMoves extends Goal {
             airTicks = airTime(way.y);
             // Land with the fists on the target rather than the belly.
             double distance = Mth.clamp(way.horizontalDistance() - 2, 1, 14);
-            course = way.multiply(1, 0, 1).normalize().scale(distance / airTicks);
+            Vec3 heading = way.multiply(1, 0, 1).normalize();
+            while (distance > 1 && yeti.overDrop(yeti.position().add(heading.scale(distance + 1.5)))) distance--;
+            course = heading.scale(distance / airTicks);
             facing = (float) (Mth.atan2(way.z, way.x) * Mth.RAD_TO_DEG) - 90;
             yeti.setDeltaMovement(course.x, LEAP_SPEED, course.z);
             yeti.hasImpulse = true;
@@ -289,6 +292,11 @@ final class HornedYetiMoves extends Goal {
             // Bounce off the wall.
             drive(course.scale(-.35));
             enter(Move.CRASH);
+            return;
+        }
+        if (yeti.overDrop(yeti.position().add(course.scale(3)))) {
+            drive(Vec3.ZERO);
+            enter(Move.SKID);
             return;
         }
         drive(course.scale(CHARGE_SPEED));

@@ -14,9 +14,7 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.RelativeMovement;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -89,16 +87,20 @@ public final class RaisedGround {
         Vec3 center = c.aimGround(RANGE);
         var enemies = new ArrayList<LivingEntity>();
         var riders = new ArrayList<Rider>();
-        c.enemies(center, RADIUS).stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).filter(RaisedGround::liftable).limit(MOST).forEach(enemy -> {
+        var near = c.enemies(center, RADIUS).stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).toList();
+        var rooted = Weight.once(near.stream().filter(Weight::rooted).toList());
+        near.stream().filter(RaisedGround::liftable).limit(MOST).forEach(enemy -> {
             var floor = c.floorBelow(enemy, DEPTH);
             if (floor.getType() == HitResult.Type.MISS) { return; }
             double y = floor.getLocation().y;
             enemies.add(enemy);
             riders.add(new Rider(enemy.getId(), new Vec3(enemy.getX(), y, enemy.getZ()), (float) Math.max(0, enemy.getY() - y), enemy.getBbWidth()));
         });
-        if (riders.isEmpty()) { c.fail("message.arcane_grimoires.inversion.target"); return; }
+        if (riders.isEmpty() && rooted.isEmpty()) { c.fail("message.arcane_grimoires.inversion.target"); return; }
 
         boolean heavy = Imbue.spend(c, center, RADIUS);
+        // The ground cannot lift these, but the splinters reach them the same.
+        Weight.endure(c, rooted, source(c), RAISED + FLIGHT, SHOT, SPLINTER, SPLINTER, SPLINTER, SPLINTER, SPLINTER, SPLINTER, heavy ? SLAM * 2 : SLAM);
         // The ones that are close together go up on the same piece.
         var waiting = new ArrayList<>(riders);
         while (!waiting.isEmpty()) {
@@ -115,8 +117,7 @@ public final class RaisedGround {
     }
 
     private static boolean liftable(LivingEntity enemy) {
-        return !(enemy instanceof ArmorStand) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker)
-                && !carries(enemy) && !Plunge.carries(enemy) && !GravityCollapse.carries(enemy) && !BubblePrison.active(enemy);
+        return !(enemy instanceof ArmorStand) && !Weight.rooted(enemy) && !Weight.carried(enemy) && !BubblePrison.active(enemy);
     }
 
     private static boolean adjoins(Rider a, Rider b) {
@@ -228,10 +229,10 @@ public final class RaisedGround {
     }
 
     private boolean hurt(LivingEntity enemy, float amount) {
-        return cast.validCaster() && cast.piercingDamage(enemy, amount, source());
+        return cast.validCaster() && cast.piercingDamage(enemy, amount, source(cast));
     }
 
-    private DamageSource source() {
+    private static DamageSource source(Cast cast) {
         return new DamageSource(cast.level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DAMAGE), cast.caster, cast.caster);
     }
 

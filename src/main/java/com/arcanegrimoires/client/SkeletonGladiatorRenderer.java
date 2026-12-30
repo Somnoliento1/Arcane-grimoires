@@ -10,31 +10,47 @@ import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
 
-final class SkeletonGladiatorRenderer extends GeoEntityRenderer<SkeletonGladiatorEntity> {
-    SkeletonGladiatorRenderer(EntityRendererProvider.Context context) {
-        super(context, new Model());
-        shadowRadius = .5F;
+/** Draws the gladiator and its champion, which has its own model, texture and clips. */
+final class SkeletonGladiatorRenderer<T extends SkeletonGladiatorEntity> extends GeoEntityRenderer<T> {
+    private SkeletonGladiatorRenderer(EntityRendererProvider.Context context, String name, float scale) {
+        super(context, new Model<>(name));
+        withScale(scale);
+        shadowRadius = .5F * scale;
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
+    }
+
+    static <T extends SkeletonGladiatorEntity> SkeletonGladiatorRenderer<T> gladiator(EntityRendererProvider.Context context) {
+        return new SkeletonGladiatorRenderer<>(context, "skeleton_gladiator", 1);
+    }
+
+    static <T extends SkeletonGladiatorEntity> SkeletonGladiatorRenderer<T> champion(EntityRendererProvider.Context context) {
+        return new SkeletonGladiatorRenderer<>(context, "gladiator_champion", 1.33F);
     }
 
     /** The death clip already lays the body down. */
     @Override
-    protected float getDeathMaxRotation(SkeletonGladiatorEntity gladiator) {
+    protected float getDeathMaxRotation(T gladiator) {
         return 0;
     }
 
-    private static final class Model extends GeoModel<SkeletonGladiatorEntity> {
-        private static final ResourceLocation GEO = ArcaneGrimoires.id("geo/skeleton_gladiator.geo.json");
-        private static final ResourceLocation TEXTURE = ArcaneGrimoires.id("textures/entity/skeleton_gladiator.png");
-        private static final ResourceLocation ANIMATIONS = ArcaneGrimoires.id("animations/skeleton_gladiator.animation.json");
+    private static final class Model<T extends SkeletonGladiatorEntity> extends GeoModel<T> {
+        private final String name;
+        private final ResourceLocation geo, texture, animations;
 
-        @Override public ResourceLocation getModelResource(SkeletonGladiatorEntity gladiator) { return GEO; }
-        @Override public ResourceLocation getTextureResource(SkeletonGladiatorEntity gladiator) { return TEXTURE; }
-        @Override public ResourceLocation getAnimationResource(SkeletonGladiatorEntity gladiator) { return ANIMATIONS; }
+        Model(String name) {
+            this.name = name;
+            geo = ArcaneGrimoires.id("geo/" + name + ".geo.json");
+            texture = ArcaneGrimoires.id("textures/entity/" + name + ".png");
+            animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
+        }
+
+        @Override public ResourceLocation getModelResource(T gladiator) { return geo; }
+        @Override public ResourceLocation getTextureResource(T gladiator) { return texture; }
+        @Override public ResourceLocation getAnimationResource(T gladiator) { return animations; }
 
         @Override
-        public void setCustomAnimations(SkeletonGladiatorEntity entity, long id, AnimationState<SkeletonGladiatorEntity> state) {
-            WeightRig.apply("skeleton_gladiator", entity, this, state.getPartialTick());
+        public void setCustomAnimations(T entity, long id, AnimationState<T> state) {
+            WeightRig.apply(name, entity, this, state.getPartialTick());
         }
     }
 }

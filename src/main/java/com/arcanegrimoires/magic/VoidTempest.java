@@ -15,9 +15,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,7 +93,7 @@ public final class VoidTempest {
     }
 
     private boolean foe(LivingEntity entity) {
-        return (entity instanceof Mob || entity instanceof Player p && !p.isCreative())
+        return SpellEffects.combatant(entity)
                 && c.enemy(entity) && !c.allied(entity);
     }
 

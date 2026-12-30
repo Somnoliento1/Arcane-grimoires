@@ -1,0 +1,22 @@
+{
+  "parent": "arcane_grimoires:root",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:spring_ring"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.charm.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.charm.description"
+    }
+  },
+  "criteria": {
+    "done": {
+      "trigger": "arcane_grimoires:bearer",
+      "conditions": {
+        "charms": 1
+      }
+    }
+  }
+}

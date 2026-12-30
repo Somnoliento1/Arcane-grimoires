@@ -17,9 +17,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -28,6 +26,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -129,9 +128,18 @@ public final class Plunge {
     public static void cast(Cast c) {
         var roof = roof(c);
         Vec3 center = roof == null ? c.aimGround(RANGE) : roof;
-        var enemies = c.enemies(center, RADIUS).stream().filter(Plunge::free).sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).limit(MOST).toList();
-        if (enemies.isEmpty()) { c.fail("message.arcane_grimoires.plunge.target"); return; }
-        var plunge = new Plunge(c, enemies, Imbue.spend(c, center, RADIUS));
+        var near = c.enemies(center, RADIUS).stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(center))).toList();
+        var enemies = near.stream().filter(Plunge::free).limit(MOST).toList();
+        var rooted = Weight.once(near.stream().filter(Weight::rooted).toList());
+        if (enemies.isEmpty() && rooted.isEmpty()) { c.fail("message.arcane_grimoires.plunge.target"); return; }
+        boolean heavy = Imbue.spend(c, center, RADIUS);
+        // These do not fall anywhere. Only the weight reaches them.
+        var bites = new float[CRUSH / BEAT];
+        Arrays.fill(bites, heavy ? WEIGHT * HEAVY : WEIGHT);
+        Weight.endure(c, rooted, source(c), YANK, BEAT, bites);
+        c.focusVisual(center);
+        if (enemies.isEmpty()) { return; }
+        var plunge = new Plunge(c, enemies, heavy);
         for (var enemy : enemies) {
             enemy.stopRiding();
             enemy.ejectPassengers();
@@ -139,7 +147,6 @@ public final class Plunge {
         }
         plunge.begin(c.look, roof != null);
         MagicRuntime.scheduleWorld(c.level, plunge.end + 2, age -> plunge.tick(), plunge::finish);
-        c.focusVisual(center);
     }
 
     /** Looking at a ceiling is enough to throw them there, even from far away. @return the ground under that point, or null if it is not a ceiling */
@@ -157,8 +164,7 @@ public final class Plunge {
     }
 
     private static boolean free(LivingEntity enemy) {
-        return !(enemy instanceof ArmorStand) && !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker)
-                && !carries(enemy) && !GravityCollapse.carries(enemy) && !RaisedGround.carries(enemy) && !BubblePrison.active(enemy);
+        return !(enemy instanceof ArmorStand) && !Weight.rooted(enemy) && !Weight.carried(enemy) && !BubblePrison.active(enemy);
     }
 
     /** Whether nothing else can move this entity. Players too: what their client says about where they are does not count meanwhile. */

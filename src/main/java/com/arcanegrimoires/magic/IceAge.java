@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.phys.Vec3;
 
@@ -77,7 +76,7 @@ public final class IceAge {
             if (age%5==0) cast.effect(e,MobEffects.MOVEMENT_SLOWDOWN,5,2);
             int cap = e.getTicksRequiredToFreeze()+4;
             if (e.getTicksFrozen()<cap) e.setTicksFrozen(Math.min(cap,e.getTicksFrozen()+16));
-            if (age%20==19) e.hurt(cast.level.damageSources().freeze(),cast.scaledDamage(2));
+            if (age%20==19 && e.hurt(cast.level.damageSources().freeze(),cast.scaledDamage(2))) ElementalCombos.touch(cast,e);
         }
         for (int i=0;i<DROPS;i++) {
             if (age==launch(i)) {
@@ -93,7 +92,7 @@ public final class IceAge {
     }
 
     private boolean enemy(LivingEntity e) {
-        return !cast.allied(e) && (e instanceof Mob || e instanceof ServerPlayer p && !p.isCreative());
+        return !cast.allied(e) && SpellEffects.combatant(e);
     }
 
     private void hover(int age) {
@@ -112,7 +111,7 @@ public final class IceAge {
     private void shatter(Vec3 point) {
         var magic = cast.level.damageSources().indirectMagic(cast.player,cast.player);
         for (var e : cast.enemies(point,4.7)) {
-            if (enemy(e)) cast.piercingDamage(e,13,magic);
+            if (enemy(e) && cast.piercingDamage(e,13,magic)) ElementalCombos.touch(cast,e);
         }
         cast.level.sendParticles(ParticleTypes.SNOWFLAKE,point.x,point.y+1,point.z,54,1.6,1,1.6,.17);
         cast.sound(SoundEvents.GLASS_BREAK,point,1.6F,.62F);

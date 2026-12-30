@@ -1,5 +1,6 @@
 package com.arcanegrimoires.magic;
 
+import com.arcanegrimoires.coliseum.ColossusPartEntity;
 import com.arcanegrimoires.net.ArcaneVisuals;
 import com.arcanegrimoires.net.WellCue;
 import com.arcanegrimoires.net.WellCue.Kind;
@@ -183,7 +184,7 @@ public final class GravityWell {
         }
         double reach = reach(age, radius);
         var center = center();
-        for (var enemy : cast.level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(reach), this::threat)) {
+        for (var enemy : Weight.once(cast.level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(reach), this::threat))) {
             var box = enemy.getBoundingBox();
             if (box.distanceToSqr(center) > reach * reach || box.maxY < player.getY() - DEPTH) { continue; }
             if (age % 5 == 0) { Weight.load(enemy, player); }
@@ -216,7 +217,7 @@ public final class GravityWell {
         if (!cast.enemy(entity) || cast.allied(entity)) { return false; }
         if (entity instanceof ServerPlayer other) { return !other.isCreative(); }
         if (entity instanceof Mob mob && mob.getTarget() == cast.player) { return true; }
-        return entity instanceof Enemy && !(entity instanceof NeutralMob neutral && !neutral.isAngry());
+        return entity instanceof ColossusPartEntity || entity instanceof Enemy && !(entity instanceof NeutralMob neutral && !neutral.isAngry());
     }
 
     private void finish() {

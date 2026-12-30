@@ -15,9 +15,9 @@ abstract class MagmaStunInputMixin extends Input {
     @Inject(method = "tick", at = @At("RETURN"))
     private void arcane$stopMovementWhileStunned(boolean slowing, float factor, CallbackInfo ci) {
         var player = Minecraft.getInstance().player;
-        if (ArcaneScene.magmaStunned(player) || ArcaneScene.stasisSuspended(player)
+        if (com.arcanegrimoires.coliseum.GladiatorNetEntity.holds(player) || ArcaneScene.magmaStunned(player) || ArcaneScene.stasisSuspended(player)
                 || ArcaneScene.bubbleSuspended(player) || com.arcanegrimoires.client.vfx.StranglingRootsView.held(player) || com.arcanegrimoires.client.vfx.WeightPose.crushed(player) || ArcaneScene.supernovaCharging(player) || ChronostasisClient.frozen(player) || ChronostasisClient.cinematicActive() || ArcaneScene.delugeInvocation()
-                || ArcaneScene.spellInvocation() || com.arcanegrimoires.client.vfx.ImbueView.locked(player) || com.arcanegrimoires.client.vfx.CollapseView.locked(player)) {
+                || ArcaneScene.spellInvocation() || com.arcanegrimoires.client.vfx.ImbueView.locked(player) || com.arcanegrimoires.client.vfx.CollapseView.locked(player) || com.arcanegrimoires.client.ColossusCinematic.active()) {
             forwardImpulse = 0;
             leftImpulse = 0;
             up = down = left = right = jumping = false;

@@ -1,6 +1,12 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.coliseum.ColossusEntity;
+import com.arcanegrimoires.coliseum.ColossusPartEntity;
+import com.arcanegrimoires.duel.HeraldEntity;
+import com.arcanegrimoires.net.ArcaneVisuals;
+import com.arcanegrimoires.net.ImbueCue;
+import com.arcanegrimoires.workshop.PocketTurretEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -10,14 +16,23 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.monster.Shulker;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 
 /**
  * Pulso de Peso. The victim is crushed to its knees, and when it gets up it is still heavy for a while.
@@ -54,6 +69,47 @@ public final class Weight {
         return modifier == null ? Load.NONE : modifier.amount() > 1.5 ? Load.CRUSHED : Load.HEAVY;
     }
 
+    /** Whoever decides by itself where it is, like the bosses that float or that are too big: gravity hurts it and weighs on it, but does not take it anywhere. */
+    static boolean rooted(LivingEntity entity) {
+        return entity instanceof EnderDragon || entity instanceof Shulker || entity instanceof HeraldEntity || entity instanceof ColossusEntity
+                || entity instanceof ColossusPartEntity || entity instanceof PocketTurretEntity;
+    }
+
+    /** The same ones, but a colossus only once, through the first of its parts that can be hit. */
+    static List<LivingEntity> once(Collection<LivingEntity> enemies) {
+        var seen = new HashSet<Entity>();
+        return enemies.stream().filter(enemy -> !(enemy instanceof ColossusPartEntity part) || part.isPickable() && seen.add(part.owner())).toList();
+    }
+
+    /** What happens to the ones that nothing can carry: gravity beats them where they are.
+     *  @param wait ticks until the first beat @param every ticks between two of them @param bites what each one does */
+    static void endure(Cast c, List<LivingEntity> enemies, DamageSource source, int wait, int every, float... bites) {
+        for (var enemy : enemies) {
+            var ground = new CrackedGround(c, enemy);
+            c.sound(SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(), enemy.position(), .75F, .82F);
+            MagicRuntime.scheduleWorld(c.level, wait + every * bites.length, age -> {
+                if (!c.validCaster() || !enemy.isAlive() || enemy.isRemoved() || enemy.level() != c.level) { return false; }
+                int beat = (age - wait) / every;
+                if (age < wait || (age - wait) % every != 0 || beat >= bites.length || !c.piercingDamage(enemy, bites[beat], source)) { return true; }
+                boolean last = beat == bites.length - 1;
+                var floor = c.floorBelow(enemy, 8);
+                if (floor.getType() != HitResult.Type.MISS) {
+                    var at = floor.getLocation();
+                    ground.strike(at, last ? 8 : 3 + 4 * beat / bites.length);
+                    ArcaneVisuals.imbue(c, at, new ImbueCue(ImbueCue.Kind.WAVE, c.caster.getId(), 0, 0, at, enemy.getBbWidth() / 2 + (last ? 4 : 2)));
+                }
+                c.sound(last ? SoundEvents.MACE_SMASH_GROUND_HEAVY : SoundEvents.DEEPSLATE_BREAK, enemy.position(), .8F, .65F);
+                return true;
+            }, ground::heal);
+        }
+    }
+
+    /** Whether another technique of this grimoire is already moving this entity. */
+    static boolean carried(Entity entity) { return RaisedGround.carries(entity) || Plunge.carries(entity) || GravityCollapse.carries(entity); }
+
+    /** Whether gravity decides where this entity is, so it cannot go on with a jump of its own. */
+    public static boolean grounds(LivingEntity entity) { return carried(entity) || Imbue.struck(entity) || load(entity) == Load.CRUSHED; }
+
     static void burden(LivingEntity target, LivingEntity source) {
         // The longer, weaker effect waits hidden under the strong one and takes over when it runs out.
         target.addEffect(new MobEffectInstance(effect, KNEEL, 1, false, false, true), source);
@@ -70,7 +126,7 @@ public final class Weight {
         if (hit == null) { c.fail("message.arcane_grimoires.weight.target"); return; }
         var floor = c.floorBelow(hit, 3).getLocation();
         if (Imbue.spend(c, floor, SPREAD)) {
-            for (var near : c.enemies(hit.position(), SPREAD)) { if (near != hit && !(near instanceof ArmorStand)) { kneel(c, near); } }
+            for (var near : once(c.enemies(hit.position(), SPREAD))) { if (near != hit && !(near instanceof ArmorStand)) { kneel(c, near); } }
         }
         kneel(c, hit);
     }

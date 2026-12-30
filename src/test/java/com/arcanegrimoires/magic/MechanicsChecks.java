@@ -17,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 public final class MechanicsChecks {
@@ -118,9 +119,81 @@ public final class MechanicsChecks {
         check(!VoidTempest.protectedBlock(Blocks.GRASS_BLOCK.defaultBlockState()), "Grass can orbit");
     }
 
+    private static void verifyStone() {
+        check(StoneHammer.power(0) == 0 && StoneHammer.power(StoneHammer.MIN) == 0 && StoneHammer.power(StoneHammer.FULL) == 1
+                && StoneHammer.damage(0) == 18 && StoneHammer.damage(1) == 32
+                && StoneHammer.radius(0) == 4 && StoneHammer.radius(1) == 6, "Hammer charge");
+        check(StoneHammer.ECHO_TICKS > 10, "Echoes must outlast the invulnerability window");
+        var flat = new double[SeismicLeap.SECTORS][SeismicLeap.STEPS + 1];
+        for (var sector : flat) { java.util.Arrays.fill(sector, 64); }
+        flat[0][4] = flat[0][5] = Double.NaN;
+        Vec3 origin = new Vec3(0, 64, 0);
+        check(SeismicLeap.REACH == 9 && SeismicLeap.PULSE > 10, "The wave reaches 9 blocks and its quakes outlast invulnerability");
+        check(SeismicLeap.swept(flat, origin, new Vec3(0, 64, 8), 2) && !SeismicLeap.swept(flat, origin, new Vec3(0, 68, 8), 2)
+                && !SeismicLeap.swept(flat, origin, new Vec3(4 * SeismicLeap.STRIDE, 64, 0), 2), "The wave spares the airborne and stops at walls");
+        check(GraniteSkin.wear(16) == 0 && GraniteSkin.wear(8) == 1 && GraniteSkin.wear(0) == 2, "Granite plates crack as they absorb");
+        check(TectonicPrison.BITE > 10 && TectonicPrison.DRAINING / 20 >= 3 && TectonicPrison.DRAINING / 20 <= 5
+                && TectonicPrison.reach(1, .6F) == 1 && TectonicPrison.reach(3, .6F) == 2 && TectonicPrison.reach(1, 1.4F) == 2
+                && TectonicPrison.room(1, 1.95F) == 2 && TectonicPrison.room(2, .9F) == 3 && TectonicPrison.room(1, 2.9F) == 3, "Prison sizes and bites");
+        check(Pillars.LIMIT == 3 && Pillars.LIFE == 240, "Pillar limits");
+        for (Vec3 way : new Vec3[]{new Vec3(3, 0, 0), new Vec3(14, -2.5, 6), new Vec3(-20, 5, 19)}) {
+            int flight = TerracottaColossus.flight(way.length());
+            Vec3 at = Vec3.ZERO, speed = TerracottaColossus.launch(way, flight);
+            for (int i = 0; i < flight; i++) {
+                at = at.add(speed);
+                speed = speed.add(0, -TerracottaColossus.FALL, 0);
+            }
+            check(at.distanceTo(way) < 1.0E-6 && flight < 50, "A thrown pillar lands where it was aimed: " + way);
+        }
+        check(TerracottaColossus.PUNCH > 15 && TerracottaColossus.LANCE > TerracottaColossus.PUNCH && TerracottaColossus.BLAST < TerracottaColossus.LANCE
+                && TerracottaColossus.Move.UPROOT.key < TerracottaColossus.Move.UPROOT.ticks
+                && TerracottaColossus.Move.THROW.key < TerracottaColossus.Move.THROW.ticks, "The colossus outhits the iron golem");
+        // Flat ground whose surface is at 64, with a wall of the given height across the way from z = 12 on.
+        java.util.function.IntFunction<net.minecraft.world.level.BlockGetter> ground = wall -> new net.minecraft.world.level.BlockGetter() {
+            @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return null; }
+            @Override public BlockState getBlockState(BlockPos pos) {
+                return (pos.getY() < 64 || pos.getZ() >= 12 && pos.getY() < 64 + wall ? Blocks.STONE : Blocks.AIR).defaultBlockState();
+            }
+            @Override public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+            @Override public int getHeight() { return 384; }
+            @Override public int getMinBuildHeight() { return -64; }
+        };
+        Vec3 ahead = new Vec3(0, 0, 1), from = new Vec3(.5, 64, 2.2);
+        var open = ContinentalFault.trace(ground.apply(0), from, ahead, ContinentalFault.LENGTH, 5);
+        check(open.size() == ContinentalFault.LENGTH && open.getFirst().distanceTo(from) < 1.0E-6
+                && open.stream().allMatch(step -> step.y == 64 && Math.abs(step.x - .5) < 2.3), "The fault runs its whole length over flat ground");
+        check(ContinentalFault.trace(ground.apply(20), from, ahead, ContinentalFault.LENGTH, 5).size() == 10
+                && ContinentalFault.trace(ground.apply(1), from, ahead, ContinentalFault.LENGTH, 5).getLast().y == 65, "It climbs a step and ends at a wall");
+        check(ContinentalFault.half(0, 30, 1.5) < ContinentalFault.half(15, 30, 1.5) && ContinentalFault.half(15, 30, 1.5) == 1.5
+                && ContinentalFault.half(29, 30, 1.5) == ContinentalFault.half(0, 30, 1.5), "It is narrow at both ends");
+        check(ContinentalFault.LONGEST == 37 && ContinentalFault.LONGEST < ContinentalFault.HOLD + ContinentalFault.LENGTH, "A perfect channel opens a longer crack before it shuts");
+        check(ContinentalFault.natural(Blocks.GRAVEL.defaultBlockState()) && !ContinentalFault.natural(Blocks.CHEST.defaultBlockState())
+                && !ContinentalFault.natural(Blocks.OAK_PLANKS.defaultBlockState()) && !ContinentalFault.natural(Blocks.BEDROCK.defaultBlockState()),
+                "It never opens under a build");
+        check(ContinentalFault.HOLD > 20 && ContinentalFault.STRIKE < ContinentalFault.LEAD && ContinentalFault.CRUSH_DAMAGE > ContinentalFault.EDGE_DAMAGE + ContinentalFault.OPEN_DAMAGE, "Falling in is what hurts");
+        check(Pillars.rockOf(Blocks.GRANITE.defaultBlockState()).is(Blocks.GRANITE)
+                && Pillars.rockOf(Blocks.RED_SAND.defaultBlockState()).is(Blocks.RED_SANDSTONE)
+                && Pillars.rockOf(Blocks.DIAMOND_BLOCK.defaultBlockState()) == null
+                && Pillars.rockOf(Blocks.DIAMOND_ORE.defaultBlockState()) == null, "Pillars never copy valuable blocks");
+        check(Pillars.copyOf(Blocks.GRASS_BLOCK.defaultBlockState(), false).is(Blocks.GRASS_BLOCK)
+                && Pillars.copyOf(Blocks.GRASS_BLOCK.defaultBlockState(), true).is(Blocks.DIRT)
+                && Pillars.copyOf(Blocks.GRAVEL.defaultBlockState(), true).is(Blocks.GRAVEL)
+                && !Pillars.firm(Blocks.GRAVEL.defaultBlockState()).is(Blocks.GRAVEL)
+                && Pillars.copyOf(Blocks.DIAMOND_BLOCK.defaultBlockState(), false) == null
+                && Pillars.copyOf(Blocks.CHEST.defaultBlockState(), false) == null, "Pillars repeat plain ground only");
+        double reach = 1.8 + (EarthSpells.SPIKES - 1) * EarthSpells.SPIKE_STRIDE;
+        check(reach > 11 && reach < 11.5, "Spike line reach");
+    }
+
     public static void verify() {
+        verifyStone();
         ChannelTrialChecks.verify();
         verifySteel();
+        for (var element : ElementalCombos.Element.values()) {
+            check(element.partner() != element && element.partner().partner() == element && element.partner().combo() == element.combo()
+                            && com.arcanegrimoires.book.Grimoires.get(element.book()) != null,
+                    "Each element belongs to a grimoire and has one partner, whichever of the two lands first");
+        }
         verifyBarrage();
         verifyTempest();
         verifyIceAge();

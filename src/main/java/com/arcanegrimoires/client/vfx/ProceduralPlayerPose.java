@@ -16,7 +16,13 @@ import org.joml.Vector3f;
 
 public final class ProceduralPlayerPose {
     private record Pose(float torso, float twist, float lean, float right, float left, float spread,
-                        float rightLeg, float leftLeg, float head) {}
+                        float rightLeg, float leftLeg, float head) {
+        static Pose lerp(Pose a, Pose b, float t) {
+            return new Pose(Mth.lerp(t, a.torso, b.torso), Mth.lerp(t, a.twist, b.twist), Mth.lerp(t, a.lean, b.lean),
+                    Mth.lerp(t, a.right, b.right), Mth.lerp(t, a.left, b.left), Mth.lerp(t, a.spread, b.spread),
+                    Mth.lerp(t, a.rightLeg, b.rightLeg), Mth.lerp(t, a.leftLeg, b.leftLeg), Mth.lerp(t, a.head, b.head));
+        }
+    }
 
     private static final Pose[] IDLE = {
             new Pose(.21F,-.20F,.02F,-.75F,-.54F,.20F,.19F,-.14F,-.10F),
@@ -32,6 +38,9 @@ public final class ProceduralPlayerPose {
             new Pose(.01F,.14F,-.04F,-.35F,-.88F,.22F,-.02F,.11F,-.10F),
             new Pose(.17F,-.08F,-.05F,-.49F,-.19F,.41F,.16F,.20F,-.09F)
     };
+
+    /** Set while the first person hand is drawn: it shares the model, but not the standing pose of the body. */
+    public static boolean firstPersonHand;
 
     private ProceduralPlayerPose() {}
 
@@ -79,7 +88,7 @@ public final class ProceduralPlayerPose {
             model.leftLeg.xRot -= .31F*jump;
             return;
         }
-        if (IceAgeView.pose(model,player,partial)) return;
+        if (IceAgeView.pose(model,player,partial) || FaultCinema.pose(model, player, partial)) return;
         if (GaleView.spinning(player)) {
             model.body.setRotation(0,0,0);
             model.head.setRotation(-1.25F,0,0);
@@ -101,7 +110,7 @@ public final class ProceduralPlayerPose {
         float poseAge = cast == null ? 0 : cast.poseAge(partial);
         boolean casting = cast != null && CastChoreography.active(cast, poseAge, partial);
         var book = casting ? cast.book : avatar.book();
-        if (book == null || (!casting && (!avatar.open || player.isUsingItem()))) {
+        if (book == null || (!casting && (firstPersonHand || !avatar.open && avatar.visibility < .01F || player.isUsingItem()))) {
             return;
         }
         // The floating gale book has its own shoulder anchor. Keep vanilla locomotion
@@ -110,9 +119,13 @@ public final class ProceduralPlayerPose {
         if (gale && !casting) return;
         int element = SpellVisual.get(book, 0).element();
         Pose base = IDLE[element];
+        float swap = ArcaneScene.swapBlend(avatar, partial);
+        if (swap < 1 && book == avatar.book()) {
+            base = Pose.lerp(IDLE[SpellVisual.get(avatar.priorBook, 0).element()], base, swap);
+        }
         float bodyX = model.body.xRot, bodyY = model.body.yRot, bodyZ = model.body.zRot;
         // Shield arms retain the vanilla carrying/blocking rotations even when
-        // a spell is cast. The floating book itself no longer poses either arm.
+        // a spell is cast. At rest only the hand under a lone open book is raised.
         boolean shieldRight=GrimoireCarryLayer.hasShield(player,true),shieldLeft=GrimoireCarryLayer.hasShield(player,false);
         float rx=model.rightArm.xRot,ry=model.rightArm.yRot,rz=model.rightArm.zRot;
         float lx=model.leftArm.xRot,ly=model.leftArm.yRot,lz=model.leftArm.zRot;
@@ -122,22 +135,32 @@ public final class ProceduralPlayerPose {
         float step = Mth.sin(walk * (.59F + element * .014F));
         float weight = Mth.lerp(partial, avatar.oldVisibility, avatar.visibility);
         if (casting) { weight = Math.max(weight, bookGesture(cast, partial)); }
-        if (gale) weight = 0;
+        if (gale || firstPersonHand) weight = 0;
+        float calm = Mth.lerp(partial, avatar.oldCalm, avatar.calm);
         add(model.body, base.torso + sprint * (.14F + (element % 3) * .025F), base.twist * (1 - moving * .5F) + moving * step * .12F,
                 base.lean + breath * .015F, weight);
         add(model.head, base.head, -base.twist * .46F, -base.lean * .45F, weight);
-        if(!shieldRight&&(casting||avatar.carry[1].book==null))
-            add(model.rightArm, base.right * (1 - moving * .35F) + sprint * step * .19F, -base.twist * .35F, base.spread, weight);
-        if(!shieldLeft&&(casting||avatar.carry[0].book==null))
-            add(model.leftArm, base.left * (1 - moving * .35F) - sprint * step * .19F, -base.twist * .35F, -base.spread, weight);
+        if(!shieldRight)
+            add(model.rightArm, base.right * (1 - moving * .35F) + sprint * step * .19F, -base.twist * .35F, base.spread, weight * (1 - calm));
+        if(!shieldLeft)
+            add(model.leftArm, base.left * (1 - moving * .35F) - sprint * step * .19F, -base.twist * .35F, -base.spread, weight * (1 - calm));
+        float reach = weight * calm * (1 - moving * .6F);
+        raise(model, player, false, reach * lone(avatar, 0, partial), breath);
+        raise(model, player, true, reach * lone(avatar, 1, partial), breath);
         add(model.rightLeg, base.rightLeg * (1 - moving) + sprint * .18F, .035F * (element - 5), .03F, weight);
         add(model.leftLeg, base.leftLeg * (1 - moving) + sprint * .18F, -.035F * (element - 5), -.03F, weight);
-        if (casting) {
+        // Fin del Espacio moves with its own animation, see SpellPose.
+        if (casting && cast.visual.shape() != SpellVisual.Shape.BIG_BANG) {
             CastChoreography.paint(model, cast, poseAge, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
                     moving, !player.onGround(), partial);
         }
         if(shieldRight){model.rightArm.xRot=rx;model.rightArm.yRot=ry;model.rightArm.zRot=rz;}
         if(shieldLeft){model.leftArm.xRot=lx;model.leftArm.yRot=ly;model.leftArm.zRot=lz;}
+        carry(model, bodyX, bodyY, bodyZ);
+    }
+
+    /** Head and limbs follow the torso from the rotation it had to the one it has now. */
+    static void carry(HumanoidModel<?> model, float bodyX, float bodyY, float bodyZ) {
         var inverseBase = new Quaternionf().rotationZYX(bodyZ, bodyY, bodyX).conjugate();
         var torsoDelta = new Quaternionf().rotationZYX(model.body.zRot, model.body.yRot, model.body.xRot).mul(inverseBase);
         connect(model.head, model.body, torsoDelta);
@@ -145,6 +168,23 @@ public final class ProceduralPlayerPose {
         connect(model.leftArm, model.body, torsoDelta);
         connect(model.rightLeg, model.body, torsoDelta);
         connect(model.leftLeg, model.body, torsoDelta);
+    }
+
+    /** How much the book of this lane is out by itself. With both out neither hand is raised. */
+    private static float lone(ArcaneScene.Avatar avatar, int lane, float partial) {
+        return avatar.carry[lane].frame(partial).travel() * (1 - avatar.carry[1 - lane].frame(partial).travel());
+    }
+
+    /** Holds an empty hand out under the book floating on its side: the first one on the left, the second on the right. */
+    private static void raise(HumanoidModel<?> model, Player player, boolean right, float weight, float breath) {
+        boolean main = right == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
+        if (weight < .005F || !(main ? player.getMainHandItem() : player.getOffhandItem()).isEmpty()) return;
+        if (main && model.attackTime > 0) return;
+        var arm = right ? model.rightArm : model.leftArm;
+        float side = right ? 1 : -1;
+        arm.xRot = Mth.lerp(weight, arm.xRot, -.52F + breath * .02F);
+        arm.yRot = Mth.lerp(weight, arm.yRot, 0);
+        arm.zRot = Mth.lerp(weight, arm.zRot, side * .92F);
     }
 
     private static void surfPose(HumanoidModel<?> model,Player player,float bank,float partial) {
@@ -168,6 +208,7 @@ public final class ProceduralPlayerPose {
             stack.translate(0, .22 * jump, .16 * jump);
             return;
         }
+        if (FaultCinema.root(player, stack, yaw, partial)) { return; }
         if (GaleView.spinning(player)) {
             // Riptide silhouette without the vanilla collision attack or rolling the camera.
             stack.translate(0,.9,0);
@@ -197,9 +238,6 @@ public final class ProceduralPlayerPose {
             avatar.lift.root(stack, yaw, ArcaneScene.now(), partial);
         }
         CasterGesture.root(player, stack, partial);
-        if (avatar.open && avatar.book() != null && "stellar_void".equals(avatar.book().id) && player.onGround()) {
-            stack.translate(0, .065 + .05 * Mth.sin((player.tickCount + partial) * .16F), 0);
-        }
         var cast = avatar.cast;
         if (cast == null) { return; }
         float age = cast.poseAge(partial);

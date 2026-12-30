@@ -18,9 +18,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.RelativeMovement;
 import net.minecraft.world.entity.boss.EnderDragonPart;
-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -37,6 +35,8 @@ public final class Imbue {
     /** Ticks that the enemy is stuck in the ground, and that it cannot see, run or hit properly. */
     public static final int NAILED = 50, DAZED = 100;
     private static final float DAMAGE = 26;
+    /** Of the technique in its grimoire, so that what it fells is credited to it. */
+    private static final int SLOT = 6;
     /** How far below it the ground can be, and how far away someone blind still notices others, in blocks. */
     private static final double DEPTH = 9, TOUCH = 3.5;
     /** Those with more health than this are used to worse, and do not lose sight of anyone. */
@@ -46,19 +46,23 @@ public final class Imbue {
     private static final Map<LivingEntity, Long> BLIND = new WeakHashMap<>();
 
     private final Cast cast;
+    /** Whether it was rewritten by the forbidden page, and leaves a dying planet behind. */
+    private final boolean dying;
     private final long start;
     private LivingEntity target;
     private Vec3 from, spot;
     private long struck;
 
-    private Imbue(Cast cast) {
+    private Imbue(Cast cast, boolean dying) {
         this.cast = cast;
+        this.dying = dying;
         start = cast.level.getGameTime();
     }
 
-    public static void start(Cast cast) {
+    public static void start(Cast cast) { start(cast, false); }
+    static void start(Cast cast, boolean dying) {
         stop(cast.player);
-        var charge = new Imbue(cast);
+        var charge = new Imbue(cast, dying);
         ACTIVE.put(cast.player, charge);
         charge.send(charge.cue(Kind.STATE, 0));
         ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.imbue.controls");
@@ -80,6 +84,12 @@ public final class Imbue {
     public static boolean striking(LivingEntity player) {
         var charge = player instanceof ServerPlayer ? ACTIVE.get(player) : null;
         return charge != null && charge.target != null && charge.since() < BUSY;
+    }
+
+    /** Whether a blow is on its way to this one. */
+    static boolean struck(LivingEntity victim) {
+        for (var charge : ACTIVE.values()) { if (charge.target == victim && charge.since() <= BLOW) { return true; } }
+        return false;
     }
 
     /** Whether it is on its way back, which may leave it further from the enemy than it was. */
@@ -117,6 +127,7 @@ public final class Imbue {
         charge.finish(1);
         c.sound(SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, c.player.position(), .7F, .55F);
         ArcaneVisuals.imbue(c, at, new ImbueCue(Kind.WAVE, c.player.getId(), 0, 0, at, (float) reach));
+        if (charge.dying) { ForbiddenForms.dyingPlanet(charge.blowing(), at); }
         return true;
     }
 
@@ -132,7 +143,7 @@ public final class Imbue {
     }
 
     private void begin(LivingEntity victim) {
-        var c = new Cast(cast.player, cast.book);
+        var c = blowing();
         var floor = c.floorBelow(victim, DEPTH);
         if (!movable(victim) || floor.getType() == HitResult.Type.MISS || cast.player.isPassenger() || cast.player.isFallFlying() || cast.player.isSwimming()) {
             // No room for the whole scene, but the blow is the same.
@@ -157,22 +168,24 @@ public final class Imbue {
         if (since <= BLOW) { bring(target, from.lerp(spot, Mth.clamp((since - 2) / 9.0, 0, 1))); }
         if (since == 8) { cast.sound(SoundEvents.MACE_SMASH_AIR, cast.player.position(), 1, .8F); }
         if (since == 18) { cast.sound(SoundEvents.PLAYER_ATTACK_SWEEP, spot, 1, .5F); }
-        if (since == BLOW) { hit(new Cast(cast.player, cast.book), target, spot); }
+        if (since == BLOW) { hit(blowing(), target, spot); }
         return since < SCENE;
     }
 
-    private static void hit(Cast c, LivingEntity victim, Vec3 at) {
+    private Cast blowing() { return new Cast(cast.player, cast.book, SLOT); }
+
+    private void hit(Cast c, LivingEntity victim, Vec3 at) {
         c.sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, at, 1.4F, .6F);
         c.sound(SoundEvents.GENERIC_EXPLODE.value(), at, .7F, .7F);
         c.sound(SoundEvents.ANVIL_LAND, at, .35F, .5F);
         nail(c, victim, at);
         victim.invulnerableTime = 0;
         c.magicDamage(victim, DAMAGE);
+        if (dying) { ForbiddenForms.dyingPlanet(c, at); }
     }
 
     private static boolean movable(LivingEntity victim) {
-        return !(victim instanceof ArmorStand) && !(victim instanceof EnderDragon) && !(victim instanceof Shulker)
-                && !RaisedGround.carries(victim) && !Plunge.carries(victim) && !GravityCollapse.carries(victim) && !BubblePrison.active(victim);
+        return !(victim instanceof ArmorStand) && !Weight.rooted(victim) && !Weight.carried(victim) && !BubblePrison.active(victim);
     }
 
     private static void bring(LivingEntity victim, Vec3 at) {
@@ -194,14 +207,14 @@ public final class Imbue {
         c.effect(enemy, MobEffects.MOVEMENT_SLOWDOWN, DAZED, 2);
         c.effect(enemy, MobEffects.WEAKNESS, DAZED, 1);
         if (enemy instanceof Mob mob && mob.getMaxHealth() < BOSS) { BLIND.put(mob, c.level.getGameTime() + DAZED); }
-        boolean stuck = !(enemy instanceof EnderDragon) && !(enemy instanceof Shulker) && c.player != null;
+        boolean stuck = !Weight.rooted(enemy) && c.player != null;
         if (stuck) {
             MagicRuntime.pin(c.player, enemy, NAILED);
             ArcaneVisuals.imbue(c, at, new ImbueCue(Kind.NAIL, c.player.getId(), 0, enemy.getId(), at, 0));
         }
         MagicRuntime.scheduleWorld(c.level, DAZED, age -> {
             if (!enemy.isAlive() || enemy.isRemoved() || enemy.level() != c.level) { return false; }
-            if (stuck && age < NAILED && !RaisedGround.carries(enemy) && !Plunge.carries(enemy) && !GravityCollapse.carries(enemy)) { bring(enemy, at); }
+            if (stuck && age < NAILED && !Weight.carried(enemy)) { bring(enemy, at); }
             if (enemy instanceof Mob mob && mob.getTarget() != null && blind(mob, mob.getTarget())) {
                 mob.setTarget(null);
                 mob.getNavigation().stop();
