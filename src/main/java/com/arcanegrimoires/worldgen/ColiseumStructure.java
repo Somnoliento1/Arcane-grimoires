@@ -78,7 +78,7 @@ public final class ColiseumStructure extends Structure {
         return Optional.empty();
     }
 
-    private static BlockPos site(GenerationContext context, int x, int z) {
+    static BlockPos site(GenerationContext context, int x, int z) {
         for (int dx = -24; dx <= 24; dx += 24) for (int dz = -24; dz <= 24; dz += 24)
             if (!context.validBiome().test(biome(context, x + dx, z + dz))) return null;
         var level = context.heightAccessor();

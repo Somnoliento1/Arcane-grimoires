@@ -144,6 +144,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         return Math.max(0, level().getGameTime() - entityData.get(DEFEAT_START) + partial);
     }
     public boolean challenges(UUID player) { return player.equals(challenger); }
+    boolean isDueling() { return challenger != null; }
     public void challenge(ServerPlayer player) { challenger = player.getUUID(); }
 
     @Override

@@ -121,6 +121,16 @@ Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con tru
 
 `scripts/coliseum_assets.py` genera el modelo, las animaciones y las texturas del Campeón, la red y el altar. `scripts/colossus_assets.py` genera el Coloso. Sus movimientos se calculan en `coliseum/ColossusPose.java`, que usan tanto el dibujo como las zonas de golpe.
 
+## Castillo en ruinas
+
+El castillo de Saber: un gran salón sin techo, con una torre en cada esquina y el **Santo Grial** sobre una tarima, frente al rosetón. Aparece en llanuras, praderas, arboledas de cerezos y bosques comunes y de abedules, sobre terreno llano. `/locate structure arcane_grimoires:ruined_castle` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
+
+- **El duelo.** Con Acero Fantasmal activo a nivel 100, el clic derecho en el Grial llama a Saber, que aparece en el círculo del centro del salón. El Grial se apaga mientras dura el duelo y vuelve a encenderse cuando termina. No se puede romper. Reemplaza a la mesa de herrería.
+- **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur.
+- **Las torres.** Dos siguen en pie, con una escalera hasta arriba y un cofre cada una.
+
+La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
+
 ## Taller del gnomo
 
 Una casita con techo de cobre y chimenea humeante que aparece en bosques, taigas y arboledas de cerezos. Ahí vive el gnomo ingeniero. `/locate structure arcane_grimoires:gnome_workshop` la encuentra. Clic derecho sobre el gnomo abre los intercambios:
@@ -179,7 +189,7 @@ La técnica de cada página, los enemigos que pide y la vida que cobra están en
 
 ## Duelos de grimorio
 
-Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. Acero Fantasmal conserva el duelo con Saber en la mesa de herrería.
+Cada grimorio guarda a un guardián. Con el portador en nivel 100, agachate y usá su altar con la mano principal vacía: el guardián del grimorio activo aparece enfrente. Es un duelo de a uno: solo pelea con quien lo llamó y solo esa persona puede lastimarlo. A Saber, la rival de Acero Fantasmal, se la llama en su [castillo en ruinas](#castillo-en-ruinas).
 
 | Grimorio | Altar | Guardián | Cómo se le gana | Reliquia (clic derecho) |
 | --- | --- | --- | --- | --- |
