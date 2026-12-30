@@ -30,7 +30,11 @@ public final class ChannelHud {
     private static int held;
 
     private final LocalPlayer owner;
-    private final int session, start;
+    private final int session, start, count, duration;
+    private final boolean dodge, laser;
+    public static boolean dodging() {
+        return current != null && current.dodge && current.done < 0;
+    }
     private final ChannelTrial trial;
     private static int lastShape = -1;
     private final ChannelLayout layout;
@@ -42,7 +46,7 @@ public final class ChannelHud {
             enabled = !Files.exists(OPTION) || !Files.readString(OPTION).trim().equals("off");
         } catch (IOException e) { log(e); }
         ClientPlayNetworking.registerGlobalReceiver(ChannelPacket.ID, (packet, context) -> {
-            if (packet.index() == ChannelPacket.OPEN) current = new ChannelHud(context.player(), packet);
+            if (packet.index() == ChannelPacket.OPEN || packet.index() == ChannelPacket.DODGE || packet.index() == ChannelPacket.LASER) current = new ChannelHud(context.player(), packet);
             else if (current != null && current.session == packet.session()) current.finish();
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { current = null; held = 0; });
@@ -51,7 +55,7 @@ public final class ChannelHud {
             if (current == null) return;
             if (client.player != current.owner || !current.owner.isAlive()) { current = null; return; }
             int now = current.owner.tickCount;
-            if (now - current.start >= ChannelTrial.TICKS) current.finish();
+            if (now - current.start >= current.duration) current.finish();
             if (current.done >= 0 && now - current.done >= 5) current = null;
         });
         HudRenderCallback.EVENT.register((graphics, timer) -> {
@@ -80,6 +84,10 @@ public final class ChannelHud {
     private ChannelHud(LocalPlayer player, ChannelPacket packet) {
         owner = player;
         session = packet.session();
+        laser = packet.index() == ChannelPacket.LASER;
+        dodge = laser || packet.index() == ChannelPacket.DODGE;
+        count = dodge ? 2 : ChannelTrial.COUNT;
+        duration = dodge ? com.arcanegrimoires.magic.Malakor.DODGE_TICKS : ChannelTrial.TICKS;
         start = player.tickCount;
         trial = new ChannelTrial(packet.value());
         layout = new ChannelLayout(session, lastShape);
@@ -102,15 +110,16 @@ public final class ChannelHud {
         if ((held & bit) != 0) return true;
         var hud = current;
         if (hud == null || hud.done >= 0 || hud.owner != client.player || !hud.owner.isAlive()
-                || hud.owner.tickCount - hud.start >= ChannelTrial.TICKS) return false;
+                || hud.owner.tickCount - hud.start >= hud.duration) return false;
         if (action != GLFW.GLFW_PRESS) return true;
         held |= bit;
         int index = hud.trial.cursor();
+        if (index >= hud.count) return true;
         hud.hits[index] = hud.trial.press(index, digit);
         ClientPlayNetworking.send(new ChannelPacket(hud.session, index, digit));
         hud.owner.playSound(hud.hits[index] ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.NOTE_BLOCK_BASS.value(),
                 .85F, hud.hits[index] ? 1 + index * .22F : .75F);
-        if (hud.trial.cursor() == ChannelTrial.COUNT) hud.finish();
+        if (!hud.dodge && hud.trial.cursor() == hud.count) hud.finish();
         return true;
     }
 
@@ -124,8 +133,8 @@ public final class ChannelHud {
         int[] colors = new int[4];
         g.flush();
         var mesh = new ArcaneMesh(g.pose(), g.bufferSource().getBuffer(RenderType.gui())).twoSided();
-        for (int i = 0; i < 4; i++) {
-            nodes[i] = new Vec3(w * .5 + span * layout.x(i), h * layout.y(i), 170);
+        for (int i = 0; i < count; i++) {
+            nodes[i] = dodge ? new Vec3(w*.5 + span*(i==0 ? -.105 : .105), h*.66, 170) : new Vec3(w * .5 + span * layout.x(i), h * layout.y(i), 170);
             boolean focus = i == trial.cursor() && done < 0;
             double pulse = Math.sin(age * .54 - i * .85);
             sizes[i] = radius * (focus ? 1.09 + .11 * pulse : 1 + .035 * pulse);
@@ -140,7 +149,7 @@ public final class ChannelHud {
                 mesh.glowDisc(a.lerp(b, (age * .08 + i * .3) % 1), X,Y, 5, 0xFFFFFF, fade);
             }
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < count; i++) {
             Vec3 at = nodes[i];
             int color = colors[i];
             double r = sizes[i];
@@ -158,10 +167,13 @@ public final class ChannelHud {
         }
         Vec3 left = new Vec3(w*.5-span*.23,h*.805,170), right = left.add(span*.46,0,0);
         mesh.line(left,right,Z,3,0x121B30,.85F*fade);
-        mesh.line(left,left.lerp(right, Math.clamp(1-age/ChannelTrial.TICKS,0F,1F)),Z,1.8,GOLD,fade);
+        mesh.line(left,left.lerp(right, Math.clamp(1-age/duration,0F,1F)),Z,1.8,GOLD,fade);
         g.flush();
         if (fade < .04F) return;
-        for (int i = 0; i < 4; i++) {
+        if (dodge) g.drawCenteredString(Minecraft.getInstance().font,
+                Component.translatable(laser ? "malakor.arcane_grimoires.laser" : "malakor.arcane_grimoires.dodge"), (int)(w*.5), (int)(h*.66-radius*1.6-11),
+                (int)(255*fade)<<24 | GOLD);
+        for (int i = 0; i < count; i++) {
             float scale = (float) sizes[i] * .122F;
             g.pose().pushPose();
             g.pose().translate(nodes[i].x,nodes[i].y,172);

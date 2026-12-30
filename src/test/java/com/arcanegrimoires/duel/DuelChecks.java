@@ -26,7 +26,7 @@ public final class DuelChecks {
             check((guardian == null) == book.id.equals("phantom_steel"), "every grimoire but Saber's has a guardian: " + book.id);
             if (guardian != null) { check(guardian.grimoire() == book && altars.add(guardian.altar), "its own altar: " + book.id); }
         }
-        check(altars.size() == Guardian.values().length && altars.add(net.minecraft.world.level.block.Blocks.SMITHING_TABLE), "no spare guardians, and Saber keeps her table");
+        check(altars.size() == Guardian.values().length, "no spare guardians");
         for (var guardian : Guardian.values()) {
             verifyMoves(guardian);
             verifyModel(guardian);

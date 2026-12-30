@@ -1,30 +1,29 @@
 package com.arcanegrimoires.client;
 
 import com.arcanegrimoires.ArcaneGrimoires;
-import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.boss.SaberBossEntity;
-import com.arcanegrimoires.client.vfx.ArcaneScene;
-import com.arcanegrimoires.client.vfx.PlungeView;
+import com.arcanegrimoires.boss.SaberBossEntity.Action;
+import com.arcanegrimoires.client.vfx.SaberRig;
+import com.arcanegrimoires.client.vfx.SaberView;
+import com.arcanegrimoires.client.vfx.WeightRig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.cache.object.GeoBone;
+import software.bernie.geckolib.cache.object.GeoQuad;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.util.Color;
-import software.bernie.geckolib.util.RenderUtil;
 
 final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
-    private static final String BLADE = "excalibur";
-
     SaberRenderer(EntityRendererProvider.Context context) {
         super(context, new Model());
         shadowRadius = .38F;
@@ -37,10 +36,7 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
 
     @Override
     public RenderType getRenderType(SaberBossEntity saber, ResourceLocation texture, MultiBufferSource buffers, float partial) {
-        if (!saber.isInvisible() && saber.isDyingSequence() && saber.defeatAge(partial) >= SaberBossEntity.DEFEAT_POSE_TICKS) {
-            return RenderType.entityTranslucent(texture);
-        }
-        return super.getRenderType(saber, texture, buffers, partial);
+        return !saber.isInvisible() && opacity(saber, partial) < 1 ? RenderType.entityTranslucent(texture) : super.getRenderType(saber, texture, buffers, partial);
     }
 
     @Override
@@ -55,39 +51,37 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
         return super.getShadowRadius(saber) * opacity(saber, 0);
     }
 
+    /** She appears and goes as light. */
     private static float opacity(SaberBossEntity saber, float partial) {
-        if (!saber.isDyingSequence()) return 1;
-        float progress = Mth.clamp((saber.defeatAge(partial) - SaberBossEntity.DEFEAT_POSE_TICKS)
-                / (SaberBossEntity.DEFEAT_TICKS - SaberBossEntity.DEFEAT_POSE_TICKS), 0, 1);
+        float progress = switch (saber.action()) {
+            case ARRIVAL -> 1 - saber.clipTime(partial) / 14;
+            case DEFEAT -> (saber.clipTime(partial) - Action.DEFEAT.mark("disuelve")) / (Action.DEFEAT.clip().ticks() - Action.DEFEAT.mark("disuelve"));
+            default -> 0;
+        };
+        progress = Mth.clamp(progress, 0, 1);
         return 1 - progress * progress * (3 - 2 * progress);
     }
+
+    /** How much of the shade of the bone that is being drawn is gone. */
+    private float glowing;
 
     @Override
     public void renderRecursively(PoseStack stack, SaberBossEntity saber, GeoBone bone, RenderType type,
                                   MultiBufferSource buffers, VertexConsumer vertices, boolean reRender,
                                   float partial, int light, int overlay, int color) {
-        if (BLADE.equals(bone.getName()) && !reRender && saber.isAlive() && saber.isArmed() && !saber.isInvisible() && !PlungeView.turned(saber)) {
-            switch (saber.action()) {
-                case DRAW, SHEATHE, SLASH, ULTIMATE -> sampleBlade(stack, saber, bone, partial);
-                case DEFEAT -> {
-                    if (saber.defeatAge(partial) >= SaberBossEntity.DEFEAT_POSE_TICKS) sampleBlade(stack, saber, bone, partial);
-                }
-                default -> { }
-            }
-        }
-        super.renderRecursively(stack, saber, bone, type, buffers, vertices, reRender, partial, light, overlay, color);
+        // Avalon and the sword without its wind shine on their own.
+        boolean blade = bone.getName().equals(SaberRig.BLADE), bright = bone.getName().startsWith(SaberRig.PLATE) || blade && saber.phase() > 1;
+        float before = glowing;
+        if (blade) glowing = SaberView.glowing(saber, partial);
+        super.renderRecursively(stack, saber, bone, type, buffers, vertices, reRender, partial, bright ? LightTexture.FULL_BRIGHT : light, overlay, color);
+        glowing = before;
     }
 
-    private void sampleBlade(PoseStack stack, SaberBossEntity saber, GeoBone bone, float partial) {
-        stack.pushPose();
-        RenderUtil.prepMatrixForBone(stack, bone);
-        Matrix4f pose = new Matrix4f(entityRenderTranslations).invert().mul(stack.last().pose());
-        stack.popPose();
-        // Centers of the blade's base and tip in GeckoLib's mirrored model coordinates.
-        var heel = pose.transformPosition(new Vector3f(5.3F / 16, 14.06F / 16, .28734F / 16));
-        var tip = pose.transformPosition(new Vector3f(5.3F / 16, 33.86F / 16, .28734F / 16));
-        Vec3 origin = saber.getPosition(partial);
-        ArcaneScene.saberBlade(saber, new Vec3(heel).add(origin), new Vec3(tip).add(origin), bone.getScaleX(), partial);
+    @Override
+    public void createVerticesOfQuad(GeoQuad quad, Matrix4f pose, Vector3f normal, VertexConsumer vertices, int light, int overlay, int color) {
+        // Both lights of the world come from above, so a face that looks up has no shade.
+        if (glowing > 0) normal.lerp(new Vector3f(0, 1, 0), glowing).normalize();
+        super.createVerticesOfQuad(quad, pose, normal, vertices, light, overlay, color);
     }
 
     private static final class Model extends GeoModel<SaberBossEntity> {
@@ -102,23 +96,27 @@ final class SaberRenderer extends GeoEntityRenderer<SaberBossEntity> {
         @Override
         public void setCustomAnimations(SaberBossEntity saber, long instanceId, AnimationState<SaberBossEntity> state) {
             super.setCustomAnimations(saber, instanceId, state);
-            getBone(BLADE).ifPresent(bone -> {
-                if (saber.isDyingSequence()) {
-                    // Death keys the blade's rotation about the grip, not the draw clip's translation.
-                    var bindPose = bone.getInitialSnapshot();
-                    bone.updatePosition(bindPose.getOffsetX(), bindPose.getOffsetY(), bindPose.getOffsetZ());
-                }
-                boolean animatingScale = saber.action() == SaberBossEntity.Action.DRAW
-                        || saber.action() == SaberBossEntity.Action.SHEATHE;
-                if (!animatingScale) {
-                    float scale = saber.isArmed() ? 1 : 0;
-                    bone.setScaleX(scale);
-                    bone.setScaleY(scale);
-                    bone.setScaleZ(scale);
-                }
-                bone.setHidden(!saber.isArmed() || bone.getScaleX() < .005F);
+            float partial = state.getPartialTick();
+            SaberRig.pose(saber, this, partial);
+            WeightRig.apply(saber.isArmed() ? "saber" : "saber_desarmada", saber, this, partial);
+            getBone(SaberRig.BLADE).ifPresent(blade -> {
+                float size = steel(saber, partial);
+                blade.updateScale(size, size, size);
+                blade.resetStateChanges();
+                blade.setHidden(size < .01F);
             });
-            WeightRig.apply(saber.isArmed() ? "saber" : "saber_desarmada", saber, this, state.getPartialTick());
+            SaberView.see(saber, this, partial);
+        }
+
+        /** How much of the sword can be seen: nothing as long as Invisible Air hides it. */
+        private static float steel(SaberBossEntity saber, float partial) {
+            if (!saber.isArmed() || saber.isVeiled()) return 0;
+            float time = saber.clipTime(partial);
+            return switch (saber.action()) {
+                case DRAW -> Mth.clamp((time - Action.DRAW.mark("aparece") + 2) / 5, 0, 1);
+                case SHEATHE -> 1 - Mth.clamp((time - Action.SHEATHE.mark("desaparece") + 2) / 5, 0, 1);
+                default -> 1;
+            };
         }
     }
 }

@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /** Server sends a challenge or closes it. Client sends one indexed keypress, never a score. */
 public record ChannelPacket(int session, int index, int value) implements CustomPacketPayload {
-    public static final int OPEN = -1, CLOSE = -2;
+    public static final int OPEN = -1, CLOSE = -2, DODGE = -3, LASER = -4;
     public static final Type<ChannelPacket> ID = new Type<>(ArcaneGrimoires.id("ultimate_nodes"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ChannelPacket> CODEC = StreamCodec.of(
             (buf, p) -> buf.writeInt(p.session).writeByte(p.index).writeByte(p.value),

@@ -1,6 +1,7 @@
 package com.arcanegrimoires.mixin;
 
 import com.arcanegrimoires.client.ColossusCinematic;
+import com.arcanegrimoires.client.SaberCinematic;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -24,6 +25,7 @@ abstract class ColossusCameraMixin {
     @Inject(method = "setup", at = @At("TAIL"))
     private void arcane$colossus(BlockGetter level, Entity viewer, boolean third, boolean mirrored, float partial, CallbackInfo ci) {
         var shot = ColossusCinematic.shot(getPosition(), getYRot(), getXRot(), partial);
+        if (shot == null) { shot = SaberCinematic.shot(getPosition(), getYRot(), getXRot(), partial); }
         if (shot != null) {
             setPosition(shot.position().x, shot.position().y, shot.position().z);
             setRotation(shot.yaw(), shot.pitch());

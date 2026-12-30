@@ -60,6 +60,7 @@ abstract class ArcaneGameRendererMixin {
             target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/player/LocalPlayer;I)V"))
     private void arcane$bendAroundHand(net.minecraft.client.renderer.ItemInHandRenderer hands, float partial, com.mojang.blaze3d.vertex.PoseStack stack,
                                        net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers, net.minecraft.client.player.LocalPlayer player, int light, Operation<Void> render) {
+        if (com.arcanegrimoires.client.ColossusCinematic.active() || com.arcanegrimoires.client.SaberCinematic.active()) return;
         com.arcanegrimoires.client.vfx.ForceView.hands(() -> render.call(hands, partial, stack, buffers, player, light));
     }
 
@@ -75,6 +76,7 @@ abstract class ArcaneGameRendererMixin {
                 var garden=client.level==null?null:EdenScene.cameraShot(client.level,camera.getEntity(),partial);
                 if(garden!=null){shot=garden.fov();weight=garden.returnWeight();}
             }
+            if(shot<=0&&com.arcanegrimoires.client.SaberCinematic.active()){shot=com.arcanegrimoires.client.SaberCinematic.FOV;weight=com.arcanegrimoires.client.SaberCinematic.home(partial);}
             double normal=cir.getReturnValue()+ArcaneScene.fov(camera.getEntity(),partial)
                     +com.arcanegrimoires.client.vfx.SteelScene.finaleFov(camera.getEntity(),partial);
             cir.setReturnValue(shot>0?net.minecraft.util.Mth.lerp(weight,shot,normal):normal);
