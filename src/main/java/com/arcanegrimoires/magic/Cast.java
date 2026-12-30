@@ -111,7 +111,7 @@ public final class Cast {
     }
 
     Vec3 currentAim() {
-        if (caster instanceof GrimoireMage mage && mage.getTarget() != null && enemy(mage.getTarget())) {
+        if (caster instanceof net.minecraft.world.entity.Mob mage && mage.getTarget() != null && enemy(mage.getTarget())) {
             return mage.getTarget().getBoundingBox().getCenter().subtract(caster.getEyePosition()).normalize();
         }
         return player == null ? look : player.getLookAngle().normalize();
