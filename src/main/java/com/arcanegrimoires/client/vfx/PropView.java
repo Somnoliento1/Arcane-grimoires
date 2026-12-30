@@ -1,5 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.client.vfx.MageView.Moment;
 import com.arcanegrimoires.magic.ElementalMageEntity;
 import com.arcanegrimoires.magic.FrostMageEntity;
@@ -14,8 +15,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -31,6 +34,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import software.bernie.geckolib.cache.GeckoLibCache;
+import software.bernie.geckolib.util.RenderUtil;
 
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
@@ -54,7 +59,10 @@ final class PropView {
             "2..............2"};
     private static final BlockState ICE = Blocks.BLUE_ICE.defaultBlockState(), PALE_ICE = Blocks.PACKED_ICE.defaultBlockState(), ROOTS = Blocks.MANGROVE_ROOTS.defaultBlockState(),
             BUSH = Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 3), CHAIN = Blocks.CHAIN.defaultBlockState();
-    private static final ItemStack FEATHER = new ItemStack(Items.FEATHER), SWORD = new ItemStack(Items.IRON_SWORD);
+    private static final ItemStack FEATHER = new ItemStack(Items.FEATHER);
+    private static final ResourceLocation KNIGHT = ArcaneGrimoires.id("geo/steel_mage.geo.json"), KNIGHT_SKIN = ArcaneGrimoires.id("textures/entity/steel_mage.png");
+    /** From the grip of a sword of the ring to its middle, in blocks. */
+    private static final float SWORD_MIDDLE = .24F;
 
     private final PoseStack stack;
     private final MultiBufferSource buffers;
@@ -199,16 +207,31 @@ final class PropView {
         stack.popPose();
     }
 
-    /** A sword that points that way with the flat of the blade upwards, the side that has the light. */
+    /** One of the swords that go round the mage of steel, pointing that way with the flat of the blade upwards, the side that has the light. */
     private void sword(Vec3 center, Vec3 way, double size) {
-        if (size < .01) { return; }
-        Vector3f point = way.normalize().toVector3f(), flat = UP.subtract(way.normalize().scale(way.normalize().y)).normalize().toVector3f(), drawn = new Vector3f(1, 1, 0).normalize(), front = new Vector3f(0, 0, 1);
-        var turn = new Matrix3f(point, flat, new Vector3f(point).cross(flat)).mul(new Matrix3f(drawn, front, new Vector3f(drawn).cross(front)).transpose());
+        var model = GeckoLibCache.getBakedModels().get(KNIGHT);
+        var sword = model == null ? null : model.getBone("hoja_1").orElse(null);
+        if (sword == null || size < .01) { return; }
+        // In the model it hangs with the point down and the flat to the front.
+        Vector3f point = way.normalize().toVector3f(), flat = UP.subtract(way.normalize().scale(way.normalize().y)).normalize().toVector3f(), down = new Vector3f(0, -1, 0), front = new Vector3f(0, 0, -1);
+        var turn = new Matrix3f(point, flat, new Vector3f(point).cross(flat)).mul(new Matrix3f(down, front, new Vector3f(down).cross(front)).transpose());
         stack.pushPose();
         stack.translate(center.x, center.y, center.z);
         stack.mulPose(new Quaternionf().setFromNormalized(turn));
         stack.scale((float) size, (float) size, (float) size);
-        Minecraft.getInstance().getItemRenderer().renderStatic(SWORD, ItemDisplayContext.NONE, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, stack, buffers, world, 0);
+        stack.translate(0, SWORD_MIDDLE, 0);
+        RenderUtil.translateAwayFromPivotPoint(stack, sword);
+        var pose = stack.last();
+        var skin = buffers.getBuffer(RenderType.entityCutoutNoCull(KNIGHT_SKIN));
+        for (var cube : sword.getCubes()) {
+            for (var quad : cube.quads()) {
+                if (quad == null) { continue; }
+                for (var corner : quad.vertices()) {
+                    skin.addVertex(pose, corner.position()).setColor(-1).setUv(corner.texU(), corner.texV()).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                            .setNormal(pose, quad.normal().x(), quad.normal().y(), quad.normal().z());
+                }
+            }
+        }
         stack.popPose();
     }
 
@@ -539,7 +562,7 @@ final class PropView {
         for (int i = 0; i < SteelMageEntity.SWORDS; i++) {
             double born = age - i;
             if (born < 0) { continue; }
-            double size = 1.9 * ease(born / 3) * fade(age, cue.ticks()), angle = i * TURN / SteelMageEntity.SWORDS + .02 * Math.min(age, cue.ticks() - 4);
+            double size = 2.7 * ease(born / 3) * fade(age, cue.ticks()), angle = i * TURN / SteelMageEntity.SWORDS + .02 * Math.min(age, cue.ticks() - 4);
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle)), at = cue.point().add(out.scale(SteelMageEntity.CAGE_RADIUS * (1 - .72 * shut * shut)));
             sword(at.add(0, 1.15 + 1.4 * (1 - ease(born / 4)) + .05 * Math.sin(time * .3 + i) - .3 * shut, 0), out.scale(-1).add(0, -.18, 0), size);
         }
