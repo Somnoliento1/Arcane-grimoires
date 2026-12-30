@@ -39,10 +39,12 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -413,7 +415,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
         }
         if (target == null || action() != Action.IDLE) return false;
         turn(target, 180);
-        if (!steppedBack && distanceTo(target) < 6) {
+        if (!steppedBack && distanceTo(target) < 6 && canStepBack(target)) {
             steppedBack = true;
             begin(Action.DODGE);
         } else {
@@ -425,18 +427,23 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
     /** Keeps her eyes on the player, and attacks when it is within reach of something. */
     private void stalk(ServerPlayer target) {
         double distance = Math.sqrt(flat(target.position().subtract(position())).lengthSqr());
-        boolean sees = hasLineOfSight(target);
+        double rise = target.getY() - getY();
+        boolean sees = hasLineOfSight(target), climbed = isAbove(target);
         getLookControl().setLookAt(target, 30, 30);
-        // Whoever climbs to where the sword does not reach is brought down with the wind.
-        above = sees && isAbove(target) ? above + 1 : Math.max(0, above - 2);
+        // Whoever climbs to where the sword does not reach is brought down with the wind, but not from right below, where the edge would stop it.
+        above = sees && climbed ? above + 1 : Math.max(0, above - 2);
         if (above > 50 && recovery == 0 && hammerCooldown == 0 && onGround()) {
+            if (distance < rise * .8 && canStepBack(target)) {
+                start(Action.DODGE, target);
+                return;
+            }
             above = 0;
             start(Action.HAMMER, target);
             hammerCooldown = 80;
             return;
         }
         if (recovery == 0 && sees && onGround() && attack(target, distance)) return;
-        if (!sees || distance > (recovery == 0 ? CUT : CUT + 1.2)) {
+        if (!sees || distance > (climbed ? rise + 2.5 : recovery == 0 ? CUT : CUT + 1.2)) {
             setXxa(0);
             if (tickCount % 5 == 0 || getNavigation().isDone()) getNavigation().moveTo(target, isShielded() ? .92 : 1.12);
             return;
@@ -447,10 +454,16 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             circling = 25 + random.nextInt(35);
             side = random.nextInt(5) == 0 ? 0 : random.nextBoolean() ? 1 : -1;
         }
-        getMoveControl().strafe(distance < 2.4 ? -.3F : distance > 3.9 ? .3F : 0, side * .3F);
+        getMoveControl().strafe(distance < (climbed ? rise * .8 : 2.4) ? -.3F : distance > (climbed ? rise + 2 : 3.9) ? .3F : 0, side * .3F);
     }
 
     private boolean isAbove(Entity target) { return target.getY() - getY() > 2.2; }
+
+    /** Whether no wall stops her if she jumps away from someone. */
+    private boolean canStepBack(Entity from) {
+        Vec3 chest = position().add(0, 1, 0), way = flat(position().subtract(from.position())).normalize();
+        return level().clip(new ClipContext(chest, chest.add(way.scale(2.4)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
+    }
 
     private boolean attack(ServerPlayer target, double distance) {
         boolean level = Math.abs(target.getY() - getY()) < 1.6;
@@ -464,7 +477,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
             }
             // At arm's length she also makes room for what needs it: the wind throws her rival back, or she jumps away and comes with the point.
             if (phase() > 1 && hammerCooldown == 0 && random.nextFloat() < .4F) return start(Action.HAMMER, target);
-            if (thrustCooldown == 0 && !isShielded() && random.nextFloat() < .4F) {
+            if (thrustCooldown == 0 && !isShielded() && random.nextFloat() < .4F && canStepBack(target)) {
                 lunges = true;
                 return start(Action.DODGE, target);
             }
@@ -853,7 +866,7 @@ public final class SaberBossEntity extends PathfinderMob implements GeoEntity {
                 if (facing <= -PARRY_FACING_DOT) amount *= EXPOSED;
                 rewardParry = facing >= PARRY_FACING_DOT && !parryRewarded;
             } else if (amount > 0 && action() == Action.IDLE && isArmed() && dodgeCooldown == 0 && !isShielded() && onGround() && SpellEffects.canAttack(this)
-                    && !isInvulnerableTo(source) && random.nextFloat() < .14F) {
+                    && !isInvulnerableTo(source) && random.nextFloat() < .14F && canStepBack(attacker)) {
                 dodgeCooldown = 100;
                 turn(attacker, 180);
                 begin(Action.DODGE);

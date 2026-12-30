@@ -13,6 +13,8 @@ import net.minecraft.world.phys.Vec3;
 /** The camera of the duel with Saber: when she arrives, and the first time she calls Excalibur. Sneaking skips it. */
 public final class SaberCinematic {
     private static final double SEEN_FROM = 48;
+    /** The shots are framed for this angle, whatever the player has chosen for theirs. */
+    public static final double FOV = 46;
 
     /** Tick of the animation, where the camera is and what it looks at: to her left, up and to her front. A repeated tick is a cut.
      *  @param back the tick from which it returns to the eyes of the player, where it is at the last one */
@@ -95,8 +97,7 @@ public final class SaberCinematic {
         Vec3 at = to.add(place(shots[i - 1], shots[i], f, 1, sides[i], partial).subtract(to).scale(frees[i]));
         Vec3 way = to.subtract(at);
         float shotYaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)), shotPitch = (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance()));
-        float back = (float) Mth.clamp((tick - scene.back) / (scene.end() - scene.back), 0, 1);
-        back = back * back * (3 - 2 * back);
+        float back = home(partial);
         Vec3 eye = at.lerp(home, back);
         if (shown != i) {
             shown = i;
@@ -106,6 +107,12 @@ public final class SaberCinematic {
             alone |= i == shots.length - 1;
         }
         return new ColossusCinematic.Shot(eye, Mth.rotLerp(back, shotYaw, yaw), Mth.lerp(back, shotPitch, pitch), !alone);
+    }
+
+    /** How much of the way back to the eyes of the player the camera has gone. */
+    public static float home(float partial) {
+        float back = (float) Mth.clamp((saber.clipTime(partial) - scene.back) / (scene.end() - scene.back), 0, 1);
+        return back * back * (3 - 2 * back);
     }
 
     /** A point between two shots, seen from her. @param from 1 for the camera and 4 for what it looks at */

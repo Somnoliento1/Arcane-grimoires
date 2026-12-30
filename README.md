@@ -129,7 +129,17 @@ El castillo de Saber: un gran salón sin techo, con una torre en cada esquina y 
 - **Las columnas.** Todas miden al menos tres bloques, así que cubren del rayo de Excalibur.
 - **Las torres.** Dos siguen en pie, con una escalera hasta arriba y un cofre cada una.
 
-La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
+### La pelea con Saber
+
+Llega arrodillada en una columna de luz, con una escena corta que se salta con Shift. Tiene tres fases:
+
+1. **Aire Invisible.** El viento esconde la espada, así que hay que leerle el cuerpo. Usa un combo de tres cortes y una estocada con avance, y a veces para el golpe o salta hacia atrás.
+2. **Martillo del Rey del Viento (60 % de vida).** Suelta el viento en una ráfaga recta que empuja, y la espada queda a la vista. Desde ahí es más rápida y encadena ataques. A quien se trepa lo baja con la misma ráfaga.
+3. **Avalon y Excalibur (30 % de vida).** La vaina se abre en placas que la cubren de frente durante 25 segundos. Cuatro golpes por la espalda la rompen y dejan a Saber de rodillas, donde recibe un 50 % más de daño. Después junta la luz en Excalibur: hay que cubrirse detrás de una columna o salir de la línea antes de que baje la espada.
+
+La primera Excalibur también tiene escena, que devuelve el control con tiempo para cubrirse. La vida y el daño de Saber son los de antes del rework.
+
+La forma del castillo está en `worldgen/CastleShape.java`, el Grial en `boss/HolyGrailBlock.java` y el duelo en `boss/SaberChallenge.java`. La pelea está en `boss/SaberBossEntity.java`, y las escenas en `client/SaberCinematic.java`. Los movimientos de Saber y de la vaina están hechos en Blender: `blender/saber_clips.py` tiene las poses y los momentos de cada golpe, que el juego lee del mismo archivo que la animación. `scripts/grail_assets.py` genera el modelo y las texturas del Grial.
 
 ## Taller del gnomo
 

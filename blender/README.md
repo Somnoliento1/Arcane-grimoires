@@ -15,9 +15,11 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `crush/` | Colapso Gravitacional Supremo: cómo flota y queda aplastado cada cuerpo entre las dos mitades | `colapso.py` con `cuerpos` |
 | `shock/` | Sobrecarga Neural: cómo convulsiona cada tipo de cuerpo | `shock.py` |
 | `player_animations/crimson_*`, `plasma_storm` | Los gestos de Relámpago Carmesí | `crimson.py` |
+| `saber/` | Saber: la llegada, la guardia, los pasos, los ataques y la derrota, y cómo se abre, se cierra y se rompe Avalon (`vaina*`) | `saber.py` |
 
-`shock.py` y `crimson.py` funcionan distinto: las poses están escritas en el mismo archivo. Se cambian ahí y, con `pip install bpy`,
+`shock.py`, `crimson.py` y `saber.py` funcionan distinto: las poses están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
 `python blender/shock.py` vuelve a escribir los `.json` directamente en la carpeta del mod. Con `--blend archivo.blend` además guarda la escena para mirarla en Blender.
+En Saber, los momentos de `marks` (`corte 1`, `suelta`, `fija`…) son los que usa la pelea: si movés uno, el golpe se mueve con él.
 
 ## Retocar una animación
 

@@ -46,7 +46,9 @@ public final class SaberGust {
             boolean hurt = saber.strike(player, SaberBossEntity.DAMAGE, 0);
             // Behind a shield it only drags.
             if (hurt || player.isBlocking()) {
-                player.setDeltaMovement(axis.scale(hurt ? PUSH : PUSH * .5).add(0, hurt ? LIFT : .1, 0));
+                // Upwards it only throws off a ledge, so that the fall is not worse than the blow.
+                double push = hurt ? PUSH : PUSH * .5, flat = axis.horizontalDistance(), out = push * Math.max(.6, flat) / Math.max(.01, flat);
+                player.setDeltaMovement(axis.x * out, Math.min(axis.y * push, .1) + (hurt ? LIFT : .1), axis.z * out);
                 player.hurtMarked = true;
             }
         }
