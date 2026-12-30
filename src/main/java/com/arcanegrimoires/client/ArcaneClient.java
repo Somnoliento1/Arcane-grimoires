@@ -91,6 +91,7 @@ public final class ArcaneClient implements ClientModInitializer {
             @Override public ResourceLocation getFabricId() { return ArcaneGrimoires.id("blender_clips"); }
             @Override public void onResourceManagerReload(ResourceManager resources) { BlenderClip.forget(); }
         });
+        MalakorRenderer.register();
         com.arcanegrimoires.client.vfx.SpellPose.register();
         com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();

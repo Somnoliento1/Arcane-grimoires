@@ -49,6 +49,7 @@ public final class UltimateChannel {
         PayloadTypeRegistry.playS2C().register(ChannelPacket.ID, ChannelPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ChannelPacket.ID, (packet, ctx) -> {
             var p = ctx.player();
+            if (com.arcanegrimoires.magic.MalakorDomain.answer(p, packet)) return;
             var channel = ACTIVE.get(p);
             if (channel == null || channel.session != packet.session()) return;
             if (p.serverLevel().getGameTime() < channel.deadline)
@@ -63,7 +64,7 @@ public final class UltimateChannel {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ACTIVE.clear());
     }
 
-    static boolean active(ServerPlayer p) { return ACTIVE.containsKey(p); }
+    public static boolean active(ServerPlayer p) { return ACTIVE.containsKey(p); }
 
     static void begin(ServerPlayer p, Predicate<Cast> launch) {
         if (!active(p) && ServerPlayNetworking.canSend(p, ChannelPacket.ID))
