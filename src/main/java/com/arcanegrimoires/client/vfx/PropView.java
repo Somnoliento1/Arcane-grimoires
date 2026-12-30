@@ -465,19 +465,22 @@ final class PropView {
             }
             return;
         }
-        cube(mesh.solid, center, .44 * size, time * .09, time * .06, 0x07040C, 1);
-        cube(mesh.pigment, center, .56 * size, time * .09, time * .06, NIGHT[1], .34);
-        cube(mesh.pigment, center, .72 * size, -time * .05, time * .04 + 1, NIGHT[2], .3);
+        // Whoever is pulled into it still has to see the way out.
+        double clear = mesh.near(center);
+        cube(clear > .98 ? mesh.solid : mesh.pigment, center, .44 * size, time * .09, time * .06, 0x07040C, clear);
+        cube(mesh.pigment, center, .56 * size, time * .09, time * .06, NIGHT[1], .34 * clear);
+        cube(mesh.pigment, center, .72 * size, -time * .05, time * .04 + 1, NIGHT[2], .3 * clear);
         Vec3 u = new Vec3(1, .28, 0).normalize(), v = u.cross(new Vec3(-.28, 1, .22)).normalize();
         for (int i = 0; i < 64; i++) {
             // They fall in little by little, faster the closer they are.
             double in = Mth.frac(time * .014 + noise(i)), far = (.75 + 1.9 * (1 - in) * (1 - in)) * size, angle = i * GOLDEN + time * .1 + 5 * in * in;
             Vec3 at = ArcaneMesh.radial(center, u, v, far, angle).add(0, .05 * signed(i + 70), 0);
-            cube(mesh.pigment, at, (.035 + .05 * noise(i + 30)) * size, angle, 0, NIGHT[noise(i + 5) < .25 ? 0 : noise(i + 5) < .75 ? 1 : 2], Math.min(1, in * 5));
+            cube(mesh.pigment, at, (.035 + .05 * noise(i + 30)) * size, angle, 0, NIGHT[noise(i + 5) < .25 ? 0 : noise(i + 5) < .75 ? 1 : 2], Math.min(1, in * 5) * mesh.near(at));
         }
         for (int i = 0; i < 28; i++) {
             double angle = i * TURN / 28 + time * .06;
-            cube(mesh.light, ArcaneMesh.radial(center, u, v, .8 * size, angle), .06 * size, angle, 0, i % 3 == 0 ? NIGHT[0] : NIGHT[1], .8);
+            Vec3 at = ArcaneMesh.radial(center, u, v, .8 * size, angle);
+            cube(mesh.light, at, .06 * size, angle, 0, i % 3 == 0 ? NIGHT[0] : NIGHT[1], .8 * mesh.near(at));
         }
     }
 
