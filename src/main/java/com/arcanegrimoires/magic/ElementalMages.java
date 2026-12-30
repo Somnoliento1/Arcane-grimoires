@@ -35,7 +35,7 @@ public final class ElementalMages {
         add(ArcaneEntities.THORN_MAGE, "thorn_mage", ThornMageEntity.createAttributes(), 0x3B2A1E, 0x7FB342, ElementalMageEntity::spawnAtNight);
         add(ArcaneEntities.FROST_MAGE, "frost_mage", FrostMageEntity.createAttributes(), 0x2B3E66, 0xCDEBFF, ElementalMageEntity::spawnAtNight);
         add(ArcaneEntities.SHADOW_MAGE, "shadow_mage", ShadowMageEntity.createAttributes(), 0x15101F, 0xA45CF0, ElementalMageEntity::spawnAtNight);
-        add(ArcaneEntities.STEEL_MAGE, "steel_mage", SteelMageEntity.createAttributes(), 0x8E99B5, 0xD8AE58, ElementalMageEntity::spawnAtNight);
+        add(ArcaneEntities.STEEL_MAGE, "steel_mage", SteelMageEntity.createAttributes(), 0xD5DCEB, 0x39456B, ElementalMageEntity::spawnAtNight);
         // Only during a thunderstorm: spawnWithStorm turns him away the rest of the time.
         BiomeModifications.addSpawn(BiomeSelectors.tag(ElementalMageEntity.biomes("corrupted_mage")), MobCategory.MONSTER, ArcaneEntities.THUNDER_MAGE, WEIGHT, 1, 1);
     }

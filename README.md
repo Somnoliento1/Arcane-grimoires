@@ -122,7 +122,7 @@ Son nueve, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no
 | **De sombra** (Eclipse Sombrío) | 48 | Bosques oscuros, pantanos y taigas | Pelea con las manos. Del grimorio: un tajo, cadenas que salen del círculo marcado y un agujero negro que atrae. Suyo: su sombra se arrastra hasta vos y se cierra como una garra |
 | **De acero** (Acero Fantasmal) | 60 | Badlands, sabanas, llanuras y montañas de piedra | Una armadura vacía que flota sobre un anillo de seis espadas, con un mandoble, y que va hacia vos. Del grimorio: tres dagas y la guillotina. Suyos: una jaula de espadas que se cierra y una estocada en línea recta |
 
-Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json`, `has_thunder_mage.json`, `has_gale_mage.json`, `has_thorn_mage.json`, `has_frost_mage.json`, `has_shadow_mage.json` y `has_steel_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos hay huevos generadores en el modo creativo, o `/summon arcane_grimoires:corrupted_mage`, `ash_mage`, `stone_mage`, `thunder_mage`, `gale_mage`, `thorn_mage`, `frost_mage`, `shadow_mage` y `steel_mage`.
+Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json`, `has_thunder_mage.json`, `has_gale_mage.json`, `has_thorn_mage.json`, `has_frost_mage.json`, `has_shadow_mage.json` y `has_steel_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos, cada uno tiene su huevo generador en el modo creativo y su nombre en `/grimorios mago`.
 
 ## Coliseo en ruinas
 
@@ -335,6 +335,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
+- `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
