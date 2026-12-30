@@ -291,7 +291,8 @@ public final class ArcaneVisuals {
                 buf.readResourceLocation());
     }
 
-    public enum SaberEffect { SLASH, CHARGE, BEAM, DODGE, DRAW, SHEATHE, PLAYER_BEAM, DEFEAT }
+    /** What happens away from her body. The rest is drawn from the animation she is playing. */
+    public enum SaberEffect { GUST, BEAM, DEFLECT, PLAYER_BEAM }
 
     public record ThornLeap(int player, Phase phase) implements CustomPacketPayload {
         public enum Phase { RISE, SLAM, CANCEL }
@@ -342,6 +343,27 @@ public final class ArcaneVisuals {
         if (!(caster.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
         SaberCue cue = new SaberCue(caster.getId(), effect, origin, axis, (float) length);
         for (ServerPlayer viewer : PlayerLookup.around(level, origin, 88)) send(viewer, cue);
+    }
+
+    /** A block that falls, and those that fall one over the other. */
+    public record Piece(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {}
+    public record Stack(List<Piece> pieces) {}
+
+    /** Pillars that come down, dragged by something that goes this way. */
+    public record PillarFallCue(net.minecraft.core.Direction way, List<Stack> stacks) implements CustomPacketPayload {
+        private static final int MOST = 1024;
+        public static final Type<PillarFallCue> ID = new Type<>(ArcaneGrimoires.id("pillar_fall"));
+        private static final StreamCodec<RegistryFriendlyByteBuf, Piece> PIECE = StreamCodec.composite(net.minecraft.core.BlockPos.STREAM_CODEC, Piece::pos,
+                net.minecraft.network.codec.ByteBufCodecs.idMapper(net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY), Piece::state, Piece::new);
+        private static final StreamCodec<RegistryFriendlyByteBuf, Stack> STACK = PIECE.apply(net.minecraft.network.codec.ByteBufCodecs.list(MOST)).map(Stack::new, Stack::pieces);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PillarFallCue> CODEC = StreamCodec.composite(net.minecraft.core.Direction.STREAM_CODEC, PillarFallCue::way,
+                STACK.apply(net.minecraft.network.codec.ByteBufCodecs.list(MOST)), PillarFallCue::stacks, PillarFallCue::new);
+
+        @Override public Type<PillarFallCue> type() { return ID; }
+    }
+
+    public static void pillarFall(net.minecraft.server.level.ServerLevel level, Vec3 at, PillarFallCue cue) {
+        for (ServerPlayer viewer : PlayerLookup.around(level, at, 88)) send(viewer, cue);
     }
 
     public record SpellCue(int player, String book, int slot, long sequence, boolean impact, boolean contact, boolean heavy,
@@ -837,6 +859,7 @@ public final class ArcaneVisuals {
         PayloadTypeRegistry.playS2C().register(StorageRift.ID,StorageRift.CODEC);
         PayloadTypeRegistry.playS2C().register(SpellCue.ID, SpellCue.CODEC);
         PayloadTypeRegistry.playS2C().register(SaberCue.ID, SaberCue.CODEC);
+        PayloadTypeRegistry.playS2C().register(PillarFallCue.ID, PillarFallCue.CODEC);
         PayloadTypeRegistry.playS2C().register(ThornLeap.ID, ThornLeap.CODEC);
         PayloadTypeRegistry.playS2C().register(ThornLash.ID, ThornLash.CODEC);
         PayloadTypeRegistry.playS2C().register(AirDrop.ID, AirDrop.CODEC);

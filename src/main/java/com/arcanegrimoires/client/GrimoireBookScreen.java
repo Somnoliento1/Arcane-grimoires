@@ -237,10 +237,10 @@ final class GrimoireBookScreen extends Screen {
     /** Where its guardian waits, or that it was already defeated. Phantom Steel has Saber. */
     private static String duel(AbstractGrimoire book, ArcaneNetwork.State state) {
         var guardian = com.arcanegrimoires.duel.Guardian.of(book);
-        var altar = guardian == null ? net.minecraft.world.level.block.Blocks.SMITHING_TABLE : guardian.altar;
+        if (guardian == null && !state.duelWon()) return net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.grail");
         return state.duelWon() ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.won",
                 (guardian == null ? com.arcanegrimoires.ArcaneEntities.SABER.getDescription() : guardian.shortName()).getString())
-                : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.call", altar.getName().getString());
+                : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.duel.call", guardian.altar.getName().getString());
     }
 
     private void rightPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state) {

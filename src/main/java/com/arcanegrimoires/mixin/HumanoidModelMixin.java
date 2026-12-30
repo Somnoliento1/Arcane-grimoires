@@ -37,13 +37,12 @@ abstract class HumanoidModelMixin {
                                 CallbackInfo ci) {
         if ((Object) this instanceof PlayerModel<?> model && entity instanceof Player player) {
             float partial = Mth.clamp(age - entity.tickCount, 0, 1);
-            if (!ExcaliburPose.thirdPerson(model, player, partial)) {
-                ProceduralPlayerPose.apply(model, player, walk, strength, partial);
-                com.arcanegrimoires.client.vfx.CasterGesture.pose(model, player, partial);
-                ProceduralPlayerPose.stand(model, player, partial);
-                com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
-            }
-            com.arcanegrimoires.client.MalakorRenderer.impactPose(model,player,partial);
+            ProceduralPlayerPose.apply(model, player, walk, strength, partial);
+            com.arcanegrimoires.client.vfx.CasterGesture.pose(model, player, partial);
+            ProceduralPlayerPose.stand(model, player, partial);
+            com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
+            ExcaliburPose.aim(model, player, partial);
+            com.arcanegrimoires.client.MalakorRenderer.impactPose(model, player, partial);
             model.hat.copyFrom(model.head);
         }
     }

@@ -30,7 +30,7 @@ public final class ArcaneEntities {
                     .build(ArcaneGrimoires.ID + ":goblin_shaman"));
     public static final EntityType<SaberBossEntity> SABER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("saber"), EntityType.Builder.of(SaberBossEntity::new, MobCategory.MONSTER)
-                    .sized(.6F, 1.85F).clientTrackingRange(10).updateInterval(2)
+                    .sized(.6F, 1.85F).clientTrackingRange(10).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":saber"));
     public static final EntityType<GrimoireRitualEntity> RITUAL = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("grimoire_ritual"),

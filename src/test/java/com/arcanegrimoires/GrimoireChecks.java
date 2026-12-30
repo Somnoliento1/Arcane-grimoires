@@ -39,11 +39,14 @@ public final class GrimoireChecks {
         verifyManifestFocus();
         verifySecretTechnique();
         com.arcanegrimoires.magic.MechanicsChecks.verify();
+        com.arcanegrimoires.magic.ExcaliburScarChecks.verify();
+        com.arcanegrimoires.magic.PillarFallChecks.verify();
         com.arcanegrimoires.experimental.WyvernFlightChecks.verify();
         com.arcanegrimoires.experimental.WyvernNestChecks.verify();
         com.arcanegrimoires.worldgen.YetiCaveChecks.verify();
         com.arcanegrimoires.mob.YetiLootChecks.verify();
         com.arcanegrimoires.worldgen.ColiseumChecks.verify();
+        com.arcanegrimoires.worldgen.CastleChecks.verify();
         com.arcanegrimoires.coliseum.TrialChecks.verify();
         com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
         com.arcanegrimoires.workshop.WorkshopChecks.verify();
