@@ -1,51 +1,80 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.ArcaneGrimoires;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.InventoryMenu;
+import org.joml.Matrix4f;
 
-/** Screen-space water glints: no world depth writes or tint across the player's view. */
+/** The bubble seen from inside: blocks of water in steps around the corners of the view, with foam where they end. The middle and the hotbar remain free. */
 final class WaterShellVignette {
+    /** Edge of a block on the screen, in its own pixels: half a picture of 16, each pixel of it two of the interface. */
+    private static final int BLOCK=8;
+
     private WaterShellVignette() {}
 
     static int edgeWidth(int w,int h){return Math.max(4,Math.min(18,Math.round(Math.min(w,h)*.065F)));}
 
     static void render(GuiGraphics g,float time,float strength){
-        int w=g.guiWidth(),h=g.guiHeight(),band=edgeWidth(w,h);
-        float pulse=.84F+.16F*Mth.sin(time*.085F);
-        float opacity=strength*pulse;
-        for(int i=0;i<band;i++){
-            float fade=1-i/(float)band;
-            int color=argb(0x7DD3FC,opacity*27*fade*fade);
-            g.fill(i,i,w-i,i+1,color);
-            g.fill(i,h-1-i,w-i,h-i,color);
-            g.fill(i,i+1,i+1,h-1-i,color);
-            g.fill(w-1-i,i+1,w-i,h-1-i,color);
+        int w=g.guiWidth(),h=g.guiHeight(),columns=Mth.positiveCeilDiv(w,BLOCK),rows=Mth.positiveCeilDiv(h,BLOCK),step=TideBlocks.beat(time,4);
+        var atlas=Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
+        var water=atlas.apply(TideBlocks.Tile.STILL.id);
+        var foam=atlas.apply(TideBlocks.Tile.SPRAY.id);
+        var particles=atlas.apply(ArcaneGrimoires.id("block/tide_particles"));
+        g.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0,InventoryMenu.BLOCK_ATLAS);
+        var pose=g.pose().last().pose();
+        var out=Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_TEX_COLOR);
+        double band=edgeWidth(w,h);
+        for(int j=0;j<rows;j++)for(int i=0;i<columns;i++){
+            double deep=deep(i,j,w,h,band,step,strength);
+            if(deep<=0)continue;
+            int x=i*BLOCK,y=j*BLOCK,u=i%2*BLOCK,v=j%2*BLOCK;
+            quad(out,pose,water,x,y,BLOCK,u/16F,v/16F,BLOCK/16F,BLOCK/16F,argb(deep>1.6?TideBlocks.NIGHT:TideBlocks.SEA,Math.min(1,.55+.2*deep)));
+            // The first block of each row is the one that breaks.
+            if(deep<.8)quad(out,pose,foam,x,y,BLOCK,u/16F,(v+step%4*16)/64F,BLOCK/16F,BLOCK/64F,argb(0xFFFFFF,.9));
         }
-        // A few tiny droplets drift along the edges; the center and hotbar remain free.
-        for(int i=0;i<8;i++){
-            float phase=((time*.0037F+i*.137F)%1+1)%1;
-            float fade=Mth.sin(phase*Mth.PI)*opacity;
-            int depth=Math.min(band-2,3+(i*7)%Math.max(1,band-3));
-            int x,y;
-            if(i<4){
-                x=i%2==0?depth:w-1-depth;
-                y=Math.round(h*(.08F+.72F*phase));
-            }else{
-                x=Math.round(w*(.12F+.76F*phase));
-                y=i%2==0?depth:h-1-depth;
-            }
-            droplet(g,x,y,i%3==0?2:1,fade);
+        for(int i=0;i<10;i++){
+            double phase=Mth.frac(time*.0042*(.7+.6*AbyssWater.noise(i))+AbyssWater.noise(i+20)),in=4+band*1.6*AbyssWater.noise(i+60);
+            int size=i%3==0?5:8,x=(int)(i%2==0?in:w-in-size)+(int)Math.round(1.5*Math.sin(time*.07+i*2.1)),y=(int)(h*(1.02-1.04*phase));
+            quad(out,pose,particles,x,y,size,0,0,.25F,.5F,argb(0xFFFFFF,strength));
         }
+        var built=out.build();
+        if(built!=null)BufferUploader.drawWithShader(built);
+        RenderSystem.enableDepthTest();
     }
 
-    private static void droplet(GuiGraphics g,int x,int y,int radius,float a){
-        int rim=argb(0x8CEBFF,76*a),shine=argb(0xE0F2FE,115*a),shadow=argb(0x2098CC,38*a);
-        g.fill(x-radius,y,x-radius+1,y+radius+1,rim);
-        g.fill(x+radius,y,x+radius+1,y+radius+1,rim);
-        g.fill(x-radius+1,y+radius+1,x+radius,y+radius+2,shadow);
-        g.fill(x-radius+1,y-1,x+radius,y,rim);
-        g.fill(x-radius+1,y,x-radius+2,y+1,shine);
+    /** How many blocks into the water a place of the screen is; below 0 the view is free. */
+    private static double deep(int i,int j,int w,int h,double band,int step,float strength){
+        double x=Math.abs((i+.5)*BLOCK/w*2-1),y=(j+.5)*BLOCK/h*2-1,tall=Math.abs(y);
+        // Distance to a rounded frame, in pixels of the interface.
+        double round=Math.pow(Math.pow(Math.min(1,x),6)+Math.pow(Math.min(1,tall),6),1/6.0),margin=band*(1.05+.30*Math.sin((i-j)*.55+step*.35)+.20*Math.sin((i+j)*.9-step*.5));
+        // Over the hotbar there is almost none of it, and it comes in from outside.
+        if(y>0)margin*=1-.85*(1-x)*y;
+        return (margin-(1-strength)*band*4-(1-round)*Math.min(w,h)*.5)/BLOCK;
     }
 
-    private static int argb(int rgb,float alpha){return (Mth.clamp(Math.round(alpha),0,255)<<24)|rgb;}
+    private static void quad(BufferBuilder out,Matrix4f pose,TextureAtlasSprite sprite,int x,int y,int size,float u,float v,float wide,float tall,int color){
+        float u0=sprite.getU(u),u1=sprite.getU(u+wide),v0=sprite.getV(v),v1=sprite.getV(v+tall);
+        // Against the clock, or the interface leaves it out.
+        out.addVertex(pose,x,y,0).setUv(u0,v0).setColor(color);
+        out.addVertex(pose,x,y+size,0).setUv(u0,v1).setColor(color);
+        out.addVertex(pose,x+size,y+size,0).setUv(u1,v1).setColor(color);
+        out.addVertex(pose,x+size,y,0).setUv(u1,v0).setColor(color);
+    }
+
+    private static int argb(int rgb,double alpha){return Mth.clamp((int)(alpha*255),0,255)<<24|rgb;}
 }

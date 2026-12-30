@@ -1,7 +1,9 @@
 package com.arcanegrimoires.mixin;
 
+import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.client.vfx.CrimsonScene;
 import com.arcanegrimoires.client.vfx.ShockPose;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -9,6 +11,7 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,6 +40,11 @@ abstract class ShockPoseMixin {
         ShockPose.carry(layer, (LivingEntity) entity, stack);
         render.call(layer, stack, buffers, light, entity, walk, strength, partial, age, yaw, pitch);
         stack.popPose();
+    }
+
+    @ModifyReturnValue(method = "getOverlayCoords", at = @At("RETURN"))
+    private static int arcane$breathe(int overlay, LivingEntity entity, float white) {
+        return ArcaneScene.recovers(entity) ? OverlayTexture.pack(OverlayTexture.u(white), false) : overlay;
     }
 
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

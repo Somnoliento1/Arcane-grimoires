@@ -39,7 +39,7 @@ import java.util.UUID;
  */
 public final class ElementalCombos {
     public enum Element {
-        WATER("abyssal_tides", ParticleTypes.FALLING_WATER), LIGHTNING("crimson_lightning", ParticleTypes.ELECTRIC_SPARK),
+        WATER("abyssal_tides", ParticleTypes.BUBBLE_POP), LIGHTNING("crimson_lightning", ParticleTypes.ELECTRIC_SPARK),
         ICE("eternal_winter", ParticleTypes.SNOWFLAKE), FIRE("ash_flame", ParticleTypes.SMALL_FLAME);
 
         final String book;
