@@ -15,7 +15,8 @@ public final class MageChecks {
     private MageChecks() {}
 
     public static void verify() {
-        Map.of("tide_mage", CorruptedMageEntity.TECHNIQUES, "ash_mage", AshMageEntity.TECHNIQUES, "stone_mage", StoneMageEntity.TECHNIQUES, "thunder_mage", ThunderMageEntity.TECHNIQUES).forEach((name, techniques) -> {
+        Map.of("tide_mage", CorruptedMageEntity.TECHNIQUES, "ash_mage", AshMageEntity.TECHNIQUES, "stone_mage", StoneMageEntity.TECHNIQUES, "thunder_mage", ThunderMageEntity.TECHNIQUES,
+                "gale_mage", GaleMageEntity.TECHNIQUES, "thorn_mage", ThornMageEntity.TECHNIQUES, "frost_mage", FrostMageEntity.TECHNIQUES, "shadow_mage", ShadowMageEntity.TECHNIQUES, "steel_mage", SteelMageEntity.TECHNIQUES).forEach((name, techniques) -> {
             var clips = read("animations/" + name + ".animation.json").getAsJsonObject("animations");
             for (var clip : List.of("idle", "walk", "abrir_grimorio", "grimorio_abierto", "cerrar_grimorio")) { require(clips.has(clip), name + " has " + clip); }
             for (var technique : techniques) {

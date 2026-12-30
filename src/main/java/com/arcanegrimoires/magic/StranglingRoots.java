@@ -33,33 +33,37 @@ public final class StranglingRoots {
         if (targets.isEmpty()) return;
         var woods = ThornWoodSpecies.detectBlend(cast.level, origin);
         for (LivingEntity target : targets) {
-            var wood = woods.at(target.getX() - origin.x).species();
-            int arrival = arrival(target.position().distanceTo(origin));
-            // The opening snare and traveling tendrils share the same 105-tick clock.
-            hold(target, 0);
-            ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, 0, false);
-            cast.schedule(DURATION, age -> {
-                if (!cast.enemy(target) || target.isRemoved()) return false;
-                int tick = age + 1;
-                if (tick == arrival && !target.isPassenger()) {
-                    Vec3 raised = target.position().add(0, .14, 0);
-                    if (cast.canPlace(target, raised)) {
-                        if (target instanceof ServerPlayer player) player.teleportTo(raised.x, raised.y, raised.z);
-                        else target.setPos(raised);
-                    }
-                }
-                hold(target, tick);
-                if (drainPulse(tick)) {
-                    float before = target.getHealth();
-                    cast.magicDamage(target, DAMAGE);
-                    float drained = Math.max(0, before - target.getHealth());
-                    if (drained > 0) cast.player.heal(healing(drained));
-                    ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, tick, drained > 0);
-                    if (tick == DURATION && target.isAlive()) cast.effect(target, MobEffects.WEAKNESS, WEAKNESS_TICKS, 0);
-                }
-                return tick < DURATION && target.isAlive();
-            }, () -> ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, -1, false), true);
+            grip(cast, target, origin, woods.at(target.getX() - origin.x).species(), DURATION);
         }
+    }
+
+    /** @param duration ticks it holds, up to DURATION: only the whole grip leaves its victim weak */
+    static void grip(Cast cast, LivingEntity target, Vec3 origin, ThornWoodSpecies wood, int duration) {
+        int arrival = arrival(target.position().distanceTo(origin));
+        // The opening snare and traveling tendrils share the same clock.
+        hold(target, 0);
+        ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, 0, false);
+        cast.schedule(duration, age -> {
+            if (!cast.enemy(target) || target.isRemoved()) return false;
+            int tick = age + 1;
+            if (tick == arrival && !target.isPassenger()) {
+                Vec3 raised = target.position().add(0, .14, 0);
+                if (cast.canPlace(target, raised)) {
+                    if (target instanceof ServerPlayer player) player.teleportTo(raised.x, raised.y, raised.z);
+                    else target.setPos(raised);
+                }
+            }
+            hold(target, DURATION - duration + tick);
+            if (drainPulse(tick)) {
+                float before = target.getHealth();
+                cast.magicDamage(target, DAMAGE);
+                float drained = Math.max(0, before - target.getHealth());
+                if (drained > 0) cast.caster.heal(healing(drained));
+                ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, tick, drained > 0);
+                if (tick == DURATION && target.isAlive()) cast.effect(target, MobEffects.WEAKNESS, WEAKNESS_TICKS, 0);
+            }
+            return tick < duration && target.isAlive();
+        }, () -> ArcaneVisuals.rootGrip(cast, target.getId(), origin, wood, -1, false), true);
     }
 
     private static void hold(LivingEntity target, int tick) {

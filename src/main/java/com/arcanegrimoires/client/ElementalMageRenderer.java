@@ -5,6 +5,7 @@ import com.arcanegrimoires.client.vfx.MageView;
 import com.arcanegrimoires.client.vfx.WeightRig;
 import com.arcanegrimoires.magic.ElementalMageEntity.BookPhase;
 import com.arcanegrimoires.magic.ElementalMageEntity;
+import com.arcanegrimoires.magic.SteelMageEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -39,6 +40,26 @@ final class ElementalMageRenderer<T extends ElementalMageEntity> extends GeoEnti
 
     static <T extends ElementalMageEntity> ElementalMageRenderer<T> thunder(EntityRendererProvider.Context context) {
         return new ElementalMageRenderer<>(context, "thunder_mage", 1.1F, .33F, 0x3A0A16, 0xFF4757, 0xA88C92);
+    }
+
+    static <T extends ElementalMageEntity> ElementalMageRenderer<T> gale(EntityRendererProvider.Context context) {
+        return new ElementalMageRenderer<>(context, "gale_mage", 1.08F, .34F, 0x2E5A50, 0xBFFFE4, 0xD98B3C);
+    }
+
+    static <T extends ElementalMageEntity> ElementalMageRenderer<T> thorn(EntityRendererProvider.Context context) {
+        return new ElementalMageRenderer<>(context, "thorn_mage", 1.16F, .46F, 0x3E2A1A, 0xC8F25A, 0x7B9A46);
+    }
+
+    static <T extends ElementalMageEntity> ElementalMageRenderer<T> frost(EntityRendererProvider.Context context) {
+        return new ElementalMageRenderer<>(context, "frost_mage", 1.16F, .42F, 0x24406E, 0xC6EEFF, 0xDCE8F4);
+    }
+
+    static <T extends ElementalMageEntity> ElementalMageRenderer<T> shadow(EntityRendererProvider.Context context) {
+        return new ElementalMageRenderer<>(context, "shadow_mage", 1.12F, .36F, 0x1C1230, 0xC07BFF, 0x5A4278);
+    }
+
+    static <T extends ElementalMageEntity> ElementalMageRenderer<T> steel(EntityRendererProvider.Context context) {
+        return new ElementalMageRenderer<>(context, "steel_mage", 1.12F, .46F, 0x39425C, 0xDCE6FF, 0xD0A458);
     }
 
     private ElementalMageRenderer(EntityRendererProvider.Context context, String name, float scale, float shadow, int cover, int gem, int metal) {
@@ -91,6 +112,14 @@ final class ElementalMageRenderer<T extends ElementalMageEntity> extends GeoEnti
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
         }
 
+        /** The swords he has thrown are not on his back. */
+        private void arm(int thrown) {
+            for (int i = 0; i < SteelMageEntity.SWORDS; i++) {
+                boolean gone = i < thrown;
+                getBone("hoja_" + (i % 2 == 0 ? "der" : "izq") + "_" + (3 - i / 2)).ifPresent(bone -> bone.setHidden(gone));
+            }
+        }
+
         @Override public ResourceLocation getModelResource(T mage) { return geo; }
         @Override public ResourceLocation getTextureResource(T mage) { return texture; }
         @Override public ResourceLocation getAnimationResource(T mage) { return animations; }
@@ -102,6 +131,7 @@ final class ElementalMageRenderer<T extends ElementalMageEntity> extends GeoEnti
             WeightRig.apply("mago_corrupto", mage, this, state.getPartialTick());
             getBone("llama").ifPresent(bone -> bone.setTrackingMatrices(true));
             getBone("mano").ifPresent(bone -> bone.setTrackingMatrices(true));
+            if (mage instanceof SteelMageEntity) { arm(SteelMageEntity.thrown(mage.casting(), MageView.castAge(mage, state.getPartialTick()))); }
             getBone("grimoire2").ifPresent(bone -> {
                 boolean hidden = !mage.isAlive() || mage.bookPhase() == BookPhase.CLOSED;
                 if (hidden) { bone.updateScale(0, 0, 0); }

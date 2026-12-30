@@ -11,9 +11,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -30,7 +28,6 @@ public final class AshMageEntity extends ElementalMageEntity {
     private static final int[] JABS = {12, 16, 20};
     private static final int CRACK = 10, LASH = 13, CALL = 9, LANDING = 34;
     private static final double CINDER_SPEED = 1.05, CINDER_RANGE = 24;
-    private int cinders;
 
     public AshMageEntity(EntityType<? extends AshMageEntity> type, Level level) {
         super(type, level, "ash_flame", TECHNIQUES);
@@ -74,20 +71,11 @@ public final class AshMageEntity extends ElementalMageEntity {
     }
 
     private void cinder() {
-        var cast = cast();
         Vec3 palm = beside(.95, .3, 1.55);
-        Vec3 aim = ahead(distanceTo(victim) / CINDER_SPEED * .4).add(0, victim.getBbHeight() * .55, 0).subtract(palm).normalize();
-        int id = ++cinders;
-        MageCue.show(this, Kind.CINDER, id, palm, aim.scale(CINDER_SPEED), (int) Math.ceil(CINDER_RANGE / CINDER_SPEED));
-        cast.tracedProjectile(palm, aim, CINDER_SPEED, CINDER_RANGE, .2, hit -> {
+        shoot(Kind.CINDER, palm, aim(palm, CINDER_SPEED), CINDER_SPEED, CINDER_RANGE, .2, (cast, hit) -> {
             cast.damage(hit, CINDER_DAMAGE);
             cast.ignite(hit, 2);
-        }, (step, from, to, impact) -> {
-            if (!impact) { return; }
-            MageCue.show(this, Kind.CINDER_HIT, id, to, Vec3.ZERO, 0);
-            cast.sound(SoundEvents.FIRE_EXTINGUISH, to, .5F, 1.5F);
-        });
-        cast.sound(SoundEvents.FIRECHARGE_USE, palm, .8F, 1.25F);
+        }, SoundEvents.FIRE_EXTINGUISH).sound(SoundEvents.FIRECHARGE_USE, palm, .8F, 1.25F);
     }
 
     private void lash() {
@@ -101,13 +89,6 @@ public final class AshMageEntity extends ElementalMageEntity {
                 cast.push(hit, to.normalize().scale(.5).add(0, .05, 0));
             }
         }
-    }
-
-    /** Free height over a point, up to the one the rock falls from. */
-    private double room(Vec3 ground) {
-        Vec3 from = ground.add(0, 1.2, 0), to = ground.add(0, 18, 0);
-        var roof = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        return (roof.getType() == HitResult.Type.MISS ? to : roof.getLocation()).y - ground.y;
     }
 
     /** Once called it falls, even if he does not live to see it. */

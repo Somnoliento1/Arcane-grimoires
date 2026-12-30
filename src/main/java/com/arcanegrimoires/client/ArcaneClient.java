@@ -130,6 +130,11 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.ASH_MAGE, ElementalMageRenderer::ash);
         EntityRendererRegistry.register(ArcaneEntities.STONE_MAGE, ElementalMageRenderer::stone);
         EntityRendererRegistry.register(ArcaneEntities.THUNDER_MAGE, ElementalMageRenderer::thunder);
+        EntityRendererRegistry.register(ArcaneEntities.GALE_MAGE, ElementalMageRenderer::gale);
+        EntityRendererRegistry.register(ArcaneEntities.THORN_MAGE, ElementalMageRenderer::thorn);
+        EntityRendererRegistry.register(ArcaneEntities.FROST_MAGE, ElementalMageRenderer::frost);
+        EntityRendererRegistry.register(ArcaneEntities.SHADOW_MAGE, ElementalMageRenderer::shadow);
+        EntityRendererRegistry.register(ArcaneEntities.STEEL_MAGE, ElementalMageRenderer::steel);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.TYPE, WyvernRenderer::new);
         EntityRendererRegistry.register(com.arcanegrimoires.experimental.WyvernContent.EGG, WyvernEggRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CARNIVOROUS_PLANT, CarnivorousPlantRenderer::new);

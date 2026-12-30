@@ -1,12 +1,14 @@
 package com.arcanegrimoires.magic;
 
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.net.MageCue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
@@ -30,9 +32,11 @@ import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -44,6 +48,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * A corrupted mage. He opens his book when he sees someone to fight, and every spell of his is a clip made in Blender: he stops, the clip plays and {@link #act} does what has to happen on each of its ticks.
@@ -69,7 +74,7 @@ public abstract class ElementalMageEntity extends Monster implements GeoEntity, 
     private final RawAnimation[] clips;
     private final int[] cooldowns;
     private final String grimoire;
-    private int phaseTicks, castTick, rest, last = -1;
+    private int phaseTicks, castTick, rest, last = -1, shots;
     protected LivingEntity victim;
 
     protected ElementalMageEntity(EntityType<? extends ElementalMageEntity> type, Level level, String grimoire, List<Technique> techniques) {
@@ -156,6 +161,40 @@ public abstract class ElementalMageEntity extends Monster implements GeoEntity, 
         double most = speed > .5 ? .5 / speed : 1;
         return victim.position().add(moved.x * ticks * most, 0, moved.z * ticks * most);
     }
+
+    /** Free height over a point, up to the one things fall from. */
+    protected double room(Vec3 ground) {
+        Vec3 from = ground.add(0, 1.2, 0), to = ground.add(0, 18, 0);
+        var roof = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        return (roof.getType() == HitResult.Type.MISS ? to : roof.getLocation()).y - ground.y;
+    }
+
+    /** From his hand to the middle of his victim, a little ahead of it if it runs. */
+    protected Vec3 aim(Vec3 from, double speed) {
+        return ahead(distanceTo(victim) / speed * .4).add(0, victim.getBbHeight() * .55, 0).subtract(from).normalize();
+    }
+
+    /** Something that flies straight and stops at the first thing it touches. The client moves it alone until it hears where that was. */
+    protected Cast shoot(MageCue.Kind kind, Vec3 from, Vec3 way, double speed, double range, double width, BiConsumer<Cast, LivingEntity> hit, SoundEvent end) {
+        var cast = cast();
+        int id = ++shots;
+        MageCue.show(this, kind, id, from, way.scale(speed), (int) Math.ceil(range / speed));
+        cast.tracedProjectile(from, way, speed, range, width, struck -> hit.accept(cast, struck), (step, before, after, impact) -> {
+            if (!impact) { return; }
+            MageCue.show(this, MageCue.Kind.HIT, id, after, Vec3.ZERO, 0);
+            cast.sound(end, after, .7F, 1.5F);
+        });
+        return cast;
+    }
+
+    /** Has to be renewed every tick, so that nobody stays held if the spell is lost. */
+    protected static void hold(LivingEntity caught) {
+        SpellEffects.mark(caught, SpellEffects.Mark.ROOT_GRIP, 2);
+        caught.setDeltaMovement(Vec3.ZERO);
+        caught.resetFallDistance();
+    }
+
+    protected static Vec3 flat(Vec3 way) { return way.multiply(1, 0, 1).normalize(); }
 
     protected Vec3 facing() { return Vec3.directionFromRotation(0, yBodyRot); }
 

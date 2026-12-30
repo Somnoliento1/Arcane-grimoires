@@ -108,7 +108,7 @@ Los números están al principio de `worldgen/GoblinShamanEntity.java`. `scripts
 
 ## Magos corruptos
 
-Son cuatro, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
+Son nueve, cada uno con un grimorio. Llevan su libro abierto mientras pelean, no se atacan entre ellos y aparecen de noche en la superficie.
 
 | Mago | Vida | Dónde aparece | Hechizos |
 | --- | --- | --- | --- |
@@ -116,8 +116,13 @@ Son cuatro, cada uno con un grimorio. Llevan su libro abierto mientras pelean, n
 | **De ceniza** (Llama Ceniza) | 45 | Desiertos, badlands y sabanas | Tres brasas seguidas, un meteorito que marca el piso antes de caer y un látigo de fuego si te acercás |
 | **De roca** (Roca Primordial) | 70 | Montañas, praderas y arboledas de cerezos | Una hilera de púas, una roca arrancada del suelo, un puñetazo al piso que se esquiva saltando y una coraza de tres piedras: cada una frena un golpe |
 | **Del rayo** (Relámpago Carmesí) | 38 | Junglas y sabanas azotadas por el viento; con tormenta eléctrica, también donde vive el de Mareas Abisales, aunque sea de día | Una descarga que avisa con un hilo rojo y deja de apuntar antes de salir, tres rayos del cielo y un salto que deja una descarga atrás |
+| **Del vendaval** (Vendaval Cortante) | 36 | Llanuras, praderas, playas, costas de piedra y colinas y sabanas azotadas por el viento | Un hombre pájaro con un abanico, que retrocede si te acercás. Del grimorio: dos ráfagas cortantes, un ciclón que avanza en línea recta y una onda que te aleja. Suyo: cinco plumas que cortan al salir y otra vez al volver |
+| **De espinas** (Bosque Espinado) | 54 | Bosques, junglas y manglares | Un ciervo de madera que casi no camina. Del grimorio: dardos de espina, raíces que viajan bajo tierra y te sujetan, y esporas. Suyo: una semilla que hace crecer un zarzal donde cae |
+| **De escarcha** (Invierno Eterno) | 56 | Llanuras, taigas, montañas y playas nevadas | Lento y con una guja. Del grimorio: un carámbano y un anillo de escarcha que congela y se salta. Suyos: cinco témpanos que marcan el piso antes de caer y un tajo si te acercás |
+| **De sombra** (Eclipse Sombrío) | 48 | Bosques oscuros, pantanos y taigas | Pelea con las manos. Del grimorio: un tajo, cadenas que salen del círculo marcado y un agujero negro que atrae. Suyo: su sombra se arrastra hasta vos y se cierra como una garra |
+| **De acero** (Acero Fantasmal) | 60 | Badlands, sabanas, llanuras y montañas de piedra | Un caballero con seis espadas en la espalda, que va hacia vos. Del grimorio: tres dagas y la guillotina. Suyos: una jaula de espadas que se cierra y una estocada en línea recta |
 
-Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json` y `has_thunder_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos hay huevos generadores en el modo creativo, o `/summon arcane_grimoires:corrupted_mage`, `ash_mage`, `stone_mage` y `thunder_mage`.
+Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_mage.json`, `has_ash_mage.json`, `has_stone_mage.json`, `has_thunder_mage.json`, `has_gale_mage.json`, `has_thorn_mage.json`, `has_frost_mage.json`, `has_shadow_mage.json` y `has_steel_mage.json`. Los modelos y texturas salen de `scripts/mage_assets.py`, que los arma a partir de `geo/mago_corrupto.geo.json` (ya no es un mob, solo la base), y las animaciones, de `blender/mages.py`. Para probarlos hay huevos generadores en el modo creativo, o `/summon arcane_grimoires:corrupted_mage`, `ash_mage`, `stone_mage`, `thunder_mage`, `gale_mage`, `thorn_mage`, `frost_mage`, `shadow_mage` y `steel_mage`.
 
 ## Coliseo en ruinas
 

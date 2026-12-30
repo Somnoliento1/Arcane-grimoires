@@ -29,7 +29,7 @@ import java.util.Map;
 
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
-/** The fire, the stones and the sparks around the corrupted mages, and those spells of theirs no player casts. */
+/** The fire, the stones and the sparks around the corrupted mages, and those spells of theirs no player casts. {@link PropView} draws the ones made of blocks. */
 public final class MageView {
     private static final double FAR = 72 * 72;
     private static final int WHIP_LIFE = 11, BURST_LIFE = 26, CINDER_LIFE = 14, DISCHARGE_LIFE = 10, FALL = 18;
@@ -37,12 +37,14 @@ public final class MageView {
     /** Where the flame of the head and the palm were in the last frame. */
     private record Joints(Vec3 head, Vec3 palm) {}
 
-    private static final class Moment {
+    static final class Moment {
         final MageCue cue;
         final int start;
         /** For a cinder, where and when it stopped. */
         Vec3 end;
         int ended = -1;
+        /** Age of a shot when it touched someone here, before the server said so. */
+        double touched = -1;
 
         Moment(MageCue cue, int start) {
             this.cue = cue;
@@ -51,8 +53,9 @@ public final class MageView {
 
         boolean over() {
             int age = tick - start;
+            if (PropView.flies(cue.kind())) { return ended >= 0 ? tick - ended > CINDER_LIFE : age > cue.ticks() + 2; }
+            if (PropView.needsMage(cue.kind()) && !(world.getEntity(cue.mage()) instanceof ElementalMageEntity mage && mage.isAlive())) { return true; }
             return switch (cue.kind()) {
-                case CINDER -> ended >= 0 ? tick - ended > CINDER_LIFE : age > cue.ticks() + 2;
                 case WHIP -> age > WHIP_LIFE;
                 case METEOR -> age > cue.ticks() + BURST_LIFE;
                 case AIM -> age > cue.ticks();
@@ -60,7 +63,8 @@ public final class MageView {
                 case TENTACLE -> age > cue.ticks() + TideView.TENTACLE_REST;
                 case WAVE -> age > cue.ticks() + TideView.WAVE_FADE;
                 case GEYSER -> age > TideView.GEYSER_LIFE;
-                case CINDER_HIT -> true;
+                case HIT -> true;
+                default -> age > PropView.life(cue);
             };
         }
     }
@@ -102,9 +106,9 @@ public final class MageView {
 
     private static void hear(MageCue cue) {
         switch (cue.kind()) {
-            case CINDER_HIT -> {
+            case HIT -> {
                 for (var moment : MOMENTS) {
-                    if (moment.cue.kind() == MageCue.Kind.CINDER && moment.cue.mage() == cue.mage() && moment.cue.id() == cue.id() && moment.ended < 0) {
+                    if (PropView.flies(moment.cue.kind()) && moment.cue.mage() == cue.mage() && moment.cue.id() == cue.id() && moment.ended < 0) {
                         moment.end = cue.point();
                         moment.ended = tick;
                     }
@@ -134,6 +138,12 @@ public final class MageView {
         JOINTS.put(mage.getId(), new Joints(feet.add(head), feet.add(palm)));
     }
 
+    /** Ticks since he began to cast what he is casting. */
+    public static double castAge(ElementalMageEntity mage, float partial) {
+        var cast = CASTS.get(mage.getId());
+        return cast == null || cast[0] != mage.casting() ? 0 : tick + partial - cast[1];
+    }
+
     /** An estimate if he was not drawn in this frame, as when he is behind the player. */
     private static Vec3 palm(int mage, float partial) {
         var joints = JOINTS.get(mage);
@@ -150,11 +160,18 @@ public final class MageView {
         return found;
     }
 
-    // ---------- the stones that take the blows ----------
+    // ---------- the stones that take the blows and the spells made of blocks ----------
     private static void shells(WorldRenderContext context) {
         if (world == null || context.world() != world || context.matrixStack() == null || context.consumers() == null) { return; }
         Vec3 eye = context.camera().getPosition();
         float partial = context.tickCounter().getGameTimeDeltaPartialTick(true), time = tick + partial;
+        if (!MOMENTS.isEmpty()) {
+            context.matrixStack().pushPose();
+            context.matrixStack().translate(-eye.x, -eye.y, -eye.z);
+            var props = new PropView(context.matrixStack(), context.consumers(), null, world, time, partial);
+            for (var moment : MOMENTS) { if (moment.cue.point().distanceToSqr(eye) < FAR) { props.solid(moment, time - moment.start); } }
+            context.matrixStack().popPose();
+        }
         for (var mage : mages(eye)) {
             if (!(mage instanceof StoneMageEntity stone) || stone.shell() <= 0) { continue; }
             var props = SHELLS.computeIfAbsent(mage.getId(), id -> {
@@ -199,6 +216,7 @@ public final class MageView {
         stack.translate(-eye.x, -eye.y, -eye.z);
         var ash = new AshFire(stack, type -> type == PIGMENT ? inks.getBuffer(type) : type == LIGHT ? lights.getBuffer(type) : solids.getBuffer(type), eye);
         var water = new TideView(ash, world, time);
+        var props = new PropView(stack, null, ash, world, time, partial);
         var storm = new CrimsonBolt(ash.light, ash.pigment, ash.solid, eye, time);
         for (var mage : mages) {
             var joints = JOINTS.get(mage.getId());
@@ -223,7 +241,7 @@ public final class MageView {
                 case TENTACLE -> water.tentacle(cue.point(), cue.other(), age, cue.ticks(), cue.mage() * 7 + cue.id() * 31);
                 case WAVE -> water.wave(cue.point(), cue.other(), age, cue.ticks(), cue.mage());
                 case GEYSER -> water.geyser(cue.point(), age, cue.mage() * 5);
-                default -> {}
+                default -> props.light(moment, age);
             }
         }
         solids.endBatch();
