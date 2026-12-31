@@ -129,6 +129,7 @@ public final class ArcaneScene {
         boolean open;
         int focus;
         int movement;
+        com.arcanegrimoires.magic.BoundSpirit spirit;
         int seen = tick;
         Vec3 oldSurface = Vec3.ZERO, surface = Vec3.ZERO;
         float oldVisibility, visibility;

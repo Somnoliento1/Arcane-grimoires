@@ -1,6 +1,8 @@
 package com.arcanegrimoires.client.jei;
 
 import com.arcanegrimoires.ArcaneGrimoires;
+import com.arcanegrimoires.worldgen.EssenceExtractor;
+import com.arcanegrimoires.worldgen.CampLootItems;
 import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.client.DimensionalStorageScreen;
@@ -48,6 +50,7 @@ import static mezz.jei.api.recipe.RecipeIngredientRole.*;
 public final class ArcaneJeiPlugin implements IModPlugin {
     private static final RecipeType<ItemStack> FUSION = type("draconic_crucible", ItemStack.class);
     private static final RecipeType<InfusionRecipe> INFUSION = type("dragon_infusion", InfusionRecipe.class);
+    private static final RecipeType<EssenceExtractor.Batch> DISTILL = type("distillation", EssenceExtractor.Batch.class);
     private static final RecipeType<SteelBlastingRecipe> STEEL = type("steel_blasting", SteelBlastingRecipe.class);
     private static final RecipeType<AbstractGrimoire> BINDING = type("binding", AbstractGrimoire.class);
     private static final RecipeType<ItemStack> DUEL = type("saber_duel", ItemStack.class);
@@ -114,6 +117,17 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                 @Override public void draw(InfusionRecipe r, IRecipeSlotsView slots, GuiGraphics g, double x, double y) {
                     g.drawString(Minecraft.getInstance().font, "→", 76, 27, 0x632A82, false);
                     paragraph(g, text("infusion_help"), 3, 63, 146);
+                }
+            },
+            new Page<>(DISTILL, gui, EssenceExtractor.BLOCK, "distillation", 74) {
+                @Override public void setRecipe(IRecipeLayoutBuilder b, EssenceExtractor.Batch r, IFocusGroup focus) {
+                    b.addSlot(INPUT, 9, 4).setStandardSlotBackground().addItemStack(new ItemStack(r.stone()));
+                    b.addSlot(INPUT, 37, 4).setStandardSlotBackground().addItemStack(new ItemStack(Items.GLASS_BOTTLE));
+                    b.addSlot(OUTPUT, 115, 4).setOutputSlotBackground().addItemStack(new ItemStack(CampLootItems.ARCANE,r.amount()));
+                }
+                @Override public void draw(EssenceExtractor.Batch r, IRecipeSlotsView slots, GuiGraphics g,double x,double y) {
+                    g.drawString(Minecraft.getInstance().font, "→", 78, 8, 0x164268, false);
+                    paragraph(g, text("distill_help"), 3, 28, 146);
                 }
             },
             new Page<>(STEEL, gui, Metallurgy.BLOCK, "steel", 67) {
@@ -188,6 +202,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
+        registration.addRecipes(DISTILL, EssenceExtractor.BATCHES);
         var level = Minecraft.getInstance().level;
         if (level != null) registration.addRecipes(STEEL, level.getRecipeManager().getAllRecipesFor(SteelBlastingRecipe.TYPE)
                 .stream().map(holder -> holder.value()).toList());
@@ -212,6 +227,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     : path.startsWith("wyvern_egg_") ? "egg"
                     : path.endsWith("_spawn_egg") ? "spawn"
                     : switch (path) {
+                        case "low_magic_stone" -> "low_stone";
                         case "wyvern_scale" -> "legacy";
                         case "brown_wyvern_scale", "red_wyvern_scale", "green_wyvern_scale", "blue_wyvern_scale" -> "scale";
                         case "medium_magic_stone", "high_magic_stone" -> "stone";
@@ -236,6 +252,7 @@ public final class ArcaneJeiPlugin implements IModPlugin {
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalysts(FUSION, Draconic.BLOCK);
         registration.addRecipeCatalysts(INFUSION, Items.CRAFTING_TABLE);
+        registration.addRecipeCatalysts(DISTILL, EssenceExtractor.BLOCK);
         registration.addRecipeCatalysts(STEEL, Metallurgy.BLOCK);
         registration.addRecipeCatalysts(DUEL, java.util.stream.Stream.concat(java.util.stream.Stream.of(item("holy_grail")),
                 Arrays.stream(Guardian.values()).map(guardian -> altar(guardian).getItem())).toArray(ItemLike[]::new));

@@ -28,9 +28,26 @@ import java.util.List;
 /** Physical rewards from the first exploration structure. Progression still uses the existing grimoire data. */
 public final class CampLootItems {
     private CampLootItems() {}
+    public static final Item COOKIE = new Essence(Reward.SPIRIT, 45);
+    public static final Item BUN = new Essence(Reward.SPIRIT, 140);
+    public static final Item NECTAR = new Essence(Reward.SPIRIT, 400);
+    public static final Item TART = new Essence(Reward.SPIRIT, 1200);
+    public static final Item AMBROSIA = new Essence(Reward.SPIRIT, 5000);
+    public static final Item ARCANE = new Essence(Reward.PURIFIED, 20);
 
     public static void register() {
         List<Item> items = new ArrayList<>();
+        items.add(register("low_magic_stone", new Item(new Item.Properties()){
+            @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+                lines.add(Component.translatable("tooltip.arcane_grimoires.low_stone"));
+            }
+        }));
+        items.add(register("arcane_essence", ARCANE));
+        items.add(register("essence_cookie", COOKIE));
+        items.add(register("runic_bun", BUN));
+        items.add(register("essence_nectar", NECTAR));
+        items.add(register("astral_tart", TART));
+        items.add(register("primordial_ambrosia", AMBROSIA));
         items.add(register("mana_essence", new Essence(Reward.MANA, 25)));
         items.add(register("affinity_essence", new Essence(Reward.EXPERIENCE, 40)));
         items.add(register("arcane_page", new Essence(Reward.EXPERIENCE, 15)));
@@ -49,14 +66,26 @@ public final class CampLootItems {
         return Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(id), item);
     }
 
-    private enum Reward { MANA, EXPERIENCE }
+    private enum Reward { MANA, EXPERIENCE, PURIFIED, SPIRIT }
+
+    public static int affinityHundredths(ItemStack food) {
+        if (food.is(COOKIE)) return 50;
+        if (food.is(BUN)) return 100;
+        if (food.is(NECTAR)) return 200;
+        if (food.is(TART)) return 400;
+        return food.is(AMBROSIA) ? 700 : 0;
+    }
+
+    public static boolean isSpiritFood(ItemStack stack) {
+        return stack.getItem() instanceof Essence essence && essence.reward == Reward.SPIRIT;
+    }
 
     private static final class Essence extends Item {
         private final Reward reward;
         private final int amount;
 
         Essence(Reward reward, int amount) {
-            super(new Properties().rarity(Rarity.UNCOMMON).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+            super(new Properties().rarity(amount >= 5000 ? Rarity.EPIC : Rarity.UNCOMMON).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
             this.reward = reward;
             this.amount = amount;
         }
@@ -83,6 +112,15 @@ public final class CampLootItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+            if (reward == Reward.SPIRIT) {
+                lines.add(Component.translatable("tooltip.arcane_grimoires.spirit_food_xp", amount));
+                lines.add(Component.translatable("tooltip.arcane_grimoires.spirit_food_gain",
+                        java.math.BigDecimal.valueOf(affinityHundredths(stack),2).stripTrailingZeros().toPlainString()));
+                return;
+            } else if (reward == Reward.PURIFIED) {
+                lines.add(Component.translatable("tooltip.arcane_grimoires.purified_xp", amount));
+                return;
+            }
             lines.add(Component.translatable(reward == Reward.MANA ? "item.arcane_grimoires.reward.mana" : "item.arcane_grimoires.reward.xp", amount));
         }
     }

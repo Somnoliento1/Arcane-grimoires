@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:high_magic_stone"
+    },
+    {
+      "item": "minecraft:sugar"
+    },
+    {
+      "item": "minecraft:egg"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "id": "arcane_grimoires:astral_tart",
+    "count": 1
+  }
+}

@@ -28,6 +28,8 @@ public final class GrimoireChecks {
         com.arcanegrimoires.metallurgy.TemperingChecks.verify();
         com.arcanegrimoires.magic.MalakorChecks.verify();
         verifyCatalogue();
+        BoundSpiritChecks.verify();
+        SpiritBondChecks.verify();
         verifyVisuals();
         verifyRitualOrder();
         RitualSequenceChecks.verify();
@@ -207,6 +209,23 @@ public final class GrimoireChecks {
     }
 
     private static void verifyPersistence() {
+        var dual = new Progression();
+        dual.choose(new Grimoires.Selection(Grimoires.ALL.get(0), Grimoires.ALL.get(1)));
+        dual.award(43);
+        dual.swapBook();
+        require(dual.level == 1 && dual.xp == 0, "Secondary book must have separate XP");
+        dual.award(120);
+        var reloaded = new Progression();
+        reloaded.load(dual.save());
+        require(reloaded.level == 3 && reloaded.xp == 30, "Nectar progression");
+        reloaded.swapBook();
+        require(reloaded.level == 2 && reloaded.xp == 3, "Primary book XP survives a swap and reload");
+        var shared = dual.save();
+        shared.remove("book_ranks");
+        reloaded.load(shared);
+        reloaded.swapBook();
+        require(reloaded.level == 3 && reloaded.xp == 30, "Legacy dual progression");
+
         var data = new Progression();
         data.choose(new Grimoires.Selection(Grimoires.ALL.get(2), Grimoires.ALL.get(7)));
         data.active = 1;

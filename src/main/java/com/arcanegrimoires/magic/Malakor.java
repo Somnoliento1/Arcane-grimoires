@@ -398,6 +398,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
             ServerPlayNetworking.send(p,new ChannelPacket(dodge.session,ChannelPacket.CLOSE,0));
             playSound(SoundEvents.IRON_GOLEM_ATTACK,1.8f,.57f);
             entityData.set(EVADED,dodge.success());
+            if (evaded()) SpiritAffinity.dodge(p);
             dodge=null;
             if(evaded()) {
                 react(p,false);
@@ -637,6 +638,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
                             var trial=closeCut(victim);
                             if(trial==null || !trial.success()) continue;
                             // Even against a wall the whole sweep misses a successful dodge.
+                            SpiritAffinity.dodge(victim);
                             struck.add(victim.getUUID());
                             Vec3 step=sidestep(w,victim).scale(.39);
                             victim.push(step.x,.12,step.z);
@@ -909,6 +911,7 @@ public final class Malakor extends PathfinderMob implements GeoEntity {
             if(step<=DODGE_TICKS) target(p.position().add(0,1,0));
             if(step==DODGE_TICKS) {
                 entityData.set(EVADED,dodge.success());
+                if (evaded()) SpiritAffinity.dodge(p);
                 closeNodes(p);
                 playSound(SoundEvents.WARDEN_SONIC_BOOM,1,1.5f);
                 if(evaded()) {

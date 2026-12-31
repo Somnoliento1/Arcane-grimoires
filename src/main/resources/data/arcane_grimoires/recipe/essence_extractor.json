@@ -1,0 +1,38 @@
+{
+  "category": "misc",
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GAG",
+    "PEP",
+    "OQO"
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "P": {
+      "item": "minecraft:glass_pane"
+    },
+    "E": [
+      {
+        "item": "minecraft:ender_eye"
+      },
+      {
+        "item": "arcane_grimoires:medium_magic_stone"
+      }
+    ],
+    "O": {
+      "item": "minecraft:obsidian"
+    },
+    "Q": {
+      "item": "minecraft:quartz_block"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:essence_extractor",
+    "count": 1
+  }
+}

@@ -35,13 +35,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import com.arcanegrimoires.magic.SpiritAffinity;
+import com.arcanegrimoires.data.SpiritBond;
 
 public final class ArcaneNetwork {
     public static final int ACCEPT = 0, CAST = 1, SWAP = 2, JUMP = 3, TRAVERSE = 4, SURFACE = 5, SHADOW_STEP = 6,
             MANIFEST = 7, RELEASE_METEORS = 8, RELEASE_SUPERNOVA = 9, CANCEL_SUPERNOVA = 10, START_SURF = 11, RELEASE_SURF = 12, CANCEL_SURF = 13, SURF_INPUT = 14, PRESS_MANIFEST = 15, RELEASE_MANIFEST = 16, CANCEL_MANIFEST = 17;
     public static final int SYNC_REWIND = 18, PRESS_SHELL=19, RELEASE_SHELL=20, CANCEL_SHELL=21, ALLY_OXYGEN=22;
     public static final int THORN_LASH = 23, WYVERN_INPUT = 24, WYVERN_ATTACK = 25,
-            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32, SECRET = 36, PAGE = 37, RELEASE_HAMMER = 38;
+            RELEASE_BLADES = 26, CANCEL_BLADES = 27, TWIN_SWING = 28, THORN_LEAP = 29, VINE_RELEASE = 30, WIND_VOLLEY = 31, ICE_PILLAR = 32, SECRET = 36, PAGE = 37, RELEASE_HAMMER = 38, SPIRIT = 39, UTILITY_TOGGLE = 40, UTILITY_USE = 41;
 
     public static final int TOGGLE_SET = 34, ASSIGN_SLOT = 35;
 
@@ -59,7 +61,8 @@ public final class ArcaneNetwork {
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
                         boolean binding, int movementFlags, int[] cooldowns, SpellSets sets, boolean secret, int charms,
-                        PageLedger.Stage page, int feats, boolean duelWon) implements CustomPacketPayload {
+                        PageLedger.Stage page, int feats, boolean duelWon, SpiritBond.Nature nature, int affinityHundredths, boolean utilityEnabled) implements CustomPacketPayload {
+        public int affinity() { return affinityHundredths/100; }
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeUtf(value.first, 40);
@@ -80,6 +83,9 @@ public final class ArcaneNetwork {
             buf.writeEnum(value.page);
             buf.writeVarInt(value.feats);
             buf.writeBoolean(value.duelWon);
+            buf.writeEnum(value.nature);
+            buf.writeShort(value.affinityHundredths);
+            buf.writeBoolean(value.utilityEnabled);
         }, buf -> {
             String first = buf.readUtf(40), second = buf.readUtf(40);
             int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
@@ -92,7 +98,7 @@ public final class ArcaneNetwork {
                 cooldowns[i] = buf.readVarInt();
             }
             return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, sets, buf.readBoolean(), buf.readVarInt(),
-                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean());
+                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean(), buf.readEnum(SpiritBond.Nature.class), buf.readUnsignedShort(), buf.readBoolean());
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -207,6 +213,18 @@ public final class ArcaneNetwork {
         if (!data.assigned() || data.binding || !SpellEffects.canAttack(player)) {
             return;
         }
+        if (action.action == UTILITY_TOGGLE || action.action == UTILITY_USE) {
+            if (action.slot != data.active) return;
+            if (action.action == UTILITY_TOGGLE) {
+                data.bond().toggleUtility();
+                send(player);
+            } else com.arcanegrimoires.magic.BookUtility.use(player);
+            return;
+        }
+        if (action.action == SPIRIT) {
+            com.arcanegrimoires.magic.BoundSpirit.toggle(player, data);
+            return;
+        }
         if (action.action == UltimateChannel.REQUEST) {
             cast(player, com.arcanegrimoires.magic.ChannelTrial.SLOT, false, false, false, true);
         } else if (action.action == ICE_PILLAR) {
@@ -229,7 +247,7 @@ public final class ArcaneNetwork {
             StoneHammer.release(player);
             com.arcanegrimoires.magic.LeviathanDeluge.cancelInvocation(player);
             SurfMagic.release(player, false);
-            data.active = 1 - data.active;
+            data.swapBook();
             send(player);
         } else if (action.action == WIND_VOLLEY && action.slot <= 1 && WindBarrage.isSpell(data.activeBook(),WindBarrage.SLOT)) {
             cast(player,WindBarrage.SLOT,false,false,action.slot==1);
@@ -326,6 +344,7 @@ public final class ArcaneNetwork {
         if (data.level < Spell.REQUIRED_LEVELS[slot]) {
             tell(player, "message.arcane_grimoires.level_required", Spell.REQUIRED_LEVELS[slot]);
         } else if (data.mana < mana) {
+            data.bond().insufficient(); com.arcanegrimoires.magic.BoundSpirit.warn(player,"mana");
             tell(player, "message.arcane_grimoires.mana");
         } else {
             // Holding Shift for the wave or the volley picks another technique, which no page rewrites.
@@ -350,6 +369,7 @@ public final class ArcaneNetwork {
         Spell spell = book.spells.get(slot);
         int mana = com.arcanegrimoires.mob.YetiMantle.manaCost(player, book, spell);
         int cooldown = data.active * 8 + slot;
+        if (!SpiritAffinity.allow(player,mana)) return false;
         if (page != null) ForbiddenForms.cast(cast, page);
         else if (boardMode) SurfMagic.summon(cast);
         else if (plantedVolley) WindBarrage.start(cast,true);
@@ -358,7 +378,9 @@ public final class ArcaneNetwork {
             int previousLevel = data.level;
             data.mana = Math.max(0, data.mana - mana);
             data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
+            data.bond().cast(slot);
             data.award(7 + slot * 3);
+            if (slot == com.arcanegrimoires.magic.ChannelTrial.SLOT) com.arcanegrimoires.magic.BoundSpirit.warn(player,"ultimate");
             data.focusCast(book);
             ArcaneVisuals.cast(cast, slot);
             if (page != null) ForbiddenPages.pay(player, page, book.color);
@@ -392,13 +414,14 @@ public final class ArcaneNetwork {
         }
         var spell=book.spells.get(WaterShell.SLOT);
         int mana=com.arcanegrimoires.mob.YetiMantle.manaCost(player,book,spell);
-        if(data.mana<mana){tell(player,"message.arcane_grimoires.mana");return false;}
+        if(data.mana<mana){data.bond().insufficient(); com.arcanegrimoires.magic.BoundSpirit.warn(player,"mana");tell(player,"message.arcane_grimoires.mana");return false;}
         if(!MagicRuntime.beginCast(player))return false;
-        if(!WaterShell.oxygen(cast,target,ally))return false;
+        if(!SpiritAffinity.allow(player,mana) || !WaterShell.oxygen(cast,target,ally))return false;
         data.mana=Math.max(0,data.mana-mana);
         int recharge=data.cooldownBypass?0:WaterShell.OXYGEN_COOLDOWN;
         if(ally)data.oxygenAllyCooldown=recharge;
         else data.oxygenPersonalCooldown=recharge;
+        data.bond().cast(WaterShell.SLOT);
         data.award(7+WaterShell.SLOT*3);
         data.focusCast(book);
         cast.focusVisual(target.getEyePosition());ArcaneVisuals.cast(cast,WaterShell.SLOT);
@@ -421,13 +444,16 @@ public final class ArcaneNetwork {
                     String.format(java.util.Locale.ROOT, "%.1f", data.realityRiftCooldown / 20.0));
             return false;
         }
-        int mana = com.arcanegrimoires.charm.Charm.cost(data.charms(), RealityRift.MANA);
+        int mana = SpiritBond.discount(data.bond().value(), com.arcanegrimoires.charm.Charm.cost(data.charms(), RealityRift.MANA));
         if (data.mana < mana) {
+            data.bond().insufficient(); com.arcanegrimoires.magic.BoundSpirit.warn(player,"mana");
             tell(player, "message.arcane_grimoires.mana");
             return false;
         }
         if (!RealityRift.ready(player) || !MagicRuntime.beginCast(player)) { return false; }
+        if (!SpiritAffinity.allow(player,mana)) return false;
         RealityRift.cast(new Cast(player, book));
+        data.bond().cast(8);
         data.mana = Math.max(0, data.mana - mana);
         data.realityRiftCooldown = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, RealityRift.COOLDOWN);
         data.award(40);
@@ -450,14 +476,16 @@ public final class ArcaneNetwork {
         }
         int mana = com.arcanegrimoires.mob.YetiMantle.manaCost(player, book, spell);
         if (data.mana < mana) {
+            data.bond().insufficient(); com.arcanegrimoires.magic.BoundSpirit.warn(player,"mana");
             tell(player, "message.arcane_grimoires.sync.mana");
             return false;
         }
         Cast cast = new Cast(player, book, slot);
-        if (!TimeSpells.synchronize(cast)) return false;
+        if (!SpiritAffinity.allow(player,mana) || !TimeSpells.synchronize(cast)) return false;
+        data.bond().cast(slot);
         // Only after all domain and target checks succeed: use its own fixed cooldown, not slot 1.
         data.mana = Math.max(0, data.mana - mana);
-        data.synchronyCooldown = data.cooldownBypass ? 0 : TimeSpells.SYNCHRONY_COOLDOWN_TICKS;
+        data.synchronyCooldown = data.cooldownBypass ? 0 : SpiritBond.discount(data.bond().value(), TimeSpells.SYNCHRONY_COOLDOWN_TICKS);
         data.award(7 + slot * 3);
         data.focusCast(book);
         tell(player, data.cooldownBypass ? "message.arcane_grimoires.sync.bypass" : "message.arcane_grimoires.sync.freed");
@@ -471,6 +499,8 @@ public final class ArcaneNetwork {
         PhoenixMantle.tick(player);
         Rituals.tick(player);
         Progression data = GrimoireHolder.of(player);
+        SpiritAffinity.tick(player,data);
+        com.arcanegrimoires.magic.BookUtility.tick(player,data);
         if (data.synchronyCooldown > 0) data.synchronyCooldown--;
         boolean oxygenChanged=data.oxygenPersonalCooldown>0||data.oxygenAllyCooldown>0||data.realityRiftCooldown>0;
         boolean oxygenEnded=false;
@@ -532,7 +562,9 @@ public final class ArcaneNetwork {
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
                 data.maxMana(), data.binding, SpellEffects.movementFlags(player), cooldowns, data.binding ? SpellSets.DEFAULT : data.sets(),
                 data.realityRift, data.charms(), data.pages.stage(page), data.pages.feats(page),
-                data.assigned() && data.duelsWon.contains(data.activeBook().id)));
+                data.assigned() && data.duelsWon.contains(data.activeBook().id),
+                data.assigned() ? data.bond().nature : SpiritBond.Nature.PROUD,
+                data.assigned() ? data.bond().hundredths() : 1500, data.assigned() && data.bond().enabled()));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);

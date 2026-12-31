@@ -46,6 +46,7 @@ public final class Cast {
     private final DustParticleOptions dust;
     private final int visualSlot;
     private final float damageScale;
+    public final float bondPower;
     private final double radiusScale;
     /** The technique behind the blow being dealt right now, so that a death can be credited to it. */
     private static Cast striking;
@@ -91,7 +92,8 @@ public final class Cast {
         this.level = (ServerLevel) caster.level();
         this.book = book;
         this.visualSlot = visualSlot;
-        this.damageScale = damageScale;
+        bondPower = player == null ? 1 : com.arcanegrimoires.data.GrimoireHolder.of(player).bond(book.id).power();
+        this.damageScale = damageScale * bondPower;
         this.radiusScale = radiusScale;
         visualSequence = level.getGameTime();
         eye = caster.getEyePosition();
@@ -386,7 +388,7 @@ public final class Cast {
     public void effect(LivingEntity target, net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> type,
                        int duration, int amplifier) {
         if (target == caster || enemy(target)) {
-            target.addEffect(new MobEffectInstance(type, duration, amplifier), caster);
+            target.addEffect(new MobEffectInstance(type, duration > 0 ? Math.max(1,Math.round(duration*bondPower)) : duration, amplifier), caster);
         }
     }
 

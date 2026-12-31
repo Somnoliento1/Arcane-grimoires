@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "minecraft:egg"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    [
+      {
+        "item": "minecraft:sugar"
+      },
+      {
+        "item": "minecraft:honey_bottle"
+      }
+    ]
+  ],
+  "result": {
+    "id": "arcane_grimoires:runic_bun",
+    "count": 1
+  }
+}

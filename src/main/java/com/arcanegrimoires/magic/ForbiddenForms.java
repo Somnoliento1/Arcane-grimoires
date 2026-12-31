@@ -178,7 +178,7 @@ public final class ForbiddenForms {
                 c.effect(hit, MobEffects.POISON, 80, 1);
                 fed++;
             }
-            if (fed > 0) { c.player.heal(Math.min(4, fed)); }
+            if (fed > 0) { c.player.heal((Math.min(4, fed)) * c.bondPower); }
             burst(c, heart, SEED_RADIUS);
             c.sound(SoundEvents.CHORUS_FLOWER_GROW, heart, 1.2F, .6F);
             c.sound(SoundEvents.BAMBOO_BREAK, heart, 1, .6F);

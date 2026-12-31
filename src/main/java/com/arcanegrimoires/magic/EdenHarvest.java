@@ -177,7 +177,7 @@ public final class EdenHarvest {
             }
         }
         // What nobody is left to receive heals the friends of the garden.
-        if (!fed) cast.allies(center, EdenGarden.RADIUS).forEach(ally -> ally.heal(CURE));
+        if (!fed) cast.allies(center, EdenGarden.RADIUS).forEach(ally -> ally.heal((CURE) * cast.bondPower));
     }
 
     private void dust(Vec3 at) {
