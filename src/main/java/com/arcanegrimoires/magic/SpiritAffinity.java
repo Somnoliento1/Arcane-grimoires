@@ -65,14 +65,19 @@ public final class SpiritAffinity {
         ServerLivingEntityEvents.AFTER_DEATH.register((target,source) -> {
             if (target instanceof ServerPlayer p && active(p)) {
                 var b = GrimoireHolder.of(p).bond();
-                if (b.nature == Nature.PROUD) b.change(-6);
+                b.died();
             }
             if (!(target instanceof Malakor) && source.getEntity() instanceof ServerPlayer p && active(p) && opponent(p,target)) {
+                boolean major=target.getMaxHealth()>=100 || target instanceof com.arcanegrimoires.boss.SaberBossEntity
+                        || target instanceof com.arcanegrimoires.mob.GladiatorChampionEntity
+                        || target instanceof com.arcanegrimoires.mob.HornedYetiEntity
+                        || target instanceof com.arcanegrimoires.coliseum.ColossusEntity
+                        || target instanceof com.arcanegrimoires.duel.HeraldEntity;
                 if (target instanceof ServerPlayer || target.getMaxHealth()>=35)
                     BoundSpirit.victory(p);
                 var b = GrimoireHolder.of(p).bond();
-                if (b.nature == Nature.PROUD && (target instanceof ServerPlayer || target.getMaxHealth()>=35))
-                    b.reward(target.getMaxHealth()>=100 ? 120 : 80);
+                if (b.nature == Nature.PROUD && (major || target instanceof ServerPlayer || target.getMaxHealth()>=35))
+                    b.reward(major ? 180 : 80);
             }
         });
     }
@@ -80,12 +85,12 @@ public final class SpiritAffinity {
     static void malakorVictory(ServerPlayer p) {
         if (p!=null) BoundSpirit.victory(p);
         if (p != null && active(p) && GrimoireHolder.of(p).bond().nature == Nature.PROUD)
-            GrimoireHolder.of(p).bond().reward(120);
+            GrimoireHolder.of(p).bond().reward(180);
     }
 
     public static void dodge(ServerPlayer p) {
         if (active(p) && GrimoireHolder.of(p).bond().nature == Nature.BOLD)
-            GrimoireHolder.of(p).bond().reward(40);
+            GrimoireHolder.of(p).bond().reward(80);
     }
 
     public static void tick(ServerPlayer p, Progression d) {

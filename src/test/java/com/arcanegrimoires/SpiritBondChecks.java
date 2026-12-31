@@ -17,6 +17,31 @@ import java.nio.file.Path;
 
 final class SpiritBondChecks {
     static void verify() throws IOException {
+        var drawn = new Progression();
+        var pair = new Grimoires.Selection(Grimoires.get("thornwood"), Grimoires.get("eternal_clock"));
+        drawn.choose(pair);
+        drawn.binding=false;
+        drawn.award(59399);
+        var previous=drawn.bond();
+        drawn.swapBook();
+        drawn.award(59400);
+        drawn.reroll(pair);
+        check(drawn.level==1 && drawn.xp==0 && drawn.bond()!=previous);
+        drawn.binding=false;
+        drawn.award(70);
+        drawn.swapBook();
+        check(drawn.level==1 && drawn.xp==0);
+        drawn.swapBook();
+        check(drawn.level==2 && drawn.xp==9);
+        drawn.reroll(new Grimoires.Selection(Grimoires.get("ash_flame"),null));
+        check(drawn.level==1 && drawn.xp==0);
+        drawn.choose(pair);
+        check(drawn.level==2 && drawn.xp==9);
+        var xp=new Progression();
+        xp.award(59399);
+        check(xp.level==99 && xp.xp==1138);
+        xp.award(1);
+        check(xp.level==100 && xp.xp==0);
         var d=new Progression();
         d.choose(new Grimoires.Selection(Grimoires.get("thornwood"),Grimoires.get("eternal_clock")));
         d.binding=false;
@@ -72,30 +97,52 @@ final class SpiritBondChecks {
                 check(received.nature()==nature && received.affinity()==90 && received.affinityHundredths()==9025 && received.utilityEnabled() && !bytes.isReadable());
             } finally { bytes.release(); }
             var b=new SpiritBond(nature);
-            for (int gain:new int[]{50,100,200,400}) check(b.feed(gain)==(gain==400));
-            check(b.hundredths()==(nature==Nature.HUNGRY?3000:1650));
+            for (int gain:new int[]{10,25,50,125}) check(b.feed(gain)==(gain==125));
+            check(b.hundredths()==(nature==Nature.HUNGRY?1527:1485));
             for (int i=0;i<81;i++) b.tick(60,100,false,false);
-            check(!b.feed(700));
+            check(!b.feed(300));
             int before=b.hundredths();
-            check(before==(nature==Nature.HUNGRY?4400:2350));
+            check(before==1700);
             b.pet();
             b.pet();
-            check(b.hundredths()==before+100);
+            check(b.hundredths()==before+50);
         }
+        var window=new SpiritBond(Nature.PROUD);
+        window.feed(300);
+        window.pet();
+        window=SpiritBond.load(window.save());
+        for(int i=1;i<6000;i++) {
+            window.tick(50,100,true,false);
+            if(i==1799 || i==1800) window.pet();
+            if(i==1799) check(window.hundredths()==1850);
+        }
+        window.feed(300);
+        check(window.hundredths()==1900);
+        window.tick(50,100,true,false);
+        window.feed(300);
+        check(window.hundredths()==2200);
+        var hungry=new SpiritBond(Nature.HUNGRY);
+        hungry.feed(25);
+        hungry=SpiritBond.load(hungry.save());
+        hungry.feed(25);
+        check(hungry.hundredths()==1575);
+        var early=new SpiritBond(Nature.CURIOUS);
+        early.cast(0,19); early.cast(1,19);
+        check(early.hundredths()==1550);
         var c=new SpiritBond(Nature.CURIOUS);
-        c.cast(0); c.cast(4); c.cast(1);
-        check(c.hundredths()==1540);
-        c.cast(1); c.cast(1); c.cast(1);
-        check(c.hundredths()==1440);
+        c.cast(0,20); c.cast(4,20); check(c.value()==15); c.cast(1,20);
+        check(c.hundredths()==1550);
+        for(int n=0;n<4;n++) c.cast(1,20);
+        check(c.hundredths()==1500);
         var shy=new SpiritBond(Nature.SHY);
         shy.discover("minecraft:plains");
         shy=SpiritBond.load(shy.save());
         shy.discover("minecraft:plains");
-        check(shy.hundredths()==1560);
+        check(shy.hundredths()==1600);
         shy.attacked(false); shy.attacked(false); shy.attacked(false);
-        check(shy.hundredths()==1360);
+        check(shy.hundredths()==1500);
         var storm=new SpiritBond(Nature.STORMY);
-        storm.cast(1); storm.cast(2); storm.cast(4);
+        storm.cast(1,20); storm.cast(2,20); storm.cast(4,20);
         check(storm.hundredths()==1540);
         var serene=new SpiritBond(Nature.SERENE);
         serene.tick(95,100,false,false);
@@ -113,22 +160,23 @@ final class SpiritBondChecks {
             bold.attack(true);
             bold.tick(50,100,true,false);
         }
-        check(bold.hundredths()==1525);
-        for(int n=0;n<3;n++) {
+        check(bold.hundredths()==1540);
+        for(int n=0;n<4;n++) {
             for (int i=0;i<61;i++) bold.tick(50,100,true,false);
             bold.attack(false);
         }
-        check(bold.hundredths()==1425);
+        check(bold.hundredths()==1490);
         var playful=new SpiritBond(Nature.PLAYFUL);
         for (int i=0;i<400;i++) playful.tick(50,100,true,true);
         check(playful.hundredths()==1525);
-        for (int i=0;i<2400;i++) playful.tick(50,100,false,false);
-        check(playful.hundredths()==1425);
+        for (int i=0;i<7200;i++) playful.tick(50,100,false,false);
+        check(playful.hundredths()==1475);
         var proud=new SpiritBond(Nature.PROUD);
         proud.attacked(true);
         check(proud.fleeing());
         proud.fled();
-        check(!proud.fleeing() && proud.hundredths()==1200);
+        check(!proud.fleeing() && proud.hundredths()==1350);
+        proud.died(); check(proud.hundredths()==1000);
         for(String lang:new String[]{"en_us","es_ar","es_es"}) {
             var words=JsonParser.parseString(Files.readString(Path.of("src/main/resources/assets/arcane_grimoires/lang/"+lang+".json"))).getAsJsonObject();
             for(var n:Nature.values()) {

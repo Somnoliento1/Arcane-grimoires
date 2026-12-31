@@ -378,7 +378,7 @@ public final class ArcaneNetwork {
             int previousLevel = data.level;
             data.mana = Math.max(0, data.mana - mana);
             data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
-            data.bond().cast(slot);
+            data.bond().cast(slot,data.level);
             data.award(7 + slot * 3);
             if (slot == com.arcanegrimoires.magic.ChannelTrial.SLOT) com.arcanegrimoires.magic.BoundSpirit.warn(player,"ultimate");
             data.focusCast(book);
@@ -421,7 +421,7 @@ public final class ArcaneNetwork {
         int recharge=data.cooldownBypass?0:WaterShell.OXYGEN_COOLDOWN;
         if(ally)data.oxygenAllyCooldown=recharge;
         else data.oxygenPersonalCooldown=recharge;
-        data.bond().cast(WaterShell.SLOT);
+        data.bond().cast(WaterShell.SLOT,data.level);
         data.award(7+WaterShell.SLOT*3);
         data.focusCast(book);
         cast.focusVisual(target.getEyePosition());ArcaneVisuals.cast(cast,WaterShell.SLOT);
@@ -453,7 +453,7 @@ public final class ArcaneNetwork {
         if (!RealityRift.ready(player) || !MagicRuntime.beginCast(player)) { return false; }
         if (!SpiritAffinity.allow(player,mana)) return false;
         RealityRift.cast(new Cast(player, book));
-        data.bond().cast(8);
+        data.bond().cast(8,data.level);
         data.mana = Math.max(0, data.mana - mana);
         data.realityRiftCooldown = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, RealityRift.COOLDOWN);
         data.award(40);
@@ -482,7 +482,7 @@ public final class ArcaneNetwork {
         }
         Cast cast = new Cast(player, book, slot);
         if (!SpiritAffinity.allow(player,mana) || !TimeSpells.synchronize(cast)) return false;
-        data.bond().cast(slot);
+        data.bond().cast(slot,data.level);
         // Only after all domain and target checks succeed: use its own fixed cooldown, not slot 1.
         data.mana = Math.max(0, data.mana - mana);
         data.synchronyCooldown = data.cooldownBypass ? 0 : SpiritBond.discount(data.bond().value(), TimeSpells.SYNCHRONY_COOLDOWN_TICKS);

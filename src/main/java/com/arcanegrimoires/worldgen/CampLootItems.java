@@ -69,11 +69,11 @@ public final class CampLootItems {
     private enum Reward { MANA, EXPERIENCE, PURIFIED, SPIRIT }
 
     public static int affinityHundredths(ItemStack food) {
-        if (food.is(COOKIE)) return 50;
-        if (food.is(BUN)) return 100;
-        if (food.is(NECTAR)) return 200;
-        if (food.is(TART)) return 400;
-        return food.is(AMBROSIA) ? 700 : 0;
+        if (food.is(COOKIE)) return 10;
+        if (food.is(BUN)) return 25;
+        if (food.is(NECTAR)) return 50;
+        if (food.is(TART)) return 125;
+        return food.is(AMBROSIA) ? 300 : 0;
     }
 
     public static boolean isSpiritFood(ItemStack stack) {

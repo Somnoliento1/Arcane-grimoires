@@ -104,6 +104,26 @@ public final class Progression {
                 && (manifestFocus == 0 || manifestFocus == lane + 1);
     }
 
+    // Only the books drawn by the command start fresh, even on a repeat draw.
+    public void reroll(Grimoires.Selection selection) {
+        choose(selection);
+        level = 1;
+        xp = 0;
+        ranks.put(first, new Rank(1, 0));
+        bonds.put(first, SpiritBond.random());
+        if (dual()) {
+            ranks.put(second, new Rank(1, 0));
+            bonds.put(second, SpiritBond.random());
+        }
+    }
+
+    public void bind(Grimoires.Selection selection) {
+        bonds.computeIfAbsent(selection.first().id, key -> SpiritBond.forBinding());
+        if (selection.second()!=null)
+            bonds.computeIfAbsent(selection.second().id, key -> SpiritBond.forBinding());
+        choose(selection);
+    }
+
     public void choose(Grimoires.Selection selection) {
         rememberRank();
         String previousFirst = first;
@@ -112,11 +132,10 @@ public final class Progression {
         first = selection.first().id;
         second = selection.second() == null ? "" : selection.second().id;
         active = 0;
-        // Preserve the ritual's existing transfer to a new primary, and restore known books by ID.
+        // Progress follows book identity, never the occupied slot.
         bond(first);
         if (dual()) bond(second);
-        Rank primary = ranks.getOrDefault(first, new Rank(level, xp));
-        ranks.put(first, primary);
+        Rank primary = ranks.computeIfAbsent(first, key -> new Rank(1, 0));
         level = primary.level();
         xp = primary.xp();
         if (dual()) ranks.putIfAbsent(second, new Rank(1, 0));
@@ -138,7 +157,7 @@ public final class Progression {
     }
 
     public static int nextLevelXp(int level) {
-        return 30 + level * 10;
+        return 50 + level * 11;
     }
 
     public void award(int amount) {
