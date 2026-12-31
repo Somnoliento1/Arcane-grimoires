@@ -98,6 +98,8 @@ public final class ArcaneClient implements ClientModInitializer {
         com.arcanegrimoires.client.vfx.SpellPose.register();
         com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();
+        DungeonArmorRenderer.register();
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(com.arcanegrimoires.dungeon.Dungeons.PORTAL, net.minecraft.client.renderer.RenderType.translucent());
         com.arcanegrimoires.metallurgy.WyvernArmor.setTooltipPlayer(() -> net.minecraft.client.Minecraft.getInstance().player);
         net.minecraft.client.gui.screens.MenuScreens.register(Metallurgy.MENU, IndustrialFurnaceScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.metallurgy.Draconic.MENU, CrucibleScreen::new);

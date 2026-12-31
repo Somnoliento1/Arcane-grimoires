@@ -33,6 +33,13 @@ public final class SpiritBond {
     private boolean hurtWhileLow;
 
     public SpiritBond(Nature nature) { this.nature = nature; }
+    static SpiritBond forBinding() {
+        var rng = ThreadLocalRandom.current();
+        var choices = Nature.values();
+        var bond = new SpiritBond(choices[rng.nextInt(choices.length)]);
+        if (rng.nextInt(10)==0) bond.affinity=rng.nextInt(40,46)*100;
+        return bond;
+    }
     public static SpiritBond random() {
         var choices = Nature.values();
         var rng = ThreadLocalRandom.current();
@@ -46,7 +53,7 @@ public final class SpiritBond {
     }
     public int value() { return affinity/100; }
     public int hundredths() { return affinity; }
-    private void adjust(int amount) { affinity=Mth.clamp(affinity+amount,0,10000); }
+    private void adjust(int amount) { affinity=Mth.clamp(affinity+amount,0,10000); if (affinity==10000 || affinity==0 && amount<0) half=0; }
     public void reward(int points) {
         if (rewardDelay>0) return;
         adjust(points);
@@ -64,21 +71,39 @@ public final class SpiritBond {
     }
 
     private final java.util.ArrayDeque<Integer> meals = new java.util.ArrayDeque<>();
+    // Food credits use half-hundredths to retain the exact 1.5x multiplier.
+    private record Credit(int tick, int units) {}
+    private final java.util.ArrayDeque<Credit> credits = new java.util.ArrayDeque<>();
+    private int half;
+    private static final int WINDOW=6000, CAP=600;
+    private void expireCredits() {
+        while (!credits.isEmpty() && elapsed-credits.peekFirst().tick()>=WINDOW) credits.removeFirst();
+    }
     public boolean feed(int gainHundredths) {
         while (!meals.isEmpty() && meals.peekFirst() < elapsed - 80) meals.removeFirst();
         meals.addLast(elapsed);
         boolean burp = meals.size() >= 4;
         lastMeal = elapsed;
-        adjust(nature == Nature.HUNGRY ? 2*gainHundredths : burp ? -200 : gainHundredths);
+        if (burp) { adjust(-100); return true; }
+        expireCredits();
+        int remaining=CAP;
+        for (Credit credit:credits) remaining-=credit.units();
+        int units=Math.min(remaining,gainHundredths*(nature==Nature.HUNGRY?3:2));
+        units=Math.min(units,2*(10000-affinity)-half);
+        if (units>0) {
+            credits.addLast(new Credit(elapsed,units));
+            adjust((units+half)/2);
+            half=(units+half)%2;
+        }
         return burp;
     }
     public void pet() {
         if (petDelay>0) return;
-        petDelay=600;
-        adjust(100);
+        petDelay=1800;
+        adjust(50);
     }
     public void discover(String key) {
-        if (rewardDelay==0 && discoveries.add(key)) reward(60);
+        if (rewardDelay==0 && discoveries.add(key)) reward(nature==Nature.SHY ? 100 : 60);
     }
     public void combo() {
         if (nature == Nature.STORMY) {
@@ -86,7 +111,7 @@ public final class SpiritBond {
             lastFight=elapsed;
         }
     }
-    public void cast(int slot) {
+    public void cast(int slot, int level) {
         dry = 0;
         if (nature == Nature.STORMY) {
             chain = elapsed-lastCast <= 100 ? chain+1 : 1;
@@ -94,10 +119,10 @@ public final class SpiritBond {
         } else if (nature == Nature.CURIOUS) {
             repeats = slot == lastSlot ? repeats+1 : 1;
             lastSlot = slot;
-            if (repeats >= 4) { change(-1); repeats=0; }
+            if (repeats >= 5) { adjust(-50); repeats=0; }
             if (elapsed-lastCast > 600) variety=0;
             variety |= 1 << slot;
-            if (Integer.bitCount(variety) >= 3) { reward(40); variety=0; }
+            if (Integer.bitCount(variety) >= (level<20 ? 2 : 3)) { reward(50); variety=0; }
         }
         lastCast=elapsed;
     }
@@ -110,7 +135,7 @@ public final class SpiritBond {
     public void attacked(boolean low) {
         if (nature == Nature.SHY) {
             hits = elapsed-lastHurt < 80 ? hits+1 : 1;
-            if (hits >= 3) { change(-2); hits=0; }
+            if (hits >= 3) { change(-1); hits=0; }
         }
         hurtWhileLow=low;
         lastFight=lastHurt=elapsed;
@@ -119,8 +144,8 @@ public final class SpiritBond {
         lastFight=elapsed;
         if (nature != Nature.BOLD || rewardDelay>0) return;
         if (!close) rewardDelay=60;
-        if (close) { distanceHits=0; reward(25); }
-        else if (++distanceHits >= 3) { distanceHits=0; change(-1); }
+        if (close) { distanceHits=0; reward(40); }
+        else if (++distanceHits >= 4) { distanceHits=0; adjust(-50); }
     }
     public void tick(int mana, int max, boolean present, boolean playing) {
         elapsed++;
@@ -128,8 +153,8 @@ public final class SpiritBond {
         if (petDelay>0) petDelay--;
         switch (nature) {
             case PROUD -> { if (elapsed-lastHurt>200) hurtWhileLow=false; }
-            case SHY -> { if (elapsed-lastHurt >= 1200) { reward(25); lastHurt=elapsed; hits=0; } }
-            case STORMY -> { if (elapsed-lastFight >= 2400) { change(-1); lastFight=elapsed; } }
+            case SHY -> { if (elapsed-lastHurt >= 900) { reward(40); lastHurt=elapsed; hits=0; } }
+            case STORMY -> { if (elapsed-lastFight >= 7200) { adjust(-50); lastFight=elapsed; } }
             case SERENE -> {
                 if (mana==max && lastMana>=0 && lastMana<max) {
                     reward(25);
@@ -138,18 +163,19 @@ public final class SpiritBond {
                 else if (++stable>=1200) { reward(25); stable=0; }
                 lastMana=mana;
             }
-            case HUNGRY -> { if (elapsed-lastMeal >= 3600) { change(-1); lastMeal=elapsed; } }
+            case HUNGRY -> { if (elapsed-lastMeal >= 7200) { adjust(-50); lastMeal=elapsed; } }
             case PLAYFUL -> {
                 if (present) {
                     lastSeen=elapsed;
                     if (playing && ++motion>=400) { reward(25); motion=0; }
-                } else if (elapsed-lastSeen>=2400) { change(-1); lastSeen=elapsed; }
+                } else if (elapsed-lastSeen>=7200) { adjust(-50); lastSeen=elapsed; }
             }
             default -> {}
         }
     }
+    public void died() { if (nature==Nature.PROUD) adjust(-350); }
     public boolean fleeing() { return nature==Nature.PROUD && hurtWhileLow; }
-    public void fled() { hurtWhileLow=false; change(-3); }
+    public void fled() { hurtWhileLow=false; adjust(-150); }
 
     public CompoundTag save() {
         var tag = new CompoundTag();
@@ -158,6 +184,10 @@ public final class SpiritBond {
         tag.putInt("affinity_fraction",affinity%100);
         tag.putInt("reward_delay",rewardDelay);
         tag.putInt("pet_delay",petDelay);
+        expireCredits();
+        tag.putInt("food_half",half);
+        tag.putIntArray("food_credits",credits.stream().mapToInt(c -> (elapsed-c.tick())*1024+c.units()).toArray());
+        tag.putIntArray("recent_meals",meals.stream().mapToInt(m -> elapsed-m).filter(age->age<=80).toArray());
         tag.putBoolean("utility_off",!utilityEnabled);
         tag.putInt("hunger",elapsed-lastMeal);
         tag.putInt("absence",elapsed-lastSeen);
@@ -174,11 +204,16 @@ public final class SpiritBond {
         if (tag.contains("affinity")) b.affinity=Mth.clamp(tag.getInt("affinity"),0,100)*100;
         b.adjust(Mth.clamp(tag.getInt("affinity_fraction"),0,99));
         b.rewardDelay=Mth.clamp(tag.getInt("reward_delay"),0,300);
-        b.petDelay=Mth.clamp(tag.getInt("pet_delay"),0,600);
+        b.petDelay=Mth.clamp(tag.getInt("pet_delay"),0,1800);
+        b.half=Mth.clamp(tag.getInt("food_half"),0,1);
+        for (int entry:tag.getIntArray("food_credits"))
+            if (entry>0 && entry/1024<WINDOW) b.credits.addLast(new Credit(-(entry/1024),entry%1024));
+        for (int age:tag.getIntArray("recent_meals"))
+            if (age>=0 && age<=80) b.meals.addLast(-age);
         b.utilityEnabled=!tag.getBoolean("utility_off");
-        b.lastMeal=-Mth.clamp(tag.getInt("hunger"),0,3600);
-        b.lastSeen=-Mth.clamp(tag.getInt("absence"),0,2400);
-        b.lastFight=-Mth.clamp(tag.getInt("peace"),0,2400);
+        b.lastMeal=-Mth.clamp(tag.getInt("hunger"),0,7200);
+        b.lastSeen=-Mth.clamp(tag.getInt("absence"),0,7200);
+        b.lastFight=-Mth.clamp(tag.getInt("peace"),0,7200);
         for (Tag s:tag.getList("discovered",Tag.TAG_STRING)) b.discoveries.add(s.getAsString());
         return b;
     }

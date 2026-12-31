@@ -654,7 +654,8 @@ public final class HeraldEntity extends Monster implements GeoEntity, Duelist {
         say("left");
         pose(Act.BOW);
         magic.cue(Shape.GATE, position().add(0, 3.2, 0), aim, 4.6, 0, 0, Act.BOW.ticks + 6);
-        spawnAtLocation(HeraldCall.ITEM.getDefaultInstance(), 1);
+        // In its own dungeon the way to it is still open.
+        if (!com.arcanegrimoires.dungeon.Dungeons.inside(level())) { spawnAtLocation(HeraldCall.ITEM.getDefaultInstance(), 1); }
     }
 
     // ---------- voice ----------

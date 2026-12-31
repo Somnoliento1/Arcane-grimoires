@@ -48,6 +48,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.mob.YetiLootChecks.verify();
         com.arcanegrimoires.worldgen.ColiseumChecks.verify();
         com.arcanegrimoires.worldgen.CastleChecks.verify();
+        com.arcanegrimoires.dungeon.DungeonChecks.verify();
         com.arcanegrimoires.coliseum.TrialChecks.verify();
         com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
         com.arcanegrimoires.workshop.WorkshopChecks.verify();
@@ -211,10 +212,10 @@ public final class GrimoireChecks {
     private static void verifyPersistence() {
         var dual = new Progression();
         dual.choose(new Grimoires.Selection(Grimoires.ALL.get(0), Grimoires.ALL.get(1)));
-        dual.award(43);
+        dual.award(64);
         dual.swapBook();
         require(dual.level == 1 && dual.xp == 0, "Secondary book must have separate XP");
-        dual.award(120);
+        dual.award(163);
         var reloaded = new Progression();
         reloaded.load(dual.save());
         require(reloaded.level == 3 && reloaded.xp == 30, "Nectar progression");
@@ -230,7 +231,7 @@ public final class GrimoireChecks {
         data.choose(new Grimoires.Selection(Grimoires.ALL.get(2), Grimoires.ALL.get(7)));
         data.active = 1;
         data.mana = 27;
-        data.award(40);
+        data.award(61);
         data.cooldowns[10] = 83;
         data.cooldowns[1] = 120;
         data.synchronyCooldown = 381;
@@ -316,9 +317,12 @@ public final class GrimoireChecks {
         var newBook = Grimoires.ALL.get(2);
         var data = new Progression();
         data.choose(new Grimoires.Selection(first, second));
-        data.award(43);
+        data.award(64);
+        data.swapBook();
+        data.award(64);
         data.mana = 71;
-        data.active = 1;
+        data.bond().change(100);
+        var originalNature=data.bond().nature;
         data.manifested = true;
         data.cooldowns[2] = 50;
         data.cooldowns[12] = 81;
@@ -327,13 +331,23 @@ public final class GrimoireChecks {
         require(data.level == 2 && data.xp == 3 && data.mana == 71, "Rebinding must preserve progression and mana");
         require(data.cooldowns[4] == 81 && data.cooldowns[10] == 50, "Cooldowns must follow retained books when their order changes");
 
-        data.choose(new Grimoires.Selection(newBook, null));
+        data.bind(new Grimoires.Selection(newBook, null));
         require(data.activeBook() == newBook && !data.dual(), "Rebinding to one book must drop the previous secondary book");
         require(Arrays.stream(data.cooldowns).allMatch(ticks -> ticks == 0), "A new book must not inherit the previous book's cooldowns");
         var resumed = new Progression();
         resumed.load(data.save());
-        require(resumed.binding && resumed.activeBook() == newBook && resumed.level == 2 && resumed.mana == 71,
-                "A pending reroll and its progression must survive a save");
+        require(resumed.binding && resumed.activeBook() == newBook && resumed.level == 1 && resumed.xp == 0 && resumed.mana == 71,
+                "New primary must start fresh after reload");
+        require(resumed.bond().value()==15 || resumed.bond().value()>=40 && resumed.bond().value()<=45, "Fresh affinity");
+        resumed.bind(new Grimoires.Selection(second, Grimoires.ALL.get(3)));
+        require(resumed.level==2 && resumed.xp==3 && resumed.bond().nature==originalNature && resumed.bond().value()==100,"Restore primary by ID");
+        resumed.binding=false;
+        resumed.swapBook();
+        require(resumed.level==1 && resumed.xp==0 && resumed.bond().value()<=45,"Fresh secondary");
+        resumed.bind(new Grimoires.Selection(newBook,second));
+        resumed.binding=false;
+        resumed.swapBook();
+        require(resumed.level==2 && resumed.xp==3 && resumed.bond().nature==originalNature && resumed.bond().value()==100,"Restore secondary by ID");
     }
 
     private static void verifyManifestFocus() {

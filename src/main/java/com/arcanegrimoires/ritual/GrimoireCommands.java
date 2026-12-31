@@ -105,7 +105,7 @@ public final class GrimoireCommands {
     }
 
     private static int reroll(CommandSourceStack source, ServerPlayer player) {
-        return start(source, player, Grimoires.select(player.getRandom()));
+        return start(source, player, Grimoires.select(player.getRandom()), true);
     }
 
     private static int bind(CommandContext<CommandSourceStack> ctx, String secondId) throws CommandSyntaxException {
@@ -116,15 +116,15 @@ public final class GrimoireCommands {
             source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.help"));
             return 0;
         }
-        return start(source, source.getPlayerOrException(), new Grimoires.Selection(first, second));
+        return start(source, source.getPlayerOrException(), new Grimoires.Selection(first, second), false);
     }
 
-    private static int start(CommandSourceStack source, ServerPlayer player, Grimoires.Selection selection) {
+    private static int start(CommandSourceStack source, ServerPlayer player, Grimoires.Selection selection, boolean reroll) {
         if (GrimoireHolder.of(player).binding) {
             source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.wait"));
             return 0;
         }
-        if (!Rituals.rebind(player, selection)) {
+        if (!Rituals.rebind(player, selection, reroll)) {
             source.sendFailure(Component.translatable("message.arcane_grimoires.ritual.invalid"));
             return 0;
         }

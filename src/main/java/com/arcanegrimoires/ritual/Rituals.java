@@ -44,21 +44,24 @@ public final class Rituals {
         if (data.assigned()) {
             return;
         }
-        start(player, Grimoires.select(player.getRandom()));
+        GrimoireHolder.of(player).choose(Grimoires.select(player.getRandom()));
+        start(player);
     }
 
-    static boolean rebind(ServerPlayer player, Grimoires.Selection selection) {
+    static boolean rebind(ServerPlayer player, Grimoires.Selection selection, boolean reroll) {
         if (!player.isAlive() || player.isSpectator() || player.isChangingDimension() || player.isPassenger()
                 || GrimoireHolder.of(player).binding) {
             return false;
         }
         SpellEffects.releaseFlight(player);
-        start(player, selection);
+        var data = GrimoireHolder.of(player);
+        if (reroll) data.reroll(selection);
+        else data.bind(selection);
+        start(player);
         return true;
     }
 
-    private static void start(ServerPlayer player, Grimoires.Selection selection) {
-        GrimoireHolder.of(player).choose(selection);
+    private static void start(ServerPlayer player) {
         WELCOME_LOCK.remove(player.getUUID());
         ArcaneNetwork.send(player);
         tick(player);

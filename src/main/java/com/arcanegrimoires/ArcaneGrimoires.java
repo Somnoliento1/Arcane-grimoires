@@ -44,6 +44,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.worldgen.ColiseumStructure.register();
         com.arcanegrimoires.worldgen.CastleStructure.register();
         com.arcanegrimoires.worldgen.GnomeWorkshopStructure.register();
+        com.arcanegrimoires.worldgen.BossGateStructure.register();
         com.arcanegrimoires.magic.CorruptedMageRegistration.register();
         com.arcanegrimoires.magic.ElementalMages.register();
         com.arcanegrimoires.experimental.WyvernContent.register();
@@ -54,6 +55,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.duel.Duels.register();
         com.arcanegrimoires.mob.ArcaneMobs.register();
         com.arcanegrimoires.coliseum.Coliseum.register();
+        com.arcanegrimoires.dungeon.Dungeons.register();
         com.arcanegrimoires.workshop.Workshop.register();
         com.arcanegrimoires.charm.Charms.register();
         com.arcanegrimoires.magic.RiftHeartItem.register();
