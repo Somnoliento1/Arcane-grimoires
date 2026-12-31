@@ -6,7 +6,7 @@ Mod independiente para Minecraft Java 1.21.1 con Fabric, Java 21 y estas librer�
 
 Instalá el JAR principal junto con esas cuatro librerías en la carpeta de mods del cliente. En multijugador, instalá lo mismo también en el servidor. Si usás Sodium, Veil pide la versión 0.8.14 o una más nueva. En IntelliJ IDEA, abrí esta carpeta como proyecto Gradle y seleccioná Java 21 como JVM de Gradle. La tarea `runClient` abre el cliente de desarrollo y `build` compila el JAR y ejecuta las comprobaciones.
 
-Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 9 segundos orbitan los 12 tomos reales, uno por grimorio, en orden aleatorio. Los descartados se desvanecen en chispas hasta que quedan el elegido o los dos elegidos. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con B y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, una pestaña por nivel y los dos sets de técnicas. **B** alterna si te eligieron dos grimorios.
+Al entrar a un mundo nuevo, pulsá **Aceptar mi Destino**. En el ritual de 11,6 segundos orbitan los 12 grimorios, todos iguales y con sus gemas en gris, en orden aleatorio. Cada descartado muestra un instante su gema y se desvanece en chispas, hasta que queda el elegido. Entonces una luz recorre su anillo, cada vez más lento, y se detiene en su gema, que se enciende junto con la estrella de la tapa. Si te eligen dos, el segundo repite la búsqueda. **G** con un toque corto (menos de 0,5 s) invoca o retira el grimorio por una grieta dimensional. En reposo no hay modelo visible; en combate levita abierto al costado del hombro, casi vertical, y deja las manos libres. Un hechizo desde reposo lo invoca automáticamente. Si hay dos grimorios, G invoca ambos de forma simultánea por grietas independientes de sus colores elementales. Al lanzar una técnica, el otro se guarda y queda desplegado solo el grimorio que la lanzó. Cambiá de grimorio con B y lanzá una técnica para intercambiarlos; volver a activar G despliega ambos de nuevo. Mantené **G** durante 0,5 s para abrir el **Almacén Dimensional** (18 espacios, 2 filas de 9), sin alterar el modo combate; los objetos se conservan al morir o reconectar. Requiere una vinculación. **K** abre el códice con una vista previa del libro, una pestaña por nivel y los dos sets de técnicas. **B** alterna si te eligieron dos grimorios.
 
 Cada grimorio tiene **dos sets de cuatro técnicas**. Lanzá las del set activo con **Z, X, C y V** y pasá de un set al otro con **H**. En el Códice, elegí un nivel y después una ranura para armar los sets a tu gusto. Consultá las técnicas, sus costes y sus teclas en el Códice con **K**. El HUD muestra el icono, el nombre del grimorio activo y el maná encima de la comida. La barra sube una fila cuando aparecen las burbujas de oxígeno. La técnica definitiva (nivel 100) pide marcar **cuatro números en 3,2 segundos** con las teclas 1 a 4: con los cuatro aciertos hace un 40 % más de daño, con dos o tres sale con retroceso mágico y con menos colapsa. Esa canalización se puede apagar desde el Códice.
 
@@ -21,6 +21,19 @@ El nivel del portador y el maná se comparten entre sus dos grimorios. La reserv
 | Épico | 14 % | Invierno Eterno, Acero Fantasmal y Eclipse Sombrío |
 | Legendario | 5 % | Vacío Estelar, Reloj Eterno y Gravedad Soberana |
 | Anomalía mítica | 1 % | Dos grimorios distintos del catálogo |
+
+Los 12 comparten el mismo libro: cuero violeta, esquinas de oro, una estrella en la tapa y alrededor un anillo con doce gemas. Las gemas siguen el orden del catálogo, en el sentido de las agujas del reloj desde arriba, y solo está encendida la del grimorio vinculado; las otras once quedan en gris.
+
+| Gema | Grimorio | Gema | Grimorio |
+| --- | --- | --- | --- |
+| Naranja | Llama Ceniza | Celeste hielo | Invierno Eterno |
+| Verde menta | Vendaval Cortante | Blanca | Acero Fantasmal |
+| Ámbar | Roca Primordial | Violeta | Eclipse Sombrío |
+| Turquesa | Mareas Abisales | Azul índigo | Vacío Estelar |
+| Roja | Relámpago Carmesí | Amarilla | Reloj Eterno |
+| Verde | Bosque Espinado | Rosa | Gravedad Soberana |
+
+El libro está en `client/model/GrimoireModel.java`, y el anillo con sus colores, en `client/vfx/GemRing.java`. `scripts/grimoire_assets.py` pinta las texturas y los íconos.
 
 Los 12 grimorios tienen sus ocho técnicas jugables, para un total de 96. Al actualizar, usá el mismo JAR en el cliente y en el servidor. Se conservan las vinculaciones, los niveles y el porcentaje de maná de los guardados anteriores.
 
@@ -93,7 +106,7 @@ Un libro cerrado en el suelo, con el aspecto de cualquiera de los 12 grimorios, 
 - **Si pierde a su presa,** a los 5 segundos se vuelve a cerrar.
 - **Botín.** De 1 a 3 páginas arcanas, papel o un libro y, si lo derrota un jugador, puede soltar esencia de maná (45 %), un libro encantado (20 %) o una piedra mágica media (10 %).
 
-Los números están al principio de `mob/GrimoireMimicEntity.java`. `scripts/mimic_assets.py` genera el modelo, las animaciones y las texturas a partir de las de los grimorios; hay que volver a ejecutarlo si se repintan.
+Los números están al principio de `mob/GrimoireMimicEntity.java`. `scripts/mimic_assets.py` genera el modelo, las animaciones y las texturas, con el color de la gema de cada grimorio; hay que volver a ejecutarlo si cambian los colores de `GemRing`. El mímico no tiene anillo de gemas: así se lo distingue.
 
 ## Chamán goblin
 
@@ -316,7 +329,7 @@ src/main/java/com/arcanegrimoires/
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
 src/main/resources/
-  assets/    texturas del ritual y de los 12 tomos, nombres de controles
+  assets/    texturas del ritual y del grimorio, nombres de controles
 src/test/    comprobaciones del catálogo, el sorteo y el guardado
 ```
 

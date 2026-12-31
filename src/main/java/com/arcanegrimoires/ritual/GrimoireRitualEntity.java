@@ -102,7 +102,11 @@ public final class GrimoireRitualEntity extends Entity {
         }
         boolean extra = second() != null;
         int time = age - (extra ? SECOND_REVEAL : REVEAL);
-        if (time == 0) {
+        if (time >= 0 && time < IGNITE && (int) search(time) != (int) search(time - 1)) {
+            float walked = search(time) / RitualOrder.SIZE;
+            world.playSound(null, blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, .35F + .3F * walked, .7F + .9F * walked);
+        }
+        if (time == IGNITE) {
             world.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1, extra ? 1.35F : .84F);
             world.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, .8F, 1.35F);
         }

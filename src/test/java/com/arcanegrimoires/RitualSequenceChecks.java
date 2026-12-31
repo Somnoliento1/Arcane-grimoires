@@ -45,6 +45,9 @@ final class RitualSequenceChecks {
                 check(delivery(front, extra, BURST).y > 2);
             }
         }
+        check(search(-1) < 0 && search(0) == 0 && Math.abs(search(IGNITE) - RitualOrder.SIZE) < 1e-6);
+        for (int t = 1; t <= IGNITE; t++) check(search(t) > search(t - 1));
+        check(IGNITE < FLIGHT && FLIGHT < OPEN && OPEN < BURST && BURST < DELIVERED);
         check(rotation(1) < .001 && Math.abs(rotation(REVEAL) - Math.TAU * 2) < 1e-7);
         System.out.println("Ritual: checked every winner, eleven discards and both flight paths.");
     }

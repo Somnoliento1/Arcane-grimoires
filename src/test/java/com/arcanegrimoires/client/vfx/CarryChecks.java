@@ -6,6 +6,7 @@ public final class CarryChecks {
     private CarryChecks(){}
     public static void verify(){
         verifyLinked();
+        verifyGems();
         var ash=new GrimoireCarry();var tides=new GrimoireCarry();
         ash.assign(Grimoires.get("ash_flame"));tides.assign(Grimoires.get("abyssal_tides"));
         require(ash.phase==GrimoireCarry.Phase.HIDDEN&&ash.current.presence()==0&&ash.current.rift()==0,"no book or portal at rest");
@@ -14,7 +15,7 @@ public final class CarryChecks {
         for(int i=1;i<7;i++)ash.tick(true);
         require(ash.phase==GrimoireCarry.Phase.EMERGE&&ash.current.presence()>0&&ash.current.opening()>0,"emerging through tick 7");
         ash.tick(true);
-        require(ash.phase==GrimoireCarry.Phase.HOVER&&ash.current==GrimoireCarry.Frame.HOVER&&near(ash.current.scale(),.85F),"fully open 0.85 at tick 8");
+        require(ash.phase==GrimoireCarry.Phase.HOVER&&ash.current==GrimoireCarry.Frame.HOVER&&near(ash.current.scale(),GrimoireCarry.OPEN_SCALE),"fully open at tick 8");
         require(tides.phase==GrimoireCarry.Phase.HIDDEN,"second book independent");
         for(int i=0;i<3;i++)ash.tick(false);
         require(ash.current.travel()==1&&ash.current.rift()>0&&ash.current.opening()<1,"rift opens and book closes");
@@ -27,6 +28,23 @@ public final class CarryChecks {
         require(near(ash.current.travel(),position)&&ash.current.presence()>0,"smooth interrupted summon");
         for(int i=0;i<8;i++){ash.tick(true);tides.tick(true);}
         require(ash.phase==GrimoireCarry.Phase.HOVER&&tides.phase==GrimoireCarry.Phase.HOVER,"independent hovering books");
+    }
+    private static void verifyGems(){
+        require(GemRing.SIZE==12,"one gem for each grimoire");
+        var colors=new java.util.HashSet<Integer>();
+        for(var book:Grimoires.ALL){
+            int own=GemRing.index(book);
+            require(colors.add(GemRing.color(book)),"every gem has its own color");
+            for(int gem=0;gem<GemRing.SIZE;gem++){
+                require(GemRing.light(gem,own,ArcaneBookArt.Lights.AWAKE)==(gem==own?1:0),"only the gem of "+book.id+" is awake");
+                require(GemRing.light(gem,own,ArcaneBookArt.Lights.ASLEEP)==0,"every gem sleeps before the choice");
+            }
+        }
+        var carry=new GrimoireCarry();carry.assign(Grimoires.get("thornwood"));
+        for(int i=0;i<4;i++)carry.tick(true);
+        require(carry.lights(1).own()<1,"the gem is still waking up while the book comes out");
+        for(int i=0;i<6;i++)carry.tick(true);
+        require(carry.lights(1).own()==1&&carry.lights(1).turn()==0,"awake gem and still ring while it floats");
     }
     private static void verifyLinked(){
         var fire=Grimoires.get("ash_flame");var water=Grimoires.get("abyssal_tides");

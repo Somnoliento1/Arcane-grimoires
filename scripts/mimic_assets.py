@@ -1,8 +1,9 @@
 """Builds the grimoire mimic: its model, its clips and one texture for each of the twelve grimoires.
 
-The closed book keeps the shape and the texture layout of client/model/GrimoireModel.java, so every theme
-painted for the real grimoires fits. The teeth, tongue, eyes and legs use the empty half of the sheet.
-Run this again after repainting the grimoires. Usage:
+It passes for a real grimoire: violet leather, gold, and in the middle of the cover the color of the gem that
+the one it copies would have awake. It has no ring of gems, which is what gives it away. The book uses the
+upper half of the sheet, whose outline is scripts/mimic_sheet.png, and the teeth, tongue, eyes and legs the
+lower one. Usage:
   python scripts/mimic_assets.py
 """
 import json
@@ -15,7 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/arcane_grimoires"
-THEMES = ROOT / "src/main/java/com/arcanegrimoires/client/vfx/GrimoireVisualTheme.java"
+RING = ROOT / "src/main/java/com/arcanegrimoires/client/vfx/GemRing.java"
+LEATHER, METAL, PAPER = 0x482A8E, 0xE4A034, 0xF0E2CE
+BOOKS = ("ash_flame", "cutting_gale", "primordial_stone", "abyssal_tides", "crimson_lightning", "thornwood",
+         "eternal_winter", "phantom_steel", "shadow_eclipse", "stellar_void", "eternal_clock", "sovereign_gravity")
 SIZE, EXTRAS = 128, 64
 CLEAR = (0, 0, 0, 0)
 
@@ -88,7 +92,7 @@ def cube(style, origin, size, faces=None, **more):
 
 
 def book(u, v, x, y, z, w, h, d):
-    """A box of GrimoireModel, given in its own coordinates, moved to the middle of the lying book."""
+    """A box of the upright book, given in its own coordinates, moved to the middle of the lying book."""
     return {"origin": [round(-(x + w), 3), round(-(y + h) - 8 + MIDDLE, 3), z], "size": [w, h, d], "uv": [u, v]}
 
 
@@ -202,13 +206,54 @@ def paint(style, x, y, w, h, theme, rng):
     return mix(theme["emblem"], theme["gem"], .2 if edge else .8), True
 
 
-themes = re.findall(r'entry\("(\w+)",0x(\w+),0x(\w+),0x(\w+),0x(\w+),0x(\w+)\)', THEMES.read_text(encoding="utf-8"))
-assert len(themes) == 12, "GrimoireVisualTheme changed its layout"
-for name, *colors in themes:
-    theme = dict(zip(("leather", "metal", "paper", "emblem", "gem"), (rgb(int(c, 16)) for c in colors)))
-    sheet = read_png(ASSETS / f"textures/entity/grimoire/{name}.png")
-    glow = read_png(ASSETS / f"textures/entity/grimoire/{name}_glow.png")
-    assert not any(p[3] for row in sheet[EXTRAS:] for p in row), f"{name}: the lower half is taken"
+def book_sheet(theme):
+    """The upper half: the closed book. Returns the texture and what shines of it in the dark."""
+    outline = read_png(ROOT / "scripts/mimic_sheet.png")
+    sheet = [[CLEAR] * SIZE for _ in range(SIZE)]
+    glow = [[CLEAR] * SIZE for _ in range(SIZE)]
+    for y in range(EXTRAS):
+        for x in range(68):
+            alpha = outline[y][x][3]
+            if not alpha:
+                continue
+            noise, shines = (x * 13 + y * 17 + x * y * 7) % 13 - 6, False
+            if y < 27 and x < 48:  # covers
+                color, delta, u, v = theme["leather"], noise * 2, x % 24 % 12, y - 11
+                if v >= 0 and x % 24 != 11 and x % 24 != 23:
+                    corner = min(u, 10 - u) + min(v, 15 - v)
+                    ring = abs(u - 5) / 4 + abs(v - 7.5) / 5.5
+                    if corner < 4 or .72 < ring < 1.02:
+                        color, delta = theme["metal"], noise * 3
+            elif y < 27:  # spine and its clasps
+                color, delta = (theme["leather"], noise) if y < 18 else (theme["metal"], noise * 3)
+            elif y < 51:  # pages
+                u, v = x % 22, y - 37
+                color, delta = theme["paper"], noise - 4
+                if v < 0:
+                    delta = -15 if (y - 27) % 3 == 0 else noise
+                elif u in (10, 21):
+                    delta = -29 if v % 2 else -8
+                elif v in (3, 5, 7, 9, 11) and 2 <= u % 11 <= 7:
+                    delta = -60
+            else:  # emblem, heart and corner plates
+                color, delta = theme["metal"], noise * 3
+                if x < 12 and y < 61:
+                    color, delta, shines = theme["emblem"], noise * 2, True
+                elif 36 <= x < 44 and y < 57:
+                    color, delta, shines = theme["gem"], noise, True
+            color = tuple(max(0, min(255, c + delta)) for c in color)
+            sheet[y][x] = color + (alpha,)
+            if shines:
+                glow[y][x] = color + (225,)
+    return sheet, glow
+
+
+gems = re.findall(r"^\s+0x([0-9A-F]{6}),? *// ", RING.read_text(encoding="utf-8"), re.M)
+assert len(gems) == 12, "GemRing changed its layout"
+for name, color in zip(BOOKS, gems):
+    stone = rgb(int(color, 16))
+    theme = {"leather": rgb(LEATHER), "metal": rgb(METAL), "paper": rgb(PAPER), "emblem": stone, "gem": mix(stone, (255, 250, 224), .6)}
+    sheet, glow = book_sheet(theme)
     rng = random.Random(4)
     for style, x0, y0, w, h in patches:
         for y in range(h):

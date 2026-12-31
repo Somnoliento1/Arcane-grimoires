@@ -116,10 +116,10 @@ public final class GrimoireCarryLayer {
             float side=lane==0?1:-1;
             boolean shield=hasShield(player,lane==1);
             var torso=torsoRotation(model.body);
-            // Lateral margin accommodates the full open book and the shield.
-            float x=1.04F+(shield?.21F:0),y=-.16F-(shield?.28F:0);
+            // Lateral margin accommodates the whole ring of gems and the shield.
+            float x=1.24F+(shield?.16F:0),y=-.12F-(shield?.28F:0);
             float bob=HOVER_BOB*Mth.sin(age*.12F+lane*Mth.PI)*frame.travel();
-            Vec3 shoulder=point(model.body,side*x,y+bob,-.10F);
+            Vec3 shoulder=point(model.body,side*x,y+bob,-.22F);
             Vec3 portal=point(model.body,side*(x+.12F),y-.025F,.14F);
             drawRift(stack,buffers,portal,torso,.77F,carry,frame,age+lane*17F);
             if(frame.presence()<.005F)continue;
@@ -128,7 +128,8 @@ public final class GrimoireCarryLayer {
             var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             carry.renderedWorld=camera.add(relative.x,relative.y,relative.z);carry.renderedAt=player.tickCount;
             var closed=new Quaternionf(torso).rotateY(side*.15F).rotateZ(side*.10F);
-            var open=new Quaternionf(torso).rotateX(Mth.HALF_PI-.13F).rotateY(side*.10F)
+            // Almost upright: the ring reads from the front, over the covers, and from behind, over the pages.
+            var open=new Quaternionf(torso).rotateX(.40F).rotateY(side*.24F)
                     .rotateZ(.035F*Mth.sin(age*.1F+lane)*frame.travel());
             stack.pushPose();stack.translate(center.x,center.y,center.z);
             // Keep the scaled shoulder anchor and undo the creature's scale before rotating the book.
@@ -136,7 +137,7 @@ public final class GrimoireCarryLayer {
             stack.mulPose(closed.slerp(open,frame.travel()));
             float size=frame.scale();stack.scale(size,size,size);
             ArcaneBookArt.centered(stack,buffers,carry.book,frame.opening(),
-                    page(frame,casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),light);
+                    page(frame,casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),light,carry.lights(partial));
             stack.popPose();
         }
     }
@@ -162,27 +163,28 @@ public final class GrimoireCarryLayer {
             var frame=c.frame(partial);if(frame.presence()<.005F&&frame.rift()<.005F)continue;
             float side=lane==0?-1:1;
             boolean shield=hasShield(player,lane==1);
-            float baseScale=shield?.46F:.54F,size=frame.scale()*baseScale,full=GrimoireCarry.OPEN_SCALE*baseScale;
+            float baseScale=shield?.40F:.46F,size=frame.scale()*baseScale,full=GrimoireCarry.OPEN_SCALE*baseScale;
             var window=Minecraft.getInstance().getWindow();
             float aspect=window.getWidth()/(float)Math.max(1,window.getHeight());
             float depth=shield?1.30F:1.24F;
             float projectionX=Math.abs(RenderSystem.getProjectionMatrix().m00());
             float projectionY=Math.abs(RenderSystem.getProjectionMatrix().m11());
-            float halfWidth=projectionX>.1F?(depth-.40F*full)/projectionX:.69F*depth*aspect;
-            float lateral=Mth.clamp(halfWidth-.82F*full-.12F,.31F,shield?.86F:.79F);
+            float halfWidth=projectionX>.1F?(depth-.30F*full)/projectionX:.69F*depth*aspect;
+            float lateral=Mth.clamp(halfWidth-1.16F*full-.05F,.31F,shield?1.02F:.96F);
             float targetY=(shield?.43F:.30F)+.018F*Mth.sin(age*.12F+lane*Mth.PI)*frame.travel();
-            if(projectionY>.1F)targetY=Math.min(targetY,(depth-.38F*full)/projectionY-.35F*full-.10F);
+            if(projectionY>.1F)targetY=Math.min(targetY,(depth-.38F*full)/projectionY-1.02F*full-.06F);
             Vec3 shoulder=new Vec3(side*lateral,targetY,-depth);
             Vec3 portal=new Vec3(side*(lateral+.045F),targetY+.025F,-depth-.16F);
             drawRift(stack,buffers,portal,new Quaternionf(),.48F,c,frame,age+lane*17F);
             if(frame.presence()<.005F)continue;
             Vec3 pos=portal.lerp(shoulder,frame.travel());
             var closed=new Quaternionf().rotationZ(Mth.PI).rotateY(-side*.12F);
-            var open=new Quaternionf().rotationX(shield?-1.00F:-1.08F).rotateY(-side*.10F);
+            // Upright pages, leaning back and turned towards the eye, inside the whole ring.
+            var open=new Quaternionf().rotationY(-side*.42F).rotateX(-.34F).rotateZ(Mth.PI);
             stack.pushPose();stack.translate(pos.x,pos.y,pos.z);
             stack.mulPose(closed.slerp(open,frame.travel()));stack.scale(size,size,size);
             ArcaneBookArt.centered(stack,buffers,c.book,frame.opening(),page(frame,casting&&avatar.cast.book==c.book,age,lane),
-                    age,frame.presence(),LightTexture.FULL_BRIGHT);
+                    age,frame.presence(),LightTexture.FULL_BRIGHT,c.lights(partial));
             stack.popPose();
         }
     }
