@@ -35,7 +35,7 @@ public final class SpiritAffinity {
         return d.assigned() && !d.binding && !p.isSpectator();
     }
 
-    private static boolean opponent(ServerPlayer p, LivingEntity other) {
+    static boolean opponent(ServerPlayer p, LivingEntity other) {
         return other != p && !p.isAlliedTo(other) && (other instanceof Enemy || other instanceof Malakor || other instanceof com.arcanegrimoires.boss.SaberBossEntity ||
                 other instanceof ServerPlayer rival && !rival.isSpectator() && !rival.isCreative() && p.canHarmPlayer(rival));
     }
@@ -100,15 +100,16 @@ public final class SpiritAffinity {
         }
         var b = d.bond();
         boolean playing = false, present = false;
-        if (b.nature == Nature.PLAYFUL && p.level().getEntity(d.spiritId) instanceof BoundSpirit s
+        if (p.level().getEntity(d.spiritId) instanceof BoundSpirit s
                 && s.ownerId()==p.getId() && s.bookId().equals(d.activeBook().id) && s.mood()!=BoundSpirit.Mood.RETURN) {
             present = true;
-            if (p.tickCount % 20 == 0)
+            if (b.nature == Nature.PLAYFUL && p.tickCount % 20 == 0)
                 d.playmate = !p.level().getEntitiesOfClass(BoundSpirit.class,p.getBoundingBox().inflate(6),
                         other -> other.ownerId()!=p.getId()).isEmpty();
             playing = d.playmate || s.mood()==BoundSpirit.Mood.FOLLOW || !p.onGround() && p.getDeltaMovement().y>0;
         }
         b.tick(d.mana,d.maxMana(),present,playing);
+        if (b.care.wantsAttention() && p.tickCount % 10 == 0) BoundSpirit.requestCare(p, d);
         if (b.fleeing() && d.retreatOrigin!=null && p.getHealth()<=p.getMaxHealth()*.3 &&
                 p.position().distanceTo(d.retreatOrigin)>d.retreatDistance+12) b.fled();
         if (p.tickCount%40==0 && p.level().isInWorldBounds(p.blockPosition())) {

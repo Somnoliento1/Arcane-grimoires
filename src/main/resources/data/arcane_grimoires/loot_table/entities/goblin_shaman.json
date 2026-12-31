@@ -3,12 +3,6 @@
   "pools": [
     {"rolls":1,"conditions":[{"condition":"minecraft:random_chance","chance":0.35}],"entries":[{"type":"minecraft:item","name":"arcane_grimoires:low_magic_stone"}]},
     {
-      "rolls": 1,
-      "entries": [
-        { "type": "minecraft:item", "name": "arcane_grimoires:mana_essence", "functions": [{ "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 2 } }] }
-      ]
-    },
-    {
       "rolls": 2,
       "entries": [
         { "type": "minecraft:item", "name": "minecraft:bone", "weight": 40, "functions": [{ "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 3 } }] },
@@ -20,8 +14,7 @@
       "rolls": 1,
       "conditions": [{ "condition": "minecraft:killed_by_player" }],
       "entries": [
-        { "type": "minecraft:empty", "weight": 45 },
-        { "type": "minecraft:item", "name": "arcane_grimoires:affinity_essence", "weight": 40 },
+        { "type": "minecraft:empty", "weight": 85 },
         { "type": "minecraft:item", "name": "arcane_grimoires:medium_magic_stone", "weight": 15 }
       ]
     }

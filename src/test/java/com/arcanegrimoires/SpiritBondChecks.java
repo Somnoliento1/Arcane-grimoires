@@ -17,8 +17,23 @@ import java.nio.file.Path;
 
 final class SpiritBondChecks {
     static void verify() throws IOException {
+        checkCare();
         var drawn = new Progression();
         var pair = new Grimoires.Selection(Grimoires.get("thornwood"), Grimoires.get("eternal_clock"));
+        var training = new Progression();
+        training.choose(pair);
+        training.binding = false;
+        int affinity = training.bond().hundredths();
+        check(training.train(training.first, 100) && training.xp == 2);
+        check(training.bond().hundredths() == affinity + 15 && !training.train(training.first, 100));
+        training.swapBook();
+        check(training.train(training.second, 101) && training.xp == 2);
+        var loaded = new Progression();
+        loaded.load(training.save());
+        check(!loaded.train(loaded.first, 399) && loaded.train(loaded.first, 400));
+        check(loaded.xp == 2);
+        loaded.swapBook();
+        check(loaded.xp == 4 && loaded.bond().hundredths() == affinity + 30);
         drawn.choose(pair);
         drawn.binding=false;
         drawn.award(59399);
@@ -89,11 +104,12 @@ final class SpiritBondChecks {
         }
         for (Nature nature : Nature.values()) {
             var packet=new State("eternal_clock","thornwood",0,12,43,57,100,false,0,new int[8],
-                    SpellSets.DEFAULT,false,0, PageLedger.Stage.NONE,0,false,nature,9025,true,true);
+                    SpellSets.DEFAULT,false,0, PageLedger.Stage.NONE,0,false,nature,9025,true,true,15,83);
             var bytes=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
             try {
                 State.CODEC.encode(bytes,packet);
                 var received=State.CODEC.decode(bytes);
+                check(received.fullness()==15 && received.mood()==83);
                 check(received.nature()==nature && received.affinity()==90 && received.affinityHundredths()==9025 && received.utilityEnabled() && !bytes.isReadable());
             } finally { bytes.release(); }
             var b=new SpiritBond(nature);
@@ -197,5 +213,52 @@ final class SpiritBondChecks {
         }
         System.out.println("Spirit bonds: dual saves, migration, affinity tiers, care, spells and localization verified.");
     }
+    private static void checkCare() {
+        for (Nature n : Nature.values()) {
+            var b = new SpiritBond(n);
+            for (int i=0; i<12000; i++) b.tick(50,100,false,false);
+            check(b.care.fullness()==(n==Nature.HUNGRY ? 67 : 84));
+            check(b.care.mood()==(n==Nature.CURIOUS || n==Nature.PLAYFUL || n==Nature.STORMY ? 50 : 75));
+        }
+        var b = new SpiritBond(Nature.PROUD);
+        for (int i=0; i<40800; i++) b.tick(50,100,false,false);
+        check(b.care.mood()==15 && b.care.wantsAttention());
+        var warning = SpiritBond.load(b.save());
+        for(int i=0;i<2400;i++) warning.tick(50,100,false,false);
+        check(warning.care.mood()==10 && warning.hundredths()==1500);
+        var dancer = new SpiritBond(Nature.PLAYFUL);
+        for(int i=0;i<4800;i++) dancer.tick(50,100,true,false);
+        dancer.dance();
+        check(dancer.care.mood()==92 && dancer.hundredths()==1525);
+        dancer=SpiritBond.load(dancer.save());
+        dancer.dance();
+        check(!dancer.canDance() && dancer.care.mood()==92 && dancer.hundredths()==1525);
+        dancer.attack(true);
+        check(dancer.inCombat());
+        for(int i=0;i<1200;i++) dancer.tick(50,100,true,false);
+        check(!dancer.inCombat() && dancer.canDance());
+        b.care.notified();
+        check(!b.care.wantsAttention());
+        b=SpiritBond.load(b.save());
+        check(b.care.mood()==15 && b.care.fullness()==44);
+        b.pet();
+        check(b.care.mood()==45);
+        b.care.explore();
+        b.cast(0,1);
+        b.cast(1,10);
+        check(b.care.mood()==54);
+        for (int i=40800;i<72000;i++) b.tick(50,100,false,false);
+        check(b.care.fullness()==0 && b.care.hungry());
+        int before=b.hundredths();
+        for (int i=0;i<2400;i++) b.tick(50,100,false,false);
+        check(b.hundredths()==before-50);
+        for (int gain : new int[]{10,25,50,125,300}) {
+            var copy=SpiritBond.load(b.save());
+            copy.feed(gain);
+            check(!copy.care.hungry() && copy.care.fullness()<=100);
+        }
+        check(SpiritBond.load(new net.minecraft.nbt.CompoundTag()).care.fullness()==100);
+    }
+
     private static void check(boolean ok) { if (!ok) throw new AssertionError(); }
 }

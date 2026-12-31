@@ -250,10 +250,27 @@ public final class Cast {
                 .toList();
     }
 
+    static boolean spellHit(ServerPlayer owner, String id, LivingEntity target, DamageSource source, float damage) {
+        boolean eligible = owner != null && damage > 0 && SpellEffects.validTarget(owner, target)
+                && (SpiritAffinity.opponent(owner, target)
+                    || target instanceof com.arcanegrimoires.coliseum.ColossusPartEntity
+                    || target instanceof net.minecraft.world.entity.Mob mob && mob.getTarget() == owner && !owner.isAlliedTo(target));
+        boolean hit = target.hurt(source, damage);
+        if (hit && eligible) {
+            var data = com.arcanegrimoires.data.GrimoireHolder.of(owner);
+            int before = data.level;
+            if (data.train(id, owner.level().getGameTime())) {
+                if (data.level > before) ArcaneNetwork.tell(owner, "message.arcane_grimoires.level_up", data.level);
+                ArcaneNetwork.send(owner);
+            }
+        }
+        return hit;
+    }
+
     boolean strike(LivingEntity enemy, DamageSource source, float amount) {
         Cast outer = striking;
         striking = this;
-        try { return enemy.hurt(source, scaledDamage(amount)); }
+        try { return spellHit(player, book.id, enemy, source, scaledDamage(amount)); }
         finally { striking = outer; }
     }
 
@@ -273,7 +290,7 @@ public final class Cast {
 
     /** Counts as an explosion, for blast protection and for whatever else cares. */
     public void blastDamage(LivingEntity enemy, float amount) {
-        if (enemy(enemy) && enemy.hurt(level.damageSources().explosion(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }
+        if (enemy(enemy) && spellHit(player, book.id, enemy, level.damageSources().explosion(caster, caster), scaledDamage(amount))) { impact(enemy, amount); }
     }
 
     public void magicDamage(LivingEntity enemy, float amount) {

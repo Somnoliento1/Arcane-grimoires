@@ -38,7 +38,8 @@ abstract class ArcaneFirstPersonMixin {
             return;
         }
         GrimoireCarryLayer.beginFirstPerson(player,stack,partial);
-        if (!ExcaliburItem.isCharging(player) && TideHands.render(player, stack, buffers, light, partial)) {
+        if (com.arcanegrimoires.client.SpiritPat.hand(player, stack, buffers, light, partial)
+                || !ExcaliburItem.isCharging(player) && TideHands.render(player, stack, buffers, light, partial)) {
             GrimoireCarryLayer.renderFirstPerson(player, stack, buffers, partial, light);
             buffers.endBatch();
             ci.cancel();

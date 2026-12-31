@@ -11,15 +11,6 @@
         { "type": "minecraft:item", "name": "minecraft:leather", "weight": 22 },
         { "type": "minecraft:item", "name": "minecraft:emerald", "weight": 4 }
       ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        { "type": "minecraft:empty", "weight": 70 },
-        { "type": "minecraft:item", "name": "arcane_grimoires:mana_essence", "weight": 18 },
-        { "type": "minecraft:item", "name": "arcane_grimoires:affinity_essence", "weight": 12 }
-      ],
-      "conditions": [{ "condition": "minecraft:killed_by_player" }]
     }
   ]
 }
