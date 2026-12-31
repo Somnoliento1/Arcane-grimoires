@@ -6,6 +6,7 @@ public final class CarryChecks {
     private CarryChecks(){}
     public static void verify(){
         verifyLinked();
+        verifyShapes();
         var ash=new GrimoireCarry();var tides=new GrimoireCarry();
         ash.assign(Grimoires.get("ash_flame"));tides.assign(Grimoires.get("abyssal_tides"));
         require(ash.phase==GrimoireCarry.Phase.HIDDEN&&ash.current.presence()==0&&ash.current.rift()==0,"no book or portal at rest");
@@ -14,7 +15,7 @@ public final class CarryChecks {
         for(int i=1;i<7;i++)ash.tick(true);
         require(ash.phase==GrimoireCarry.Phase.EMERGE&&ash.current.presence()>0&&ash.current.opening()>0,"emerging through tick 7");
         ash.tick(true);
-        require(ash.phase==GrimoireCarry.Phase.HOVER&&ash.current==GrimoireCarry.Frame.HOVER&&near(ash.current.scale(),.85F),"fully open 0.85 at tick 8");
+        require(ash.phase==GrimoireCarry.Phase.HOVER&&ash.current==GrimoireCarry.Frame.HOVER&&near(ash.current.scale(),GrimoireCarry.OPEN_SCALE),"fully open at tick 8");
         require(tides.phase==GrimoireCarry.Phase.HIDDEN,"second book independent");
         for(int i=0;i<3;i++)ash.tick(false);
         require(ash.current.travel()==1&&ash.current.rift()>0&&ash.current.opening()<1,"rift opens and book closes");
@@ -27,6 +28,29 @@ public final class CarryChecks {
         require(near(ash.current.travel(),position)&&ash.current.presence()>0,"smooth interrupted summon");
         for(int i=0;i<8;i++){ash.tick(true);tides.tick(true);}
         require(ash.phase==GrimoireCarry.Phase.HOVER&&tides.phase==GrimoireCarry.Phase.HOVER,"independent hovering books");
+    }
+    /** Every grimoire has its files, no two alike, and its parts hang from parts already read. */
+    private static void verifyShapes(){
+        var kinds=java.util.Set.of("swing","page","open","wake","spin","sway","bob","halo","orbit","rise","flame","grow","pulse","flicker");
+        var seen=new java.util.HashSet<String>();
+        for(var book:Grimoires.ALL){
+            String root="/assets/arcane_grimoires/";
+            for(String end:new String[]{".png","_glow.png"})
+                require(CarryChecks.class.getResource(root+"textures/entity/grimoire/"+book.id+end)!=null,"texture of "+book.id+end);
+            try(var in=CarryChecks.class.getResourceAsStream(root+"grimoire/"+book.id+".json")){
+                require(in!=null,"shape of "+book.id);
+                String text=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+                require(seen.add(text),"own shape for "+book.id);
+                var names=new java.util.HashSet<String>();
+                for(var element:com.google.gson.JsonParser.parseString(text).getAsJsonObject().getAsJsonArray("parts")){
+                    var part=element.getAsJsonObject();
+                    require(!part.has("parent")||names.contains(part.get("parent").getAsString()),"parent of a part of "+book.id);
+                    require(names.add(part.get("name").getAsString()),"one name for each part of "+book.id);
+                    if(part.has("moves"))for(var move:part.getAsJsonArray("moves"))
+                        require(kinds.contains(move.getAsJsonArray().get(0).getAsString()),"known movements in "+book.id);
+                }
+            }catch(java.io.IOException error){throw new AssertionError(error);}
+        }
     }
     private static void verifyLinked(){
         var fire=Grimoires.get("ash_flame");var water=Grimoires.get("abyssal_tides");

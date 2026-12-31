@@ -53,7 +53,7 @@ final class RitualCinema implements CinemaScript {
         float wide = ease(t, 40, 28);
         double angle = (.16 + 1.48 * sweep) * (extra ? -1 : 1);
         Vec3 offset = front.scale(Math.cos(angle)).add(side.scale(Math.sin(angle)));
-        Vec3 eye = book.add(offset.scale(2.0 + .09 * sweep + 2.25 * wide)).add(0,.13 + .48 * sweep + .7 * wide,0);
+        Vec3 eye = book.add(offset.scale(2.4 - .15 * sweep + 2.1 * wide)).add(0,.13 + .48 * sweep + .7 * wide,0);
         return new Frame(eye, book.lerp(new Vec3(0, 2, 0), wide), 44 + 12 * sweep + 10 * wide);
     }
 

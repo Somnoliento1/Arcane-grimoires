@@ -45,7 +45,7 @@ final class GrimoireRitualRenderer extends EntityRenderer<GrimoireRitualEntity> 
     @Override
     public ResourceLocation getTextureLocation(GrimoireRitualEntity entity) {
         var first = entity.first();
-        return com.arcanegrimoires.client.vfx.GrimoireVisualTheme.of(first != null ? first : Grimoires.ALL.getFirst()).texture();
+        return ArcaneBookArt.texture(first != null ? first : Grimoires.ALL.getFirst());
     }
 
     @Override
@@ -99,7 +99,7 @@ final class GrimoireRitualRenderer extends EntityRenderer<GrimoireRitualEntity> 
         float turn = ease(time, 19, 35);
         float sign = extra ? -1 : 1;
         float radial = (float)Math.toDegrees(Math.atan2(at.x, at.z));
-        float yaw = Mth.rotLerp(portrait, radial - 90, -facing - sign * (90 + 52 * turn));
+        float yaw = Mth.rotLerp(portrait, radial - 90, -facing - 90 - sign * 52 * turn);
         float size = (.94F + .48F * portrait - .24F * turn) * (float)Math.sqrt(alpha);
         stack.pushPose();
         stack.translate(at.x, at.y, at.z);
@@ -108,8 +108,10 @@ final class GrimoireRitualRenderer extends EntityRenderer<GrimoireRitualEntity> 
         stack.mulPose(Axis.ZP.rotationDegrees((1 - portrait) * (8 + Mth.sin(age * .13F) * 10)));
         stack.mulPose(Axis.XP.rotationDegrees(-7 - 18 * turn));
         stack.scale(size, size, size);
-        float opening = 22 * (1 - portrait) + 150 * ease(time, OPEN, 10);
-        ArcaneBookArt.render(stack, buffers, book, age, age * .082F, opening, alpha);
+        // They go round asleep; the one that chooses wakes up when it is revealed.
+        float awake = Mth.lerp(ease(time, 0, 8), .25F, 1);
+        float energy = ease(time, 0, 6) * (1 - .7F * ease(time, 10, 14));
+        ArcaneBookArt.upright(stack, buffers, book, age, age * .082F, ease(time, OPEN, 10), alpha, awake, energy);
         stack.popPose();
     }
 

@@ -6,7 +6,7 @@ import net.minecraft.util.Mth;
 /** Compact, reversible dimensional travel, with no visible object at rest. */
 final class GrimoireCarry {
     enum Phase { HIDDEN, EMERGE, HOVER, RETURN }
-    static final float OPEN_SCALE=.85F;
+    static final float OPEN_SCALE=.80F;
     record Frame(float travel,float opening,float presence,float rift) {
         static final Frame HIDDEN=new Frame(0,0,0,0);
         static final Frame HOVER=new Frame(1,1,1,0);
@@ -21,11 +21,13 @@ final class GrimoireCarry {
     Frame prior=Frame.HIDDEN,current=Frame.HIDDEN,start=Frame.HIDDEN;
     int age;
     boolean sound,summonSound;
+    /** How much this book is casting, from 0 to 1. */
+    float energy,priorEnergy;
     net.minecraft.world.phys.Vec3 renderedWorld;
     int renderedAt=-100;
     void assign(AbstractGrimoire next){
         if(book==next)return;
-        book=next;renderedWorld=null;phase=Phase.HIDDEN;prior=current=start=Frame.HIDDEN;age=0;sound=summonSound=false;
+        book=next;renderedWorld=null;phase=Phase.HIDDEN;prior=current=start=Frame.HIDDEN;age=0;sound=summonSound=false;energy=priorEnergy=0;
     }
     /**
      * G initially opens both lanes in phase. A successful cast focuses one book;
@@ -42,6 +44,8 @@ final class GrimoireCarry {
                     ? second==null||focus==0||focus==lane+1
                     : castingBook==carry.book);
             carry.tick(wanted);
+            carry.priorEnergy=carry.energy;
+            carry.energy=Mth.lerp(.3F,carry.energy,castingBook!=null&&castingBook==carry.book?1:0);
         }
     }
 
@@ -76,5 +80,8 @@ final class GrimoireCarry {
             }
         }
     }
+    /** The book wakes up as it opens and goes out as it closes. */
+    float awake(float partial){return ease(frame(partial).opening*1.4F-.4F);}
+    float energy(float partial){return Mth.lerp(partial,priorEnergy,energy);}
     Frame frame(float partial){return Frame.lerp(prior,current,Mth.clamp(partial,0,1));}
 }
