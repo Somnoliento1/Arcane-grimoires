@@ -14,6 +14,7 @@ abstract class MistMobTargetMixin {
     @Inject(method="setTarget",at=@At("HEAD"),cancellable=true)
     private void arcane$preventMistTarget(LivingEntity target,CallbackInfo ci){
         Mob mob = (Mob)(Object)this;
-        if (target != null && (MistCurtain.disorients(mob) || HallucinogenicSpores.rejects(mob, target) || com.arcanegrimoires.magic.Imbue.blind(mob, target))) ci.cancel();
+        if (target != null && (mob instanceof net.minecraft.world.entity.animal.Bee
+                && com.arcanegrimoires.magic.BookUtility.active(target,"thornwood") || MistCurtain.disorients(mob) || HallucinogenicSpores.rejects(mob, target) || com.arcanegrimoires.magic.Imbue.blind(mob, target))) ci.cancel();
     }
 }

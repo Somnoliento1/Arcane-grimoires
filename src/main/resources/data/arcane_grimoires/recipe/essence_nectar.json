@@ -1,0 +1,24 @@
+{
+  "category": "misc",
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    },
+    [
+      {
+        "item": "minecraft:glowstone_dust"
+      },
+      {
+        "item": "minecraft:honey_bottle"
+      }
+    ]
+  ],
+  "result": {
+    "id": "arcane_grimoires:essence_nectar",
+    "count": 1
+  }
+}

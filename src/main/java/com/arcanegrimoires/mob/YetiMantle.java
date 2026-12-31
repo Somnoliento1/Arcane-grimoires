@@ -35,7 +35,11 @@ public final class YetiMantle extends ArmorItem {
 
     /** What a technique really costs, with the mantle, rings and amulet of the caster. */
     public static int manaCost(LivingEntity caster, AbstractGrimoire book, Spell spell) {
-        return Charm.cost(Charms.worn(caster), baseCost(caster, book, spell));
+        int cost = Charm.cost(Charms.worn(caster), baseCost(caster, book, spell));
+        if (caster instanceof net.minecraft.server.level.ServerPlayer p &&
+                com.arcanegrimoires.data.GrimoireHolder.of(p).fullBond(book.id))
+            return com.arcanegrimoires.data.SpiritBond.discount(100, cost);
+        return cost;
     }
 
     @Override

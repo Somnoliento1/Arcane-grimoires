@@ -84,6 +84,8 @@ public final class GlacialSarcophagus {
 
     private boolean foe(LivingEntity e) {
         return SpellEffects.combatant(e)
+                && !(e instanceof net.minecraft.server.level.ServerPlayer p &&
+                        com.arcanegrimoires.data.GrimoireHolder.of(p).fullBond("eternal_winter"))
                 && cast.enemy(e) && !cast.allied(e);
     }
 

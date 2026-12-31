@@ -195,7 +195,7 @@ public final class TimeSpells {
     private static void purify(Cast cast, ServerPlayer player) {
         float wounds = SpellEffects.recentInjury(player, 100, true);
         PARADOX_PURGE.forEach(player::removeEffect);
-        player.heal(6 + wounds * .5F);
+        player.heal((6 + wounds * .5F) * cast.bondPower);
         ArcaneVisuals.paradox(player);
         cast.sound(SoundEvents.AMETHYST_BLOCK_CHIME, player.position(), .56F, .93F);
         cast.sound(SoundEvents.AMETHYST_BLOCK_CHIME, player.position(), .32F, 1.24F);

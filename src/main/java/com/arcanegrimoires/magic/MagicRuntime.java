@@ -316,6 +316,7 @@ public final class MagicRuntime {
     public static float effectiveArmor(DamageSource source, float armor) { return SteelDamage.effectiveArmor(source, armor); }
 
     public static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        if (DomainParty.friendly(entity,source.getEntity()) || DomainParty.friendly(entity,source.getDirectEntity())) return false;
         // Resolve the channel cost even if the ultimate just granted cinematic immunity.
         if (source.is(com.arcanegrimoires.net.UltimateChannel.BACKLASH)) return true;
         var direct = source.getDirectEntity();

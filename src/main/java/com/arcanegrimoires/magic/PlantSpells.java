@@ -21,7 +21,7 @@ public final class PlantSpells {
         MagicRuntime.pin(c.player, c.player, 60);
         c.later(60, age -> {
             if ((age + 1) % 10 == 0) {
-                c.player.heal(c.player.getMaxHealth() * .4F / 6);
+                c.player.heal((c.player.getMaxHealth() * .4F / 6) * c.bondPower);
                 Vec3 feet = c.player.position();
                 for (int i = 0; i < 6; i++) {
                     double a = i * Math.PI / 3 + age * .14;

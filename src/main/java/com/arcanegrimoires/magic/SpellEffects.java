@@ -39,6 +39,12 @@ public final class SpellEffects {
         summon.addTag(SUMMON_OWNER + caster.getUUID());
     }
 
+    static boolean otherSummon(ServerPlayer victim, net.minecraft.world.entity.Entity entity) {
+        for (String tag:entity.getTags())
+            if (tag.startsWith(SUMMON_OWNER) && !tag.equals(SUMMON_OWNER+victim.getUUID())) return true;
+        return false;
+    }
+
     static boolean alliedSummon(ServerPlayer caster, LivingEntity target) {
         return target.getTags().contains(SUMMON_OWNER + caster.getUUID())
                 || target instanceof ShadowEcho echo && echo.ownedBy(caster)
@@ -51,7 +57,7 @@ public final class SpellEffects {
 
     static boolean canHarm(ServerPlayer caster, LivingEntity target) {
         // The colossus is hit through its parts.
-        return target != caster && !(target instanceof com.arcanegrimoires.coliseum.ColossusEntity) && !target.isSpectator() && !alliedSummon(caster, target)
+        return target != caster && !DomainParty.teammates(target,caster) && !(target instanceof com.arcanegrimoires.coliseum.ColossusEntity) && !target.isSpectator() && !alliedSummon(caster, target)
                 && (!(target instanceof ServerPlayer other)
                         || caster.serverLevel().getServer().isPvpAllowed() && caster.canHarmPlayer(other));
     }
@@ -243,6 +249,8 @@ public final class SpellEffects {
         if (ticks > 0 && com.arcanegrimoires.metallurgy.WyvernArmor.tempered(player))
             ticks = Math.max(1, Math.round(ticks * .85F));
         ticks = com.arcanegrimoires.charm.Charm.cooldown(GrimoireHolder.of(player).charms(), ticks);
+        if (GrimoireHolder.of(player).fullBond("eternal_clock"))
+            ticks = com.arcanegrimoires.data.SpiritBond.discount(100,ticks);
         return has(player, Mark.HASTE) ? Math.max(1, (ticks + 1) / 2) : ticks;
     }
 

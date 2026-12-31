@@ -69,7 +69,7 @@ public final class ArcaneClient implements ClientModInitializer {
     static KeyMapping swap;
     static KeyMapping shadowStep;
     static KeyMapping secret;
-    static KeyMapping toggleSet;
+    static KeyMapping toggleSet, spirit;
     static final KeyMapping[] SPELL_KEYS = new KeyMapping[com.arcanegrimoires.data.SpellSets.WIDTH];
 
     @Override
@@ -79,6 +79,7 @@ public final class ArcaneClient implements ClientModInitializer {
         manifest = key("key.arcane_grimoires.manifest", GLFW.GLFW_KEY_G);
         codex = key("key.arcane_grimoires.codex", GLFW.GLFW_KEY_K);
         swap = key("key.arcane_grimoires.swap_grimoire", GLFW.GLFW_KEY_B);
+        spirit = key("key.arcane_grimoires.spirit", GLFW.GLFW_KEY_M);
         toggleSet = key("key.arcane_grimoires.toggle_set", GLFW.GLFW_KEY_H);
         shadowStep = key("key.arcane_grimoires.shadow_step", GLFW.GLFW_KEY_N);
         secret = key("key.arcane_grimoires.secret", GLFW.GLFW_KEY_O);
@@ -93,6 +94,7 @@ public final class ArcaneClient implements ClientModInitializer {
             @Override public void onResourceManagerReload(ResourceManager resources) { BlenderClip.forget(); }
         });
         MalakorRenderer.register();
+        ExtractorView.register();
         com.arcanegrimoires.client.vfx.SpellPose.register();
         com.arcanegrimoires.client.vfx.BangFlipbook.register();
         WyvernArmorRenderer.registerIcons();
@@ -107,6 +109,7 @@ public final class ArcaneClient implements ClientModInitializer {
         net.minecraft.client.gui.screens.MenuScreens.register(com.arcanegrimoires.storage.DimensionalStorageMenu.TYPE,DimensionalStorageScreen::new);
 
         com.arcanegrimoires.client.vfx.ProceduralPlayerPose.trackRituals();
+        EntityRendererRegistry.register(ArcaneEntities.SPIRIT, BoundSpiritRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.RITUAL, GrimoireRitualRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SHADOW, ShadowEchoRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.SABER, SaberRenderer::new);
@@ -206,6 +209,7 @@ public final class ArcaneClient implements ClientModInitializer {
                     client.setScreen(state.first().isEmpty() ? new GrimoireSelectionScreen() : new GrimoireBookScreen());
                 }
             }
+            while (spirit.consumeClick()) { if (client.screen == null) send(ArcaneNetwork.SPIRIT, 0); }
             while (toggleSet.consumeClick()) { if (client.screen == null) send(ArcaneNetwork.TOGGLE_SET, 0); }
             for (int i = 0; i < SPELL_KEYS.length; i++) {
                 while (SPELL_KEYS[i].consumeClick()) {
@@ -219,6 +223,12 @@ public final class ArcaneClient implements ClientModInitializer {
             }
             while (swap.consumeClick()) { if (client.screen == null) { send(ArcaneNetwork.SWAP, 0); } }
             boolean jumping = client.options.keyJump.isDown();
+            if (jumping && client.screen==null && utilityActive("sovereign_gravity") && !client.player.onGround()
+                    && !client.player.isInWater() && !client.player.isPassenger() && !client.player.isFallFlying()
+                    && !client.player.getAbilities().flying && client.player.getDeltaMovement().y < -.09) {
+                var v=client.player.getDeltaMovement();
+                client.player.setDeltaMovement(v.x, Math.max(-.15,v.y*.45),v.z);
+            }
             airborneTicks = client.player.onGround() ? 0 : Math.min(3, airborneTicks + 1);
             boolean ridingWyvern = client.player.getVehicle() instanceof WyvernEntity;
             if (!ridingWyvern && !ThornBeast.active(client.player) && jumping && !jumpWasDown && airborneTicks >= 3 && activeBook() != null
@@ -324,6 +334,26 @@ public final class ArcaneClient implements ClientModInitializer {
         return -1;
     }
 
+    private static boolean utilityActive(String book) {
+        return state!=null && !state.binding() && state.affinity()>=com.arcanegrimoires.data.SpiritBond.UTILITY && state.utilityEnabled()
+                && activeBook()!=null && book.equals(activeBook().id);
+    }
+
+    public static boolean useUtility(Minecraft client) {
+        var p=client.player;
+        if (p==null || !p.isShiftKeyDown() || p.isSpectator() || p.isUsingItem() || client.screen!=null) return false;
+        var held=p.getMainHandItem();
+        boolean chest=utilityActive("stellar_void") && (com.arcanegrimoires.magic.BookUtility.bookInHand(held)
+                || com.arcanegrimoires.magic.BookUtility.bookInHand(p.getOffhandItem())
+                || held.isEmpty() && ArcaneScene.manifested(p) && !ArcaneScene.grimoireStored(p,activeBook()));
+        boolean cook=utilityActive("ash_flame") && client.hitResult!=null
+                && client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS
+                && !com.arcanegrimoires.magic.BookUtility.smelt(p.level(),held).isEmpty();
+        if (!chest && !cook) return false;
+        send(ArcaneNetwork.UTILITY_USE,state.active());
+        return true;
+    }
+
     static void send(int action, int slot) {
         if (ClientPlayNetworking.canSend(ArcaneNetwork.Action.ID)) {
             if (action == ArcaneNetwork.CAST && slot == ChannelTrial.SLOT && ChannelHud.enabled()
@@ -408,6 +438,10 @@ public final class ArcaneClient implements ClientModInitializer {
         }
         if (matches(codex, key, scan, mouse)) {
             if (pressed) { client.setScreen(activeBook() == null ? new GrimoireSelectionScreen() : new GrimoireBookScreen()); }
+            return true;
+        }
+        if (activeBook() != null && matches(spirit, key, scan, mouse)) {
+            if (pressed) send(ArcaneNetwork.SPIRIT, 0);
             return true;
         }
         if (activeBook() != null && matches(toggleSet, key, scan, mouse)) {

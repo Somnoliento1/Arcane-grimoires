@@ -79,7 +79,7 @@ public final class IndustrialFurnaceEntity extends BaseContainerBlockEntity {
         else fuel.shrink(1);
     }
 
-    static void tick(Level world, BlockPos pos, BlockState state, IndustrialFurnaceEntity furnace) {
+    public static void tick(Level world, BlockPos pos, BlockState state, IndustrialFurnaceEntity furnace) {
         var data = furnace.data;
         int burn = data.get(BURN), progress = data.get(PROGRESS);
         if (burn > 0) data.set(BURN, burn - 1);

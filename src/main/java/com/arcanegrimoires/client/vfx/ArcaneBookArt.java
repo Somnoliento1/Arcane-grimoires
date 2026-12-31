@@ -27,6 +27,11 @@ public final class ArcaneBookArt {
 
     public static void centered(PoseStack stack,MultiBufferSource buffers,AbstractGrimoire book,float opening,float page,
                                 float age,float alpha,int light) {
+        centered(stack,buffers,book,opening,page,age,alpha,light,0);
+    }
+
+    static void centered(PoseStack stack,MultiBufferSource buffers,AbstractGrimoire book,float opening,float page,
+                         float age,float alpha,int light,float summon) {
         var root=Minecraft.getInstance().getEntityModels();
         if(model==null||root!=modelSet){
             modelSet=root;model=new GrimoireModel<>(root.bakeLayer(GrimoireModel.LAYER_LOCATION));
@@ -37,7 +42,7 @@ public final class ArcaneBookArt {
         stack.translate(0,-1,0); // center the original 24px root about the book's middle
         int color=(Math.round(Mth.clamp(alpha,0,1)*255)<<24)|0xFFFFFF;
         model.renderToBuffer(stack,buffers.getBuffer(RenderType.entityTranslucent(theme.texture())),light,OverlayTexture.NO_OVERLAY,color);
-        float pulse=.70F+.30F*Mth.sin(age*.13F);
+        float pulse=Mth.lerp(summon,.70F+.30F*Mth.sin(age*.13F),1F);
         int glow=(Math.round(Mth.clamp(alpha*pulse,0,1)*255)<<24)|0xFFFFFF;
         model.renderToBuffer(stack,buffers.getBuffer(RenderType.entityTranslucentEmissive(theme.glow())),LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY,glow);

@@ -75,7 +75,7 @@ public final class WaterShell {
         BODIES.put(c.caster,ward);ward.sync();
         // Exactly the existing eleven 1.2-point heals, independent of early visual
         // depletion of the absorption. Do not alter the original potion or its job.
-        c.later(BODY_TICKS,age->{if(age%20==0)c.caster.heal(1.2F);return true;});
+        c.later(BODY_TICKS,age->{if(age%20==0)c.caster.heal((1.2F) * c.bondPower);return true;});
     }
 
     public static boolean bodyActive(LivingEntity p){return BODIES.containsKey(p);}
