@@ -1,6 +1,8 @@
 package com.arcanegrimoires.secret;
 
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.client.vfx.NinthClip;
+import com.arcanegrimoires.client.vfx.SpellPose;
 import com.arcanegrimoires.data.Progression;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -37,6 +39,19 @@ public final class SecretChecks {
                 check(strings.has(key + ".boss") && (secret == Secret.STELLAR_VOID || strings.has(key))
                         && strings.has("item.arcane_grimoires." + secret.page()) && strings.has("item.arcane_grimoires." + secret.relic), "texts of " + key + " in " + language);
             }
+        }
+
+        // What Blender exported has to agree with the server: Stellar Void has its own cinematic.
+        for (var secret : Secret.values()) {
+            if (secret == Secret.STELLAR_VOID) { continue; }
+            var clip = new NinthClip(json("/assets/arcane_grimoires/ninth/" + secret.book + ".json"));
+            check(clip.ticks() == secret.ticks, "run blender/novena.py " + secret.book + " again: it lasts " + clip.ticks());
+            for (int i = 0; i < secret.blows(); i++) {
+                Integer mark = clip.mark("golpe " + i);
+                check(mark != null && mark == secret.blow(i), "run blender/novena.py " + secret.book + " again: blow " + i + " at " + mark);
+            }
+            json("/assets/arcane_grimoires/player_animations/ninth_" + secret.book + ".json");
+            check(SpellPose.ninth(secret) != null, "the caster of " + secret + " does nothing");
         }
 
         // The bird crosses from the caster to its target without jumps, which is also where it burns.

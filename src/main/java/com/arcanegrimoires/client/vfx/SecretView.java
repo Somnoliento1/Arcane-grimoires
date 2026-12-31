@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -31,8 +32,9 @@ import org.joml.Quaternionf;
 import static com.arcanegrimoires.client.vfx.AshFire.*;
 
 /**
- * The ninth techniques. Their big pieces are built out of blocks and their light is painted over them. Everything is a
- * function of the age, and the ages of the blows come from {@link Secret}, so the picture and the damage agree.
+ * The ninth techniques. Their big pieces are built out of blocks and their light is painted over them. How the pieces move
+ * is animated in Blender (blender/novena.py, see {@link NinthClip}) around the ages of the blows of {@link Secret}, so the
+ * picture and the damage agree. Here they are only dressed.
  */
 final class SecretView {
     private static final double FAR = 150 * 150, LIFT = .06;
@@ -47,6 +49,8 @@ final class SecretView {
         final BlockState[] soil = new BlockState[6];
         /** The lance once it has left: where from and where to. */
         Vec3 muzzle, end;
+        /** The skeleton on this frame. */
+        NinthClip.Stand stand;
 
         Act(SecretCue cue, ClientLevel world) {
             this.cue = cue;
@@ -70,6 +74,7 @@ final class SecretView {
         double since(int blow, double age) { return age - secret.blow(blow); }
         Vec3 spot(double side, double up, double front) { return at.add(right.scale(side)).add(0, up, 0).add(ahead.scale(front)); }
         Vec3 polar(double radius, double angle, double up) { return at.add(Math.cos(angle) * radius, up, Math.sin(angle) * radius); }
+        NinthClip.Bone bone(String name) { return stand.bone(name, at, right, ahead, UP); }
         /** Never darker than a lit room, so that nothing is lost at night. */
         int lit(int least) { return LightTexture.pack(Math.max(least, LightTexture.block(light)), LightTexture.sky(light)); }
     }
@@ -81,6 +86,8 @@ final class SecretView {
             return new Frame(origin, x, y, z, new Quaternionf().setFromNormalized(new Matrix3f((float) x.x, (float) x.y, (float) x.z,
                     (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z)));
         }
+        /** A piece of blocks that stands along the bone. */
+        static Frame of(NinthClip.Bone bone) { return of(bone.origin(), bone.x(), bone.z()); }
         Vec3 at(double a, double b, double c) { return origin.add(x.scale(a)).add(y.scale(b)).add(z.scale(c)); }
     }
 
@@ -104,6 +111,7 @@ final class SecretView {
             if (cue.part() == 0) {
                 ACTS.removeIf(act -> act.cue.caster() == cue.caster() && act.secret == cue.secret());
                 ACTS.add(new Act(cue, world));
+                gesture(cue);
                 return;
             }
             for (Act act : ACTS) {
@@ -112,6 +120,7 @@ final class SecretView {
                     act.end = cue.at();
                 }
             }
+            if (cue.part() == SecretCue.STOP) { drop(cue.caster(), null, 5); }
             if (cue.part() == SecretCue.STOP) { ACTS.removeIf(act -> act.cue.caster() == cue.caster() && act.secret == cue.secret()); }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -121,6 +130,19 @@ final class SecretView {
             ACTS.removeIf(act -> tick - act.start >= act.secret.ticks);
         });
         WorldRenderEvents.AFTER_TRANSLUCENT.register(SecretView::render);
+    }
+
+    /** What the caster does with the arms, animated in blender/novena_gestos.py. */
+    private static void gesture(SecretCue cue) {
+        var pose = SpellPose.ninth(cue.secret());
+        drop(cue.caster(), pose, 3);
+        if (pose != null && world.getEntity(cue.caster()) instanceof AbstractClientPlayer caster) { pose.play(caster, 0); }
+    }
+
+    /** Any other technique makes the caster let go of the gesture, not of what it called. */
+    static void drop(int player, SpellPose except, int ticks) {
+        if (world == null || !(world.getEntity(player) instanceof AbstractClientPlayer caster)) { return; }
+        for (var other : SpellPose.NINTH) { if (other != except) { other.end(caster, ticks); } }
     }
 
     private static void select(ClientLevel level) {
@@ -166,6 +188,9 @@ final class SecretView {
         for (Act act : ACTS) {
             if (act.at.distanceToSqr(eye) > FAR && act.cue.from().distanceToSqr(eye) > FAR) { continue; }
             double age = tick - act.start + partial;
+            var clip = NinthClip.of(act.secret);
+            if (clip == null) { continue; }
+            act.stand = clip.at(age);
             switch (act.secret) {
                 case ASH_FLAME -> bird(act, age);
                 case CUTTING_GALE -> brokenSky(act, age);
@@ -221,6 +246,16 @@ final class SecretView {
                 }
             }
         }
+    }
+
+    /** A smooth line through all the points. @param t from 0 to 1 */
+    private static Vec3 through(Vec3[] points, double t) {
+        double run = Math.clamp(t, 0, 1) * (points.length - 1);
+        int i = Math.min((int) run, points.length - 2);
+        double f = run - i;
+        Vec3 b = points[i], c = points[i + 1], a = i > 0 ? points[i - 1] : b.scale(2).subtract(c), d = i + 2 < points.length ? points[i + 2] : c.scale(2).subtract(b);
+        return b.scale(2).add(c.subtract(a).scale(f)).add(a.scale(2).subtract(b.scale(5)).add(c.scale(4)).subtract(d).scale(f * f))
+                .add(b.scale(3).subtract(a).subtract(c.scale(3)).add(d).scale(f * f * f)).scale(.5);
     }
 
     private static Quaternionf spin(int seed, double age) {
@@ -342,37 +377,45 @@ final class SecretView {
         Vec3 way = Secret.bird(age + .4, nest, target).subtract(Secret.bird(age - .4, nest, target));
         // While it rises it already looks ahead.
         Vec3 front = way.normalize().scale(step(14, 26, age)).add(act.ahead.scale(1.001 - step(14, 26, age))).normalize();
-        Vec3 side = act.right, up = side.cross(front).normalize();
-        double grown = ease(age / 18), span = Secret.BIRD_SPAN * 1.15 * grown, flap = age * .42, folded = age > Secret.BIRD_DIVES ? step(Secret.BIRD_DIVES, Secret.BIRD_DIVES + 5, age) * .55 : 0;
-        fire.strip(t -> body.add(front.scale(grown * (3 - 6.2 * t))).add(up.scale(grown * .5 * Math.sin(t * 5 - age * .3))), 10,
-                t -> grown * 3 * Math.pow(Math.sin(Math.PI * (.10 + .84 * t)), .8), t -> 1 - .45 * t, t -> 1);
-        Vec3 neck = body.add(front.scale(grown * 2.6)).add(up.scale(grown * .5));
-        fire.strip(t -> neck.add(front.scale(grown * 2.3 * t)).add(up.scale(grown * (.9 * Math.sin(t * 2.2)))), 6, t -> grown * (1.5 - .75 * t), t -> 1, t -> 1);
-        Vec3 head = neck.add(front.scale(grown * 2.3)).add(up.scale(grown * .72));
-        fire.strip(t -> head.add(front.scale(grown * 1.7 * t)).subtract(up.scale(grown * .5 * t * t)), 4, t -> grown * .95 * (1 - t), t -> .55 - .2 * t, t -> 1);
-        for (int i = 0; i < 4; i++) { fire.tongue(head.subtract(front.scale(grown * .4 * i)), up.subtract(front.scale(.8)), grown * 1.7, .45, i, age, .85, 1); }
+        Vec3 path = body;
+        java.util.function.Function<String, NinthClip.Bone> bones = name -> act.stand.bone(name, path, act.right, front, act.right.cross(front).normalize());
+        NinthClip.Bone trunk = bones.apply("cuerpo"), nape = bones.apply("cuello"), skull = bones.apply("cabeza");
+        double grown = trunk.size().z, span = Secret.BIRD_SPAN * grown;
+        body = trunk.origin();
+        fire.strip(t -> trunk.at(0, 3 - 6.2 * t, .5 * Math.sin(t * 5 - age * .3)), 10, t -> grown * 3 * Math.pow(Math.sin(Math.PI * (.10 + .84 * t)), .8), t -> 1 - .45 * t, t -> 1);
+        Vec3[] throat = {trunk.at(0, 1.6, .2), nape.origin(), nape.at(0, 1.4, .75), skull.origin()};
+        fire.strip(t -> through(throat, t), 9, t -> grown * (1.5 - .75 * t), t -> 1, t -> 1);
+        Vec3 head = skull.origin(), beak = skull.y(), crest = skull.z();
+        fire.strip(t -> skull.at(0, 1.7 * t, -.5 * t * t), 4, t -> grown * .95 * (1 - t), t -> .55 - .2 * t, t -> 1);
+        for (int i = 0; i < 4; i++) { fire.tongue(skull.at(0, -.4 * i, 0), crest.subtract(beak.scale(.8)), grown * 1.7, .45, i, age, .85, 1); }
         for (int hand = -1; hand <= 1; hand += 2) {
-            Vec3 out = side.scale(hand);
-            solid.quad(head.add(out.scale(.3 * grown)).add(up.scale(.12)), head.add(out.scale(.34 * grown)).add(front.scale(.3)), head.add(out.scale(.3 * grown)).subtract(up.scale(.12)),
-                    head.add(out.scale(.34 * grown)).subtract(front.scale(.3)), WHITE, 1);
-            DoubleFunction<Vec3> bone = q -> body.add(front.scale(grown * (1.2 + .9 * Math.sin(Math.PI * q) - (2.4 + 4 * folded) * q * q))).add(out.scale(.5 + span * q * (1 - folded)))
-                    .add(up.scale(grown * (2.9 * Math.sin(flap - q * .9) * Math.pow(q, 1.25) + 1.1 * Math.sin(Math.PI * q))));
-            fire.strip(bone, 12, q -> grown * (1.5 - .9 * q), q -> 1 - .25 * q, q -> 1);
-            for (int feather = 0; feather < 13; feather++) {
-                double q = (feather + .6) / 13.0, length = grown * (2.3 + 2.8 * Math.pow(q, .8));
-                Vec3 root = bone.apply(q), lay = front.scale(-1).add(out.scale(.25 + .75 * q)).add(up.scale(-.25 * Math.cos(flap - q * .9))).normalize();
-                fire.strip(t -> root.add(lay.scale(length * t)).add(up.scale(.25 * Math.sin(age * .6 + t * 4 + q * 9) * t)), 5, t -> grown * 1.15 * Math.pow(1 - t, .6), t -> .86 - .55 * t, t -> 1 - .35 * t);
+            double out = hand;
+            solid.quad(skull.at(.3 * out, 0, .12), skull.at(.34 * out, .3, 0), skull.at(.3 * out, 0, -.12), skull.at(.34 * out, -.3, 0), WHITE, 1);
+            String wing = hand > 0 ? "ala.R." : "ala.L.";
+            NinthClip.Bone[] joints = {bones.apply(wing + 0), bones.apply(wing + 1), bones.apply(wing + 2)};
+            Vec3[] line = {joints[0].origin(), joints[1].origin(), joints[2].origin(), joints[2].at(2.9 * out, 0, 0)};
+            fire.strip(q -> through(line, q), 14, q -> grown * (1.7 - 1.0 * q), q -> 1 - .25 * q, q -> 1);
+            for (int feather = 0; feather < 15; feather++) {
+                // Each feather hangs from the piece of the wing where it grows, and turns a little towards the next one.
+                double q = (feather + .5) / 15, length = grown * (2.3 + 2.8 * Math.pow(q, .8)), piece = Math.clamp(q * 3 - .5, 0, 2);
+                NinthClip.Bone near = joints[(int) piece], far = joints[Math.min(2, (int) piece + 1)];
+                double mix = piece - (int) piece;
+                Vec3 back = near.y().scale(mix - 1).subtract(far.y().scale(mix)), along = near.x().scale(1 - mix).add(far.x().scale(mix)).scale(out), high = near.z().scale(1 - mix).add(far.z().scale(mix));
+                Vec3 root = through(line, q), lay = back.add(along.scale(.15 + .8 * q * q)).normalize();
+                fire.strip(t -> root.add(lay.scale(length * t)).add(high.scale(.25 * Math.sin(age * .6 + t * 4 + q * 9) * t)), 5, t -> grown * 1.15 * Math.pow(1 - t, .6), t -> .86 - .55 * t, t -> 1 - .35 * t);
             }
         }
+        NinthClip.Bone first = bones.apply("cola.0"), last = bones.apply("cola.2");
+        Vec3[] train = {trunk.at(0, -1.6, 0), first.origin(), bones.apply("cola.1").origin(), last.origin(), last.at(0, -3.6, 0)};
         for (int plume = -2; plume <= 2; plume++) {
             double lean = plume * .22;
-            fire.strip(t -> body.subtract(front.scale(grown * (2.6 + 7 * t))).add(side.scale(grown * 7 * lean * t)).add(up.scale(grown * .9 * Math.sin(age * .35 - t * 4 + lean) * t)), 10,
+            fire.strip(t -> through(train, t).add(last.x().scale(grown * 7 * lean * t)).add(last.z().scale(grown * .4 * Math.sin(age * .35 - t * 4 + lean) * t)), 12,
                     t -> grown * (.55 + .8 * Math.sin(Math.PI * t)), t -> .85 - .5 * t, t -> 1 - .6 * t);
         }
         fire.glow(body, 5 * grown, .7, .28);
         for (int i = 0; i < 24; i++) {
             double life = (age * .06 + noise(i)) % 1;
-            fire.ember(body.subtract(front.scale(life * 9)).add(side.scale(signed(i + 5) * span * .8)).add(0, signed(i + 9) * 1.5 - life * 2, 0), .11, .8 - .5 * life, 1 - life);
+            fire.ember(path.subtract(front.scale(life * 9)).add(act.right.scale(signed(i + 5) * span * .8)).add(0, signed(i + 9) * 1.5 - life * 2, 0), .11, .8 - .5 * life, 1 - life);
         }
     }
 
@@ -392,20 +435,27 @@ final class SecretView {
             light.ribbon(path, 9, normal, .9, 0x3C7D6C, 0xBFF5E0, .5F * fade * hush);
         }
         // The eye over everybody: it opens with the wind and looks down while everything is still.
-        Vec3 sky = act.at.add(0, 17 * grown, 0);
-        double lid = step(6, 30, age) * (1 - step(4, 14, last));
+        NinthClip.Bone look = act.bone("ojo"), iris = act.bone("iris"), pupil = act.bone("pupila");
+        Vec3 sky = look.origin();
+        double lid = act.bone("parpado").size().x;
         for (int i = 0; i < 40 && lid > .01; i++) {
             double a = Math.PI * i / 40, b = Math.PI * (i + 1) / 40;
             for (int half = -1; half <= 1; half += 2) {
-                Vec3 p = eyelid(act, sky, a, half, lid), q = eyelid(act, sky, b, half, lid);
+                Vec3 p = eyelid(look, a, half, lid), q = eyelid(look, b, half, lid);
                 ink.line(p, q, UP, .75, 0x1E4A44, .9F);
                 light.line(p, q, UP, .5, 0xCFF5E4, .9F);
                 ink.shaded(p, 0xDFFFF2, .30F, q, 0xDFFFF2, .30F, sky, 0xDFFFF2, .05F, sky, 0xDFFFF2, .05F);
             }
         }
+        // It never comes out of the lids: when they close, it is squeezed between them.
+        double squeeze = Math.min(1, lid * 1.1);
+        float bright = (float) Math.min(1, lid * 3);
         for (double r : new double[]{3.6, 2.7, 1.2}) {
-            ink.ring(sky, act.right, act.ahead, r * lid, turn, 40, .5, r < 2 ? INK : 0x3F8C7C, .95F * (float) lid);
-            light.ring(sky, act.right, act.ahead, r * lid, turn, 40, .22, 0xEAFFF6, .8F * (float) lid);
+            boolean hole = r < 2;
+            Vec3 middle = hole ? pupil.origin() : iris.origin();
+            double size = r * (hole ? pupil.size().x : iris.size().x);
+            ink.ring(middle, look.x(), look.y().scale(squeeze), size, -iris.angle(), 40, .5, hole ? INK : 0x3F8C7C, .95F * bright);
+            light.ring(middle, look.x(), look.y().scale(squeeze), size, -iris.angle(), 40, .22, 0xEAFFF6, .8F * bright);
         }
         // What the wind has torn from the ground stops in the air, too.
         for (int i = 0; i < 34 && last < 26; i++) {
@@ -433,8 +483,8 @@ final class SecretView {
         if (age >= first) { shock(act.at, last, 18, act.secret.radius + 4, 0x3F8C7C, 0xDFFFF2); }
     }
 
-    private static Vec3 eyelid(Act act, Vec3 sky, double a, int half, double lid) {
-        return sky.add(act.right.scale(-7.5 * Math.cos(a))).add(act.ahead.scale(half * 4.4 * lid * Math.sin(a)));
+    private static Vec3 eyelid(NinthClip.Bone look, double a, int half, double lid) {
+        return look.at(-7.5 * Math.cos(a), 0, 0).add(look.y().scale(half * 4.4 * lid * Math.sin(a)));
     }
 
     /** A line that is thick in the middle and sharp at both ends. */
@@ -447,33 +497,36 @@ final class SecretView {
     private static void hands(Act act, double age) {
         int clap = act.secret.blow(0), smash = act.secret.blow(1);
         warning(act, age, clap, act.color);
-        double rise = -13 + 13 * ease((age - 1) / 23), apart = 11 - 9.45 * Math.pow(Math.clamp((age - 29) / (clap - 29.0), 0, 1), 2.2);
-        if (age < 30) { apart += 2 * step(22, 29, age); }
-        double lift = 7 * step(clap + 10, smash - 7, age) * (1 - Math.pow(Math.clamp((age - (smash - 7)) / 7, 0, 1), 2)) - 6 * Math.pow(Math.clamp((age - (smash - 5)) / 5, 0, 1), 2) - 12 * step(smash + 12, act.secret.ticks, age);
         IntFunction<BlockState> rock = id -> (noise(act.seed + id) < .16 ? Blocks.HONEYCOMB_BLOCK : noise(act.seed + id) < .5 ? Blocks.DEEPSLATE_BRICKS
                 : noise(act.seed + id) < .72 ? Blocks.CRACKED_DEEPSLATE_BRICKS : Blocks.POLISHED_DEEPSLATE).defaultBlockState();
         IntFunction<BlockState> amber = id -> (id % 2 == 0 ? Blocks.HONEYCOMB_BLOCK : Blocks.RAW_GOLD_BLOCK).defaultBlockState();
         int lit = act.lit(8);
         for (int side = -1; side <= 1; side += 2) {
-            double lean = side * .22 * (1 - Math.clamp((age - 29) / (clap - 29.0), 0, 1));
-            Vec3 up = UP.scale(Math.cos(lean)).add(act.right.scale(Math.sin(lean)));
-            Frame hand = Frame.of(act.spot(side * apart, rise + lift, 0), act.ahead, up);
+            String tag = side > 0 ? "R" : "L";
+            NinthClip.Bone palm = act.bone("palma." + tag);
+            Frame hand = Frame.of(palm.origin(), palm.y(), palm.z());
             // The palm looks to the middle, which is this way along its third axis.
             int in = -side;
             box(hand, rock, -1, -3, -.5, 3, 6, 2, lit);
             box(hand, amber, -2, 3, -.5, 5, 1, 2, lit);
             box(hand, rock, -2, 4, -.5, 5, 5, 2, lit);
-            double curl = .55 * Math.sin(Math.min(1, age / 26) * Math.PI) + (age > clap ? .16 : 0);
             for (int finger = 0; finger < 4; finger++) {
-                double x = -2.15 + finger * 1.43, length = finger == 0 || finger == 3 ? 4 : 5, bend = curl * (1 + .15 * finger);
-                double y = 8.6, z = 0;
-                for (int joint = 0; joint < length; joint++) {
-                    y += Math.cos(bend * joint * .45);
-                    z += in * Math.sin(bend * joint * .45);
-                    block(hand, (joint == 0 || joint == 2 ? amber : rock).apply(finger * 5 + joint * 3), x, y, z, joint == length - 1 ? 1.05 : 1.22, lit);
+                double length = finger == 0 || finger == 3 ? 1.35 : 1.7;
+                for (int joint = 0; joint < 3; joint++) {
+                    NinthClip.Bone bone = act.bone("dedo." + tag + "." + finger + "." + joint);
+                    Frame phalanx = Frame.of(bone.origin(), bone.y(), bone.z());
+                    double wide = 1.28 - .08 * joint;
+                    cube(phalanx.at(0, length * .5, 0), phalanx.turn, (joint == 1 ? amber : rock).apply(finger * 5 + joint * 3), wide, length * 1.08, wide, lit);
+                    // The knuckle.
+                    if (joint < 2) { cube(phalanx.at(0, length, 0), phalanx.turn, rock.apply(finger * 7 + joint), wide * 1.12, .5, wide * 1.12, lit); }
                 }
             }
-            for (int joint = 0; joint < 4; joint++) { block(hand, rock.apply(joint * 9), 2.9 + joint * .55, 4.6 + joint * .95, in * (.3 + joint * .22), 1.25 - joint * .08, lit); }
+            for (int joint = 0; joint < 2; joint++) {
+                NinthClip.Bone bone = act.bone("pulgar." + tag + "." + joint);
+                Vec3 way = bone.y().scale(.5).add(bone.z().scale(.866));
+                Frame phalanx = Frame.of(bone.origin(), bone.y().scale(.866).subtract(bone.z().scale(.5)), way);
+                cube(phalanx.at(0, 1, 0), phalanx.turn, rock.apply(joint * 9 + 2), 1.35 - .1 * joint, 2.3, 1.35 - .1 * joint, lit);
+            }
             for (int vein = 0; vein < 7; vein++) {
                 Vec3 a = hand.at(-2 + 4 * noise(vein + side), 3 + 5 * noise(vein * 3), in * .52 + .5 + (in > 0 ? 0 : -1)), b = hand.at(-2 + 4 * noise(vein + 7), 4 + 4 * noise(vein * 3 + 1), in * .52 + .5 + (in > 0 ? 0 : -1));
                 light.line(a, b, hand.z, .16, 0xFFC04A, .8F);
@@ -511,33 +564,20 @@ final class SecretView {
             light.glowDisc(at, act.right.scale(1.6), act.ahead.scale(1), look, 0xFFC23A, .9F);
             solid.quad(at.add(act.right.scale(.14 * look)).add(0, .01, 0), at.add(act.ahead.scale(.65 * look)).add(0, .01, 0), at.subtract(act.right.scale(.14 * look)).add(0, .01, 0), at.subtract(act.ahead.scale(.65 * look)).add(0, .01, 0), INK, 1);
         }
-        int lit = act.lit(9), pieces = 17;
+        int lit = act.lit(9);
         for (int i = 0; i < 8; i++) {
-            double out = ease((age - 9 - i * .8) / 16) * (1 - step(close + 8, act.secret.ticks - 2, age)), since = act.since(i, age);
-            if (out <= .01) { continue; }
+            double since = act.since(i, age);
             Vec3 root = SecretArts.arm(act.at, i, act.secret.radius).add(0, -.6, 0), in = act.at.subtract(root).multiply(1, 0, 1).normalize(), side = in.cross(UP);
-            double slam = since < 0 ? Math.pow(Math.clamp((since + 5) / 5, 0, 1), 2) : 1 - step(6, 17, since);
-            double wind = since < -5 && since > -14 ? step(-14, -6, since) : since >= -5 && since < 0 ? 1 - slam : 0;
-            double grip = step(close - 16, close, age), lean = -.30 - .35 * wind, curl = 1.7 + .5 * Math.sin(age * .11 + i);
-            lean += (1.66 - lean) * slam;
-            curl *= 1 - slam;
-            lean += (.42 - lean) * grip;
-            curl += (2.5 - curl) * grip;
-            Vec3 at = root;
-            for (int piece = 0; piece < pieces; piece++) {
-                double t = piece / (double) (pieces - 1);
-                double bend = lean * Math.min(1, (piece + 1) / 4.0) + curl * t * t + (1 - slam) * .22 * Math.sin(age * .17 + piece * .5 + i * 2);
-                double twist = (1 - slam) * (1 - grip) * .35 * Math.sin(age * .09 + i + t * 3) * t;
-                Vec3 heading = in.scale(Math.sin(bend)).add(UP.scale(Math.cos(bend))).add(side.scale(twist)).normalize();
-                Vec3 across = heading.cross(in.scale(Math.cos(bend)).subtract(UP.scale(Math.sin(bend)))).normalize();
-                double size = (1.95 - 1.45 * t) * Math.min(1, out * 1.6), length = .92 * out;
-                at = at.add(heading.scale(length));
-                Frame frame = Frame.of(at, across, heading);
-                block(frame, (piece % 3 == 2 ? Blocks.PRISMARINE_BRICKS : Blocks.DARK_PRISMARINE).defaultBlockState(), 0, 0, 0, size, lit);
-                Vec3 under = frame.z.dot(in.scale(Math.cos(bend)).subtract(UP.scale(Math.sin(bend)))) > 0 ? frame.z : frame.z.scale(-1);
+            for (int piece = 0; piece < 17; piece++) {
+                NinthClip.Bone bone = act.stand.bone("brazo." + i + "." + piece, root, side, in, UP);
+                Frame frame = Frame.of(bone);
+                Vec3 at = frame.at(0, .46, 0), under = bone.y();
+                double size = 1.95 - 1.45 * piece / 16;
+                if (at.y < act.at.y - 1.6) { continue; }
+                cube(at, frame.turn, (piece % 3 == 2 ? Blocks.PRISMARINE_BRICKS : Blocks.DARK_PRISMARINE).defaultBlockState(), size, Math.max(size, 1.05), size, lit);
                 if (piece % 2 == 0) {
                     for (int row = -1; row <= 1; row += 2) {
-                        cube(at.add(under.scale(size * .5)).add(across.scale(row * size * .24)), frame.turn, Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(), size * .27, size * .27, size * .27, LightTexture.FULL_BRIGHT);
+                        cube(at.add(under.scale(size * .5)).add(bone.x().scale(row * size * .24)), frame.turn, Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState(), size * .27, size * .27, size * .27, LightTexture.FULL_BRIGHT);
                     }
                 }
             }
@@ -573,24 +613,27 @@ final class SecretView {
             if (caster == null || age > Secret.LANCE_LEAVES + 12) { return; }
             double full = Math.clamp(age / Secret.LANCE_LEAVES, 0, 1);
             Vec3 way = caster.getViewVector(partial), over = caster.getPosition(partial).add(0, 3.9, 0);
-            spear(over.subtract(way.scale(1.5 * full)), way, 9.5 * ease(full), age, (float) full);
+            Vec3 aside = perpendicular(way).cross(way).normalize();
+            java.util.function.Function<String, NinthClip.Bone> bones = name -> act.stand.bone(name, over, aside, way, aside.cross(way));
+            NinthClip.Bone shaft = bones.apply("lanza");
+            spear(shaft.origin(), shaft.y(), shaft.x(), 9.5 * shaft.size().y, shaft.size().x, (float) full);
             for (int i = 0; i < 9; i++) {
                 int id = act.seed + i * 7 + tick / 3 * 31;
                 Vec3 far = over.add(signed(id) * 7, 1 + 6 * noise(id + 1), signed(id + 2) * 7);
                 jag(far, over.add(way.scale(signed(id + 3) * 4 * full)), .7, 6, .07, dark, red, (float) (.35 + .65 * full), id);
             }
             for (int i = 0; i < 3; i++) {
-                double size = (1.5 + i * .8) * full + 2.5 * (1 - full);
-                Vec3 u = perpendicular(way), v = way.cross(u);
-                ink.ring(over.add(way.scale(-3 + i * 2.6)), u, v, size, age * .2 * (i % 2 == 0 ? 1 : -1), 6, .14, dark, (float) full);
-                light.ring(over.add(way.scale(-3 + i * 2.6)), u, v, size, age * .2 * (i % 2 == 0 ? 1 : -1), 6, .12, red, (float) full);
+                NinthClip.Bone hoop = bones.apply("aro." + i);
+                double size = (1.5 + i * .8) * hoop.size().x;
+                ink.ring(hoop.origin(), hoop.x(), hoop.z(), size, 0, 6, .14, dark, (float) full);
+                light.ring(hoop.origin(), hoop.x(), hoop.z(), size, 0, 6, .12, red, (float) full);
             }
             ink.ring(act.cue.from().add(0, LIFT, 0), EAST, SOUTH, 3.2 * full, -age * .1, 48, .14, red, .8F);
             return;
         }
         double since = age - Secret.LANCE_LEAVES, flown = Math.clamp((since + 1) / 3, 0, 1);
         Vec3 way = act.end.subtract(act.muzzle), axis = way.normalize(), tip = act.muzzle.lerp(act.end, flown);
-        if (flown < 1) { spear(tip.subtract(axis.scale(5)), axis, 9.5, age, 1); }
+        if (flown < 1) { spear(tip.subtract(axis.scale(5)), axis, perpendicular(axis), 11, .85, 1); }
         float trail = (float) Math.pow(1 - Math.clamp(since / 26, 0, 1), 1.5);
         if (trail > 0) {
             Vec3 face = eye.subtract(act.muzzle.lerp(act.end, .4)).normalize();
@@ -624,16 +667,16 @@ final class SecretView {
     }
 
     /** A long crystal of light with a barbed head. */
-    private static void spear(Vec3 middle, Vec3 way, double length, double age, float alpha) {
-        Vec3 u = perpendicular(way), v = way.cross(u), tail = middle.subtract(way.scale(length * .5)), tip = middle.add(way.scale(length * .5)), neck = tip.subtract(way.scale(length * .28));
+    private static void spear(Vec3 middle, Vec3 way, Vec3 u, double length, double wide, float alpha) {
+        Vec3 v = way.cross(u), tail = middle.subtract(way.scale(length * .5)), tip = middle.add(way.scale(length * .5)), neck = tip.subtract(way.scale(length * .28));
         for (int i = 0; i < 6; i++) {
-            double a = TURN * i / 6 + age * .3, b = a + TURN / 6;
-            Vec3 left = ArcaneMesh.radial(middle, u, v, .24, a), next = ArcaneMesh.radial(middle, u, v, .24, b);
+            double a = TURN * i / 6, b = a + TURN / 6;
+            Vec3 left = ArcaneMesh.radial(middle, u, v, .24 * wide, a), next = ArcaneMesh.radial(middle, u, v, .24 * wide, b);
             solid.quad(tail, left, next, tail, i % 2 == 0 ? 0x7A0A1E : 0xB0142E, 1);
             solid.quad(left, neck, neck, next, i % 2 == 0 ? 0xD8283E : 0xFF6A78, 1);
-            Vec3 barb = ArcaneMesh.radial(neck, u, v, .75, a), other = ArcaneMesh.radial(neck, u, v, .75, b);
+            Vec3 barb = ArcaneMesh.radial(neck, u, v, .75 * wide, a), other = ArcaneMesh.radial(neck, u, v, .75 * wide, b);
             solid.quad(barb, tip, tip, other, i % 2 == 0 ? 0xFF8A96 : 0xFFD6DA, 1);
-            if (i % 2 == 0) { solid.quad(barb, neck.subtract(way.scale(1.6)).add(ArcaneMesh.radial(Vec3.ZERO, u, v, 1.35, a)), neck, neck, 0xC81C34, 1); }
+            if (i % 2 == 0) { solid.quad(barb, neck.subtract(way.scale(1.6)).add(ArcaneMesh.radial(Vec3.ZERO, u, v, 1.35 * wide, a)), neck, neck, 0xC81C34, 1); }
         }
         Vec3 face = eye.subtract(middle).normalize();
         light.line(tail, tip, face, 1.5, 0xC81430, alpha * .55F);
@@ -645,8 +688,8 @@ final class SecretView {
 
     private static void rose(Act act, double age) {
         int shut = act.secret.blow(0), burst = act.secret.blow(1);
-        double grown = ease((age - 2) / 24) * (1 - step(burst + 16, act.secret.ticks, age)), after = age - burst;
-        double closed = Math.pow(Math.clamp((age - (shut - 9)) / 9, 0, 1), 1.6) * (1 - ease(after / 5));
+        NinthClip.Bone flower = act.bone("flor");
+        double grown = Math.min(1, flower.size().z), after = age - burst, closed = act.bone("cierre").place().x;
         double gulp = age > shut && age < burst ? Math.pow(Math.max(0, Math.sin((age - shut) / 12 * Math.PI)), 6) : 0;
         warning(act, age, shut, act.color);
         pool(act, act.secret.radius * grown, 0x10240C, .75F);
@@ -669,9 +712,7 @@ final class SecretView {
         }
         for (int layer = 0; layer < 4; layer++) {
             int count = 5 + layer;
-            double length = (5.2 + layer * 1.25) * grown * (1 + .05 * gulp), flat = 1.05 + .17 * layer;
-            double lean = flat + (.13 + .06 * layer - flat) * closed + .05 * Math.sin(age * .14 + layer);
-            for (int i = 0; i < count; i++) { petal(act, TURN * (i + layer * .5) / count + closed * .8 + layer, length, lean, closed, layer, .35 + .22 * layer); }
+            for (int i = 0; i < count; i++) { petal(act, "petalo." + layer + "." + i, layer, closed); }
         }
         // Its throat, and the light of what it is eating.
         float glow = (float) (grown * (.55 + .45 * gulp));
@@ -698,18 +739,20 @@ final class SecretView {
         }
     }
 
-    /** One petal: a cupped sheet that grows from the middle and leans {@code lean} from the vertical. */
-    private static void petal(Act act, double angle, double length, double lean, double closed, int layer, double foot) {
-        Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle)), side = new Vec3(-out.z, 0, out.x);
-        int rows = 9, columns = 6;
+    /** One petal: a cupped sheet along four bones, that swells when the flower shuts. */
+    private static void petal(Act act, String name, int layer, double closed) {
+        int rows = 10, columns = 6;
+        double length = (5.2 + 1.25 * layer) * act.bone("flor").size().x;
+        Vec3[] joints = new Vec3[5];
+        for (int joint = 0; joint < 4; joint++) { joints[joint] = act.bone(name + "." + joint).origin(); }
+        joints[4] = act.bone(name + ".3").at(0, 0, (5.2 + 1.25 * layer) / 4);
+        Vec3 side = act.bone(name).y();
         Vec3[] before = null;
         int[] tints = null;
-        Vec3 spine = act.at.add(out.scale(foot)).add(0, .1 + .05 * layer, 0);
         for (int row = 0; row <= rows; row++) {
             double t = row / (double) rows;
-            // Closed, it swells and comes back to the tip; open, its edge hangs.
-            double way = lean + closed * .95 * (1 - 2.1 * t) + (1 - closed) * (.75 * t * t - .55 * (1 - t));
-            Vec3 along = out.scale(Math.sin(way)).add(0, Math.cos(way), 0), inside = out.scale(-Math.cos(way)).add(0, Math.sin(way), 0);
+            Vec3 spine = through(joints, t), along = through(joints, Math.min(1, t + .04)).subtract(through(joints, Math.max(0, t - .04))).normalize();
+            Vec3 inside = along.cross(side).normalize();
             double half = length * .40 * Math.pow(Math.sin(Math.PI * (.13 + .80 * t)), .75);
             Vec3[] points = new Vec3[columns + 1];
             int[] colors = new int[columns + 1];
@@ -727,7 +770,6 @@ final class SecretView {
             }
             before = points;
             tints = colors;
-            spine = spine.add(along.scale(length / rows));
         }
     }
 
@@ -741,13 +783,15 @@ final class SecretView {
         int lit = act.lit(11), spires = 12, levels = 13;
         for (int spire = 0; spire < spires * 2; spire++) {
             boolean small = spire >= spires;
-            double angle = TURN * (spire % spires + (small ? .5 : 0)) / spires, out = ease((age - 3 - spire % spires * 2 - (small ? 8 : 0)) / 9);
-            if (out <= 0) { continue; }
-            double tall = small ? 6 : 14, far = small ? radius + .4 : radius;
+            double angle = TURN * (spire % spires + (small ? .5 : 0)) / spires, tall = small ? 6 : 14;
+            NinthClip.Bone bone = act.bone("aguja." + spire);
+            if (bone.size().z < .03) { continue; }
+            Frame stem = Frame.of(bone);
             for (int level = 0; level < (small ? 6 : levels); level++) {
                 double t = level / (double) (small ? 6 : levels), size = (small ? 1.5 : 2.5) * (1 - .84 * t);
-                Vec3 at = act.polar(far, angle, tall * (t + .04) * out - (1 - out) * 3);
-                Quaternionf turn = new Quaternionf().rotationY((float) (-angle + t * 1.3));
+                Vec3 at = bone.at(0, 0, tall * (t + .04));
+                Quaternionf turn = new Quaternionf(stem.turn).rotateY((float) (-angle + t * 1.3));
+                size *= bone.size().x;
                 int id = act.seed + spire * 31 + level;
                 if (broken >= 0) {
                     Vec3 away = at.subtract(act.at).multiply(1, 0, 1).normalize();
@@ -757,11 +801,19 @@ final class SecretView {
                     if (at.y < act.at.y - 1) { continue; }
                 }
                 BlockState ice = (level % 4 == 0 ? Blocks.BLUE_ICE : noise(id) < .3 ? Blocks.SNOW_BLOCK : Blocks.PACKED_ICE).defaultBlockState();
-                cube(at, turn, ice, size, tall / (small ? 6 : levels) * 1.12, size, lit);
+                cube(at, turn, ice, size, tall / (small ? 6 : levels) * 1.12 * (broken >= 0 ? size / 2 + .2 : bone.size().z), size, lit);
             }
         }
-        double vault = step(24, sealed, age) * whole;
-        Vec3 key = act.at.add(0, 20, 0);
+        double vault = act.bone("boveda").place().x * whole;
+        // The keystone comes down to close it.
+        NinthClip.Bone stone = act.bone("clave");
+        Vec3 key = stone.origin();
+        if (age > 26 && broken < 2) {
+            Frame gem = Frame.of(stone);
+            cube(key, gem.turn, Blocks.BLUE_ICE.defaultBlockState(), 1.5 * stone.size().x, 2.6 * stone.size().z, 1.5 * stone.size().x, LightTexture.FULL_BRIGHT);
+            cube(key, new Quaternionf(gem.turn).rotateY((float) (Math.PI / 4)), Blocks.PACKED_ICE.defaultBlockState(), 1.9 * stone.size().x, 1.1 * stone.size().z, 1.9 * stone.size().x, lit);
+            halo(key, 3.4 * stone.size().x, 0xC8EEFF, .5F);
+        }
         for (int rib = 0; rib < spires && vault > 0; rib++) {
             double angle = TURN * rib / spires;
             Vec3 foot = act.polar(radius, angle, 13.2), next = act.polar(radius, angle + TURN / spires, 13.2), last = foot, lastNext = next;
@@ -780,8 +832,9 @@ final class SecretView {
         }
         // A snowflake as wide as the nave.
         float drawn = (float) (step(8, sealed, age) * (broken < 0 ? .75 + .25 * Math.sin(age * .3) : Math.max(0, 1 - broken / 12)));
+        NinthClip.Bone flake = act.bone("copo");
         for (int ray = 0; ray < 6 && drawn > 0; ray++) {
-            double angle = TURN * ray / 6 + .26, reach = radius * .92 * step(8, sealed, age);
+            double angle = TURN * ray / 6 + Math.atan2(flake.x().z, flake.x().x), reach = radius * .92 * flake.size().x;
             Vec3 tip = act.polar(reach, angle, LIFT + .02);
             frost(act.polar(0, 0, LIFT + .02), tip, .28, drawn);
             for (int i = 1; i <= 4; i++) {
@@ -822,7 +875,6 @@ final class SecretView {
     private static void sword(Act act, double age) {
         int lands = act.secret.blow(0);
         double nailed = age - lands, leaves = act.secret.blow(3) + 12;
-        double tip = age < lands - 8 ? 27 - 2.5 * step(0, lands - 8, age) + .3 * Math.sin(age * .2) : -5 + 29.5 * (1 - Math.pow(Math.min(1, (age - lands + 8) / 8), 2.4));
         warning(act, age, lands, act.color);
         Vec3 sky = act.at.add(0, 46, 0);
         float ring = (float) (ease(age / 14) * (1 - step(lands, lands + 16, age)));
@@ -838,7 +890,7 @@ final class SecretView {
             light.line(act.at, sky, face, 5, 0x8E98BC, beam * .6F);
             light.line(act.at, sky, face, 1.4, WHITE, beam);
         }
-        Frame blade = Frame.of(act.at.add(0, tip, 0), act.right, UP);
+        Frame blade = Frame.of(act.bone("espada")), guard = Frame.of(act.bone("guarda"));
         double gone = step(leaves, act.secret.ticks, age), shown = ease(age / 16);
         double pulse = 0;
         for (int blow = 0; blow < act.secret.blows(); blow++) { double since = act.since(blow, age); if (since >= 0) { pulse = Math.max(pulse, Math.exp(-since * .16)); } }
@@ -859,11 +911,11 @@ final class SecretView {
             } else if (y < 28) {
                 for (int x = -6; x <= 6; x++) {
                     double drop = Math.abs(x) > 4 ? -.8 * (Math.abs(x) - 4) : 0;
-                    block(blade, (x == 0 ? Blocks.DIAMOND_BLOCK : Blocks.GOLD_BLOCK).defaultBlockState(), x, y + drop, 0, (x == 0 ? 2 : 1.25) * size, lit);
+                    block(guard, (x == 0 ? Blocks.DIAMOND_BLOCK : Blocks.GOLD_BLOCK).defaultBlockState(), x, y - 27 + drop, 0, (x == 0 ? 2 : 1.25) * size, lit);
                 }
-            } else if (y < 35) { block(blade, (y % 2 == 0 ? Blocks.BLUE_WOOL : Blocks.GOLD_BLOCK).defaultBlockState(), 0, y, 0, 1.05 * size, lit); }
-            else if (y < 37) { block(blade, Blocks.GOLD_BLOCK.defaultBlockState(), 0, y - .2, 0, 1.9 * size, lit); }
-            else { block(blade, Blocks.DIAMOND_BLOCK.defaultBlockState(), 0, y - .3, 0, 1.2 * size, LightTexture.FULL_BRIGHT); }
+            } else if (y < 35) { block(guard, (y % 2 == 0 ? Blocks.BLUE_WOOL : Blocks.GOLD_BLOCK).defaultBlockState(), 0, y - 27, 0, 1.05 * size, lit); }
+            else if (y < 37) { block(guard, Blocks.GOLD_BLOCK.defaultBlockState(), 0, y - 27.2, 0, 1.9 * size, lit); }
+            else { block(guard, Blocks.DIAMOND_BLOCK.defaultBlockState(), 0, y - 27.3, 0, 1.2 * size, LightTexture.FULL_BRIGHT); }
         }
         float runes = (float) ((.35 + .65 * pulse) * shown * (1 - gone));
         for (int side = -1; side <= 1; side += 2) {
@@ -888,12 +940,11 @@ final class SecretView {
         for (int blow = 1; blow < act.secret.blows(); blow++) {
             double since = act.since(blow, age);
             shock(act.at, since, 14, act.secret.radius - 3, 0x4A5270, 0xCBE4FF);
-            if (since >= 0 && since < 16) {
+            if (since >= -1 && since < 16) {
                 for (int i = 0; i < 12; i++) {
                     // The swords of those who followed the king.
-                    double angle = TURN * i / 12 + blow * .26, up = 3.4 * Math.sin(Math.PI * Math.min(1, since / 14));
-                    Vec3 at = act.polar(6 + blow, angle, up - 3), way = UP;
-                    VolumeMesh.blade(solid, light, at.add(0, 3.2, 0), way, 3.2, .4, angle, 0xAEB8DC, 0xFFFFFF, 1);
+                    NinthClip.Bone knight = act.bone("caballero." + (blow - 1) + "." + i);
+                    VolumeMesh.blade(solid, light, knight.at(0, 0, 5.2), knight.z(), 5.2, .55, TURN * i / 12, 0xAEB8DC, 0xFFFFFF, 1);
                 }
             }
         }
@@ -911,21 +962,15 @@ final class SecretView {
             DoubleFunction<Vec3> path = t -> act.polar(wide, angle + sway * t, tall * t);
             ink.ribbon(path, 5, eye.subtract(act.at).normalize(), 1.1, 0x0A0512, 0x34204E, (float) (.85 * Math.sin(Math.PI * life)));
         }
-        double shut = 0;
-        for (int bite = 0; bite < 3; bite++) {
-            double since = act.since(bite, age);
-            if (since > -5 && since < 0) { shut = Math.pow((since + 5) / 5, 2); }
-            else if (since >= 0) { shut = bite == 2 ? 1 : 1 - .72 * step(5, 13, since); }
-        }
-        double rise = ease((age - 12) / 14), sink = 13 * step(last + 8, act.secret.ticks, age), tilt = .12 + 1.42 * shut + (1 - rise) * -.9;
+        double rise = Math.min(1, act.bone("boca").size().x);
         int lit = act.lit(5), cells = 25;
-        for (int half = -1; half <= 1 && rise > 0; half += 2) {
-            Vec3 normal = act.ahead.scale(half * Math.cos(tilt)).add(0, Math.sin(tilt), 0), bite = act.ahead.scale(-half * Math.sin(tilt)).add(0, Math.cos(tilt), 0);
-            Vec3 hinge = act.at.add(0, -.4 - sink - 2 * (1 - rise), 0);
+        for (int half = -1; half <= 1 && rise > .12; half += 2) {
+            NinthClip.Bone jaw = act.bone(half > 0 ? "mandibula.A" : "mandibula.B");
+            Vec3 normal = jaw.y().scale(half), bite = jaw.z(), hinge = jaw.origin();
             for (int i = 0; i <= cells; i++) {
                 double a = Math.PI * i / cells, snout = 1 + .22 * Math.pow(Math.sin(a), 6);
-                Vec3 out = act.right.scale(-Math.cos(a)).add(normal.scale(Math.sin(a) * snout)), along = act.right.scale(Math.sin(a)).add(normal.scale(Math.cos(a)));
-                Vec3 at = hinge.add(out.scale(radius * .96));
+                Vec3 out = jaw.x().scale(-Math.cos(a)).add(normal.scale(Math.sin(a) * snout)), along = jaw.x().scale(Math.sin(a)).add(normal.scale(Math.cos(a)));
+                Vec3 at = hinge.add(out.scale(radius * .96 * rise));
                 along = along.normalize();
                 Frame gum = Frame.of(at, along, bite);
                 block(gum, (noise(act.seed + i) < .3 ? Blocks.OBSIDIAN : Blocks.BLACK_CONCRETE).defaultBlockState(), 0, -1.0, 0, 1.75 * rise, lit);
@@ -942,11 +987,12 @@ final class SecretView {
                 }
             }
         }
-        double open = step(14, 26, age) * (1 - step(last + 10, last + 20, age));
         for (int side = -1; side <= 1; side += 2) {
             // It looks at its prey from over the far side.
-            Vec3 at = act.spot(side * 4.6, 10.5 + .3 * Math.sin(age * .15), radius + 1.5), slant = act.right.scale(side).add(0, .42, 0).normalize(), high = slant.cross(act.ahead).normalize();
-            double lid = open * (Math.abs(age - 48) < 2 ? .1 : 1);
+            NinthClip.Bone look = act.bone(side > 0 ? "ojo.R" : "ojo.L");
+            double open = look.size().x, lid = look.size().z;
+            if (lid < .03) { continue; }
+            Vec3 at = look.origin(), slant = look.x().scale(side).add(0, .42, 0).normalize(), high = slant.cross(act.ahead).normalize();
             ink.glowDisc(at, slant.scale(4.4), high.scale(2.6), open, 0x05020A, .95F);
             sliver(ink, at, slant, high, 2.5 * open, 2.0 * lid, 0x6A2AB0, 1);
             sliver(ink, at, slant, high, 2.0 * open, 1.3 * lid, 0xD8A8FF, 1);
@@ -980,12 +1026,13 @@ final class SecretView {
         int chimes = act.secret.blows(), struck = 0;
         for (int i = 0; i < chimes; i++) { if (act.since(i, age) >= 0) { struck = i + 1; } }
         double last = act.since(chimes - 1, age), since = struck == 0 ? 99 : act.since(struck - 1, age);
-        double grown = ease(age / 16), hour = struck == 0 ? 0 : struck - 1 + 1.12 * ease(since / 2.4) - .12 * step(2.4, 5, since);
+        NinthClip.Bone floor = act.bone("suelo"), tower = act.bone("torre");
+        // Blender turns them against the clock.
+        double grown = Math.min(1, floor.size().x), hour = -act.bone("minutero").angle() / (Math.PI / 6), slow = -act.bone("horario").angle() / (Math.PI / 6);
         float fade = (float) (1 - step(14, 30, last)), beat = (float) Math.exp(-since * .2);
-        dial(act, act.at.add(0, LIFT + .04, 0), act.right, act.ahead, act.secret.radius * grown, hour, struck, fade, beat, last, age);
+        dial(act, act.at.add(0, LIFT + .04, 0), floor.x(), floor.y(), true, act.secret.radius * floor.size().x, hour, slow, struck, fade, beat, last, age);
         // The same clock, standing over the far side.
-        Vec3 tower = act.spot(0, 9.5 * grown + .2 * Math.sin(age * .08), act.secret.radius + 1);
-        dial(act, tower, act.right, UP, 8.5 * grown, hour, struck, fade, beat, last, age);
+        dial(act, tower.origin(), tower.x(), tower.z(), false, 8.5 * tower.size().x, hour, slow, struck, fade, beat, last, age);
         for (int i = 0; i < 48; i++) {
             // The sand goes up as if time went backwards.
             double life = (age * .02 + noise(act.seed + i)) % 1;
@@ -996,7 +1043,7 @@ final class SecretView {
         shock(act.at, last, 24, act.secret.radius + 7, 0x7A5A22, 0xFFF4C8);
         if (last >= 0 && last < 16) {
             float glare = (float) (1 - last / 16);
-            halo(tower, 17 * ease(last / 4), 0xFFE9A8, glare);
+            halo(tower.origin(), 17 * ease(last / 4), 0xFFE9A8, glare);
             for (int i = 0; i < 12; i++) {
                 double angle = TURN * i / 12;
                 Vec3 from = act.polar(act.secret.radius * .9, angle, 0);
@@ -1006,10 +1053,9 @@ final class SecretView {
     }
 
     /** {@code right} and {@code up} are where three and twelve o'clock are. */
-    private static void dial(Act act, Vec3 center, Vec3 right, Vec3 up, double radius, double hour, int struck, float fade, float beat, double last, double age) {
+    private static void dial(Act act, Vec3 center, Vec3 right, Vec3 up, boolean floor, double radius, double hour, double slow, int struck, float fade, float beat, double last, double age) {
         if (radius < .2 || fade <= .01) { return; }
         Vec3 normal = right.cross(up), front = normal.dot(eye.subtract(center)) > 0 ? normal : normal.scale(-1);
-        boolean floor = up != UP;
         int sides = 48;
         for (int i = 0; i < sides; i++) {
             Vec3 a = hand(center, right, up, radius, 12.0 * i / sides), b = hand(center, right, up, radius, 12.0 * (i + 1) / sides);
@@ -1035,7 +1081,7 @@ final class SecretView {
         }
         // The long hand marks the chimes; the short one goes the other way, like the time it takes back.
         bar(center, right, up, front, radius * .74, hour, .62 * small, Blocks.GOLD_BLOCK.defaultBlockState(), act);
-        bar(center, right, up, front, radius * .46, 12 - hour * .5, .8 * small, Blocks.RAW_GOLD_BLOCK.defaultBlockState(), act);
+        bar(center, right, up, front, radius * .46, slow, .8 * small, Blocks.RAW_GOLD_BLOCK.defaultBlockState(), act);
         cube(center.add(front.scale(.4)), flat, Blocks.GOLD_BLOCK.defaultBlockState(), 1.5 * small, 1.5 * small, .8, LightTexture.FULL_BRIGHT);
         Vec3 edge = hand(over, right, up, radius * .74, hour);
         for (int i = 0; i < 6; i++) {
@@ -1084,8 +1130,9 @@ final class SecretView {
 
     private static void moon(Act act, double age) {
         int lands = act.secret.blow(0), breaks = act.secret.blow(1);
-        double size = 6.5, fall = Math.clamp(age / lands, 0, 1), broken = age - breaks, grown = ease(age / 14);
-        Vec3 center = act.at.add(0, age < lands ? 6 + 46 * (1 - Math.pow(fall, 2.3)) : 6 - 2.2 * ease((age - lands) / 6), 0);
+        NinthClip.Bone globe = act.bone("luna");
+        double size = 6.5, fall = Math.clamp(age / lands, 0, 1), broken = age - breaks;
+        Vec3 center = globe.origin(), swell = globe.size();
         warning(act, age, lands, act.color);
         if (age < lands) { pool(act, 4 + 10 * fall, 0x0A0514, (float) (.75 * fall)); }
         if (moon == null) {
@@ -1100,9 +1147,7 @@ final class SecretView {
                 }
             }
         }
-        double spin = Math.min(age, lands) * .02;
-        Vec3 x = new Vec3(Math.cos(spin), 0, Math.sin(spin));
-        Frame frame = Frame.of(center, x, UP);
+        Frame frame = Frame.of(globe);
         int lit = act.lit(10);
         if (broken < 40) {
             for (int i = 0; i < moon.size(); i++) {
@@ -1113,7 +1158,7 @@ final class SecretView {
                     crater |= mouth.distanceTo(cell) < 1.4 + 1.3 * noise(hole + 70);
                 }
                 BlockState rock = (crater ? noise(i) < .5 ? Blocks.TUFF : Blocks.ANDESITE : noise(i) < .12 ? Blocks.CALCITE : noise(i) < .2 ? Blocks.AMETHYST_BLOCK : Blocks.END_STONE).defaultBlockState();
-                if (broken < 0) { block(frame, rock, cell.x * grown, cell.y * grown, cell.z * grown, 1.02 * grown, lit); continue; }
+                if (broken < 0) { cube(frame.at(cell.x * swell.x, cell.y * swell.z, cell.z * swell.y), frame.turn, rock, 1.02 * swell.x, 1.02 * swell.z, 1.02 * swell.y, lit); continue; }
                 Vec3 from = frame.at(cell.x, cell.y, cell.z), way = from.subtract(center).normalize();
                 Vec3 at = AshFire.fall(from, way.multiply(1, .4, 1).scale(.25 + .45 * noise(i + 3)).add(0, .18 + .3 * noise(i + 5), 0), broken, .024);
                 double left = 1 - step(24, 40, broken);
@@ -1121,12 +1166,15 @@ final class SecretView {
             }
         }
         if (broken < 0) {
-            halo(center, 11.5 * grown, 0x8E5AC4, .55F);
+            halo(center, 11.5 * swell.x, 0x8E5AC4, .55F);
             for (int i = 0; i < 3; i++) {
-                double tilt = .5 + i * .9 + age * .015;
-                Vec3 u = new Vec3(Math.cos(tilt), .25 * (i - 1), Math.sin(tilt)).normalize(), v = u.cross(UP).normalize().add(0, .35 * (i - 1), 0).normalize();
-                ink.ring(center, u, v, (8.4 + i * 1.3) * grown, age * .05, 60, .3, 0x543078, .9F);
-                light.ring(center, u, v, (8.4 + i * 1.3) * grown, age * .05, 60, .22, 0xC79AF0, .9F);
+                NinthClip.Bone orbit = act.bone("orbita." + i);
+                double reach = (8.4 + i * 1.3) * orbit.size().x;
+                ink.ring(center, orbit.x(), orbit.y(), reach, 0, 60, .3, 0x543078, .9F);
+                light.ring(center, orbit.x(), orbit.y(), reach, 0, 60, .22, 0xC79AF0, .9F);
+                // A small moon of the moon, so that the turn is seen.
+                Vec3 pebble = ArcaneMesh.radial(center, orbit.x(), orbit.y(), reach, i * 2.1);
+                cube(pebble, Frame.of(orbit).turn, Blocks.AMETHYST_BLOCK.defaultBlockState(), .9 * swell.x, .9 * swell.x, .9 * swell.x, LightTexture.FULL_BRIGHT);
             }
         }
         for (int i = 0; i < 6 && age < lands; i++) {

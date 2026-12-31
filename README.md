@@ -110,6 +110,8 @@ Las páginas prohibidas no son las [páginas selladas](#páginas-selladas-formas
 
 El catálogo, con el alcance y los tiempos de cada técnica, está en `secret/Secret.java`; lo que hacen, en `magic/SecretArts.java`, y cómo se ven, en `client/vfx/SecretView.java`. `scripts/secret_assets.py` genera los íconos, los modelos, las recetas y los textos.
 
+Las animaciones están hechas en Blender, salvo la de Realidad Partida: `blender/novena.py` mueve las criaturas y las piezas grandes (`assets/arcane_grimoires/ninth/`) y `blender/novena_gestos.py`, el cuerpo del que lanza (`player_animations/ninth_*`). [blender/README.md](blender/README.md) explica cómo retocarlas.
+
 ### Realidad Partida, la de Vacío Estelar
 
 **Realidad Partida** no ocupa ninguna de las ocho casillas ni aparece en el códice hasta que se aprende. La enseña el **Corazón de la Ruptura** (`arcane_grimoires:rift_heart`): con Vacío Estelar vinculado, el clic derecho lo consume y el portador conserva la técnica para siempre, incluso si después cambia de grimorio y vuelve.

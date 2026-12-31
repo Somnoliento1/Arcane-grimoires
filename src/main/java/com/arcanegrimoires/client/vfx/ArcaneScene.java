@@ -435,6 +435,7 @@ public final class ArcaneScene {
             } else {
                 avatar.cast = view;
                 TideGestures.cast(world, packet.player(), shape, tick);
+                SecretView.drop(packet.player(), null, 3);
                 if (CrimsonScene.draws(shape)) {
                     CrimsonScene.gesture(packet.player(), shape);
                     return;
