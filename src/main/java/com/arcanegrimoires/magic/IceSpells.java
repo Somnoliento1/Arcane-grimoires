@@ -55,9 +55,11 @@ public final class IceSpells {
     }
 
     static void chill(Cast c, net.minecraft.world.entity.LivingEntity hit, int ticks, boolean freeze) {
+        if (hit instanceof net.minecraft.server.level.ServerPlayer p &&
+                com.arcanegrimoires.data.GrimoireHolder.of(p).fullBond("eternal_winter")) return;
         hit.setTicksFrozen(Math.max(hit.getTicksFrozen(), 140));
         c.effect(hit, MobEffects.MOVEMENT_SLOWDOWN, ticks, freeze ? 6 : 2);
-        if (freeze) { SpellEffects.mark(hit, SpellEffects.Mark.FROZEN, ticks); }
+        if (freeze) { SpellEffects.mark(hit, SpellEffects.Mark.FROZEN, Math.max(1,Math.round(ticks*c.bondPower))); }
         ElementalCombos.touch(c, hit);
     }
 

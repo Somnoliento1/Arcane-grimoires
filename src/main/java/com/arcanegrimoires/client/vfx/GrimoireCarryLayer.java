@@ -1,5 +1,6 @@
 package com.arcanegrimoires.client.vfx;
 
+import com.arcanegrimoires.magic.BoundSpirit;
 import com.arcanegrimoires.magic.ThornBeast;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** Dimensional rifts and autonomous shoulder levitation, never attached to a hand. */
+/** Dimensional rifts, shoulder levitation and the temporary hand pose for spirit projection. */
 public final class GrimoireCarryLayer {
     private static final float HOVER_BOB=.028F;
     private static boolean firstPerson;
@@ -46,6 +47,13 @@ public final class GrimoireCarryLayer {
     }
 
     static void tick(ArcaneScene.Avatar avatar,AbstractClientPlayer player){
+        if (avatar.spirit != null && (avatar.spirit.isRemoved() || avatar.spirit.level()!=player.level()))
+            avatar.spirit = null;
+        if (avatar.open && avatar.spirit == null) {
+            for (var s : player.level().getEntitiesOfClass(BoundSpirit.class,player.getBoundingBox().inflate(3))) {
+                if (s.ownerId() == player.getId()) { avatar.spirit = s; break; }
+            }
+        }
         avatar.oldVisibility=avatar.visibility;
         avatar.visibility=Mth.lerp(.28F,avatar.visibility,avatar.open?1:0);
         boolean casting=ArcaneScene.carryCasting(player,avatar);
@@ -89,6 +97,23 @@ public final class GrimoireCarryLayer {
         Vector3f value=local.last().pose().transformPosition(new Vector3f(x,y,z));
         return new Vec3(value.x,value.y,value.z);
     }
+    private static float projection(ArcaneScene.Avatar avatar, GrimoireCarry carry, float partial) {
+        var s = avatar.spirit;
+        if (s == null || !s.bookId().equals(carry.book.id)) return 0;
+        float t = s.age(partial);
+        return switch (s.mood()) {
+            case APPEAR -> BoundSpirit.smooth(t/5)*(1-BoundSpirit.smooth((t-9)/13));
+            case RETURN -> BoundSpirit.smooth(t/5)*(1-BoundSpirit.smooth((t-6)/3));
+            default -> 0;
+        };
+    }
+
+    private static float opening(ArcaneScene.Avatar avatar, GrimoireCarry.Frame frame, float summon, float partial) {
+        if(summon<=0 || avatar.spirit.mood()!=BoundSpirit.Mood.APPEAR) return frame.opening();
+        // Fan the pages open even if this book was already hovering.
+        float t=avatar.spirit.age(partial);
+        return frame.opening()*(1-.60F*BoundSpirit.smooth(t/3)*(1-BoundSpirit.smooth((t-3)/5)));
+    }
     private static float page(GrimoireCarry.Frame f,boolean cast,float age,int lane){
         return cast?.97F*Mth.sin(age*.34F+lane*.9F):.92F+.04F*Mth.sin(age*.065F+lane);
     }
@@ -123,7 +148,12 @@ public final class GrimoireCarryLayer {
             Vec3 portal=point(model.body,side*(x+.12F),y-.025F,.14F);
             drawRift(stack,buffers,portal,torso,.77F,carry,frame,age+lane*17F);
             if(frame.presence()<.005F)continue;
+            float summon=projection(avatar,carry,partial);
             Vec3 center=portal.lerp(shoulder,frame.travel());
+            if(summon>0) {
+                Vec3 hand=point(lane==0?model.leftArm:model.rightArm,side*.21F,.58F,-.48F);
+                center=center.lerp(hand,summon);
+            }
             var relative=stack.last().pose().transformPosition(new Vector3f((float)center.x,(float)center.y,(float)center.z));
             var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             carry.renderedWorld=camera.add(relative.x,relative.y,relative.z);carry.renderedAt=player.tickCount;
@@ -136,8 +166,10 @@ public final class GrimoireCarryLayer {
             if(transformed)stack.scale(bookWidthCorrection,bookHeightCorrection,bookWidthCorrection);
             stack.mulPose(closed.slerp(open,frame.travel()));
             float size=frame.scale();stack.scale(size,size,size);
-            ArcaneBookArt.centered(stack,buffers,carry.book,frame.opening(),
-                    page(frame,casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),light,carry.awake(partial),carry.energy(partial));
+            ArcaneBookArt.centered(stack,buffers,carry.book,opening(avatar,frame,summon,partial),
+                    page(frame,summon>0||casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),
+                    summon>0?LightTexture.FULL_BRIGHT:light,
+                    Math.max(carry.awake(partial),summon),Math.max(carry.energy(partial),summon));
             stack.popPose();
         }
     }
@@ -177,14 +209,16 @@ public final class GrimoireCarryLayer {
             Vec3 portal=new Vec3(side*(lateral+.045F),targetY+.025F,-depth-.16F);
             drawRift(stack,buffers,portal,new Quaternionf(),.48F,c,frame,age+lane*17F);
             if(frame.presence()<.005F)continue;
-            Vec3 pos=portal.lerp(shoulder,frame.travel());
+            float summon=projection(avatar,c,partial);
+            Vec3 pos=portal.lerp(shoulder,frame.travel()).add(-side*.15*summon,.12*summon,.07*summon);
             var closed=new Quaternionf().rotationZ(Mth.PI).rotateY(-side*.12F);
             // Upright pages, leaning back and turned towards the eye, with room for what floats around.
             var open=new Quaternionf().rotationY(-side*.42F).rotateX(-.34F).rotateZ(Mth.PI);
             stack.pushPose();stack.translate(pos.x,pos.y,pos.z);
             stack.mulPose(closed.slerp(open,frame.travel()));stack.scale(size,size,size);
-            ArcaneBookArt.centered(stack,buffers,c.book,frame.opening(),page(frame,casting&&avatar.cast.book==c.book,age,lane),
-                    age,frame.presence(),LightTexture.FULL_BRIGHT,c.awake(partial),c.energy(partial));
+            ArcaneBookArt.centered(stack,buffers,c.book,opening(avatar,frame,summon,partial),page(frame,summon>0||casting&&avatar.cast.book==c.book,age,lane),
+                    age,frame.presence(),LightTexture.FULL_BRIGHT,
+                    Math.max(c.awake(partial),summon),Math.max(c.energy(partial),summon));
             stack.popPose();
         }
     }

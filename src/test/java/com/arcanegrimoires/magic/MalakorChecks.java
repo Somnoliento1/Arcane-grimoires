@@ -53,7 +53,7 @@ public final class MalakorChecks {
             if(gauntletRoll(b)) gloves++;
             if(sealRoll(a) && gauntletRoll(b)) both++;
         }
-        if(seals!=6000 || gloves!=3000 || both!=1800) throw new AssertionError("Personal loot odds");
+        if(seals!=10000 || gloves!=4500 || both!=4500) throw new AssertionError("Personal loot odds");
         var msg=new com.arcanegrimoires.net.MalakorCapture(4,8,32,new Vec3(1,2,3),new Vec3(1,2,13));
         var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),net.minecraft.core.RegistryAccess.EMPTY);
         try {

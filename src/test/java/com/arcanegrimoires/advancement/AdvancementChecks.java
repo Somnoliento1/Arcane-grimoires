@@ -26,6 +26,15 @@ public final class AdvancementChecks {
     public static void verify() throws IOException {
         verifyConditions();
         verifyTree();
+        Path data = Path.of("src/main/resources/data/arcane_grimoires");
+        for (String name : List.of("essence_extractor", "essence_cookie", "runic_bun", "essence_nectar", "astral_tart", "primordial_ambrosia")) {
+            var unlock = json(data.resolve("advancement/recipes/misc/" + name + ".json"));
+            var recipe = json(data.resolve("recipe/" + name + ".json"));
+            String id = ArcaneGrimoires.ID + ":" + name;
+            check(unlock.get("parent").getAsString().equals("minecraft:recipes/root"), name);
+            check(unlock.getAsJsonObject("rewards").getAsJsonArray("recipes").get(0).getAsString().equals(id), name);
+            check(recipe.getAsJsonObject("result").get("id").getAsString().equals(id), name);
+        }
     }
 
     private static void verifyConditions() {
@@ -64,7 +73,7 @@ public final class AdvancementChecks {
         var deeds = EnumSet.noneOf(Deed.class);
         var folder = Path.of("src/main/resources/data/arcane_grimoires/advancement");
         try (var files = Files.list(folder)) {
-            for (Path file : files.toList()) { tree.put(file.getFileName().toString().replace(".json", ""), json(file)); }
+            for (Path file : files.filter(Files::isRegularFile).toList()) { tree.put(file.getFileName().toString().replace(".json", ""), json(file)); }
         }
         for (var entry : tree.entrySet()) {
             String name = entry.getKey();

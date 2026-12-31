@@ -226,7 +226,7 @@ public final class EdenGarden {
         boolean triggered = age >= INVOCATION && tendFlora(age);
         if (age >= INVOCATION && age % HUNT == 0) hunt();
         if (age >= INVOCATION && (age - INVOCATION) % 20 == 0) {
-            cast.allies(center, RADIUS).forEach(ally -> ally.heal(4));
+            cast.allies(center, RADIUS).forEach(ally -> ally.heal((4) * cast.bondPower));
         }
         if (triggered || age % 20 == 0 || age == INVOCATION) sync(age);
         return true;

@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:arcane_essence"
+    },
+    {
+      "item": "arcane_grimoires:high_magic_stone"
+    },
+    {
+      "item": "minecraft:pumpkin_pie"
+    }
+  ],
+  "result": {
+    "id": "arcane_grimoires:astral_tart",
+    "count": 1
+  }
+}

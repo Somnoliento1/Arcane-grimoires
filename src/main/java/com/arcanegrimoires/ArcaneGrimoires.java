@@ -49,6 +49,7 @@ public final class ArcaneGrimoires implements ModInitializer {
         com.arcanegrimoires.experimental.WyvernContent.register();
         com.arcanegrimoires.metallurgy.Metallurgy.register();
         com.arcanegrimoires.worldgen.CampLootItems.register();
+        com.arcanegrimoires.worldgen.EssenceExtractor.register();
         com.arcanegrimoires.boss.SaberChallenge.register();
         com.arcanegrimoires.duel.Duels.register();
         com.arcanegrimoires.mob.ArcaneMobs.register();
@@ -121,6 +122,8 @@ public final class ArcaneGrimoires implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(MagicRuntime::tickWorld);
         ServerTickEvents.END_SERVER_TICK.register(server -> server.getPlayerList().getPlayers().forEach(ArcaneNetwork::tick));
         ServerLifecycleEvents.SERVER_STOPPING.register(MagicRuntime::stop);
+        com.arcanegrimoires.magic.SpiritAffinity.register();
+        com.arcanegrimoires.magic.BookUtility.register();
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(MagicRuntime::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(SpellEffects::afterDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(ThornBeast::afterDamage);

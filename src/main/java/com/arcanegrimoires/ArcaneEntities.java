@@ -3,6 +3,7 @@ package com.arcanegrimoires;
 import com.arcanegrimoires.ritual.GrimoireRitualEntity;
 import com.arcanegrimoires.boss.SaberBossEntity;
 import com.arcanegrimoires.magic.ShadowEcho;
+import com.arcanegrimoires.magic.BoundSpirit;
 import com.arcanegrimoires.magic.CarnivorousPlantEntity;
 import com.arcanegrimoires.mob.GnomeEngineerEntity;
 import com.arcanegrimoires.mob.HornedYetiEntity;
@@ -81,6 +82,10 @@ public final class ArcaneEntities {
                     .sized(1.05F,.20F).noSummon().clientTrackingRange(12).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":surf_board"));
 
+    public static final EntityType<BoundSpirit> SPIRIT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("bound_spirit"), EntityType.Builder.<BoundSpirit>of(BoundSpirit::new, MobCategory.MISC)
+                    .sized(.58F, .62F).noSave().noSummon().clientTrackingRange(8).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":bound_spirit"));
     public static final EntityType<CarnivorousPlantEntity> CARNIVOROUS_PLANT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("carnivorous_plant"), EntityType.Builder.<CarnivorousPlantEntity>of(CarnivorousPlantEntity::new, MobCategory.MISC)
                     .sized(1.68F, 2).noSave().noSummon().clientTrackingRange(12).updateInterval(1)

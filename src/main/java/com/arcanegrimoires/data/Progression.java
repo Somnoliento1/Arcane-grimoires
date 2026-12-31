@@ -16,12 +16,39 @@ public final class Progression {
     public int active;
     public int level = 1;
     public int xp;
+    private record Rank(int level, int xp) {}
+    private final java.util.Map<String, Rank> ranks = new java.util.HashMap<>();
+
+    private final java.util.Map<String, SpiritBond> bonds = new java.util.HashMap<>();
+    public SpiritBond bond(String id) { return bonds.computeIfAbsent(id, key -> SpiritBond.random()); }
+    public SpiritBond bond() { return bond(activeBook().id); }
+    public boolean fullBond(String id) {
+        return assigned() && !binding && activeBook().id.equals(id) && bond().full();
+    }
+
+    private void rememberRank() {
+        if (assigned()) ranks.put(activeBook().id, new Rank(level, xp));
+    }
+
+    public void swapBook() {
+        if (!dual()) return;
+        rememberRank();
+        active = 1 - active;
+        Rank rank = ranks.getOrDefault(activeBook().id, new Rank(1, 0));
+        level = rank.level();
+        xp = rank.xp();
+    }
     public int mana = MAX_MANA;
     /** Mask of the rings and amulets worn, kept by {@link com.arcanegrimoires.charm.CharmSlots}. */
     private int charms;
     private float spareMana;
     public boolean binding;
     public boolean manifested;
+    // Ephemeral, never copied to saved progression.
+    public int spiritId, spiritCast;
+    public boolean playmate;
+    public net.minecraft.world.phys.Vec3 retreatOrigin;
+    public double retreatDistance;
     /** Reserved for the Phantasmal Steel affinity progression. */
     public boolean phantomSteelMaxAffinity;
     /** 0 = both bound books; 1/2 = the last successfully cast book, not merely the selected HUD tab. */
@@ -66,6 +93,7 @@ public final class Progression {
     }
 
     public void focusCast(AbstractGrimoire book) {
+        if (spiritId != 0 && book != null && book == activeBook()) spiritCast++;
         if (!manifested || !dual() || book == null) return;
         if (book.id.equals(first)) manifestFocus = 1;
         else if (book.id.equals(second)) manifestFocus = 2;
@@ -77,12 +105,21 @@ public final class Progression {
     }
 
     public void choose(Grimoires.Selection selection) {
+        rememberRank();
         String previousFirst = first;
         String previousSecond = second;
         int[] previousCooldowns = cooldowns.clone();
         first = selection.first().id;
         second = selection.second() == null ? "" : selection.second().id;
         active = 0;
+        // Preserve the ritual's existing transfer to a new primary, and restore known books by ID.
+        bond(first);
+        if (dual()) bond(second);
+        Rank primary = ranks.getOrDefault(first, new Rank(level, xp));
+        ranks.put(first, primary);
+        level = primary.level();
+        xp = primary.xp();
+        if (dual()) ranks.putIfAbsent(second, new Rank(1, 0));
         Arrays.fill(cooldowns, 0);
         retainCooldowns(first, 0, previousFirst, previousSecond, previousCooldowns);
         if (dual()) { retainCooldowns(second, 8, previousFirst, previousSecond, previousCooldowns); }
@@ -149,6 +186,13 @@ public final class Progression {
         CompoundTag layouts = new CompoundTag();
         sets.forEach((id, layout) -> layouts.putLong(id, layout.packed()));
         tag.put("spell_sets", layouts);
+        rememberRank();
+        CompoundTag savedRanks = new CompoundTag();
+        ranks.forEach((id, rank) -> savedRanks.putIntArray(id, new int[]{rank.level(), rank.xp()}));
+        tag.put("book_ranks", savedRanks);
+        CompoundTag savedBonds = new CompoundTag();
+        bonds.forEach((id,bond) -> savedBonds.put(id,bond.save()));
+        tag.put("spirit_bonds", savedBonds);
         tag.putInt("grimoire_level", level);
         tag.putInt("grimoire_xp", xp);
         tag.putInt("mana_current", mana);
@@ -186,6 +230,24 @@ public final class Progression {
         active = dual() && tag.getInt("active_grimoire") == 1 ? 1 : 0;
         level = Mth.clamp(tag.getInt("grimoire_level"), 1, MAX_LEVEL);
         xp = level < MAX_LEVEL ? Mth.clamp(tag.getInt("grimoire_xp"), 0, nextLevelXp(level) - 1) : 0;
+        ranks.clear();
+        bonds.clear();
+        var savedBonds = tag.getCompound("spirit_bonds");
+        for (var book : Grimoires.ALL) {
+            if (savedBonds.contains(book.id)) bonds.put(book.id,SpiritBond.load(savedBonds.getCompound(book.id)));
+        }
+        if (assigned()) bond(first);
+        if (dual()) bond(second);
+        CompoundTag savedRanks = tag.getCompound("book_ranks");
+        for (var book : Grimoires.ALL) {
+            int[] pair = savedRanks.getIntArray(book.id);
+            if (pair.length != 2) continue;
+            int lv = Mth.clamp(pair[0], 1, MAX_LEVEL);
+            ranks.put(book.id, new Rank(lv, lv == MAX_LEVEL ? 0 : Mth.clamp(pair[1], 0, nextLevelXp(lv)-1)));
+        }
+        // Legacy saves shared both books' progress. Preserve earned unlocks on both.
+        if (assigned()) ranks.putIfAbsent(first, new Rank(level, xp));
+        if (dual()) ranks.putIfAbsent(second, new Rank(level, xp));
         int savedMax = Mth.clamp(tag.getInt("mana_max"), MAX_MANA, 397);
         int savedMana = tag.contains("mana_current") ? Mth.clamp(tag.getInt("mana_current"), 0, savedMax) : savedMax;
         mana = (savedMana * maxMana() + savedMax / 2) / savedMax;

@@ -134,6 +134,7 @@ public final class ElementalCombos {
 
     private static void announce(Cast cast, Combo combo, UUID other) {
         ServerPlayer friend = cast.player.getUUID().equals(other) ? null : cast.level.getServer().getPlayerList().getPlayer(other);
+        com.arcanegrimoires.data.GrimoireHolder.of(cast.player).bond(cast.book.id).combo();
         Advancements.done(cast.player, Deed.COMBO);
         if (friend == null) {
             ArcaneNetwork.tell(cast.player, "message.arcane_grimoires.combo", combo.title());

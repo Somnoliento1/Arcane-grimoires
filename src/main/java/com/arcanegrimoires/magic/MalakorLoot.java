@@ -47,6 +47,7 @@ public final class MalakorLoot {
 
     static void award(ServerLevel world,Vec3 at,java.util.UUID id){
         var winner=world.getServer().getPlayerList().getPlayer(id);
+        SpiritAffinity.malakorVictory(winner);
         deliver(world,at,id,winner,STONE);
         if(MalakorMoves.sealRoll(world.random.nextInt(100))) deliver(world,at,id,winner,SEAL);
         if(MalakorMoves.gauntletRoll(world.random.nextInt(100))) deliver(world,at,id,winner,GAUNTLET);

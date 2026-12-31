@@ -10,8 +10,8 @@ public final class MalakorMoves {
     public static final int PATTERN=3, SURPRISE=4, RAIN=5, CUTS=6, FURY=7, COPIES=8, DESCENT=9, ECHO=10, DEFEAT=11;
     public static final int COLOSSAL_X=12;
     public static final int HEALTH=1100, DEATH_TICKS=50;
-    static boolean sealRoll(int roll){return roll<60;}
-    static boolean gauntletRoll(int roll){return roll<30;}
+    static boolean sealRoll(int roll){return roll<100;}
+    static boolean gauntletRoll(int roll){return roll<45;}
     static float scale(int players){return 1f+.10f*Math.max(0,players-1);}
     static float rescale(float health,float oldMax,float newMax){return health/oldMax*newMax;}
     public static float damage(float base,boolean frenzy){return base*1.35f*(frenzy?1.25f:1f);}
