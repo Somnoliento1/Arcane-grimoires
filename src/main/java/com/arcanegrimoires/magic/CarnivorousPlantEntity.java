@@ -303,7 +303,7 @@ public final class CarnivorousPlantEntity extends Entity implements GeoEntity {
         for (LivingEntity target : targets(level)) {
             if (size != Size.GIANT && !target.getUUID().equals(victim)) continue;
             Vec3 direction = target.position().subtract(position()).multiply(1, 0, 1).normalize();
-            if (direction.dot(forward) < -.05 || !target.hurt(source, gardenCast.scaledDamage(size.damage))) continue;
+            if (direction.dot(forward) < -.05 || !Cast.spellHit(gardenCast.player, gardenCast.book.id, target, source, gardenCast.scaledDamage(size.damage))) continue;
             MagicRuntime.pin(caster, target, size.root);
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 60), caster);
             fed = true;

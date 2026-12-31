@@ -1,6 +1,7 @@
 package com.arcanegrimoires;
 
 import com.arcanegrimoires.book.Grimoires;
+import com.arcanegrimoires.magic.SpiritGestures;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import software.bernie.geckolib.loading.json.raw.Model;
@@ -30,11 +31,40 @@ final class BoundSpiritChecks {
     }
 
     static void verify() throws IOException {
+        try (var stream = resource("textures/entity/spirits_bubbles.png")) {
+            var sheet = ImageIO.read(stream);
+            if (sheet.getWidth()!=128 || sheet.getHeight()!=128) throw new AssertionError("bubble atlas");
+            var unique = new java.util.HashSet<Integer>();
+            for (int i=0; i<14; i++) {
+                int[] tile = sheet.getRGB(i%4*32,i/4*32,32,32,null,0,32);
+                if (tile[0]!=0 || tile[16*32+16]==0 || !unique.add(java.util.Arrays.hashCode(tile)))
+                    throw new AssertionError("bubble "+i);
+            }
+        }
+        if (SpiritGestures.STILL != 200 || SpiritGestures.PET != 22) throw new AssertionError("gesture timing");
+        for (int sign : new int[]{-1,1}) {
+            if (SpiritGestures.slipDirection(sign*32)!=0 || SpiritGestures.slipDirection(sign*32.01F)!=sign)
+                throw new AssertionError("perch limit");
+        }
+        int taps = 0;
+        for (int i=0; i<=SpiritGestures.PET; i++) {
+            if (SpiritGestures.tap(i) == 1 && SpiritGestures.reach(i) == 1) taps++;
+        }
+        if (taps != 3) throw new AssertionError("pat count");
         var gson = KeyFramesAdapter.GEO_GSON;
         var factory = new BakedModelFactory.Builtin();
         for (var book : Grimoires.ALL) {
-            var raw = gson.fromJson(json("geo/spirits/"+book.id+".geo.json"), Model.class);
+            var geo = json("geo/spirits/"+book.id+".geo.json");
+            var raw = gson.fromJson(geo, Model.class);
+            float sole = Float.POSITIVE_INFINITY;
+            for (var entry : geo.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones")) {
+                var cubes = entry.getAsJsonObject().getAsJsonArray("cubes");
+                if (cubes != null) for (var cube : cubes)
+                    sole = Math.min(sole,cube.getAsJsonObject().getAsJsonArray("origin").get(1).getAsFloat());
+            }
+            if (sole != SpiritGestures.sole(book.id)) throw new AssertionError("perch height "+book.id);
             var model = factory.constructGeoModel(GeometryTree.fromModel(raw));
+            model.getBone("sleep_lids").orElseThrow();
             var clips = gson.fromJson(json("animations/spirits/"+book.id+".animation.json").get("animations"),
                     BakedAnimations.class).animations();
             if (!clips.keySet().equals(Set.of("idle","walk"))) throw new AssertionError(book.id);

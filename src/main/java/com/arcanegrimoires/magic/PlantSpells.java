@@ -64,7 +64,7 @@ public final class PlantSpells {
                     && !source.is(net.minecraft.world.damagesource.DamageTypes.THORNS)) {
                 c.later(1, age -> {
                     if (c.enemy(attacker) && attacker.level() == c.level) {
-                        attacker.hurt(c.level.damageSources().thorns(c.player), amount * 0.30F);
+                        Cast.spellHit(c.player, c.book.id, attacker, c.level.damageSources().thorns(c.player), amount * 0.30F);
                         c.fx(attacker.getEyePosition(), 7);
                         c.particles(leaves, c.player.position().add(0, 1.35, 0), 12, .36, .045);
                     }

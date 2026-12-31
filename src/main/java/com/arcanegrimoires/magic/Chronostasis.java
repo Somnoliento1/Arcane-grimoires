@@ -434,7 +434,7 @@ public final class Chronostasis {
             Vec3 velocity = target.getDeltaMovement();
             if (debt.damage > 0) {
                 target.invulnerableTime = 0;
-                target.hurt(debt.source, cast.scaledDamage(debt.damage));
+                Cast.spellHit(cast.player, cast.book.id, target, debt.source, cast.scaledDamage(debt.damage));
             }
             if (debt.push.lengthSqr() > 0 && target.isAlive()) {
                 target.setDeltaMovement(velocity.add(debt.push));

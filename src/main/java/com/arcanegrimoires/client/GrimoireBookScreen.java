@@ -34,7 +34,20 @@ final class GrimoireBookScreen extends Screen {
     private static final int CRIMSON = 0xFF7A1022;
     private PaperButton form;
     private int left, top, panelWidth, panelHeight, half;
-    private PaperButton channelToggle, utility;
+    private PaperButton channelToggle, utility, ninth;
+    private boolean spiritPage, showSecret, optionsOpen;
+    private PaperButton menu, controls, swap;
+    private com.arcanegrimoires.magic.BoundSpirit portrait;
+
+    private void tab(boolean spirit) {
+        if (spiritPage == spirit) return;
+        spiritPage = spirit;
+        rebuildWidgets();
+    }
+
+    private static Component label(String name, Object... args) {
+        return Component.translatable("care.arcane_grimoires." + name, args);
+    }
     private ArcaneNetwork.State lastState;
     private int lastSelection = -1;
 
@@ -45,17 +58,29 @@ final class GrimoireBookScreen extends Screen {
     @Override
     protected void init() {
         panelWidth = Math.min(420, width - 16);
-        panelHeight = Math.min(215, height - 12);
+        panelHeight = Math.min(215, height - 38);
         half = panelWidth / 2;
         left = (width - panelWidth) / 2;
-        top = (height - panelHeight) / 2;
+        top = (height - panelHeight + 18) / 2;
+        addRenderableWidget(new PaperButton(left + 4, top - 18, half - 6, 16, label("book"),
+                () -> tab(false), () -> !spiritPage));
+        addRenderableWidget(new PaperButton(left + half + 2, top - 18, half - 6, 16, label("spirit"),
+                () -> tab(true), () -> spiritPage));
+        lastState = null;
+        if (spiritPage) {
+            utility = addRenderableWidget(new PaperButton(left + half + 12, top + panelHeight - 27, panelWidth - half - 24, 16, Component.empty(),
+                    () -> ArcaneClient.send(ArcaneNetwork.UTILITY_TOGGLE, ArcaneClient.state.active()),
+                    () -> ArcaneClient.state != null && ArcaneClient.state.utilityEnabled() && ArcaneClient.state.affinity()>=com.arcanegrimoires.data.SpiritBond.UTILITY));
+            refreshKeys();
+            return;
+        }
 
         int start = left + 9, span = half - 19, row = top + panelHeight - 87;
         for (int i = 0; i < levels.length; i++) {
             int index = i;
             levels[i] = addRenderableWidget(new PaperButton(start + i * span / 8, row, span / 8 - 1, 15,
                     Component.literal(Integer.toString(Spell.REQUIRED_LEVELS[i])),
-                    () -> ArcaneClient.selected = index, () -> ArcaneClient.selected == index));
+                    () -> { showSecret = false; ArcaneClient.selected = index; }, () -> !showSecret && ArcaneClient.selected == index));
         }
         int header = Math.min(43, span / 3);
         int cell = (span - header) / 4;
@@ -74,9 +99,8 @@ final class GrimoireBookScreen extends Screen {
                         () -> ArcaneClient.state.sets().at(index) == ArcaneClient.selected));
             }
         }
-        utility = addRenderableWidget(new PaperButton(start + span - 68, row - 29, 68, 14, Component.empty(),
-                () -> ArcaneClient.send(ArcaneNetwork.UTILITY_TOGGLE, ArcaneClient.state.active()),
-                () -> ArcaneClient.state != null && ArcaneClient.state.utilityEnabled() && ArcaneClient.state.affinity()>=com.arcanegrimoires.data.SpiritBond.UTILITY));
+        ninth = addRenderableWidget(new PaperButton(start, row - 30, span, 14, Component.empty(),
+                () -> showSecret = !showSecret, () -> showSecret));
         lastState = null;
         int bottom = top + panelHeight - 21;
         var nodes = new PaperButton(left + 9, bottom, half - 20, 13, ChannelHud.label(),
@@ -84,14 +108,20 @@ final class GrimoireBookScreen extends Screen {
         nodes.setTooltip(Tooltip.create(Component.translatable("gui.arcane_grimoires.nodes.hint")));
         addRenderableWidget(nodes);
         channelToggle = nodes;
-        var controls = new PaperButton(left + panelWidth - 68, bottom, 58, 13, Component.translatable("gui.arcane_grimoires.controls"),
-                () -> minecraft.setScreen(new KeyBindsScreen(this, minecraft.options)), () -> false);
-        addRenderableWidget(controls);
-        if (ArcaneClient.state != null && !ArcaneClient.state.second().isEmpty()) {
-            var swap = new PaperButton(left + half + 11, bottom, Math.min(71, half - 82), 13, Component.translatable("gui.arcane_grimoires.switch"),
-                    () -> ArcaneClient.send(ArcaneNetwork.SWAP, 0), () -> false);
-            if (swap.getWidth() >= 38) { addRenderableWidget(swap); }
-        }
+        // Keep secondary controls behind the book title, leaving the technique page clear.
+        menu = addRenderableWidget(new PaperButton(left+10,top+9,half-21,13,Component.empty(),
+                () -> optionsOpen = !optionsOpen, () -> optionsOpen));
+        int optionsWidth = half-21;
+        boolean dual = ArcaneClient.state != null && !ArcaneClient.state.second().isEmpty();
+        int controlsWidth = dual ? optionsWidth/2-1 : optionsWidth;
+        controls = addRenderableWidget(new PaperButton(left+10,top+41,controlsWidth,15,
+                Component.translatable("gui.arcane_grimoires.controls"),
+                () -> minecraft.setScreen(new KeyBindsScreen(this,minecraft.options)), () -> false));
+        controls.visible = optionsOpen;
+        swap = dual ? addRenderableWidget(new PaperButton(left+11+optionsWidth/2,top+41,controlsWidth,15,
+                Component.translatable("gui.arcane_grimoires.switch"),
+                () -> ArcaneClient.send(ArcaneNetwork.SWAP,0), () -> false)) : null;
+        if (swap!=null) swap.visible=optionsOpen;
         form = new PaperButton(left + panelWidth - 13 - 76, top + 11, 76, 13, Component.empty(),
                 () -> ArcaneClient.send(ArcaneNetwork.PAGE, 0), () -> stage() == PageLedger.Stage.FORBIDDEN);
         form.setTooltip(Tooltip.create(Component.translatable("gui.arcane_grimoires.page.toggle")));
@@ -110,7 +140,7 @@ final class GrimoireBookScreen extends Screen {
     }
 
     private void refreshForm() {
-        form.visible = stage() == PageLedger.Stage.ORIGINAL || stage() == PageLedger.Stage.FORBIDDEN;
+        form.visible = !showSecret && (stage() == PageLedger.Stage.ORIGINAL || stage() == PageLedger.Stage.FORBIDDEN);
         form.setMessage(Component.translatable("gui.arcane_grimoires.page." + (stage() == PageLedger.Stage.FORBIDDEN ? "forbidden" : "original")));
     }
 
@@ -123,16 +153,27 @@ final class GrimoireBookScreen extends Screen {
     }
 
     private void refreshKeys() {
-        channelToggle.setMessage(ChannelHud.label());
+        if (!spiritPage) channelToggle.setMessage(ChannelHud.label());
         var state = ArcaneClient.state;
         var book = ArcaneClient.activeBook();
         int selected = ArcaneClient.selected;
         if (state == null || book == null || (state == lastState && selected == lastSelection)) return;
         lastState = state;
-        utility.setMessage(Component.translatable("utility.arcane_grimoires."+(state.utilityEnabled()?"on":"off")));
-        var hintText = Component.translatable("utility.arcane_grimoires."+book.id+".desc");
-        utility.setTooltip(Tooltip.create(hintText.append("\n").append(Component.translatable(
-                state.affinity()<com.arcanegrimoires.data.SpiritBond.UTILITY ? "utility.arcane_grimoires.paused" : "utility.arcane_grimoires.threshold"))));
+        if (spiritPage) {
+            utility.setMessage(Component.translatable("utility.arcane_grimoires."+(state.utilityEnabled()?"on":"off")));
+            var hintText = Component.translatable("utility.arcane_grimoires."+book.id+".desc");
+            utility.setTooltip(Tooltip.create(hintText.append("\n").append(Component.translatable(
+                    state.affinity()<com.arcanegrimoires.data.SpiritBond.UTILITY ? "utility.arcane_grimoires.paused" : "utility.arcane_grimoires.threshold"))));
+            lastSelection = selected;
+            return;
+        }
+        var secret = com.arcanegrimoires.secret.Secret.of(book);
+        menu.setMessage(label("title", book.title()));
+        var options = label("options").copy();
+        if (state.level() == Progression.MAX_LEVEL)
+            options.append("\n").append(goal(book,state)).append("\n").append(duel(book,state));
+        menu.setTooltip(Tooltip.create(options));
+        ninth.setMessage(label("ninth", ArcaneClient.knowsSecret() ? secret.title() : "???"));
         lastSelection = selected;
         for (int i = 0; i < slots.length; i++) {
             int spell = state.sets().at(i);
@@ -160,7 +201,8 @@ final class GrimoireBookScreen extends Screen {
             ArcaneClient.send(ArcaneNetwork.TOGGLE_SET, 0);
             return true;
         }
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_8) {
+        if (!spiritPage && key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_8) {
+            showSecret = false;
             ArcaneClient.selected = key - GLFW.GLFW_KEY_1;
             return true;
         }
@@ -179,16 +221,21 @@ final class GrimoireBookScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         g.fill(0, 0, width, height, 0xA5171219);
         bookPages(g);
+        refreshKeys();
         var state = ArcaneClient.state;
         AbstractGrimoire book = ArcaneClient.activeBook();
-        refreshForm();
-        if (state != null && book != null) {
+        if (spiritPage) {
+            if (state != null && book != null) spirit(g, book, state, partial);
+        } else if (state != null && book != null) {
+            refreshForm();
+            for (var slot : slots) slot.active = !showSecret;
             leftPage(g, book, state, partial);
             rightPage(g, book, state);
         }
         super.render(g, mouseX, mouseY, partial);
-        if (book != null && state != null && mouseX >= left+10 && mouseX < left+half-10
-                && mouseY >= top+9 && mouseY <= top+49)
+        if (state == null || book == null) return;
+        if (spiritPage && mouseX >= left+10 && mouseX < left+half-10
+                && mouseY >= top+9 && mouseY <= top+26)
             bondTooltip(g, mouseX, mouseY, java.util.List.of(ExtractorView.progress(state),
                     ExtractorView.bond(state),
                     Component.translatable("bond.arcane_grimoires.hint."+state.nature().key()),
@@ -199,6 +246,12 @@ final class GrimoireBookScreen extends Screen {
                     Component.translatable("spirit.arcane_grimoires.lore"),
                     Component.translatable("spirit.arcane_grimoires.care"),
                     Component.translatable("spirit.arcane_grimoires.pet")));
+        if (spiritPage) {
+            int careTop = top + (half-24<180 ? 54 : 47);
+            if (mouseX >= left+half+8 && mouseX < left+panelWidth-8 && mouseY >= careTop && mouseY < careTop+51)
+                bondTooltip(g,mouseX,mouseY,java.util.List.of(label(mouseY < careTop+25 ? "food_help" : "fun_help")));
+            return;
+        }
         ForbiddenPage page = ForbiddenPage.of(book);
         if (page != null && state.page() != PageLedger.Stage.NONE) {
             // A drop of blood on the tab of the technique that the page rewrites.
@@ -232,29 +285,21 @@ final class GrimoireBookScreen extends Screen {
 
     private void leftPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state, float partial) {
         int x = left + 11;
-        GrimoireHudOverlay.drawIcon(g, book, x, top + 10);
-        print(g, book.title().getString(), x + 13, top + 11, half - 33, INK);
-        String status = state.level() >= 100 ? net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level",100) + "  ·  " + goal(book, state) : net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.level", state.level()) + "  ·  " + net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.xp",state.xp(),Progression.nextLevelXp(state.level()));
-        print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.rarity." + book.rarity.name().toLowerCase(java.util.Locale.ROOT)) + "  ·  " + status, x, top + 25, half - 21, FADED_INK);
+        controls.visible = optionsOpen;
+        if (swap != null) swap.visible = optionsOpen;
+        var status = Component.translatable("gui.arcane_grimoires.level",state.level());
+        if (state.level() < Progression.MAX_LEVEL)
+            status.append("  ·  ").append(Component.translatable("gui.arcane_grimoires.xp",
+                    state.xp(),Progression.nextLevelXp(state.level())));
+        print(g,status.getString(),x,top+25,half-21,FADED_INK);
         int width = half - 22;
         g.fill(x, top+34, x+width, top+37, 0xFF493527);
         g.fill(x+1, top+35, x+1+(int)((width-2)*ExtractorView.ratio(state)), top+36, 0xFF48C9C1);
-        print(g, ExtractorView.bond(state).getString(), x, top+39, width,
-                state.affinity()>=com.arcanegrimoires.data.SpiritBond.FULL ? 0xFF13603F : state.affinity()<40 ? 0xFF9B2119 : INK);
-        int utilityY=top+panelHeight-116;
-        print(g, Component.translatable("utility.arcane_grimoires."+book.id).getString(), x, utilityY+1,
-                half-94, state.affinity()<com.arcanegrimoires.data.SpiritBond.UTILITY ? FADED_INK : INK);
-        if (panelHeight>=178) print(g, Component.translatable(state.affinity()<com.arcanegrimoires.data.SpiritBond.UTILITY ? "utility.arcane_grimoires.paused"
-                : "utility.arcane_grimoires."+book.id+".short").getString(), x, utilityY-10, width, FADED_INK);
-        int space = panelHeight - 163, used = 12;
-        if (state.level() >= Progression.MAX_LEVEL && space >= 26) {
-            print(g, duel(book, state), x, top + 49, half - 22, state.duelWon() ? 0xFF8A5A12 : INK);
-            used += 10;
-        }
-        space -= used;
-        if (space >= 21) {
+        int start = top + (optionsOpen ? 59 : 39);
+        int space = top + panelHeight - 119 - start;
+        if (space > 16) {
             float age = minecraft.level == null ? 0 : (minecraft.level.getGameTime() % 2000L) + partial;
-            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + used + space / 2, Math.min(64, space * .58F), age);
+            ArcaneBookArt.preview(g, book, left + half / 2, start + space / 2, space * .55F, age);
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.set_help"), x, top + panelHeight - 99, half - 22, FADED_INK);
     }
@@ -279,6 +324,26 @@ final class GrimoireBookScreen extends Screen {
 
     private void rightPage(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state) {
         int x = left + half + 13, span = panelWidth - half - 26;
+        if (showSecret) {
+            var secret = com.arcanegrimoires.secret.Secret.of(book);
+            print(g, label("ninth", ArcaneClient.knowsSecret() ? secret.title() : "???").getString(), x, top+16, span, 0xFF5B2C86);
+            g.fill(x, top+30, x+span, top+31, 0x947C5132);
+            Component info = ArcaneClient.knowsSecret() ? Component.translatable("gui.arcane_grimoires.secret",
+                    secret.title(), ArcaneClient.secret.getTranslatedKeyMessage())
+                    : state.secretPage() ? Component.translatable("gui.arcane_grimoires.secret.craft",
+                    com.arcanegrimoires.secret.Secrets.relic(secret).getDescription()) : label("hidden", secret.boss());
+            paragraph(g, info, x, top+42, span, panelHeight-98);
+            if (ArcaneClient.knowsSecret()) {
+                int mana = secret == com.arcanegrimoires.secret.Secret.STELLAR_VOID
+                        ? com.arcanegrimoires.magic.RealityRift.MANA : com.arcanegrimoires.secret.Secret.MANA;
+                int ticks = Charm.cooldown(state.charms(), secret.cooldown());
+                if (book.id.equals("eternal_clock")) ticks = com.arcanegrimoires.data.SpiritBond.discount(state.affinity(),ticks);
+                print(g, Component.translatable("gui.arcane_grimoires.cost",
+                        com.arcanegrimoires.data.SpiritBond.discount(state.affinity(), Charm.cost(state.charms(),mana)),
+                        ticks/20F).getString(), x, top+panelHeight-32, span, FADED_INK);
+            }
+            return;
+        }
         int slot = ArcaneClient.selected;
         int level = Spell.REQUIRED_LEVELS[slot];
         var spell = book.spells.get(slot);
@@ -288,9 +353,8 @@ final class GrimoireBookScreen extends Screen {
         print(g, (forbidden ? page.title() : book.technique(slot)).getString(), x, top + 30, span, forbidden ? CRIMSON : INK);
         g.fill(x, top + 44, x + span, top + 45, 0x947C5132);
         int lineY = top + 53;
-        // One line more at the foot of the page, clear of the controls button.
-        boolean hidden = ArcaneClient.knowsSecret() || state.secretPage();
-        int costY = top + panelHeight - (hidden ? 52 : 42);
+        // Reserve a second line for the technique’s trial or elemental combo.
+        int costY = top + panelHeight - 32;
         int available = costY - lineY - 4;
         if (available > 0 && span > 0) {
             var description = forbidden ? page.description() : GrimoireHudOverlay.description(book.id, slot);
@@ -327,15 +391,6 @@ final class GrimoireBookScreen extends Screen {
                     element.combo().title().getString()),
                     x, costY + 10, span, 0xFF1F5B66);
         }
-        // The ninth technique stays unmentioned until its page has been read.
-        var secret = com.arcanegrimoires.secret.Secret.of(book);
-        if (ArcaneClient.knowsSecret()) {
-            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", secret.title().getString(),
-                    ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 20, span, 0xFF5B2C86);
-        } else if (state.secretPage()) {
-            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret.craft",
-                    com.arcanegrimoires.secret.Secrets.relic(secret).getDescription().getString()), x, costY + 20, span, 0xFF5B2C86);
-        }
     }
 
     /** What the bearer really pays and waits, with the rings and amulet worn. */
@@ -349,6 +404,120 @@ final class GrimoireBookScreen extends Screen {
         if ("eternal_clock".equals(ArcaneClient.activeBook().id))
             ticks = com.arcanegrimoires.data.SpiritBond.discount(ArcaneClient.state.affinity(),ticks);
         return ticks % 20 == 0 ? String.valueOf(ticks / 20) : String.format(java.util.Locale.ROOT, "%.1f", ticks / 20F);
+    }
+
+    private void paragraph(GuiGraphics g, Component text, int x, int y, int width, int height) {
+        if (height < 1) return;
+        float scale = 1;
+        var lines = font.split(text, width);
+        while (lines.size()*11*scale > height && scale > .5F) {
+            scale -= .05F;
+            lines = font.split(text, (int)(width/scale));
+        }
+        scale = Math.min(scale, height / (11F*Math.max(1,lines.size())));
+        g.pose().pushPose();
+        g.pose().translate(x,y,0);
+        g.pose().scale(scale,scale,1);
+        int row = 0;
+        for (var line : lines) {
+            g.drawString(font,line,0,row,INK,false);
+            row += 11;
+        }
+        g.pose().popPose();
+    }
+
+    private void spirit(GuiGraphics g, AbstractGrimoire book, ArcaneNetwork.State state, float partial) {
+        int x = left + 12, w = half - 24;
+        var name = Component.translatable("spirit.arcane_grimoires."+book.id);
+        print(g, name.getString(), x, top+12, w, INK);
+        g.fill(x, top+23, x+w, top+24, 0x947C5132);
+        int frame = panelHeight - 84;
+        if (minecraft.level != null && frame > 0) {
+            if (portrait == null || portrait.level()!=minecraft.level || !portrait.bookId().equals(book.id)
+                    || portrait.nature()!=state.nature())
+                portrait = com.arcanegrimoires.magic.BoundSpirit.portrait(minecraft.level, book.id, state.nature());
+            portrait.tickCount = minecraft.player.tickCount;
+            float t = portrait.tickCount + partial;
+            float scale = Math.min(w*.79F, frame*.88F);
+            float y = top+26+frame*.5F;
+            g.enableScissor(x,top+25,x+w,top+26+frame);
+            g.flush();
+            var pose = g.pose();
+            pose.pushPose();
+            try {
+                pose.translate(x+w*.5F,y+scale*.34F+2*Math.sin(t*.09),150);
+                pose.scale(scale,scale,scale);
+                pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(22*(float)Math.sin(t*.043)));
+                minecraft.getEntityRenderDispatcher().getRenderer(portrait).render(portrait,0,partial,pose,
+                        g.bufferSource(),net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+                g.flush();
+            } finally {
+                pose.popPose();
+                g.disableScissor();
+            }
+        }
+        int foot = top + panelHeight;
+        paragraph(g, Component.translatable("spirit.arcane_grimoires.lore"),x,foot-54,w,30);
+        print(g,Component.translatable("spirit.arcane_grimoires.bond", name,
+                ArcaneClient.spirit.getTranslatedKeyMessage()).getString(),x,foot-19,w,FADED_INK);
+
+        x += half;
+        print(g,ExtractorView.bond(state).getString(),x,top+11,w,INK);
+        g.fill(x,top+24,x+w,top+31,0xFF493527);
+        g.fill(x+1,top+25,x+1+(w-2)*state.affinityHundredths()/10000,top+30,
+                state.affinity()>=90 ? 0xFFFFCE46 : state.affinity()>=40 ? 0xFF39C294 : 0xFFF18042);
+        for (int mark : new int[]{15,30,40,90}) {
+            int px = x+1+(w-2)*mark/100;
+            g.fill(px,top+22,px+1,top+32,0xFFFFEBC1);
+            String text = mark+"%";
+            boolean lower = w<180 && mark==30;
+            print(g,text,px-8,top+(lower?42:33),17,FADED_INK);
+        }
+        int careY = top + (w<180 ? 54 : 47);
+        meter(g,x,careY,w,state.fullness(),true);
+        meter(g,x,careY+26,w,state.mood(),false);
+        int card = careY+53;
+        g.fill(x-3,card,x+w+3,foot-31,0x21503017);
+        g.renderOutline(x-3,card,w+6,foot-31-card,0x887C5132);
+        String key = "utility.arcane_grimoires."+book.id;
+        print(g,Component.translatable(key).getString(),x+2,card+4,w-4,INK);
+        boolean paused = state.affinity()<com.arcanegrimoires.data.SpiritBond.UTILITY;
+        int available = foot-48-card-(paused ? 11 : 0);
+        paragraph(g,Component.translatable(key+(available<27 ? ".short" : ".desc")),x+2,card+16,w-4,available);
+        if (paused) print(g,Component.translatable("utility.arcane_grimoires.paused").getString(),x+2,foot-43,w-4,CRIMSON);
+    }
+
+    private void meter(GuiGraphics g, int x, int y, int w, int value, boolean food) {
+        int count = food ? 10 : 5;
+        int stage = value<=15 ? 0 : value<=35 ? 1 : value<=55 ? 2 : value<=80 ? 3 : 4;
+        String key = food ? "food" : "fun";
+        print(g,label(key, value, label(key+"."+stage)).getString(),x,y,w,stage==0 ? CRIMSON : INK);
+        for (int i=0;i<count;i++) {
+            int px=x+(w-10)*i/(count-1), py=y+11;
+            int ink=0xFF523424;
+            if (food) {
+                int fill=value>10*i ? 0xFFC35B2D : 0xFFB59972;
+                g.fill(px,py+6,px+4,py+10,ink);
+                g.fill(px+1,py+7,px+3,py+9,0xFFFFEACA);
+                g.fill(px+2,py+2,px+10,py+7,ink);
+                g.fill(px+4,py,px+9,py+8,ink);
+                g.fill(px+3,py+3,px+9,py+6,fill);
+                g.fill(px+5,py+1,px+8,py+7,fill);
+                if (value>10*i) g.fill(px+5,py+2,px+8,py+3,0xFFFFBD68);
+            } else {
+                int fill = i==stage ? (i<2 ? 0xFFFF9662 : 0xFF85DB93) : 0xFFCDB38D;
+                g.fill(px,py+1,px+10,py+9,ink);
+                g.fill(px+1,py,px+9,py+10,ink);
+                g.fill(px+1,py+1,px+9,py+9,fill);
+                for (int dx : new int[]{2,7}) g.fill(px+dx,py+3,px+dx+1,py+5,ink);
+                int mouth = i<2 ? 5 : i==2 ? 6 : 7;
+                g.fill(px+3,py+mouth,px+7,py+mouth+1,ink);
+                for (int dx : new int[]{2,7}) g.fill(px+dx,py+6,px+dx+1,py+7,ink);
+                if (i==0 || i==4) g.fill(px+4,py+6,px+6,py+7,ink);
+                if (stage==i) g.renderOutline(px-2,py-2,14,14,0xFF845219);
+            }
+        }
     }
 
     private void print(GuiGraphics g, String value, int x, int y, int span, int color) {

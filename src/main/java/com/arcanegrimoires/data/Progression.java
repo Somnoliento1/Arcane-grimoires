@@ -169,6 +169,23 @@ public final class Progression {
         return 50 + level * 11;
     }
 
+    public boolean train(String id, long gameTime) {
+        if (binding || !assigned() || !(first.equals(id) || second.equals(id)) || !bond(id).train(gameTime)) return false;
+        if (activeBook().id.equals(id)) {
+            award(2);
+        } else {
+            // A delayed impact still belongs to the book that cast it.
+            Rank rank = ranks.getOrDefault(id, new Rank(1, 0));
+            int lv = rank.level(), progress = rank.xp() + 2;
+            if (lv < MAX_LEVEL && progress >= nextLevelXp(lv)) {
+                progress -= nextLevelXp(lv++);
+                restoreMana(10);
+            }
+            ranks.put(id, new Rank(lv, lv == MAX_LEVEL ? 0 : progress));
+        }
+        return true;
+    }
+
     public void award(int amount) {
         if (level == MAX_LEVEL || amount <= 0) {
             return;

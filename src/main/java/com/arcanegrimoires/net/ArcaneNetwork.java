@@ -61,7 +61,7 @@ public final class ArcaneNetwork {
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
                         boolean binding, int movementFlags, int[] cooldowns, SpellSets sets, boolean secret, int charms,
-                        PageLedger.Stage page, int feats, boolean duelWon, SpiritBond.Nature nature, int affinityHundredths, boolean utilityEnabled, boolean secretPage) implements CustomPacketPayload {
+                        PageLedger.Stage page, int feats, boolean duelWon, SpiritBond.Nature nature, int affinityHundredths, boolean utilityEnabled, boolean secretPage, int fullness, int mood) implements CustomPacketPayload {
         public int affinity() { return affinityHundredths/100; }
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
@@ -87,6 +87,8 @@ public final class ArcaneNetwork {
             buf.writeShort(value.affinityHundredths);
             buf.writeBoolean(value.utilityEnabled);
             buf.writeBoolean(value.secretPage);
+            buf.writeByte(value.fullness);
+            buf.writeByte(value.mood);
         }, buf -> {
             String first = buf.readUtf(40), second = buf.readUtf(40);
             int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
@@ -99,7 +101,7 @@ public final class ArcaneNetwork {
                 cooldowns[i] = buf.readVarInt();
             }
             return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, sets, buf.readBoolean(), buf.readVarInt(),
-                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean(), buf.readEnum(SpiritBond.Nature.class), buf.readUnsignedShort(), buf.readBoolean(), buf.readBoolean());
+                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean(), buf.readEnum(SpiritBond.Nature.class), buf.readUnsignedShort(), buf.readBoolean(), buf.readBoolean(), buf.readUnsignedByte(), buf.readUnsignedByte());
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -376,18 +378,13 @@ public final class ArcaneNetwork {
         else if (plantedVolley) WindBarrage.start(cast,true);
         else spell.effect().accept(cast);
         if (cast.successful()) {
-            int previousLevel = data.level;
             data.mana = Math.max(0, data.mana - mana);
             data.cooldowns[cooldown] = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, spell.cooldownSeconds() * 20);
             data.bond().cast(slot,data.level);
-            data.award(7 + slot * 3);
             if (slot == com.arcanegrimoires.magic.ChannelTrial.SLOT) com.arcanegrimoires.magic.BoundSpirit.warn(player,"ultimate");
             data.focusCast(book);
             ArcaneVisuals.cast(cast, slot);
             if (page != null) ForbiddenPages.pay(player, page, book.color);
-            if (data.level > previousLevel) {
-                tell(player, "message.arcane_grimoires.level_up", data.level);
-            }
             send(player);
             return true;
         }
@@ -423,7 +420,6 @@ public final class ArcaneNetwork {
         if(ally)data.oxygenAllyCooldown=recharge;
         else data.oxygenPersonalCooldown=recharge;
         data.bond().cast(WaterShell.SLOT,data.level);
-        data.award(7+WaterShell.SLOT*3);
         data.focusCast(book);
         cast.focusVisual(target.getEyePosition());ArcaneVisuals.cast(cast,WaterShell.SLOT);
         send(player);
@@ -461,7 +457,6 @@ public final class ArcaneNetwork {
         data.mana = Math.max(0, data.mana - mana);
         int recharge = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, secret.cooldown());
         if (rift) { data.realityRiftCooldown = recharge; } else { data.secrets.recharge(secret, recharge); }
-        data.award(40);
         data.focusCast(book);
         send(player);
         return true;
@@ -491,7 +486,6 @@ public final class ArcaneNetwork {
         // Only after all domain and target checks succeed: use its own fixed cooldown, not slot 1.
         data.mana = Math.max(0, data.mana - mana);
         data.synchronyCooldown = data.cooldownBypass ? 0 : SpiritBond.discount(data.bond().value(), TimeSpells.SYNCHRONY_COOLDOWN_TICKS);
-        data.award(7 + slot * 3);
         data.focusCast(book);
         tell(player, data.cooldownBypass ? "message.arcane_grimoires.sync.bypass" : "message.arcane_grimoires.sync.freed");
         send(player);
@@ -571,7 +565,8 @@ public final class ArcaneNetwork {
                 secret != null && data.knows(secret), data.charms(), data.pages.stage(page), data.pages.feats(page),
                 data.assigned() && data.duelsWon.contains(data.activeBook().id),
                 data.assigned() ? data.bond().nature : SpiritBond.Nature.PROUD,
-                data.assigned() ? data.bond().hundredths() : 1500, data.assigned() && data.bond().enabled(), data.secrets.read(secret)));
+                data.assigned() ? data.bond().hundredths() : 1500, data.assigned() && data.bond().enabled(), data.secrets.read(secret),
+                data.assigned() ? data.bond().care.fullness() : 100, data.assigned() ? data.bond().care.mood() : 100));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);

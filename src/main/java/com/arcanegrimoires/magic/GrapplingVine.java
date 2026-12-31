@@ -117,7 +117,7 @@ public final class GrapplingVine {
         Vec3 motion=player.position().subtract(previous);
         previous=player.position();
         if (pull) {
-            if (time==3) target.hurt(cast.level.damageSources().thorns(player),cast.scaledDamage(3));
+            if (time==3) Cast.spellHit(cast.player, cast.book.id, target, cast.level.damageSources().thorns(player),cast.scaledDamage(3));
             if (time<3) return true;
             if (dist<1.65 || time>19 || !target.isAlive()) return false;
             Vec3 toward=player.getBoundingBox().getCenter().subtract(point);

@@ -18,9 +18,19 @@ public final class SpiritBond {
     }
 
     public final Nature nature;
+    public final SpiritCare care = new SpiritCare();
     public static final int UTILITY = 30, FULL = 90;
     // Hundredths of a percentage point, so fractional gains survive saves exactly.
     private int affinity = 1500;
+    private long nextTrainingTick;
+
+    boolean train(long tick) {
+        if (tick < nextTrainingTick) return false;
+        nextTrainingTick = tick + 300;
+        adjust(15);
+        return true;
+    }
+
     private int rewardDelay, petDelay;
     private boolean utilityEnabled = true;
     public boolean enabled() { return utilityEnabled; }
@@ -83,6 +93,7 @@ public final class SpiritBond {
         while (!meals.isEmpty() && meals.peekFirst() < elapsed - 80) meals.removeFirst();
         meals.addLast(elapsed);
         boolean burp = meals.size() >= 4;
+        care.eat(gainHundredths);
         lastMeal = elapsed;
         if (burp) { adjust(-100); return true; }
         expireCredits();
@@ -98,6 +109,7 @@ public final class SpiritBond {
         return burp;
     }
     public void pet() {
+        care.pet();
         if (petDelay>0) return;
         petDelay=1800;
         adjust(50);
@@ -105,13 +117,27 @@ public final class SpiritBond {
     public void discover(String key) {
         if (rewardDelay==0 && discoveries.add(key)) reward(nature==Nature.SHY ? 100 : 60);
     }
+    private int combatUntil = -1;
+    public boolean inCombat() { return elapsed < combatUntil; }
+
+    private int danceRest;
+    public boolean canDance() { return danceRest == 0; }
+    public void dance() {
+        if (!canDance()) return;
+        danceRest = 1200;
+        care.dance();
+        if (nature == Nature.PLAYFUL) reward(25);
+    }
+
     public void combo() {
+        combatUntil = elapsed + 100;
         if (nature == Nature.STORMY) {
             reward(40);
             lastFight=elapsed;
         }
     }
     public void cast(int slot, int level) {
+        care.cast(slot);
         dry = 0;
         if (nature == Nature.STORMY) {
             chain = elapsed-lastCast <= 100 ? chain+1 : 1;
@@ -138,9 +164,11 @@ public final class SpiritBond {
             if (hits >= 3) { change(-1); hits=0; }
         }
         hurtWhileLow=low;
+        combatUntil = elapsed + 100;
         lastFight=lastHurt=elapsed;
     }
     public void attack(boolean close) {
+        combatUntil = elapsed + 100;
         lastFight=elapsed;
         if (nature != Nature.BOLD || rewardDelay>0) return;
         if (!close) rewardDelay=60;
@@ -149,6 +177,9 @@ public final class SpiritBond {
     }
     public void tick(int mana, int max, boolean present, boolean playing) {
         elapsed++;
+        int loss = care.tick(nature);
+        if (loss > 0) adjust(-loss);
+        if (danceRest>0) danceRest--;
         if (rewardDelay>0) rewardDelay--;
         if (petDelay>0) petDelay--;
         switch (nature) {
@@ -179,9 +210,12 @@ public final class SpiritBond {
 
     public CompoundTag save() {
         var tag = new CompoundTag();
+        tag.putInt("dance_rest",danceRest);
+        care.save(tag);
         tag.putString("nature",nature.name());
         tag.putInt("affinity",value());
         tag.putInt("affinity_fraction",affinity%100);
+        tag.putLong("training_until",nextTrainingTick);
         tag.putInt("reward_delay",rewardDelay);
         tag.putInt("pet_delay",petDelay);
         expireCredits();
@@ -203,6 +237,7 @@ public final class SpiritBond {
         catch (IllegalArgumentException invalid) { b = random(); }
         if (tag.contains("affinity")) b.affinity=Mth.clamp(tag.getInt("affinity"),0,100)*100;
         b.adjust(Mth.clamp(tag.getInt("affinity_fraction"),0,99));
+        b.nextTrainingTick=tag.getLong("training_until");
         b.rewardDelay=Mth.clamp(tag.getInt("reward_delay"),0,300);
         b.petDelay=Mth.clamp(tag.getInt("pet_delay"),0,1800);
         b.half=Mth.clamp(tag.getInt("food_half"),0,1);
@@ -211,6 +246,8 @@ public final class SpiritBond {
         for (int age:tag.getIntArray("recent_meals"))
             if (age>=0 && age<=80) b.meals.addLast(-age);
         b.utilityEnabled=!tag.getBoolean("utility_off");
+        b.danceRest=Mth.clamp(tag.getInt("dance_rest"),0,1200);
+        b.care.load(tag);
         b.lastMeal=-Mth.clamp(tag.getInt("hunger"),0,7200);
         b.lastSeen=-Mth.clamp(tag.getInt("absence"),0,7200);
         b.lastFight=-Mth.clamp(tag.getInt("peace"),0,7200);

@@ -43,6 +43,7 @@ abstract class HumanoidModelMixin {
             com.arcanegrimoires.client.vfx.SteelScene.aimArm(model, player, partial);
             ExcaliburPose.aim(model, player, partial);
             com.arcanegrimoires.client.MalakorRenderer.impactPose(model, player, partial);
+            if (!ProceduralPlayerPose.firstPersonHand) com.arcanegrimoires.client.SpiritPat.pose(model, player, partial);
             model.hat.copyFrom(model.head);
         }
     }
