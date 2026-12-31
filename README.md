@@ -95,7 +95,7 @@ La pose es una animación de Player Animation Library (`player_animations/realit
 
 ## Dungeons de los jefes
 
-El yeti astado, el Campeón del Coliseo y el Heraldo de la Ruptura esperan en una dungeon propia. En la superficie hay una estructura con un portal: al cruzarlo se entra, y todos los que crucen el mismo portal se encuentran adentro.
+El yeti astado, el Campeón del Coliseo, el Heraldo de la Ruptura y las [diez bestias de los grimorios](#bestias-de-los-grimorios) esperan en una dungeon propia. En la superficie hay una estructura con un portal: al cruzarlo se entra, y todos los que crucen el mismo portal se encuentran adentro.
 
 | Dungeon | Dónde está el portal | Jefe |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ El yeti astado, el Campeón del Coliseo y el Heraldo de la Ruptura esperan en un
 | **Hipogeo del Campeón** | El centro de la arena del [Coliseo en ruinas](#coliseo-en-ruinas) (`coliseum`) | Las tres oleadas del Coliseo, con el Campeón y el Coloso |
 | **Abismo de la Ruptura** | Un santuario de obsidiana en llanuras, bosques, taigas, junglas, sabanas y badlands (`rupture_sanctuary`). El portal duerme hasta que alguien toca el Cuerno de la Ruptura al lado | [Heraldo de la Ruptura](#heraldo-de-la-ruptura) |
 
-Con trucos, `/locate structure arcane_grimoires:yeti_den` indica la más cercana; lo mismo con los otros dos nombres.
+Con trucos, `/locate structure arcane_grimoires:yeti_den` indica la más cercana; lo mismo con los otros dos nombres. Las entradas de las bestias están en su sección.
 
 Cada dungeon se arma distinta: salas, pasillos, trampas en el piso, una sala con plataformas sobre un pozo, un descanso con cofre y horno, un tesoro y una sala secreta. Tres salas se cierran al entrar y cada una da un **sello** al vencer a sus enemigos: dos de ellas en dos oleadas y la tercera con un guardián más fuerte, que deja un cofre bueno. Con los tres sellos se abre el portón del jefe. Las paredes no se rompen, y caer al pozo quita 4 de vida y devuelve a la entrada de la sala.
 
@@ -117,7 +117,38 @@ Cada victoria da a cada participante, además del botín del jefe, dos piezas qu
 | **Del Campeón** | Yelmo, coraza, grebas, sandalias y el **Gladius del Campeón**, que con clic derecho gira y golpea alrededor | Cada muerte da Fuerza y Velocidad por 6 segundos |
 | **De la Ruptura** | Corona, coraza, grebas y botas | 15 % de probabilidad de evitar un golpe |
 
-El generador es `dungeon/Architect.java` y los colores, bloques y enemigos de cada una están en `dungeon/DungeonKind.java`: para sumar un jefe se agrega un valor ahí y su cámara final en `worldgen/BossHalls.java`. Las peleas y los portales están en `dungeon/DungeonRun.java` y `dungeon/Dungeons.java`, el botín en `dungeon/DungeonGear.java` y las entradas en `worldgen/GateShape.java`. `scripts/dungeon_assets.py` genera las texturas y los íconos. Para probar en desarrollo, dentro de una dungeon `/grimorios-prueba mazmorra sellos` gana los sellos y `/grimorios-prueba mazmorra boss` lleva al jefe.
+El generador es `dungeon/Architect.java` y los colores, bloques y enemigos de cada una están en `dungeon/DungeonKind.java`: para sumar un jefe se agrega un valor ahí y su cámara final en `worldgen/BossHalls.java`; las bestias comparten la sala circular de `Architect.lair`. Las peleas y los portales están en `dungeon/DungeonRun.java` y `dungeon/Dungeons.java`, el botín en `dungeon/DungeonGear.java` y las entradas en `worldgen/GateShape.java`. `scripts/dungeon_assets.py` genera las texturas y los íconos. Para probar en desarrollo, dentro de una dungeon `/grimorios-prueba mazmorra sellos` gana los sellos y `/grimorios-prueba mazmorra boss` lleva al jefe.
+
+## Bestias de los grimorios
+
+Cada grimorio tiene un jefe de su mismo elemento. El de Vacío Estelar es el [Heraldo de la Ruptura](#heraldo-de-la-ruptura) y la de Acero Fantasmal es Saber; los otros diez son estas bestias, cada una al final de su dungeon. No reemplazan a los guardianes de los duelos. Cuanto más raro es el grimorio, más difícil es la pelea y menos aparece su entrada:
+
+| Rareza | Vida | Fases | Ataques | Daño de los ataques | Descanso entre ataques | Daño máximo por golpe recibido |
+| --- | --- | --- | --- | --- | --- | --- |
+| Común | 350 | 1 | 4 | ×0,75 | 1,5 s | 9 % de su vida |
+| Raro | 550 | 2 | 6 | ×0,95 | 1,1 s | 7 % |
+| Épico | 800 | 3 | 7 | ×1,15 | 0,8 s | 5,5 % |
+| Legendario | 1000 | 4 | 8 | ×1,35 | 0,6 s | 5 % |
+
+| Bestia | Grimorio | Rareza | Dónde está el portal | Con las cuatro piezas puestas | Arma y su clic derecho |
+| --- | --- | --- | --- | --- | --- |
+| **Salamandra Volcánica** (`salamander`) | Llama Ceniza | Común | Badlands, desiertos y sabanas | El fuego y la lava no hacen daño | **Colmillo de Magma:** una línea de fuego que deja el suelo ardiendo |
+| **Roc de la Tormenta** (`roc`) | Vendaval Cortante | Común | Montañas ventosas, praderas, cerezos y girasoles | Salto más alto y caídas sin daño | **Garras del Roc:** cinco plumas en abanico |
+| **Titán de Ámbar** (`titan`) | Roca Primordial | Común | Llanuras, bosques y badlands con árboles | Resistencia con media vida o menos | **Maza de Ámbar:** un golpe al suelo y una onda |
+| **Leviatán Abisal** (`leviathan`) | Mareas Abisales | Raro | Playas, costas y pantanos | Respirar y nadar como un delfín | **Tridente Abisal:** una marejada ancha |
+| **Behemot del Trueno** (`behemoth`) | Relámpago Carmesí | Raro | Llanuras, sabanas y taigas | Los golpes debilitan 3 s | **Cuerno del Trueno:** una embestida |
+| **Hidra de Espinas** (`hydra`) | Bosque Espinado | Raro | Junglas y pantanos | Regeneración con media vida o menos | **Colmillo de la Hidra:** raíces y veneno |
+| **Dragón de Escarcha** (`dragon`) | Invierno Eterno | Épico | Biomas nevados | Los golpes ralentizan 3 s | **Espada del Invierno:** tres alientos de hielo |
+| **Lobo del Eclipse** (`wolf`) | Eclipse Sombrío | Épico | Bosques oscuros y taigas | Visión nocturna y Velocidad | **Colmillo del Eclipse:** aparecer detrás del enemigo |
+| **Esfinge del Tiempo** (`sphinx`) | Reloj Eterno | Legendario | Desiertos, badlands y sabanas | Cada muerte adelanta 2 s las recargas | **Aguja de la Esfinge:** campanadas y 3 s menos de recarga |
+| **Soberano del Abismo** (`sovereign`) | Gravedad Soberana | Legendario | Montañas ventosas, praderas, bosques y llanuras | Resistencia permanente | **Cetro del Abismo:** junta a los enemigos y los aplasta |
+
+- **Dónde.** `/locate structure arcane_grimoires:salamander_gate` indica la entrada más cercana; el nombre entre paréntesis cambia para las otras. Solo aparecen en zonas que todavía no se exploraron.
+- **La pelea.** Los ataques grandes se marcan en el piso antes de caer, y algunos las dejan expuestas unos segundos, en los que reciben un 50 % más de daño. Solo se las puede herir desde adentro de su círculo. Cada fase empieza con un rugido que no se puede interrumpir y un ataque nuevo. En grupo, cada compañero reduce el daño que reciben.
+- **La dungeon.** Las de épicas y legendarias traen un enemigo más en cada oleada, y los cofres mejoran con la rareza.
+- **Botín.** Piedras mágicas, esencias y materiales, más cuanto más rara. Las épicas y legendarias sueltan siempre una página sellada; las comunes, un 15 % de las veces, y las raras, un 30 %. Además, dos piezas del set por victoria, como los otros jefes.
+
+La vida, el daño y los descansos están en `duel/Beast.java`, los ataques en `duel/BeastMoves.java`, las armas en `duel/BeastCall.java` y los sets en `dungeon/BeastSets.java`. `scripts/beast_assets.py` genera los modelos, las animaciones y las texturas; `scripts/beast_data.py`, los biomas, las entradas, los cofres y los textos.
 
 ## Yeti astado
 
@@ -327,7 +358,7 @@ La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.jav
 
 ## Logros
 
-La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al vincular el primer grimorio. Son 25, y cada uno explica dónde está lo que pide. El tronco lleva de un jefe al siguiente:
+La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al vincular el primer grimorio. Son 27, y cada uno explica dónde está lo que pide. El tronco lleva de un jefe al siguiente:
 
 1. **Arcane Grimoires:** vincular un grimorio.
 2. **Silencio en el campamento:** derrotar a un chamán goblin.
@@ -339,9 +370,9 @@ La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al 
 8. **Algo responde al otro lado:** armar el Cuerno de la Ruptura.
 9. **El fin de la Ruptura:** derrotar al Heraldo.
 
-Las ramas premian los niveles 10 y 50, los combos, los anillos y amuletos, las páginas selladas, los doce duelos, el mímico, el acero, el gnomo y los Wyverns. Dos están ocultos hasta conseguirlos: portar dos grimorios y aprender Realidad Partida. El orden es una guía: ningún logro bloquea al siguiente. Los más difíciles dan de 50 a 500 puntos de experiencia de Minecraft.
+Las ramas premian los niveles 10 y 50, los combos, los anillos y amuletos, las páginas selladas, los doce duelos, las bestias de los grimorios, el mímico, el acero, el gnomo y los Wyverns. Dos están ocultos hasta conseguirlos: portar dos grimorios y aprender Realidad Partida. El orden es una guía: ningún logro bloquea al siguiente. Los más difíciles dan de 50 a 500 puntos de experiencia de Minecraft.
 
-El Campeón, el Coloso, el yeti y el Heraldo cuentan para quien da el último golpe y para los jugadores vivos a menos de 48 bloques. En mundos ya empezados se reconocen solos el grimorio, el nivel, los duelos, las páginas y las joyas puestas. Los jefes derrotados antes de la 0.3.47 no quedaron anotados y hay que volver a vencerlos.
+El Campeón, el Coloso, el yeti, el Heraldo y las bestias cuentan para quien da el último golpe y para los jugadores vivos a menos de 48 bloques. En mundos ya empezados se reconocen solos el grimorio, el nivel, los duelos, las páginas y las joyas puestas. Los jefes derrotados antes de la 0.3.47 no quedaron anotados y hay que volver a vencerlos.
 
 El árbol está en `data/arcane_grimoires/advancement` y sus textos en `lang`. Además de las condiciones de Minecraft usa dos propias, en `advancement/`: `bearer` mira el progreso del portador y `deed` avisa de un hecho puntual. Para probar, `/advancement grant @s only arcane_grimoires:yeti` da uno y `/advancement revoke @s from arcane_grimoires:root` los quita todos; los que dependen del progreso vuelven al segundo.
 
@@ -357,7 +388,7 @@ src/main/java/com/arcanegrimoires/
   page/      páginas prohibidas, su prueba y su guardado
   advancement/ condiciones propias de los logros
   dungeon/   dungeons de los jefes: generador, portales, peleas y botín
-  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, sus ataques y sus reliquias
+  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, las diez bestias, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -383,6 +414,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
+- `/grimorios bestia salamander` llama a esa bestia delante de vos. `/grimorios bestia salamander aliento` le hace usar ese ataque a la que esté cerca, si está peleando; **Tab** muestra los nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
 El sorteo y la vinculación elegida conservan tu nivel, experiencia y maná. Las recargas de un grimorio que vuelva a salir siguen asociadas a ese tomo. El cliente de desarrollo de IntelliJ ofrece además estos comandos de prueba.

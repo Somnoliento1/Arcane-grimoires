@@ -7,6 +7,7 @@ import com.arcanegrimoires.duel.DuelCue.Shape;
 import com.arcanegrimoires.duel.Guardian;
 import com.arcanegrimoires.duel.Duelist;
 import com.arcanegrimoires.duel.GuardianEntity;
+import com.arcanegrimoires.duel.BeastEntity;
 import com.arcanegrimoires.duel.HeraldEntity;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -140,13 +141,15 @@ final class DuelView {
         if (world == null || context.world() != world || context.matrixStack() == null) { return; }
         List<GuardianEntity> guardians = new ArrayList<>();
         List<HeraldEntity> heralds = new ArrayList<>();
+        List<BeastEntity> beasts = new ArrayList<>();
         List<DuelBoltEntity> bolts = new ArrayList<>();
         for (Entity entity : world.entitiesForRendering()) {
             if (entity instanceof GuardianEntity guardian) { guardians.add(guardian); }
             else if (entity instanceof HeraldEntity herald) { heralds.add(herald); }
+            else if (entity instanceof BeastEntity beast) { beasts.add(beast); }
             else if (entity instanceof DuelBoltEntity bolt) { bolts.add(bolt); }
         }
-        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && bolts.isEmpty()) { return; }
+        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && beasts.isEmpty() && bolts.isEmpty()) { return; }
         if (solids == null) {
             solids = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
             inks = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
@@ -168,6 +171,7 @@ final class DuelView {
         for (DuelBoltEntity bolt : bolts) { bolt(bolt, partial); }
         for (GuardianEntity guardian : guardians) { ward(guardian, partial); }
         for (HeraldEntity herald : heralds) { herald(herald, partial); }
+        for (BeastEntity beast : beasts) { beast(beast, partial); }
         spaces.endBatch();
         solids.endBatch();
         inks.endBatch();
@@ -815,9 +819,24 @@ final class DuelView {
                 ink.ring(center, new Vec3(Math.cos(tilt), 0, -Math.sin(tilt)), v, 3.2 + .1 * Math.sin(age * .1 + i), age * .05, 34, .10, i == 0 ? GOLD : c.light, .8F);
             }
         }
-        Vec3 home = herald.home();
-        Mark circle = circles.compute(herald.getId(), (id, old) -> old != null && old.cue.at().equals(home) ? old
-                : new Mark(new DuelCue(Shape.PULL, id, DuelCue.RUPTURE, home, home, 24, 0, 0, 1), tick, 5));
+        fence(herald.getId(), DuelCue.RUPTURE, herald.home(), c, age, alive);
+    }
+
+    private static void beast(BeastEntity beast, float partial) {
+        Vec3 feet = beast.getPosition(partial);
+        if (feet.distanceToSqr(eye) > FAR || beast.isInvisible()) { return; }
+        double age = beast.tickCount + partial;
+        float alive = beast.act() == Act.DEFEAT || beast.act() == Act.BOW ? Math.max(0, 1 - beast.actAge(partial) / 40) : beast.act() == Act.ENTER ? Math.min(1, beast.actAge(partial) / 30) : 1;
+        if (alive <= .01F) { return; }
+        if (beast.exposed()) { dizzy(feet.add(0, beast.beast.height + .8, 0), beast.beast.width * .45, age); }
+        int style = beast.beast.style.ordinal();
+        fence(beast.getId(), style, beast.home(), INKS[style], age, alive);
+    }
+
+    /** The edge of the circle that nobody can fight from outside. */
+    private static void fence(int owner, int style, Vec3 home, Ink c, double age, float alive) {
+        Mark circle = circles.compute(owner, (id, old) -> old != null && old.cue.at().equals(home) ? old
+                : new Mark(new DuelCue(Shape.PULL, id, style, home, home, 24, 0, 0, 1), tick, 5));
         rim(circle, 24, .34, c.dark, .7F * alive);
         rim(circle, 24, .13, c.light, .9F * alive);
         for (int i = 0; i < 72; i++) {                               // A fence of light, low enough to see over it.

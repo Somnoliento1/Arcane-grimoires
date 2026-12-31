@@ -28,7 +28,7 @@ public final class DungeonChecks {
         var again = Architect.draw(DungeonKind.HERALD, 5, BuiltInRegistries.BLOCK.asLookup());
         check(first.low().equals(again.low()) && first.high().equals(again.high()), "same size");
         for (var pos : BlockPos.betweenClosed(first.low(), first.high())) check(first.at(pos) == again.at(pos), "same seed, same dungeon " + pos);
-        System.out.println("Verificadas " + SEEDS * 3 + " dungeons: cerradas, con camino hasta el jefe y todas las salas alcanzables (" + slowest / 1_000_000 + " ms la mas lenta).");
+        System.out.println("Verificadas " + SEEDS * DungeonKind.values().length + " dungeons: cerradas, con camino hasta el jefe y todas las salas alcanzables (" + slowest / 1_000_000 + " ms la mas lenta).");
     }
 
     private static void verify(Blueprint plan, String name) {
@@ -58,7 +58,7 @@ public final class DungeonChecks {
         check(reached.stream().anyMatch(pos -> pos.closerThan(plan.boss, 3.5)), name + " no way to the boss " + plan.boss);
         check(reached.stream().anyMatch(pos -> pos.closerThan(plan.exit, 2)), name + " no way to the exit");
         // The boss needs as much room as its body.
-        if (plan.kind != DungeonKind.GLADIATOR) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < 5; y++) check(open(plan, plan.boss.offset(x, y, z)), name + " boss room");
+        if (plan.kind != DungeonKind.GLADIATOR) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < (plan.kind.beast == null ? 5 : 9); y++) check(open(plan, plan.boss.offset(x, y, z)), name + " boss room");
         for (var cell : plan.gate.cells()) check(plan.at(cell) != null, name + " gate");
     }
 

@@ -35,6 +35,126 @@
     },
     "axis=z,kind=herald,open=false": {
       "model": "arcane_grimoires:block/boss_portal_herald_closed_z"
+    },
+    "axis=x,kind=salamander,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_salamander_x"
+    },
+    "axis=z,kind=salamander,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_salamander_z"
+    },
+    "axis=x,kind=salamander,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_salamander_closed_x"
+    },
+    "axis=z,kind=salamander,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_salamander_closed_z"
+    },
+    "axis=x,kind=roc,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_roc_x"
+    },
+    "axis=z,kind=roc,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_roc_z"
+    },
+    "axis=x,kind=roc,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_roc_closed_x"
+    },
+    "axis=z,kind=roc,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_roc_closed_z"
+    },
+    "axis=x,kind=titan,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_titan_x"
+    },
+    "axis=z,kind=titan,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_titan_z"
+    },
+    "axis=x,kind=titan,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_titan_closed_x"
+    },
+    "axis=z,kind=titan,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_titan_closed_z"
+    },
+    "axis=x,kind=leviathan,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_leviathan_x"
+    },
+    "axis=z,kind=leviathan,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_leviathan_z"
+    },
+    "axis=x,kind=leviathan,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_leviathan_closed_x"
+    },
+    "axis=z,kind=leviathan,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_leviathan_closed_z"
+    },
+    "axis=x,kind=behemoth,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_behemoth_x"
+    },
+    "axis=z,kind=behemoth,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_behemoth_z"
+    },
+    "axis=x,kind=behemoth,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_behemoth_closed_x"
+    },
+    "axis=z,kind=behemoth,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_behemoth_closed_z"
+    },
+    "axis=x,kind=hydra,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_hydra_x"
+    },
+    "axis=z,kind=hydra,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_hydra_z"
+    },
+    "axis=x,kind=hydra,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_hydra_closed_x"
+    },
+    "axis=z,kind=hydra,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_hydra_closed_z"
+    },
+    "axis=x,kind=dragon,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_dragon_x"
+    },
+    "axis=z,kind=dragon,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_dragon_z"
+    },
+    "axis=x,kind=dragon,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_dragon_closed_x"
+    },
+    "axis=z,kind=dragon,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_dragon_closed_z"
+    },
+    "axis=x,kind=wolf,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_wolf_x"
+    },
+    "axis=z,kind=wolf,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_wolf_z"
+    },
+    "axis=x,kind=wolf,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_wolf_closed_x"
+    },
+    "axis=z,kind=wolf,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_wolf_closed_z"
+    },
+    "axis=x,kind=sphinx,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_sphinx_x"
+    },
+    "axis=z,kind=sphinx,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_sphinx_z"
+    },
+    "axis=x,kind=sphinx,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_sphinx_closed_x"
+    },
+    "axis=z,kind=sphinx,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_sphinx_closed_z"
+    },
+    "axis=x,kind=sovereign,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_sovereign_x"
+    },
+    "axis=z,kind=sovereign,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_sovereign_z"
+    },
+    "axis=x,kind=sovereign,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_sovereign_closed_x"
+    },
+    "axis=z,kind=sovereign,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_sovereign_closed_z"
     }
   }
 }

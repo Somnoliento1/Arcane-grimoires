@@ -49,6 +49,8 @@ public final class DungeonGear {
     public static Piece CHAMPION_HELMET, CHAMPION_CHESTPLATE, CHAMPION_LEGGINGS, CHAMPION_BOOTS;
     public static Piece RUPTURE_HELMET, RUPTURE_CHESTPLATE, RUPTURE_LEGGINGS, RUPTURE_BOOTS;
 
+    private static final Map<DungeonKind, List<Piece>> BEASTS = new java.util.EnumMap<>(DungeonKind.class);
+
     private DungeonGear() {}
 
     static void register() {
@@ -67,6 +69,8 @@ public final class DungeonGear {
         RUPTURE_CHESTPLATE = piece("rupture_chestplate", rupture, ArmorItem.Type.CHESTPLATE, DungeonKind.HERALD, 42);
         RUPTURE_LEGGINGS = piece("rupture_leggings", rupture, ArmorItem.Type.LEGGINGS, DungeonKind.HERALD, 42);
         RUPTURE_BOOTS = piece("rupture_boots", rupture, ArmorItem.Type.BOOTS, DungeonKind.HERALD, 42);
+        for (var beast : DungeonKind.values()) if (beast.beast != null) BEASTS.put(beast, BeastSets.pieces(beast));
+        BeastSets.register();
         GLADIUS = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("champion_gladius"), new ChampionGladius());
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> {
             pieces().forEach(entries::accept);
@@ -96,21 +100,24 @@ public final class DungeonGear {
 
     private static Item item(String name) { return BuiltInRegistries.ITEM.get(ArcaneGrimoires.id(name)); }
 
-    private static Holder<ArmorMaterial> material(String name, int head, int chest, int legs, int feet, int enchanting, Holder<SoundEvent> sound,
+    static Holder<ArmorMaterial> material(String name, int head, int chest, int legs, int feet, int enchanting, Holder<SoundEvent> sound,
                                                   Supplier<Ingredient> repair, float toughness, float steadiness) {
         var id = ArcaneGrimoires.id(name);
         return Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL, id, new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, head, ArmorItem.Type.CHESTPLATE, chest,
                 ArmorItem.Type.LEGGINGS, legs, ArmorItem.Type.BOOTS, feet, ArmorItem.Type.BODY, 0), enchanting, sound, repair, List.of(new ArmorMaterial.Layer(id)), toughness, steadiness));
     }
 
-    private static Piece piece(String name, Holder<ArmorMaterial> material, ArmorItem.Type type, DungeonKind kind, int durability) {
-        var properties = new Item.Properties().rarity(kind == DungeonKind.HERALD ? Rarity.EPIC : Rarity.RARE).durability(type.getDurability(durability));
-        return Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(name), new Piece(material, type, kind == DungeonKind.HERALD ? properties.fireResistant() : properties, kind));
+    static Piece piece(String name, Holder<ArmorMaterial> material, ArmorItem.Type type, DungeonKind kind, int durability) {
+        boolean epic = kind == DungeonKind.HERALD || kind.beast != null && kind.beast.tier.ordinal() > 1;
+        var properties = new Item.Properties().rarity(epic ? Rarity.EPIC : Rarity.RARE).durability(type.getDurability(durability));
+        return Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(name), new Piece(material, type, epic || kind == DungeonKind.SALAMANDER ? properties.fireResistant() : properties, kind));
     }
 
     public static List<Piece> pieces() {
-        return List.of(YETI_HELMET, YETI_LEGGINGS, YETI_BOOTS, CHAMPION_HELMET, CHAMPION_CHESTPLATE, CHAMPION_LEGGINGS, CHAMPION_BOOTS,
-                RUPTURE_HELMET, RUPTURE_CHESTPLATE, RUPTURE_LEGGINGS, RUPTURE_BOOTS);
+        var all = new ArrayList<>(List.of(YETI_HELMET, YETI_LEGGINGS, YETI_BOOTS, CHAMPION_HELMET, CHAMPION_CHESTPLATE, CHAMPION_LEGGINGS, CHAMPION_BOOTS,
+                RUPTURE_HELMET, RUPTURE_CHESTPLATE, RUPTURE_LEGGINGS, RUPTURE_BOOTS));
+        BEASTS.values().forEach(all::addAll);
+        return all;
     }
 
     /** The five things of each boss, the weapon last. */
@@ -120,6 +127,11 @@ public final class DungeonGear {
             case GLADIATOR -> List.of(CHAMPION_HELMET, CHAMPION_CHESTPLATE, CHAMPION_LEGGINGS, CHAMPION_BOOTS, GLADIUS);
             // Its glaive falls by itself.
             case HERALD -> List.of(RUPTURE_HELMET, RUPTURE_CHESTPLATE, RUPTURE_LEGGINGS, RUPTURE_BOOTS);
+            default -> {
+                List<Item> all = new ArrayList<>(BEASTS.get(kind));
+                all.add(com.arcanegrimoires.duel.BeastCall.fang(kind.beast));
+                yield all;
+            }
         };
     }
 
@@ -134,9 +146,11 @@ public final class DungeonGear {
 
     static void award(ServerPlayer player, DungeonKind kind, DungeonLedger ledger) {
         var spoils = spoils(kind);
-        int shift = kind.ordinal() * 5, all = ledger.gear.getOrDefault(player.getUUID(), 0);
-        for (int index : choose(all >> shift & 31, spoils.size(), new Random(player.getRandom().nextLong()))) {
-            all |= 1 << shift + index;
+        int shift = kind.ordinal() * 5, owned = 0;
+        var all = ledger.gear.computeIfAbsent(player.getUUID(), id -> new java.util.BitSet());
+        for (int i = 0; i < 5; i++) if (all.get(shift + i)) owned |= 1 << i;
+        for (int index : choose(owned, spoils.size(), new Random(player.getRandom().nextLong()))) {
+            all.set(shift + index);
             var level = player.serverLevel();
             var drop = new ItemEntity(level, player.getX(), player.getY() + 1.2, player.getZ(), spoils.get(index).getDefaultInstance());
             drop.setTarget(player.getUUID());
@@ -146,7 +160,6 @@ public final class DungeonGear {
             drop.setPickUpDelay(20);
             level.addFreshEntity(drop);
         }
-        ledger.gear.put(player.getUUID(), all);
         ledger.setDirty();
     }
 

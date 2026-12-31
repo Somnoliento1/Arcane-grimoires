@@ -3,6 +3,7 @@ package com.arcanegrimoires.dungeon;
 import com.arcanegrimoires.ArcaneEntities;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.coliseum.Coliseum;
+import com.arcanegrimoires.duel.BeastCall;
 import com.arcanegrimoires.duel.HeraldCall;
 import com.arcanegrimoires.dungeon.Blueprint.Door;
 import com.arcanegrimoires.dungeon.Blueprint.Role;
@@ -60,7 +61,7 @@ import net.minecraft.world.phys.Vec3;
 final class DungeonRun {
     /** What building may take from each tick. */
     private static final long BUDGET = 22_000_000;
-    private static final int WAVES = 2, BREATH = 30, LEFT_ALONE = 60, HIDE = 900;
+    private static final int WAVES = 2, BREATH = 30, LEFT_ALONE = 60, BOSS_LEFT_ALONE = 200, HIDE = 900;
     private static final int TRAP_DELAY = 14, TRAP_REST = 70;
     private static final float FALL = 4, TRAP = 5;
 
@@ -306,7 +307,7 @@ final class DungeonRun {
 
     /** Jets out of the floor, over the plates and a step to each side. */
     private void spring(ServerLevel level, Vec3 middle, boolean alongX, List<ServerPlayer> players) {
-        level.sendParticles(kind == DungeonKind.GLADIATOR ? ParticleTypes.FLAME : kind == DungeonKind.YETI ? ParticleTypes.SNOWFLAKE : ParticleTypes.DRAGON_BREATH,
+        level.sendParticles(kind == DungeonKind.GLADIATOR ? ParticleTypes.FLAME : kind == DungeonKind.YETI ? ParticleTypes.SNOWFLAKE : kind.theme != null ? kind.theme.breath() : ParticleTypes.DRAGON_BREATH,
                 middle.x, middle.y + 1.2, middle.z, 260, alongX ? .5 : 1.3, .9, alongX ? 1.3 : .5, .05);
         level.playSound(null, middle.x, middle.y, middle.z, kind == DungeonKind.GLADIATOR ? SoundEvents.BLAZE_SHOOT : kind == DungeonKind.YETI ? SoundEvents.PLAYER_HURT_FREEZE : SoundEvents.EVOKER_FANGS_ATTACK,
                 SoundSource.BLOCKS, 1.5F, .8F);
@@ -318,7 +319,12 @@ final class DungeonRun {
             switch (kind) {
                 case GLADIATOR -> player.igniteForSeconds(3);
                 case YETI -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-                case HERALD -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));
+                case HERALD, WOLF, SOVEREIGN -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));
+                case SALAMANDER -> player.igniteForSeconds(3);
+                case HYDRA -> player.addEffect(new MobEffectInstance(MobEffects.POISON, 80));
+                case ROC -> { player.push(0, .7, 0); player.hurtMarked = true; }
+                case BEHEMOTH -> player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
+                default -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
             }
         }
     }
@@ -360,10 +366,12 @@ final class DungeonRun {
         fight.wave++;
         fight.clock = fight.quiet = 0;
         int companions = Math.max(0, inside.size() - 1);
+        // The dungeons of the rarest grimoires are also more crowded.
+        int extra = kind.beast == null ? 0 : kind.beast.tier.ordinal() / 2;
         if (room.role() == Role.ELITE) {
             call(level, room, fight, kind.elite(), inside, true, companions);
-            for (int i = 0; i < 2 + companions; i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
-        } else for (int i = 0; i < Math.min(10, 2 + fight.wave + companions * 2); i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
+            for (int i = 0; i < 2 + extra + companions; i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
+        } else for (int i = 0; i < Math.min(10, 2 + extra + fight.wave + companions * 2); i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
         // Whatever failed to appear does not leave the room closed: an empty wave is simply over.
         sound(level, room.middle(), SoundEvents.EVOKER_PREPARE_SUMMON, 1, 1.2F);
     }
@@ -514,7 +522,7 @@ final class DungeonRun {
         if (kind == DungeonKind.GLADIATOR) return;
         var inside = players.stream().filter(player -> player.getX() - origin.getX() > plan.hallEntry.getX() - 4).toList();
         if (inside.isEmpty()) {
-            if (boss != null && ++bossAlone > LEFT_ALONE) restBoss(level);
+            if (boss != null && ++bossAlone > BOSS_LEFT_ALONE) restBoss(level);
             return;
         }
         bossAlone = 0;
@@ -548,7 +556,7 @@ final class DungeonRun {
             yeti.setHealth(yeti.getMaxHealth());
             mob = yeti;
         } else {
-            mob = HeraldCall.raise(level, home, 90);
+            mob = kind.beast != null ? BeastCall.raise(level, kind.beast, home, 90) : HeraldCall.raise(level, home, 90);
         }
         if (mob == null) return;
         boss = mob.getUUID();

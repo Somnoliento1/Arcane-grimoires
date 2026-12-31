@@ -39,6 +39,8 @@ public final class DuelMagic {
     /** Null when it is the magic of the Herald. */
     final Guardian style;
     private final Predicate<LivingEntity> foe;
+    /** What all its damage is multiplied by. */
+    float power = 1;
     private int breath;
 
     DuelMagic(LivingEntity caster, Guardian style, Predicate<LivingEntity> foe) {
@@ -227,7 +229,7 @@ public final class DuelMagic {
     boolean strike(LivingEntity victim, float damage, Vec3 from) {
         if (!foe.test(victim)) { return false; }
         var source = caster instanceof Player ? level.damageSources().indirectMagic(caster, caster) : level.damageSources().mobAttack(caster);
-        if (!victim.hurt(source, damage)) { return false; }
+        if (!victim.hurt(source, damage * power)) { return false; }
         touch(victim, from);
         return true;
     }
@@ -247,7 +249,8 @@ public final class DuelMagic {
                 slow(victim, 40, 1);
                 if (victim.canFreeze()) { victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 40, victim.getTicksFrozen() + 90)); }
             }
-            case UMBRA -> effect(victim, MobEffects.DARKNESS, 60, 0);
+            // The wolf keeps it for its last phase: nobody could see such a long fight otherwise.
+            case UMBRA -> { if (!(caster instanceof BeastEntity beast) || beast.phase() == beast.beast.tier.phases) { effect(victim, MobEffects.DARKNESS, 60, 0); } }
             case ASTRAEL -> effect(victim, MobEffects.LEVITATION, 10, 1);
             case EON -> { slow(victim, 30, 0); effect(victim, MobEffects.DIG_SLOWDOWN, 60, 1); }
             case MAGNA -> { shove(victim, new Vec3(0, -.9, 0)); slow(victim, 30, 1); }

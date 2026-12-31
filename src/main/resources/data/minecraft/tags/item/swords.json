@@ -14,6 +14,16 @@
     "arcane_grimoires:relic_eon",
     "arcane_grimoires:relic_magna",
     "arcane_grimoires:relic_heraldo",
-    "arcane_grimoires:champion_gladius"
+    "arcane_grimoires:champion_gladius",
+    "arcane_grimoires:fang_salamander",
+    "arcane_grimoires:fang_roc",
+    "arcane_grimoires:fang_titan",
+    "arcane_grimoires:fang_leviathan",
+    "arcane_grimoires:fang_behemoth",
+    "arcane_grimoires:fang_hydra",
+    "arcane_grimoires:fang_dragon",
+    "arcane_grimoires:fang_wolf",
+    "arcane_grimoires:fang_sphinx",
+    "arcane_grimoires:fang_sovereign"
   ]
 }

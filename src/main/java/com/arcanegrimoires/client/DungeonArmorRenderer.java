@@ -44,7 +44,7 @@ final class DungeonArmorRenderer implements ArmorRenderer {
     }
 
     private static ResourceLocation texture(DungeonKind kind, boolean legs) {
-        String name = switch (kind) { case YETI -> "yeti"; case GLADIATOR -> "champion"; case HERALD -> "rupture"; };
+        String name = switch (kind) { case YETI -> "yeti"; case GLADIATOR -> "champion"; case HERALD -> "rupture"; default -> kind.getSerializedName(); };
         return ArcaneGrimoires.id("textures/models/armor/dungeon_" + name + (legs ? "_inner" : "_outer") + ".png");
     }
 
@@ -53,7 +53,7 @@ final class DungeonArmorRenderer implements ArmorRenderer {
         var root = mesh.getRoot();
         PartDefinition head = root.getChild("head"), right = root.getChild("right_arm"), left = root.getChild("left_arm"), body = root.getChild("body");
         switch (kind) {
-            case YETI -> {
+            case YETI, SALAMANDER, BEHEMOTH, HYDRA, DRAGON -> {
                 for (int side = -1; side <= 1; side += 2) {
                     var horn = head.addOrReplaceChild(side < 0 ? "right_horn" : "left_horn", CubeListBuilder.create().texOffs(0, 32).addBox(side < 0 ? -5 : 0, -1.5F, -1.5F, 5, 3, 3),
                             PartPose.offsetAndRotation(side * 4.6F, -6.4F, -1, 0, 0, side * -.28F));
@@ -63,13 +63,13 @@ final class DungeonArmorRenderer implements ArmorRenderer {
                 }
                 head.addOrReplaceChild("ruff", CubeListBuilder.create().texOffs(32, 32).addBox(-5.6F, -1, -5.6F, 11.2F, 2, 11.2F, new CubeDeformation(.1F)), PartPose.offset(0, .1F, 0));
             }
-            case GLADIATOR -> {
+            case GLADIATOR, ROC, LEVIATHAN, SPHINX -> {
                 head.addOrReplaceChild("crest", CubeListBuilder.create().texOffs(0, 32).addBox(-1, -14, -6, 2, 5, 12), PartPose.ZERO);
                 head.addOrReplaceChild("tail", CubeListBuilder.create().texOffs(0, 50).addBox(-1, -11, 5.4F, 2, 9, 2), PartPose.ZERO);
                 shoulders(right, left, 32, 32, 6, 4, 6.4F, .22F);
                 shoulders(right, left, 32, 44, 5, 2, 6, .45F);
             }
-            case HERALD -> {
+            case HERALD, TITAN, WOLF, SOVEREIGN -> {
                 float[][] crown = {{0, -8.6F, -4.6F, 6.5F, .2F, 0}, {-3.6F, -8.4F, -3.4F, 5, .1F, -.35F}, {3.6F, -8.4F, -3.4F, 5, .1F, .35F}, {-4.4F, -8, 2, 4, -.3F, -.45F}, {4.4F, -8, 2, 4, -.3F, .45F}};
                 for (int i = 0; i < crown.length; i++) {
                     float high = crown[i][3];
