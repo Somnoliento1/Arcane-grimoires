@@ -28,12 +28,12 @@ import java.util.List;
 /** Physical rewards from the first exploration structure. Progression still uses the existing grimoire data. */
 public final class CampLootItems {
     private CampLootItems() {}
-    public static final Item COOKIE = new Essence(Reward.SPIRIT, 45);
-    public static final Item BUN = new Essence(Reward.SPIRIT, 140);
-    public static final Item NECTAR = new Essence(Reward.SPIRIT, 400);
-    public static final Item TART = new Essence(Reward.SPIRIT, 1200);
-    public static final Item AMBROSIA = new Essence(Reward.SPIRIT, 5000);
-    public static final Item ARCANE = new Essence(Reward.PURIFIED, 20);
+    public static final Item COOKIE = new Essence(Reward.SPIRIT, 10);
+    public static final Item BUN = new Essence(Reward.SPIRIT, 70);
+    public static final Item NECTAR = new Essence(Reward.SPIRIT, 200);
+    public static final Item TART = new Essence(Reward.SPIRIT, 750);
+    public static final Item AMBROSIA = new Essence(Reward.SPIRIT, 4000);
+    public static final Item ARCANE = new Essence(Reward.PURIFIED, 5);
 
     public static void register() {
         List<Item> items = new ArrayList<>();
@@ -77,7 +77,7 @@ public final class CampLootItems {
     }
 
     public static boolean isSpiritFood(ItemStack stack) {
-        return stack.getItem() instanceof Essence essence && essence.reward == Reward.SPIRIT;
+        return stack.getItem() instanceof Essence essence && (essence.reward == Reward.SPIRIT || essence.reward == Reward.PURIFIED);
     }
 
     private static final class Essence extends Item {
@@ -85,7 +85,7 @@ public final class CampLootItems {
         private final int amount;
 
         Essence(Reward reward, int amount) {
-            super(new Properties().rarity(amount >= 5000 ? Rarity.EPIC : Rarity.UNCOMMON).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
+            super(new Properties().rarity(amount >= 4000 ? Rarity.EPIC : Rarity.UNCOMMON).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true));
             this.reward = reward;
             this.amount = amount;
         }
