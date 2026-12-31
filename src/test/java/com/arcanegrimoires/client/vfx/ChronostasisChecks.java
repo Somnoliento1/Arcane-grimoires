@@ -178,10 +178,10 @@ public final class ChronostasisChecks {
         }
         var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
         try{
-            var cd=new com.arcanegrimoires.net.ArcaneNetwork.Cooldowns(new int[16],41,63,907);
+            var cd=new com.arcanegrimoires.net.ArcaneNetwork.Cooldowns(new int[16],41,63,907,311);
             com.arcanegrimoires.net.ArcaneNetwork.Cooldowns.CODEC.encode(buffer,cd);
             var decoded=com.arcanegrimoires.net.ArcaneNetwork.Cooldowns.CODEC.decode(buffer);
-            require(decoded.oxygenPersonal()==41&&decoded.oxygenAlly()==63&&decoded.secret()==907,"Client receives independent oxygen and secret technique timers");
+            require(decoded.oxygenPersonal()==41&&decoded.oxygenAlly()==63&&decoded.secretFirst()==907&&decoded.secretSecond()==311,"Client receives independent oxygen and secret technique timers");
         }finally{buffer.release();}
         require(WaterShellView.transfer(Vec3.ZERO,new Vec3(0,2,4),6).distanceToSqr(new Vec3(0,2,4))<1e-7,"Ally bubble reaches the exact head at tick six");
         var stack=new com.mojang.blaze3d.vertex.PoseStack();

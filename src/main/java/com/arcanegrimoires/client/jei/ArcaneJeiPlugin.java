@@ -226,6 +226,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
                     : path.startsWith("grimoire_") || path.equals("knowledge_scroll") ? "legacy"
                     : path.startsWith("wyvern_egg_") ? "egg"
                     : item(path) instanceof com.arcanegrimoires.dungeon.DungeonGear.Piece piece ? "dungeon_" + piece.kind.getSerializedName()
+                    : path.startsWith("forbidden_page_") ? "forbidden_page"
+                    : item(path) instanceof com.arcanegrimoires.secret.SecretRelicItem ? "secret_relic"
                     : path.equals("champion_gladius") ? "dungeon_gladiator"
                     : path.startsWith("fang_") ? "dungeon_" + path.substring(5)
                     : path.endsWith("_spawn_egg") ? "spawn"

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CSC",
+    "MXA",
+    "CSC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:clock"
+    },
+    "S": {
+      "item": "arcane_grimoires:high_magic_stone"
+    },
+    "X": {
+      "item": "minecraft:recovery_compass"
+    },
+    "M": {
+      "item": "arcane_grimoires:mana_essence"
+    },
+    "A": {
+      "item": "arcane_grimoires:affinity_essence"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:stopped_gear",
+    "count": 1
+  }
+}

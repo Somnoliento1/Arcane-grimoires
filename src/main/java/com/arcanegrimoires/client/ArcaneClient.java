@@ -15,7 +15,6 @@ import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.client.vfx.ArcaneScene;
 import com.arcanegrimoires.magic.BladeStorm;
 import com.arcanegrimoires.magic.MeteorShower;
-import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.magic.StoneHammer;
 import com.arcanegrimoires.magic.Supernova;
 import com.arcanegrimoires.client.vfx.ChannelHud;
@@ -172,7 +171,7 @@ public final class ArcaneClient implements ClientModInitializer {
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.Cooldowns.ID,
-                (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly(),packet.secret()));
+                (packet, context) -> GrimoireHudOverlay.updateCooldowns(state, packet.ticks(),packet.oxygenPersonal(),packet.oxygenAlly(),packet.secretFirst(),packet.secretSecond()));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> reset());
         ClientTickEvents.START_CLIENT_TICK.register(ArcaneClient::wyvernInput);
@@ -383,7 +382,7 @@ public final class ArcaneClient implements ClientModInitializer {
     }
 
     static boolean knowsSecret() {
-        return state != null && state.secret() && !state.binding() && RealityRift.belongsTo(activeBook());
+        return state != null && state.secret() && !state.binding() && activeBook() != null;
     }
 
     public static boolean tryCombatBinding(Minecraft client, int key, int scan, int action, boolean mouse) {

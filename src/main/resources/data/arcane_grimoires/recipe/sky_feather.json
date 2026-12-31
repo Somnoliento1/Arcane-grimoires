@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CSC",
+    "MXA",
+    "CSC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:wind_charge"
+    },
+    "S": {
+      "item": "arcane_grimoires:high_magic_stone"
+    },
+    "X": {
+      "item": "minecraft:breeze_rod"
+    },
+    "M": {
+      "item": "arcane_grimoires:mana_essence"
+    },
+    "A": {
+      "item": "arcane_grimoires:affinity_essence"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:sky_feather",
+    "count": 1
+  }
+}

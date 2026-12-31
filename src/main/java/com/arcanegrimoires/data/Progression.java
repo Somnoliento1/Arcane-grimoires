@@ -66,6 +66,15 @@ public final class Progression {
     /** Learned once from its relic and kept through any later ritual. */
     public boolean realityRift;
     public int realityRiftCooldown;
+    /** The forbidden pages of the bosses and the ninth techniques that came from them. */
+    public final com.arcanegrimoires.secret.SecretLedger secrets = new com.arcanegrimoires.secret.SecretLedger();
+    /** Whether the ninth technique of a grimoire has been learned, whatever taught it. */
+    public boolean knows(com.arcanegrimoires.secret.Secret secret) {
+        return secret == com.arcanegrimoires.secret.Secret.STELLAR_VOID ? realityRift : secrets.learned(secret);
+    }
+    public int secretCooldown(com.arcanegrimoires.secret.Secret secret) {
+        return secret == null ? 0 : secret == com.arcanegrimoires.secret.Secret.STELLAR_VOID ? realityRiftCooldown : secrets.cooldown(secret);
+    }
     public final com.arcanegrimoires.page.PageLedger pages = new com.arcanegrimoires.page.PageLedger();
     /** Grimoires whose guardian, or Saber, this bearer has defeated. */
     public final java.util.Set<String> duelsWon = new java.util.TreeSet<>();
@@ -229,6 +238,7 @@ public final class Progression {
         tag.putBoolean("reality_rift", realityRift);
         tag.putInt("reality_rift_cooldown", realityRiftCooldown);
         tag.put("forbidden_pages", pages.save());
+        tag.put("secrets", secrets.save());
         tag.putString("duels_won", String.join(",", duelsWon));
         tag.putLong("excalibur_ready_at", excaliburReadyAt);
         tag.putBoolean("cooldown_bypass", cooldownBypass);
@@ -285,6 +295,7 @@ public final class Progression {
         realityRift = tag.getBoolean("reality_rift");
         realityRiftCooldown = Mth.clamp(tag.getInt("reality_rift_cooldown"), 0, com.arcanegrimoires.magic.RealityRift.COOLDOWN);
         pages.load(tag.getCompound("forbidden_pages"));
+        secrets.load(tag.getCompound("secrets"));
         excaliburReadyAt = Math.max(0, tag.getLong("excalibur_ready_at"));
         cooldownBypass = tag.getBoolean("cooldown_bypass");
         phoenixStartedAt = -1;

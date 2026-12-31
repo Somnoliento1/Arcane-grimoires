@@ -7,15 +7,6 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "arcane_grimoires:rift_heart"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
           "name": "arcane_grimoires:relic_heraldo"
         }
       ]

@@ -227,6 +227,7 @@ public final class ArcaneScene {
         ComboView.register();
         ForbiddenView.register();
         DuelView.register();
+        SecretView.register();
         PlayerFootLayer.register();
         ThornBeastLayer.register();
         IronwoodLayer.register();
@@ -1651,6 +1652,7 @@ public final class ArcaneScene {
         novaShake = novaShake.add(CollapseView.shake(position, tick + partial));
         novaShake = novaShake.add(RiseView.shake(position, tick + partial));
         novaShake = novaShake.add(PlungeView.shake(position, tick + partial));
+        novaShake = novaShake.add(SecretView.shake(position, partial));
         novaShake = novaShake.add(SteelScene.finaleShake(position, partial)).add(StoneView.shake(position, tick + partial));
         novaShake = novaShake.add(CrimsonScene.shake(position, partial)).add(PillarFallView.shake(position, tick + partial));
         if (novaShake.lengthSqr() > 64) { novaShake = novaShake.normalize().scale(8); }
