@@ -4,7 +4,6 @@ import com.arcanegrimoires.ArcaneEntities;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.data.GrimoireHolder;
 import com.arcanegrimoires.magic.SpellEffects;
-import com.arcanegrimoires.net.ArcaneNetwork;
 import java.util.List;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -71,6 +70,15 @@ public final class HeraldCall {
         return "no_space";
     }
 
+    /** One that is about to come out of its rift, still outside the world. */
+    public static HeraldEntity raise(ServerLevel level, Vec3 at, float yaw) {
+        HeraldEntity herald = ArcaneEntities.RUPTURE_HERALD.create(level);
+        if (herald == null) { return null; }
+        herald.moveTo(at.x, at.y, at.z, yaw, 0);
+        herald.arrive();
+        return herald;
+    }
+
     /** For testing: the closest Herald does this next. */
     public static boolean perform(ServerPlayer player, String move) {
         return player.serverLevel().getEntitiesOfClass(HeraldEntity.class, player.getBoundingBox().inflate(64)).stream().anyMatch(herald -> herald.perform(move));
@@ -85,13 +93,12 @@ public final class HeraldCall {
         public InteractionResultHolder<ItemStack> use(Level level, Player user, InteractionHand hand) {
             ItemStack stack = user.getItemInHand(hand);
             if (!(user instanceof ServerPlayer player)) { return InteractionResultHolder.consume(stack); }
-            String trouble = summon(player);
-            if (trouble != null) {
-                ArcaneNetwork.tell(player, "message.arcane_grimoires.herald." + trouble);
-                return InteractionResultHolder.fail(stack);
-            }
+            if (player.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.fail(stack); }
+            // Looking for a sanctuary far away takes the server a moment.
+            player.getCooldowns().addCooldown(this, 100);
+            boolean woken = com.arcanegrimoires.dungeon.Dungeons.wake(player);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GOAT_HORN_SOUND_VARIANTS.get(6).value(), SoundSource.PLAYERS, 4, .7F);
-            stack.consume(1, player);
+            if (woken) { stack.consume(1, player); }
             return InteractionResultHolder.consume(stack);
         }
 

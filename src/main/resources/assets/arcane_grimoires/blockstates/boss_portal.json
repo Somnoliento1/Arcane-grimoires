@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "axis=x,kind=yeti,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_yeti_x"
+    },
+    "axis=z,kind=yeti,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_yeti_z"
+    },
+    "axis=x,kind=yeti,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_yeti_closed_x"
+    },
+    "axis=z,kind=yeti,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_yeti_closed_z"
+    },
+    "axis=x,kind=gladiator,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_gladiator_x"
+    },
+    "axis=z,kind=gladiator,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_gladiator_z"
+    },
+    "axis=x,kind=gladiator,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_gladiator_closed_x"
+    },
+    "axis=z,kind=gladiator,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_gladiator_closed_z"
+    },
+    "axis=x,kind=herald,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_herald_x"
+    },
+    "axis=z,kind=herald,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_herald_z"
+    },
+    "axis=x,kind=herald,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_herald_closed_x"
+    },
+    "axis=z,kind=herald,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_herald_closed_z"
+    }
+  }
+}

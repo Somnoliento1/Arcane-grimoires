@@ -48,6 +48,7 @@ public final class GrimoireChecks {
         com.arcanegrimoires.mob.YetiLootChecks.verify();
         com.arcanegrimoires.worldgen.ColiseumChecks.verify();
         com.arcanegrimoires.worldgen.CastleChecks.verify();
+        com.arcanegrimoires.dungeon.DungeonChecks.verify();
         com.arcanegrimoires.coliseum.TrialChecks.verify();
         com.arcanegrimoires.worldgen.GnomeWorkshopChecks.verify();
         com.arcanegrimoires.workshop.WorkshopChecks.verify();

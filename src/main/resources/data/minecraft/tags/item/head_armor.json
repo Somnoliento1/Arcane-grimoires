@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "arcane_grimoires:waxed_helmet",
-    "arcane_grimoires:wyvern_helmet"
+    "arcane_grimoires:wyvern_helmet",
+    "arcane_grimoires:yeti_helmet",
+    "arcane_grimoires:champion_helmet",
+    "arcane_grimoires:rupture_helmet"
   ]
 }

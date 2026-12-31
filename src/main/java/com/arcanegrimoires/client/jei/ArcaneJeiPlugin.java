@@ -225,6 +225,8 @@ public final class ArcaneJeiPlugin implements IModPlugin {
             String info = item(path) instanceof com.arcanegrimoires.metallurgy.WyvernArmor ? "wyvern_set"
                     : path.startsWith("grimoire_") || path.equals("knowledge_scroll") ? "legacy"
                     : path.startsWith("wyvern_egg_") ? "egg"
+                    : item(path) instanceof com.arcanegrimoires.dungeon.DungeonGear.Piece piece ? "dungeon_" + piece.kind.getSerializedName()
+                    : path.equals("champion_gladius") ? "dungeon_gladiator"
                     : path.endsWith("_spawn_egg") ? "spawn"
                     : switch (path) {
                         case "low_magic_stone" -> "low_stone";

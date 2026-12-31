@@ -93,9 +93,35 @@ El Corazón lo suelta siempre el [Heraldo de la Ruptura](#heraldo-de-la-ruptura)
 
 La pose es una animación de Player Animation Library (`player_animations/reality_rift.json`), que se puede abrir y retocar en Blockbench. El espacio de adentro, la luz de la mano, el resplandor y la onda que sale con cada golpe son shaders de Veil (`pinwheel/shaders/program/reality_rift` y `pinwheel/post/reality_rift.json`). Con un paquete de shaders de Iris activo la técnica se dibuja sin esos shaders, como antes de la 0.3.30.
 
+## Dungeons de los jefes
+
+El yeti astado, el Campeón del Coliseo y el Heraldo de la Ruptura esperan en una dungeon propia. En la superficie hay una estructura con un portal: al cruzarlo se entra, y todos los que crucen el mismo portal se encuentran adentro.
+
+| Dungeon | Dónde está el portal | Jefe |
+| --- | --- | --- |
+| **Guarida del Yeti** | Una colina de hielo con dos colmillos, en los biomas nevados (`yeti_den`) | Yeti astado: 250 de vida, y 90 más por cada compañero |
+| **Hipogeo del Campeón** | El centro de la arena del [Coliseo en ruinas](#coliseo-en-ruinas) (`coliseum`) | Las tres oleadas del Coliseo, con el Campeón y el Coloso |
+| **Abismo de la Ruptura** | Un santuario de obsidiana en llanuras, bosques, taigas, junglas, sabanas y badlands (`rupture_sanctuary`). El portal duerme hasta que alguien toca el Cuerno de la Ruptura al lado | [Heraldo de la Ruptura](#heraldo-de-la-ruptura) |
+
+Con trucos, `/locate structure arcane_grimoires:yeti_den` indica la más cercana; lo mismo con los otros dos nombres.
+
+Cada dungeon se arma distinta: salas, pasillos, trampas en el piso, una sala con plataformas sobre un pozo, un descanso con cofre y horno, un tesoro y una sala secreta. Tres salas se cierran al entrar y cada una da un **sello** al vencer a sus enemigos: dos de ellas en dos oleadas y la tercera con un guardián más fuerte, que deja un cofre bueno. Con los tres sellos se abre el portón del jefe. Las paredes no se rompen, y caer al pozo quita 4 de vida y devuelve a la entrada de la sala.
+
+El portal de la entrada permite salir y volver cuando se quiera, también después de morir: los sellos ganados quedan. Si no queda nadie peleando, la sala o el jefe vuelven a empezar. Al vencer al jefe se abre un portal de salida y la dungeon se cierra a los 5 minutos. Después el portal descansa 60 minutos de juego y lleva a una dungeon nueva; el del Heraldo vuelve a dormirse y pide otro cuerno.
+
+Cada victoria da a cada participante, además del botín del jefe, dos piezas que todavía no haya recibido. Con el set completo da una repetida, al azar:
+
+| Set | Piezas | Con las cuatro puestas |
+| --- | --- | --- |
+| **Del Yeti** | Capucha, Manto, grebas y botas | Quien te hiere queda ralentizado 3 segundos |
+| **Del Campeón** | Yelmo, coraza, grebas, sandalias y el **Gladius del Campeón**, que con clic derecho gira y golpea alrededor | Cada muerte da Fuerza y Velocidad por 6 segundos |
+| **De la Ruptura** | Corona, coraza, grebas y botas | 15 % de probabilidad de evitar un golpe |
+
+El generador es `dungeon/Architect.java` y los colores, bloques y enemigos de cada una están en `dungeon/DungeonKind.java`: para sumar un jefe se agrega un valor ahí y su cámara final en `worldgen/BossHalls.java`. Las peleas y los portales están en `dungeon/DungeonRun.java` y `dungeon/Dungeons.java`, el botín en `dungeon/DungeonGear.java` y las entradas en `worldgen/GateShape.java`. `scripts/dungeon_assets.py` genera las texturas y los íconos. Para probar en desarrollo, dentro de una dungeon `/grimorios-prueba mazmorra sellos` gana los sellos y `/grimorios-prueba mazmorra boss` lleva al jefe.
+
 ## Yeti astado
 
-Vive en cuevas de hielo ocultas bajo los biomas nevados. Se entra cayendo por un agujero tapado con nieve en polvo. Con trucos, `/locate structure arcane_grimoires:yeti_cave` indica la más cercana.
+Espera al final de la [Guarida del Yeti](#dungeons-de-los-jefes). Las cuevas ocultas bajo la nieve que ya se generaron en mundos empezados siguen ahí, pero no aparecen nuevas.
 
 Al morir suelta un cuerno rúnico, de 4 a 6 pieles, una piedra mágica y esencias de maná y de experiencia.
 
@@ -147,7 +173,7 @@ Los biomas están en `data/arcane_grimoires/tags/worldgen/biome/has_corrupted_ma
 
 Aparece en llanuras, praderas, sabanas y desiertos, sobre terreno llano. Con trucos, `/locate structure arcane_grimoires:coliseum` indica el más cercano. Solo se genera en zonas del mundo que todavía no se exploraron.
 
-- **La prueba.** El clic derecho en el altar del centro la inicia. Son tres oleadas: cuatro esqueletos gladiadores, el Campeón con dos gladiadores, y el Coloso. En las dos primeras sale uno más por cada compañero. Si no queda nadie adentro durante 20 segundos, se cancela y se puede empezar de nuevo. Después de una victoria el altar descansa 60 minutos.
+- **La prueba.** El portal del centro de la arena lleva a la [dungeon del Campeón](#dungeons-de-los-jefes), y al final hay otra arena con el altar. El clic derecho en el altar la inicia. En los Coliseos que ya estaban generados el altar sigue en la arena de siempre. Son tres oleadas: cuatro esqueletos gladiadores, el Campeón con dos gladiadores, y el Coloso. En las dos primeras sale uno más por cada compañero. Si no queda nadie adentro durante 20 segundos, se cancela y se puede empezar de nuevo. Después de una victoria el altar descansa 60 minutos.
 - **Campeón del Coliseo.** Tiene 160 de vida, y 50 más por cada jugador extra. De lejos lanza su red y, con menos de media vida o rodeado, gira con la espada.
 - **Coloso del Coliseo.** Un esqueleto romano gigante que rompe el suelo y queda enterrado hasta la cintura. Tiene 400 de vida, y 130 más por cada jugador extra. Su entrada es una escena de 9 segundos que se salta agachándose.
   - Ataques: puñetazo (deja el puño clavado en la arena), barrido, roca arrojada y golpe doble con una onda que se esquiva saltando.
@@ -276,7 +302,7 @@ Es el jefe final del mod y el que suelta el **Corazón de la Ruptura**. Se lo ll
 | Reliquia de un duelo o Excalibur | Cuerno rúnico del yeti | Red del Gladiador, del campeón del coliseo |
 | Obsidiana llorosa | Piedra mágica de nivel alto | Obsidiana llorosa |
 
-El clic derecho lo toca y lo gasta. Hace falta lugar enfrente y una dificultad que no sea Pacífico, y solo puede haber un Heraldo cada 128 bloques. Si nadie queda en pie o cerca durante 20 segundos, se va y deja el cuerno para volver a intentarlo.
+El clic derecho junto al portal de un Santuario de la Ruptura lo despierta y gasta el cuerno. En cualquier otro lugar indica dónde está el santuario más cercano y no se gasta. El Heraldo espera al final de esa [dungeon](#dungeons-de-los-jefes): si nadie queda en pie, la pelea vuelve a empezar y el portal sigue abierto.
 
 Pelea contra todos los que estén en su círculo, de 24 bloques de radio, y solo se lo puede lastimar desde adentro. Tiene 900 de vida, atraviesa las paredes y no rompe bloques. Cada compañero de más reduce el daño que recibe, cada golpe tiene un tope y los aturdimientos lo retienen poco tiempo.
 
@@ -330,6 +356,7 @@ src/main/java/com/arcanegrimoires/
   magic/     impactos, proyectiles, efectos temporales y técnicas
   page/      páginas prohibidas, su prueba y su guardado
   advancement/ condiciones propias de los logros
+  dungeon/   dungeons de los jefes: generador, portales, peleas y botín
   duel/      guardianes de los grimorios, el Heraldo de la Ruptura, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
