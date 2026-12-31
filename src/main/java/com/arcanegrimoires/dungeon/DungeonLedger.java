@@ -59,6 +59,8 @@ final class DungeonLedger extends SavedData {
         var ledger = new DungeonLedger();
         ledger.next = tag.getInt("Next");
         for (var each : tag.getList("Runs", Tag.TAG_COMPOUND)) {
+            // Its portal leads to a new one.
+            if (DungeonRun.stale((CompoundTag) each)) continue;
             var run = DungeonRun.load((CompoundTag) each);
             ledger.runs.put(run.slot, run);
         }

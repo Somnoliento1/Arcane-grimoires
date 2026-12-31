@@ -105,7 +105,7 @@ El yeti astado, el Campeón del Coliseo, el Heraldo de la Ruptura y las [diez be
 
 Con trucos, `/locate structure arcane_grimoires:yeti_den` indica la más cercana; lo mismo con los otros dos nombres. Las entradas de las bestias están en su sección.
 
-Cada dungeon se arma distinta: salas, pasillos, trampas en el piso, una sala con plataformas sobre un pozo, un descanso con cofre y horno, un tesoro y una sala secreta. Tres salas se cierran al entrar y cada una da un **sello** al vencer a sus enemigos: dos de ellas en dos oleadas y la tercera con un guardián más fuerte, que deja un cofre bueno. Con los tres sellos se abre el portón del jefe. Las paredes no se rompen, y caer al pozo quita 4 de vida y devuelve a la entrada de la sala.
+Hay además [dungeons comunes](#dungeons-comunes), sin jefe. Cada una se arma distinta: salas, pasillos, trampas en el piso, una sala con plataformas sobre un pozo, un descanso con cofre y horno, un tesoro y una sala secreta. Tres o cuatro salas se cierran al entrar y cada una da un **sello** al vencer a sus enemigos: casi todas en dos oleadas, y una con un guardián más fuerte, que deja un cofre bueno. Con todos los sellos se abre el portón del jefe. Las paredes no se rompen, y caer al pozo quita 4 de vida y devuelve a la entrada de la sala.
 
 El portal de la entrada permite salir y volver cuando se quiera, también después de morir: los sellos ganados quedan. Si no queda nadie peleando, la sala o el jefe vuelven a empezar. Al vencer al jefe se abre un portal de salida y la dungeon se cierra a los 5 minutos. Después el portal descansa 60 minutos de juego y lleva a una dungeon nueva; el del Heraldo vuelve a dormirse y pide otro cuerno.
 
@@ -117,7 +117,21 @@ Cada victoria da a cada participante, además del botín del jefe, dos piezas qu
 | **Del Campeón** | Yelmo, coraza, grebas, sandalias y el **Gladius del Campeón**, que con clic derecho gira y golpea alrededor | Cada muerte da Fuerza y Velocidad por 6 segundos |
 | **De la Ruptura** | Corona, coraza, grebas y botas | 15 % de probabilidad de evitar un golpe |
 
-El generador es `dungeon/Architect.java` y los colores, bloques y enemigos de cada una están en `dungeon/DungeonKind.java`: para sumar un jefe se agrega un valor ahí y su cámara final en `worldgen/BossHalls.java`; las bestias comparten la sala circular de `Architect.lair`. Las peleas y los portales están en `dungeon/DungeonRun.java` y `dungeon/Dungeons.java`, el botín en `dungeon/DungeonGear.java` y las entradas en `worldgen/GateShape.java`. `scripts/dungeon_assets.py` genera las texturas y los íconos. Para probar en desarrollo, dentro de una dungeon `/grimorios-prueba mazmorra sellos` gana los sellos y `/grimorios-prueba mazmorra boss` lleva al jefe.
+El generador es `dungeon/Architect.java` y los colores, bloques y enemigos de cada una están en `dungeon/DungeonKind.java`: para sumar un jefe se agrega un valor ahí y su cámara final en `worldgen/BossHalls.java`. El recorrido de cada bestia está en `DungeonKind`, y la forma de su cámara, el dibujo del piso, los monumentos y su sala propia, en `dungeon/Landmarks.java`. Las peleas y los portales están en `dungeon/DungeonRun.java` y `dungeon/Dungeons.java`, el botín en `dungeon/DungeonGear.java` y las entradas en `worldgen/GateShape.java`. `scripts/dungeon_assets.py` genera las texturas y los íconos. Para probar en desarrollo, dentro de una dungeon `/grimorios-prueba mazmorra sellos` gana los sellos y `/grimorios-prueba mazmorra boss` lleva al jefe.
+
+## Dungeons comunes
+
+No tienen jefe ni set: son más cortas, con criaturas normales. Se entra por el portal de una casa en ruinas, más chica que las entradas de los jefes.
+
+| Dungeon | Criaturas | Dónde está el portal |
+| --- | --- | --- |
+| **Catacumbas olvidadas** (`catacombs_gate`) | Zombis, esqueletos, zombis momificados y esqueletos del pantano | Llanuras, bosques, praderas, pantanos y taigas |
+| **Mina perdida** (`mine_gate`) | Zombis, esqueletos, arañas, arañas de cueva y creepers | Montañas ventosas, badlands, sabanas y taigas |
+| **Madriguera de goblins** (`warren_gate`) | Goblins, chamanes goblin, arañas y zombis | Llanuras, bosques, junglas, sabanas, cerezos y desiertos |
+
+Dos sellos abren la última sala. Ahí se resisten tres oleadas, la última con un capitán más fuerte, y quedan cofres buenos: uno por cada jugador que esté adentro, hasta cuatro. Después el portal descansa 60 minutos y lleva a una nueva, como los otros.
+
+**Para sumar una criatura** alcanza con agregarla a la lista de su dungeon en `data/arcane_grimoires/tags/entity_type/dungeon/` (o en `scripts/common_data.py`, que la escribe). Sirve cualquier criatura del juego, del mod o de otro mod. **Para sumar una dungeon común** se agrega un valor al final de `dungeon/DungeonKind.java` con sus bloques y su recorrido, una entrada en `scripts/common_data.py` y los colores de su portal en `scripts/dungeon_assets.py`.
 
 ## Bestias de los grimorios
 
@@ -145,7 +159,7 @@ Cada grimorio tiene un jefe de su mismo elemento. El de Vacío Estelar es el [He
 
 - **Dónde.** `/locate structure arcane_grimoires:salamander_gate` indica la entrada más cercana; el nombre entre paréntesis cambia para las otras. Solo aparecen en zonas que todavía no se exploraron.
 - **La pelea.** Los ataques grandes se marcan en el piso antes de caer, y algunos las dejan expuestas unos segundos, en los que reciben un 50 % más de daño. Solo se las puede herir desde adentro de su círculo. Cada fase empieza con un rugido que no se puede interrumpir y un ataque nuevo. En grupo, cada compañero reduce el daño que reciben.
-- **La dungeon.** Las de épicas y legendarias traen un enemigo más en cada oleada, y los cofres mejoran con la rareza.
+- **La dungeon.** Cada bestia tiene la suya: un recorrido con otro orden de salas, una sala que no aparece en ninguna otra (con un cofre) y una cámara final con su forma, su dibujo en el piso y sus monumentos. Las de rareza mayor suelen ser más largas. Las de épicas y legendarias traen un enemigo más en cada oleada, y los cofres mejoran con la rareza.
 - **Botín.** Piedras mágicas, esencias y materiales, más cuanto más rara. Las épicas y legendarias sueltan siempre una página sellada; las comunes, un 15 % de las veces, y las raras, un 30 %. Además, dos piezas del set por victoria, como los otros jefes.
 
 La vida, el daño y los descansos están en `duel/Beast.java`, los ataques en `duel/BeastMoves.java`, las armas en `duel/BeastCall.java` y los sets en `dungeon/BeastSets.java`. `scripts/beast_assets.py` genera los modelos, las animaciones y las texturas; `scripts/beast_data.py`, los biomas, las entradas, los cofres y los textos.

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "arcane_grimoires:goblin",
+    "arcane_grimoires:goblin_shaman",
+    "minecraft:spider",
+    "minecraft:zombie"
+  ]
+}

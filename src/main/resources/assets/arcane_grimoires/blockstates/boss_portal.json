@@ -155,6 +155,42 @@
     },
     "axis=z,kind=sovereign,open=false": {
       "model": "arcane_grimoires:block/boss_portal_sovereign_closed_z"
+    },
+    "axis=x,kind=catacombs,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_catacombs_x"
+    },
+    "axis=z,kind=catacombs,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_catacombs_z"
+    },
+    "axis=x,kind=catacombs,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_catacombs_closed_x"
+    },
+    "axis=z,kind=catacombs,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_catacombs_closed_z"
+    },
+    "axis=x,kind=mine,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_mine_x"
+    },
+    "axis=z,kind=mine,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_mine_z"
+    },
+    "axis=x,kind=mine,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_mine_closed_x"
+    },
+    "axis=z,kind=mine,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_mine_closed_z"
+    },
+    "axis=x,kind=warren,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_warren_x"
+    },
+    "axis=z,kind=warren,open=true": {
+      "model": "arcane_grimoires:block/boss_portal_warren_z"
+    },
+    "axis=x,kind=warren,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_warren_closed_x"
+    },
+    "axis=z,kind=warren,open=false": {
+      "model": "arcane_grimoires:block/boss_portal_warren_closed_z"
     }
   }
 }

@@ -1,0 +1,26 @@
+{
+  "structures": [
+    {
+      "structure": "arcane_grimoires:catacombs_gate",
+      "weight": 1
+    },
+    {
+      "structure": "arcane_grimoires:mine_gate",
+      "weight": 1
+    },
+    {
+      "structure": "arcane_grimoires:warren_gate",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 18,
+    "separation": 8,
+    "salt": 902417355,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 5
+    }
+  }
+}

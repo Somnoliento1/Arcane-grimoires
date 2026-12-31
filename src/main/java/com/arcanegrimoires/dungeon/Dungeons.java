@@ -44,8 +44,8 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The dungeons of the bosses. Each portal of the overworld leads to one of its own, in a dimension that holds nothing else, and everyone who
- * crosses the same portal meets inside. It stays until its boss falls, and later the same portal leads to a different one.
+ * The dungeons, those of the bosses and the common ones. Each portal of the overworld leads to one of its own, in a dimension that holds nothing else, and everyone who
+ * crosses the same portal meets inside. It stays until it is won, and later the same portal leads to a different one.
  */
 public final class Dungeons {
     public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION, ArcaneGrimoires.id("dungeons"));

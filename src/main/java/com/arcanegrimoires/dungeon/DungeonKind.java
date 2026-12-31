@@ -1,13 +1,19 @@
 package com.arcanegrimoires.dungeon;
 
 import com.arcanegrimoires.ArcaneEntities;
+import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.duel.Beast;
+import com.arcanegrimoires.dungeon.Blueprint.Role;
 import com.arcanegrimoires.worldgen.RuinNoise;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -15,7 +21,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The boss that waits at the end of a dungeon, and everything that changes with it. A new boss starts here. */
+/** Everything that changes from one dungeon to another: each boss has its own, and the common ones have none. A new boss or a new common dungeon starts here, always at the end of the list. */
 public enum DungeonKind implements StringRepresentable {
     YETI(0x9FDCFF), GLADIATOR(0xF2B544), HERALD(0xC79BFF),
     SALAMANDER(Beast.SALAMANDER, new Theme(Shape.CAVE, new Block[]{Blocks.BLACKSTONE, Blocks.SMOOTH_BASALT, Blocks.MAGMA_BLOCK, Blocks.BLACKSTONE},
@@ -57,7 +63,23 @@ public enum DungeonKind implements StringRepresentable {
     SOVEREIGN(Beast.SOVEREIGN, new Theme(Shape.TEMPLE, new Block[]{Blocks.PURPUR_BLOCK, Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.PEARLESCENT_FROGLIGHT, Blocks.OBSIDIAN},
             new Block[]{Blocks.POLISHED_BLACKSTONE, Blocks.PURPUR_BLOCK, Blocks.POLISHED_BLACKSTONE_BRICKS}, new Block[]{Blocks.OBSIDIAN, Blocks.PURPUR_BLOCK},
             Blocks.MAGENTA_STAINED_GLASS, Blocks.CRACKED_NETHER_BRICKS, Blocks.PURPUR_PILLAR, Blocks.PEARLESCENT_FROGLIGHT, Blocks.WAXED_EXPOSED_COPPER_BULB, Blocks.PURPUR_STAIRS, Blocks.PURPUR_SLAB, Blocks.MAGENTA_CANDLE, true,
-            new Block[]{Blocks.END_ROD, Blocks.DECORATED_POT, Blocks.WITHER_SKELETON_SKULL, Blocks.OBSIDIAN}, ParticleTypes.REVERSE_PORTAL));
+            new Block[]{Blocks.END_ROD, Blocks.DECORATED_POT, Blocks.WITHER_SKELETON_SKULL, Blocks.OBSIDIAN}, ParticleTypes.REVERSE_PORTAL)),
+    // The common ones, without a boss. Whoever fights in them is in the tag entity_type/dungeon/<name>.
+    CATACOMBS(0xB9C6A2, new Theme(Shape.HALL, new Block[]{Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.POLISHED_ANDESITE},
+            new Block[]{Blocks.STONE_BRICKS, Blocks.MOSSY_COBBLESTONE, Blocks.CRACKED_STONE_BRICKS}, new Block[]{Blocks.STONE_BRICKS, Blocks.COBBLESTONE},
+            Blocks.GRAY_STAINED_GLASS, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.CHISELED_STONE_BRICKS, Blocks.WAXED_COPPER_BULB, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_SLAB, Blocks.WHITE_CANDLE, false,
+            new Block[]{Blocks.SKELETON_SKULL, Blocks.BONE_BLOCK, Blocks.DECORATED_POT, Blocks.CANDLE}, ParticleTypes.ASH),
+            Role.START, Role.COMBAT, Role.HALL, Role.COMBAT, Role.ANTE),
+    MINE(0xE0AE6C, new Theme(Shape.HALL, new Block[]{Blocks.STONE, Blocks.COBBLESTONE, Blocks.TUFF, Blocks.ANDESITE},
+            new Block[]{Blocks.COBBLESTONE, Blocks.PACKED_MUD, Blocks.STONE}, new Block[]{Blocks.STONE, Blocks.SPRUCE_PLANKS},
+            Blocks.WAXED_COPPER_GRATE, Blocks.CRACKED_STONE_BRICKS, Blocks.OAK_LOG, Blocks.OAK_PLANKS, Blocks.WAXED_COPPER_BULB, Blocks.COBBLESTONE_STAIRS, Blocks.COBBLESTONE_SLAB, Blocks.YELLOW_CANDLE, false,
+            new Block[]{Blocks.BARREL, Blocks.RAIL, Blocks.DECORATED_POT, Blocks.CRAFTING_TABLE}, ParticleTypes.WHITE_ASH),
+            Role.START, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE),
+    WARREN(0x9BCB62, new Theme(Shape.CAVE, new Block[]{Blocks.PACKED_MUD, Blocks.ROOTED_DIRT, Blocks.MUD_BRICKS, Blocks.MOSS_BLOCK},
+            new Block[]{Blocks.PACKED_MUD, Blocks.COARSE_DIRT, Blocks.MUD_BRICKS}, new Block[]{Blocks.ROOTED_DIRT, Blocks.PACKED_MUD},
+            Blocks.BROWN_STAINED_GLASS, Blocks.CRACKED_STONE_BRICKS, Blocks.SPRUCE_LOG, Blocks.STRIPPED_SPRUCE_WOOD, Blocks.WAXED_COPPER_BULB, Blocks.MUD_BRICK_STAIRS, Blocks.MUD_BRICK_SLAB, Blocks.ORANGE_CANDLE, false,
+            new Block[]{Blocks.HAY_BLOCK, Blocks.BARREL, Blocks.DECORATED_POT, Blocks.BONE_BLOCK}, ParticleTypes.MYCELIUM),
+            Role.START, Role.COMBAT, Role.COMBAT, Role.HALL, Role.ANTE);
 
     /** How its rooms are cut. */
     public enum Shape { CAVE, HALL, TEMPLE }
@@ -78,18 +100,55 @@ public enum DungeonKind implements StringRepresentable {
     /** Null for the bosses that are not one of the ten beasts. */
     public final Beast beast;
     public final Theme theme;
+    /** The rooms between the way in and the gate, in order, and those that hang from them. */
+    final Role[] road, branches;
+    private static final Role[] FIRST_ROAD = {Role.START, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
 
     DungeonKind(int color) {
         this.color = color;
         beast = null;
         theme = null;
+        road = null;
+        branches = null;
+    }
+
+    DungeonKind(int color, Theme theme, Role... road) {
+        this.color = color;
+        beast = null;
+        this.theme = theme;
+        this.road = road;
+        branches = new Role[]{Role.TREASURE, Role.SECRET};
     }
 
     DungeonKind(Beast beast, Theme theme) {
         color = beast.color;
         this.beast = beast;
         this.theme = theme;
+        road = switch (beast) {
+            case SALAMANDER -> new Role[]{Role.START, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.HALL, Role.ANTE};
+            case ROC -> new Role[]{Role.START, Role.GAP, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.GAP, Role.HALL, Role.ANTE};
+            case TITAN -> new Role[]{Role.START, Role.COMBAT, Role.HALL, Role.LANDMARK, Role.COMBAT, Role.ANTE};
+            case LEVIATHAN -> new Role[]{Role.START, Role.COMBAT, Role.LANDMARK, Role.HALL, Role.COMBAT, Role.GAP, Role.ANTE};
+            case BEHEMOTH -> new Role[]{Role.START, Role.COMBAT, Role.COMBAT, Role.LANDMARK, Role.HALL, Role.COMBAT, Role.ANTE};
+            case HYDRA -> new Role[]{Role.START, Role.COMBAT, Role.LANDMARK, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
+            case DRAGON -> new Role[]{Role.START, Role.GAP, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.HALL, Role.COMBAT, Role.ANTE};
+            case WOLF -> new Role[]{Role.START, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.HALL, Role.COMBAT, Role.ANTE};
+            case SPHINX -> new Role[]{Role.START, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
+            case SOVEREIGN -> new Role[]{Role.START, Role.GAP, Role.COMBAT, Role.LANDMARK, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
+        };
+        branches = switch (beast) {
+            // The hydra and the sphinx keep two treasures, and the wolf hides one more.
+            case HYDRA, SPHINX -> new Role[]{Role.ELITE, Role.TREASURE, Role.TREASURE, Role.SECRET};
+            case WOLF -> new Role[]{Role.ELITE, Role.TREASURE, Role.SECRET, Role.SECRET};
+            default -> new Role[]{Role.ELITE, Role.TREASURE, Role.SECRET};
+        };
     }
+
+    /** One without a boss: normal creatures, and a last horde instead. */
+    public boolean common() { return beast == null && theme != null; }
+
+    Role[] road() { return road == null ? FIRST_ROAD : road; }
+    Role[] branches() { return branches == null ? new Role[]{Role.ELITE, Role.TREASURE, Role.SECRET} : branches; }
 
     Shape shape() {
         return switch (this) {
@@ -218,7 +277,25 @@ public enum DungeonKind implements StringRepresentable {
             case WOLF -> List.of(EntityType.WITHER_SKELETON, EntityType.VINDICATOR, ArcaneEntities.CORRUPTED_MAGE, EntityType.WITHER_SKELETON);
             case SPHINX -> List.of(ArcaneEntities.SKELETON_GLADIATOR, EntityType.WITHER_SKELETON, ArcaneEntities.CORRUPTED_MAGE, ArcaneEntities.SKELETON_GLADIATOR);
             case SOVEREIGN -> List.of(EntityType.WITHER_SKELETON, ArcaneEntities.CORRUPTED_MAGE, EntityType.VINDICATOR, EntityType.WITHER_SKELETON);
+            case CATACOMBS, MINE, WARREN -> List.of();
         };
+    }
+
+    /** The one that comes in this place of a wave. In a common dungeon, any of its tag: to add a creature is to add a line there. */
+    EntityType<?> fighter(int place, RandomSource random) {
+        if (!common()) return fighters().get(place % 4);
+        var tag = BuiltInRegistries.ENTITY_TYPE.getTag(TagKey.create(Registries.ENTITY_TYPE, ArcaneGrimoires.id("dungeon/" + getSerializedName())));
+        if (tag.isEmpty() || tag.get().size() == 0) return EntityType.ZOMBIE;
+        return tag.get().get(random.nextInt(tag.get().size())).value();
+    }
+
+    /** Who leads the last wave of a common dungeon. A creeper would leave before its fight began. */
+    EntityType<?> captain(RandomSource random) {
+        for (int i = 0; i < 20; i++) {
+            var type = fighter(0, random);
+            if (type != EntityType.CREEPER) return type;
+        }
+        return EntityType.ZOMBIE;
     }
 
     /** The one that keeps the third seal. */
@@ -235,15 +312,17 @@ public enum DungeonKind implements StringRepresentable {
             case BEHEMOTH -> ArcaneEntities.THUNDER_MAGE;
             case HYDRA -> ArcaneEntities.THORN_MAGE;
             case SPHINX -> ArcaneEntities.STEEL_MAGE;
+            case CATACOMBS, MINE, WARREN -> throw new IllegalStateException("No keeper in " + this);
         };
     }
 
-    /** Whose death ends the dungeon. */
+    /** Whose death ends the dungeon, or null if it ends with a horde. */
     EntityType<?> bossType() {
         return switch (this) {
             case YETI -> ArcaneEntities.HORNED_YETI;
             case GLADIATOR -> ArcaneEntities.COLOSSUS;
             case HERALD -> ArcaneEntities.RUPTURE_HERALD;
+            case CATACOMBS, MINE, WARREN -> null;
             default -> ArcaneEntities.BEASTS.get(beast);
         };
     }

@@ -40,6 +40,9 @@ PORTALS = {
     "yeti": ["0b3c66", "1f7fb8", "6fd0f2", "e9fcff"],
     "gladiator": ["5c1a06", "b8480f", "f2a92c", "fff2b0"],
     "herald": ["17062e", "5b21a6", "b478ff", "f6e8ff"],
+    "catacombs": ["1c2417", "4c6040", "93ad7c", "e6f2d4"],
+    "mine": ["2c1a0c", "7a4a1f", "d29a52", "ffe9c0"],
+    "warren": ["17240c", "3f6b1c", "86c243", "e8ffba"],
 }
 
 

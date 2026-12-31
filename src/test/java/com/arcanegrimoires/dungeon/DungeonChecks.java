@@ -17,6 +17,9 @@ public final class DungeonChecks {
     private DungeonChecks() {}
 
     public static void verify() {
+        // No two dungeons of a beast share their way, their hall and their drawing.
+        var shapes = new HashSet<String>();
+        for (var kind : DungeonKind.values()) if (kind.beast != null) check(shapes.add(Landmarks.hall(kind.beast).toString()), kind + " hall of another");
         long slowest = 0;
         for (var kind : DungeonKind.values()) for (int i = 0; i < SEEDS; i++) {
             long seed = i * 7919L + 13, start = System.nanoTime();
@@ -45,9 +48,15 @@ public final class DungeonChecks {
                 check(!state.is(Blocks.ICE) && state.getFluidState().isEmpty(), name + " melting or fluid " + state);
             }
         }
-        check(plan.rooms.size() == 10, name + " rooms");
-        check(plan.rooms.stream().filter(Blueprint.Room::sealed).count() == 3 && plan.lamps.size() == 3, name + " seals");
-        check(!plan.traps.isEmpty() && plan.chests.size() == 4, name + " treasures " + plan.chests.size());
+        var kind = plan.kind;
+        check(plan.rooms.size() == kind.road().length + kind.branches().length + 1 && plan.rooms.size() < 31, name + " rooms");
+        long seals = plan.rooms.stream().filter(Blueprint.Room::sealed).count();
+        check(seals == plan.lamps.size() && seals >= (kind.common() ? 2 : 3) && seals <= 4, name + " seals " + seals);
+        for (var lamp : plan.lamps) check(plan.at(lamp) == kind.lamp() && plan.open(lamp.getX() - 1, lamp.getY(), lamp.getZ()), name + " hidden lamp");
+        int chests = plan.rooms.stream().mapToInt(room -> switch (room.role()) { case HALL, LANDMARK, SECRET -> 1; case TREASURE -> 2; default -> 0; }).sum();
+        check(!plan.traps.isEmpty() && plan.chests.size() == chests, name + " treasures " + plan.chests.size());
+        // Only a beast has a room that no other dungeon has.
+        check((plan.room(Role.LANDMARK) != null) == (kind.beast != null) && (plan.room(Role.ELITE) == null) == kind.common(), name + " own rooms");
         check(fits(plan, plan.arrival), name + " arrival");
         var reached = walk(plan, plan.arrival);
         for (var room : plan.rooms) if (room.role() != Role.BOSS)

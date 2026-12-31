@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Blueprint {
     static final BlockState AIR = Blocks.AIR.defaultBlockState();
 
-    public enum Role { START, COMBAT, GAP, HALL, ANTE, ELITE, TREASURE, SECRET, BOSS }
+    public enum Role { START, COMBAT, GAP, HALL, ANTE, ELITE, TREASURE, SECRET, BOSS, LANDMARK }
 
     /** A room: {@code floor} is the height of the feet of whoever stands in it. */
     public record Room(int id, Role role, int x, int floor, int z, int half, int height, List<Door> doors) {

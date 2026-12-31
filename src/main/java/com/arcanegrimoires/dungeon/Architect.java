@@ -38,7 +38,6 @@ final class Architect {
     /** From the wall of the last room to the hall of the boss. */
     private static final int APPROACH = 13;
     private static final int PIT = 10;
-    private static final Role[] ROAD = {Role.START, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
     private static final int CORRIDOR = 5;
 
     private final Blueprint plan;
@@ -76,7 +75,8 @@ final class Architect {
         var cells = new ArrayList<Cell>();
         var at = new Cell(0, 0);
         Direction last = null;
-        for (int i = 0; i < ROAD.length; i++) {
+        var road = kind.road();
+        for (int i = 0; i < road.length; i++) {
             if (i > 0) {
                 var way = random.nextInt(5) < 2 ? Direction.EAST : random.nextBoolean() ? Direction.NORTH : Direction.SOUTH;
                 if (last != null && way == last.getOpposite()) way = Direction.EAST;
@@ -85,15 +85,18 @@ final class Architect {
             }
             if (!taken.add(at)) return false;
             cells.add(at);
-            var room = room(ROAD[i], at, i == 0 ? GROUND : next(plan.rooms.get(i - 1).floor()));
+            var room = room(road[i], at, i == 0 ? GROUND : next(plan.rooms.get(i - 1).floor()));
             if (i > 0) links.add(new Link(plan.rooms.get(i - 1), room, last, false));
             plan.rooms.add(room);
         }
         // Too straight or too folded a way is dull.
         int east = at.x();
-        if (east < 1 || east > 4) return false;
-        return branch(Role.ELITE, new int[]{1, 3, 4}, cells, taken, east) && branch(Role.TREASURE, new int[]{1, 3, 4}, cells, taken, east)
-                && branch(Role.SECRET, new int[]{1, 3, 4, 5}, cells, taken, east);
+        if (east < 1 || east > road.length - 2) return false;
+        // A secret may also hang from the last room.
+        var parents = java.util.stream.IntStream.range(0, road.length).filter(i -> road[i] == Role.COMBAT || road[i] == Role.HALL).toArray();
+        var hidden = java.util.stream.IntStream.range(0, road.length).filter(i -> road[i] == Role.COMBAT || road[i] == Role.HALL || road[i] == Role.ANTE).toArray();
+        for (var role : kind.branches()) if (!branch(role, role == Role.SECRET ? hidden : parents, cells, taken, east)) return false;
+        return true;
     }
 
     private boolean branch(Role role, int[] parents, List<Cell> cells, Set<Cell> taken, int east) {
@@ -121,7 +124,8 @@ final class Architect {
         int half = switch (role) {
             case START -> 7;
             case COMBAT -> 9 + random.nextInt(2);
-            case GAP -> 10;
+            // Any wider, and a trap would fall on the last step of its stairs.
+            case GAP, LANDMARK -> 10;
             case HALL, ANTE -> 8;
             case ELITE -> 9;
             case TREASURE -> 7;
@@ -130,6 +134,7 @@ final class Architect {
         int height = switch (role) {
             case COMBAT -> 9 + random.nextInt(3);
             case GAP, ELITE -> 10;
+            case LANDMARK -> 14;
             case ANTE -> 9;
             case SECRET -> 5;
             default -> 8;
@@ -148,7 +153,7 @@ final class Architect {
             case YETI -> cave(ante);
             case GLADIATOR -> coliseum(ante);
             case HERALD -> circle(ante);
-            default -> lair(ante);
+            default -> { if (kind.common()) den(ante); else lair(ante); }
         }
         enclose();
         for (var room : List.copyOf(plan.rooms)) furnish(room);
@@ -348,28 +353,24 @@ final class Architect {
     private void lair(Room ante) {
         int r = 31, cx = ante.x() + ante.half() + APPROACH + r - 2, feet = ante.floor(), cz = ante.z();
         boolean cave = kind.shape() == DungeonKind.Shape.CAVE;
-        int low = kind.shape() == DungeonKind.Shape.HALL ? 20 : 13, dome = cave ? 11 : 15;
+        var shape = Landmarks.hall(kind.beast);
+        var landmarks = new Landmarks(plan);
+        int low = shape.wall(), dome = shape.dome();
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
             double flat = Math.hypot(x, z), rough = cave ? 5 * (plan.noise.patch(x, 0, z, 5, 51) - .5) : 0;
-            if (flat > r + .3) continue;
-            double height = low + rough + dome * Math.sqrt(Math.max(0, 1 - flat * flat / (r * r)));
+            double edge = Math.pow(Math.pow(Math.abs(x), shape.corners()) + Math.pow(Math.abs(z), shape.corners()), 1 / shape.corners());
+            if (edge > r + .3) continue;
+            double height = low + rough + dome * Math.sqrt(Math.max(0, 1 - edge * edge / (r * r)));
             for (int y = 0; y < height; y++) plan.set(cx + x, feet + y, cz + z, Blueprint.AIR);
-            // The ring where the fight ends, and a star of as many points as phases its beast has, twice over.
-            int points = 2 + 2 * kind.beast.tier.phases;
-            double star = 9 + 6 * Math.cos(Math.atan2(z, x) * points);
-            boolean mark = Math.abs(flat - 24) < .7 || flat > 2 && Math.abs(flat - star) < .8;
+            // The ring where the fight ends, and the drawing of its beast.
+            boolean mark = Math.abs(flat - 24) < .7 || flat > 2 && Landmarks.drawn(kind.beast, x, z);
             plan.set(cx + x, feet - 1, cz + z, mark ? kind.accent() : flat <= 2 ? kind.pillar() : kind.floor(plan.noise, cx + x, feet - 1, cz + z));
         }
         for (int i = 0; i < 12; i++) {
             double angle = Math.PI / 12 + Math.PI * i / 6;
             int px = cx + (int) Math.round(28 * Math.cos(angle)), pz = cz + (int) Math.round(28 * Math.sin(angle));
-            int high = cave ? 5 + (int) (9 * plan.noise.grain(i, 0, 0, 52)) : 9 + 3 * (i % 3);
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-                int near = Math.abs(dx) + Math.abs(dz), tall = near == 0 ? high : near == 1 ? cave ? high / 2 + (dx + 2 * dz & 1) : high - 3 : cave ? 1 + (dx + dz & 1) : 2;
-                for (int y = 0; y < tall; y++) plan.furnish(px + dx, feet + y, pz + dz, near == 0 && y == tall - 1 || !cave && near == 1 && y == tall - 1 ? kind.accent()
-                        : plan.noise.grain(px + dx, y, pz + dz, 53) < .25 ? kind.wall(plan.noise, px + dx, feet + y, pz + dz, 1) : kind.pillar());
-            }
-            if (!cave) plan.furnish(px, feet + high, pz, candles(4));
+            // Two of them would stand in the way in.
+            if (Math.abs(pz - cz) > 5 || px > cx) landmarks.monument(px, feet, pz, 7 + (int) (6 * plan.noise.grain(i, 0, 0, 52)));
             glow(cx + (int) Math.round(20 * Math.cos(angle)), feet + 5, cz + (int) Math.round(20 * Math.sin(angle)), 11);
             glow(cx + (int) Math.round(29 * Math.cos(angle + .26)), feet + 9, cz + (int) Math.round(29 * Math.sin(angle + .26)), 10);
         }
@@ -387,7 +388,35 @@ final class Architect {
         }
         glow(cx, feet + 14, cz, 13);
         plan.boss = new BlockPos(cx, feet, cz);
-        hall(cx, feet, cz, r, low + 14, new BlockPos(cx - r + 4, feet, cz));
+        hall(cx, feet, cz, r, low + dome + 3, new BlockPos(cx - r + 4, feet, cz));
+    }
+
+    /** Where a common dungeon ends: a hall of its own blocks, with room for a horde. */
+    private void den(Room ante) {
+        int r = 16, cx = ante.x() + ante.half() + APPROACH + r - 1, feet = ante.floor(), cz = ante.z(), low = 9;
+        boolean cave = kind.shape() == DungeonKind.Shape.CAVE;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            double flat = Math.hypot(x, z), edge = cave ? flat + 3 * plan.noise.patch(x, 0, z, 5, 55) : Math.max(Math.max(Math.abs(x), Math.abs(z)), (Math.abs(x) + Math.abs(z)) * .72);
+            // The way in is never narrower than its door.
+            if (edge > r + .3 && !(x < 0 && Math.abs(z) <= 2)) continue;
+            double height = low + (cave ? 4 * (1 - flat / (r + 6)) : Math.abs(z) < 5 ? 4 : 0);
+            for (int y = 0; y < height; y++) plan.set(cx + x, feet + y, cz + z, Blueprint.AIR);
+            plan.set(cx + x, feet - 1, cz + z, Math.abs(flat - 10) < .6 || Math.abs(flat - 3) < .5 ? kind.accent() : kind.floor(plan.noise, cx + x, feet - 1, cz + z));
+        }
+        var landmarks = new Landmarks(plan);
+        for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
+            for (int[] at : new int[][]{{11, 6}, {5, 11}}) {
+                int px = cx + dx * at[0], pz = cz + dz * at[1];
+                for (int y = 0; y < 20 && plan.empty(px, feet + y, pz); y++) plan.set(px, feet + y, pz, y == 0 ? kind.accent() : kind.pillar());
+            }
+            int lx = cx + dx * 6, lz = cz + dz * 3, top = feet + 4;
+            while (plan.empty(lx, top, lz)) top++;
+            landmarks.lanterns(lx, top, lz, 2);
+            glow(cx + dx * 9, feet + 4, cz + dz * 9, 11);
+            glow(cx + dx * 5, feet + 5, cz + dz * 5, 11);
+        }
+        plan.boss = new BlockPos(cx, feet, cz);
+        hall(cx, feet, cz, r, low + 6, new BlockPos(cx - r + 4, feet, cz));
     }
 
     private BlockState sigil(int x, int z, double flat) {
@@ -433,9 +462,9 @@ final class Architect {
         if (room.role() == Role.SECRET) hang(x, y, z, 0);
         else for (var way : Direction.Plane.HORIZONTAL) hang(x + way.getStepX() * out, y, z + way.getStepZ() * out, 2);
         for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
-            if (room.role() != Role.SECRET) pillar(room, x + dx * (half - 3), z + dz * (half - 3));
+            if (room.role() != Role.SECRET && room.role() != Role.LANDMARK) pillar(room, x + dx * (half - 3), z + dz * (half - 3));
             glow(x + dx * (half - 2) / 2, y + 3, z + dz * (half - 2) / 2, 8);
-            if (room.role() != Role.SECRET) clutter(room, dx, dz);
+            if (room.role() != Role.SECRET && room.role() != Role.LANDMARK) clutter(room, dx, dz);
         }
         switch (room.role()) {
             case START -> entrance(room);
@@ -446,6 +475,10 @@ final class Architect {
                 for (int i = 0; i < 6; i++) plan.furnish(x + (int) Math.round(6 * Math.cos(i * Math.PI / 3 + .5)), y, z + (int) Math.round(6 * Math.sin(i * Math.PI / 3 + .5)), candles(1 + i % 3));
             }
             case HALL -> camp(room);
+            case LANDMARK -> {
+                new Landmarks(plan).room(room);
+                chest(new BlockPos(x + 4, y, z + 4), Direction.WEST, false);
+            }
             case ANTE -> {
                 for (int dx = -half + 2; dx <= half + APPROACH; dx++) for (int dz = -1; dz <= 1; dz++) if (dz == 0 || dx > 2) repaint(x + dx, y - 1, z + dz, dz == 0 ? kind.accent() : plan.at(x + dx, y - 1, z + dz));
             }
@@ -605,7 +638,9 @@ final class Architect {
 
     private void lampsOf(Room ante) {
         var above = plan.gate.pos().above(6);
-        for (int z = -2; z <= 2; z += 2) {
+        // One for each seal.
+        int seals = (int) plan.rooms.stream().filter(Room::sealed).count();
+        for (int z = 1 - seals; z < seals; z += 2) {
             plan.set(above.offset(0, 0, z), kind.lamp());
             plan.lamps.add(above.offset(0, 0, z));
         }
