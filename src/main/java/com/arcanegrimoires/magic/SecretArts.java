@@ -228,7 +228,7 @@ public final class SecretArts {
             }
             int blow = secret.landing(age);
             if (blow == 0) {
-                for (LivingEntity hit : c.hits(way[0], way[1], 2.2)) { finish(c, hit, 95); }
+                for (LivingEntity hit : c.hits(way[0], way[1], 2.2)) { finish(c, hit, 150); }
                 c.sound(SoundEvents.LIGHTNING_BOLT_THUNDER, way[1], 5, .8F);
             } else if (blow == 1) {
                 c.sound(SoundEvents.LIGHTNING_BOLT_IMPACT, way[1], 5, .6F);
