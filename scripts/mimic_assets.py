@@ -1,25 +1,21 @@
 """Builds the grimoire mimic: its model, its clips and one texture for each of the twelve grimoires.
 
-It passes for a real grimoire: violet leather, gold, and in the middle of the cover the color of the gem that
-the one it copies would have awake. It has no ring of gems, which is what gives it away. The book uses the
-upper half of the sheet, whose outline is scripts/mimic_sheet.png, and the teeth, tongue, eyes and legs the
-lower one. Usage:
+It passes for a plain copy of a real grimoire, with the colors that grimoire_assets.py gives to that one but
+none of its relief nor what floats around it, which is what gives it away. The book uses the upper half of
+the sheet, whose outline is scripts/mimic_sheet.png, and the teeth, tongue, eyes and legs the lower one. Usage:
   python scripts/mimic_assets.py
 """
 import json
 import math
 import random
-import re
 import struct
 import zlib
 from pathlib import Path
 
+from grimoire_assets import ALL
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/arcane_grimoires"
-RING = ROOT / "src/main/java/com/arcanegrimoires/client/vfx/GemRing.java"
-LEATHER, METAL, PAPER = 0x482A8E, 0xE4A034, 0xF0E2CE
-BOOKS = ("ash_flame", "cutting_gale", "primordial_stone", "abyssal_tides", "crimson_lightning", "thornwood",
-         "eternal_winter", "phantom_steel", "shadow_eclipse", "stellar_void", "eternal_clock", "sovereign_gravity")
 SIZE, EXTRAS = 128, 64
 CLEAR = (0, 0, 0, 0)
 
@@ -248,11 +244,10 @@ def book_sheet(theme):
     return sheet, glow
 
 
-gems = re.findall(r"^\s+0x([0-9A-F]{6}),? *// ", RING.read_text(encoding="utf-8"), re.M)
-assert len(gems) == 12, "GemRing changed its layout"
-for name, color in zip(BOOKS, gems):
-    stone = rgb(int(color, 16))
-    theme = {"leather": rgb(LEATHER), "metal": rgb(METAL), "paper": rgb(PAPER), "emblem": stone, "gem": mix(stone, (255, 250, 224), .6)}
+for make in ALL:
+    book_of = make()
+    name, stone = book_of.name, book_of.mats["C"][0]
+    theme = {"leather": book_of.leather, "metal": book_of.mats["A"][0], "paper": book_of.paper, "emblem": stone, "gem": mix(stone, (255, 250, 224), .6)}
     sheet, glow = book_sheet(theme)
     rng = random.Random(4)
     for style, x0, y0, w, h in patches:

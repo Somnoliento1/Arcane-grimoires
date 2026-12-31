@@ -6,7 +6,7 @@ import net.minecraft.util.Mth;
 /** Compact, reversible dimensional travel, with no visible object at rest. */
 final class GrimoireCarry {
     enum Phase { HIDDEN, EMERGE, HOVER, RETURN }
-    static final float OPEN_SCALE=.72F;
+    static final float OPEN_SCALE=.80F;
     record Frame(float travel,float opening,float presence,float rift) {
         static final Frame HIDDEN=new Frame(0,0,0,0);
         static final Frame HOVER=new Frame(1,1,1,0);
@@ -80,10 +80,8 @@ final class GrimoireCarry {
             }
         }
     }
-    /** The gem wakes up as the book opens and the ring turns into place; both undo it when it leaves. */
-    ArcaneBookArt.Lights lights(float partial){
-        var frame=frame(partial);
-        return new ArcaneBookArt.Lights(ease(frame.opening*1.5F-.5F),-1,Mth.lerp(partial,priorEnergy,energy),(1-frame.travel)*-2.6F);
-    }
+    /** The book wakes up as it opens and goes out as it closes. */
+    float awake(float partial){return ease(frame(partial).opening*1.4F-.4F);}
+    float energy(float partial){return Mth.lerp(partial,priorEnergy,energy);}
     Frame frame(float partial){return Frame.lerp(prior,current,Mth.clamp(partial,0,1));}
 }

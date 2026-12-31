@@ -220,7 +220,7 @@ final class GrimoireBookScreen extends Screen {
         space -= used;
         if (space >= 21) {
             float age = minecraft.level == null ? 0 : (minecraft.level.getGameTime() % 2000L) + partial;
-            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + used + space / 2, Math.min(112, space * .96F), age);
+            ArcaneBookArt.preview(g, book, left + half / 2, top + 35 + used + space / 2, Math.min(64, space * .58F), age);
         }
         print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.set_help"), x, top + panelHeight - 99, half - 22, FADED_INK);
     }

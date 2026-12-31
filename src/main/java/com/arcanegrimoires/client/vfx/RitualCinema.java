@@ -49,11 +49,11 @@ final class RitualCinema implements CinemaScript {
     private Frame portrait(boolean extra, float t) {
         Vec3 front = ritual.front(), side = new Vec3(-front.z, 0, front.x);
         Vec3 book = delivery(front, extra, t);
-        float sweep = ease(t, FLIGHT - 7, 39);
-        float wide = ease(t, DELIVERED - 28, 28);
+        float sweep = ease(t, 17, 39);
+        float wide = ease(t, 40, 28);
         double angle = (.16 + 1.48 * sweep) * (extra ? -1 : 1);
         Vec3 offset = front.scale(Math.cos(angle)).add(side.scale(Math.sin(angle)));
-        Vec3 eye = book.add(offset.scale(2.75 - .35 * sweep + 1.95 * wide)).add(0,.13 + .48 * sweep + .7 * wide,0);
+        Vec3 eye = book.add(offset.scale(2.4 - .15 * sweep + 2.1 * wide)).add(0,.13 + .48 * sweep + .7 * wide,0);
         return new Frame(eye, book.lerp(new Vec3(0, 2, 0), wide), 44 + 12 * sweep + 10 * wide);
     }
 
@@ -83,15 +83,15 @@ final class RitualCinema implements CinemaScript {
             float flash = ease(age, SURPRISE, 3) * (1 - ease(age, SURPRISE + 3, 10));
             if (flash > 0) g.fill(0, 0, g.guiWidth(), g.guiHeight(), (int)(flash*194)<<24 | 0xFFEDA4);
         }
-        float visible = ease(t, extra ? SURPRISE - SECOND_REVEAL : IGNITE, extra ? 2 : 7) * (1 - ease(t, DELIVERED - 17, 12));
+        float visible = ease(t, extra ? SURPRISE - SECOND_REVEAL : 1, extra ? 2 : 7) * (1 - ease(t, 51, 12));
         if (visible < .04F || book == null) return;
         var font = Minecraft.getInstance().font;
         int x = g.guiWidth()/2, y = (int)(g.guiHeight()*.82), alpha = (int)(visible*255)<<24;
         var rarity = Component.translatable("gui.arcane_grimoires.rarity." + book.rarity.name().toLowerCase(Locale.ROOT));
         if (extra) g.drawCenteredString(font, Component.translatable("gui.arcane_grimoires.ritual.surprise"), x,
                 (int)(g.guiHeight()*.14), alpha | 0xFFDF8B);
-        if (t < IGNITE) return; // the gem says it first
-        int ink = (int)(255 * visible * ease(t, IGNITE, 7)) << 24;
+        if (t < 0) return;
+        int ink = (int)(255 * visible * ease(t, 0, 7)) << 24;
         if ((ink >>> 24) < 5) return;
         g.drawCenteredString(font, book.title(), x, y-10, ink | 0xFFFFFF);
         g.drawCenteredString(font, rarity, x, y+1, ink | book.rarity.color);

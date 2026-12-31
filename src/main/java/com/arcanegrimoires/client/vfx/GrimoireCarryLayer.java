@@ -116,8 +116,8 @@ public final class GrimoireCarryLayer {
             float side=lane==0?1:-1;
             boolean shield=hasShield(player,lane==1);
             var torso=torsoRotation(model.body);
-            // Lateral margin accommodates the whole ring of gems and the shield.
-            float x=1.24F+(shield?.16F:0),y=-.12F-(shield?.28F:0);
+            // Lateral margin accommodates what floats around the book and the shield.
+            float x=1.16F+(shield?.16F:0),y=-.12F-(shield?.28F:0);
             float bob=HOVER_BOB*Mth.sin(age*.12F+lane*Mth.PI)*frame.travel();
             Vec3 shoulder=point(model.body,side*x,y+bob,-.22F);
             Vec3 portal=point(model.body,side*(x+.12F),y-.025F,.14F);
@@ -128,7 +128,7 @@ public final class GrimoireCarryLayer {
             var camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             carry.renderedWorld=camera.add(relative.x,relative.y,relative.z);carry.renderedAt=player.tickCount;
             var closed=new Quaternionf(torso).rotateY(side*.15F).rotateZ(side*.10F);
-            // Almost upright: the ring reads from the front, over the covers, and from behind, over the pages.
+            // Almost upright: the covers are seen from the front and the pages from behind.
             var open=new Quaternionf(torso).rotateX(.40F).rotateY(side*.24F)
                     .rotateZ(.035F*Mth.sin(age*.1F+lane)*frame.travel());
             stack.pushPose();stack.translate(center.x,center.y,center.z);
@@ -137,7 +137,7 @@ public final class GrimoireCarryLayer {
             stack.mulPose(closed.slerp(open,frame.travel()));
             float size=frame.scale();stack.scale(size,size,size);
             ArcaneBookArt.centered(stack,buffers,carry.book,frame.opening(),
-                    page(frame,casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),light,carry.lights(partial));
+                    page(frame,casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),light,carry.awake(partial),carry.energy(partial));
             stack.popPose();
         }
     }
@@ -179,12 +179,12 @@ public final class GrimoireCarryLayer {
             if(frame.presence()<.005F)continue;
             Vec3 pos=portal.lerp(shoulder,frame.travel());
             var closed=new Quaternionf().rotationZ(Mth.PI).rotateY(-side*.12F);
-            // Upright pages, leaning back and turned towards the eye, inside the whole ring.
+            // Upright pages, leaning back and turned towards the eye, with room for what floats around.
             var open=new Quaternionf().rotationY(-side*.42F).rotateX(-.34F).rotateZ(Mth.PI);
             stack.pushPose();stack.translate(pos.x,pos.y,pos.z);
             stack.mulPose(closed.slerp(open,frame.travel()));stack.scale(size,size,size);
             ArcaneBookArt.centered(stack,buffers,c.book,frame.opening(),page(frame,casting&&avatar.cast.book==c.book,age,lane),
-                    age,frame.presence(),LightTexture.FULL_BRIGHT,c.lights(partial));
+                    age,frame.presence(),LightTexture.FULL_BRIGHT,c.awake(partial),c.energy(partial));
             stack.popPose();
         }
     }
