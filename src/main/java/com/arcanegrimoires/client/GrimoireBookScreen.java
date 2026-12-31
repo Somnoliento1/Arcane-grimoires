@@ -8,7 +8,6 @@ import com.arcanegrimoires.client.vfx.ArcaneBookArt;
 import com.arcanegrimoires.data.Progression;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.magic.ElementalCombos;
-import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.mob.YetiMantle;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import com.arcanegrimoires.page.ForbiddenPage;
@@ -289,7 +288,9 @@ final class GrimoireBookScreen extends Screen {
         print(g, (forbidden ? page.title() : book.technique(slot)).getString(), x, top + 30, span, forbidden ? CRIMSON : INK);
         g.fill(x, top + 44, x + span, top + 45, 0x947C5132);
         int lineY = top + 53;
-        int costY = top + panelHeight - 42;
+        // One line more at the foot of the page, clear of the controls button.
+        boolean hidden = ArcaneClient.knowsSecret() || state.secretPage();
+        int costY = top + panelHeight - (hidden ? 52 : 42);
         int available = costY - lineY - 4;
         if (available > 0 && span > 0) {
             var description = forbidden ? page.description() : GrimoireHudOverlay.description(book.id, slot);
@@ -325,9 +326,15 @@ final class GrimoireBookScreen extends Screen {
             print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.combo", Grimoires.get(element.partner().book()).title().getString(),
                     element.combo().title().getString()),
                     x, costY + 10, span, 0xFF1F5B66);
-        } else if (ArcaneClient.knowsSecret()) {
-            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", RealityRift.NAME.getString(),
-                    ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 10, span, 0xFF5B2C86);
+        }
+        // The ninth technique stays unmentioned until its page has been read.
+        var secret = com.arcanegrimoires.secret.Secret.of(book);
+        if (ArcaneClient.knowsSecret()) {
+            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret", secret.title().getString(),
+                    ArcaneClient.secret.getTranslatedKeyMessage().getString()), x, costY + 20, span, 0xFF5B2C86);
+        } else if (state.secretPage()) {
+            print(g, net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.secret.craft",
+                    com.arcanegrimoires.secret.Secrets.relic(secret).getDescription().getString()), x, costY + 20, span, 0xFF5B2C86);
         }
     }
 

@@ -89,7 +89,7 @@ final class SpiritBondChecks {
         }
         for (Nature nature : Nature.values()) {
             var packet=new State("eternal_clock","thornwood",0,12,43,57,100,false,0,new int[8],
-                    SpellSets.DEFAULT,false,0, PageLedger.Stage.NONE,0,false,nature,9025,true);
+                    SpellSets.DEFAULT,false,0, PageLedger.Stage.NONE,0,false,nature,9025,true,true);
             var bytes=new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
             try {
                 State.CODEC.encode(bytes,packet);

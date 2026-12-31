@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CSC",
+    "MXA",
+    "CSC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:blaze_rod"
+    },
+    "S": {
+      "item": "arcane_grimoires:high_magic_stone"
+    },
+    "X": {
+      "item": "minecraft:netherite_scrap"
+    },
+    "M": {
+      "item": "arcane_grimoires:mana_essence"
+    },
+    "A": {
+      "item": "arcane_grimoires:affinity_essence"
+    }
+  },
+  "result": {
+    "id": "arcane_grimoires:primal_ember",
+    "count": 1
+  }
+}

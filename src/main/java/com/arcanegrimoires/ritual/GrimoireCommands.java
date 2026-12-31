@@ -53,6 +53,9 @@ public final class GrimoireCommands {
                 .then(Commands.literal("pagina")
                         .then(Commands.literal("dominar").executes(ctx -> page(ctx, true)))
                         .then(Commands.literal("olvidar").executes(ctx -> page(ctx, false))))
+                .then(Commands.literal("novena")
+                        .then(Commands.literal("aprender").executes(ctx -> secret(ctx, true)))
+                        .then(Commands.literal("olvidar").executes(ctx -> secret(ctx, false))))
                 .then(Commands.literal("duelo")
                         .executes(ctx -> duel(ctx, ""))
                         .then(Commands.argument("grimorio", StringArgumentType.word())
@@ -156,6 +159,27 @@ public final class GrimoireCommands {
         ArcaneNetwork.send(player);
         ctx.getSource().sendSuccess(() -> Component.translatable(master ? "message.arcane_grimoires.page.mastered"
                 : "message.arcane_grimoires.page.forgotten", page.title()), false);
+        return 1;
+    }
+
+    /** For testing: teaches or forgets the ninth technique of the active grimoire, with its page. */
+    private static int secret(CommandContext<CommandSourceStack> ctx, boolean learn) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var data = GrimoireHolder.of(player);
+        var secret = com.arcanegrimoires.secret.Secret.of(data.activeBook());
+        if (secret == null || data.binding) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.page.unbound"));
+            return 0;
+        }
+        data.secrets.forget(secret);
+        if (learn) {
+            data.secrets.open(secret);
+            data.secrets.learn(secret);
+        }
+        if (secret == com.arcanegrimoires.secret.Secret.STELLAR_VOID) { data.realityRift = learn; }
+        ArcaneNetwork.send(player);
+        ctx.getSource().sendSuccess(() -> Component.translatable(learn ? "message.arcane_grimoires.secret.learned"
+                : "message.arcane_grimoires.secret.forgotten", secret.title(), Component.keybind("key.arcane_grimoires.secret")), false);
         return 1;
     }
 

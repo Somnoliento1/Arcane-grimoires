@@ -80,7 +80,37 @@ Cada golpe eléctrico del grimorio le deja una carga al enemigo, hasta 3, durant
 
 Los gestos del portador y las convulsiones de Sobrecarga Neural están animados en Blender (`blender/crimson.py` y `blender/shock.py`, que escriben los archivos de `player_animations` y `shock`). Hay una convulsión para cada tipo de cuerpo, y `ShockBody` decide cuál le toca a cada criatura por el nombre de las partes de su modelo. Los jefes y los que tienen 100 de vida o más apenas se sacuden.
 
-## Técnica secreta de Vacío Estelar
+## Novena técnica oculta
+
+Cada grimorio esconde una novena técnica, que no ocupa ninguna de las ocho casillas. Para conseguirla:
+
+1. **Vencé al jefe del grimorio.** Deja una **Página prohibida** para cada jugador que esté a 64 bloques o menos.
+2. **Leé la página** con clic derecho. Se consume y desbloquea para siempre la receta de la reliquia. Sin leerla, ni la mesa de trabajo ni el fabricador automático arman esa receta.
+3. **Crafteá la reliquia.** Todas llevan cuatro materiales propios en las esquinas, dos piedras mágicas de nivel alto arriba y abajo, y en el medio una esencia de maná, el material central y una esencia de afinidad.
+4. **Usala con clic derecho**, con ese grimorio activo y en nivel 100. Se consume y enseña la técnica, que se conserva al morir y al volver a sortear.
+
+La técnica se lanza con **O**, gasta 100 MP y tarda 240 s en recargar (Realidad Partida, 300 s). El Códice (**K**) no la menciona hasta que se lee la página.
+
+| Grimorio | Jefe | Reliquia | Esquinas · centro | Novena técnica |
+| --- | --- | --- | --- | --- |
+| Llama Ceniza | Salamandra Volcánica | Ascua Primigenia | vara de blaze · chatarra de netherita | **Ave del Fin:** un fénix sale de atrás tuyo, quema lo que cruza, sube y cae en picada donde apuntaste |
+| Vendaval Cortante | Roc de la Tormenta | Pluma del Cielo Roto | carga de viento · vara de breeze | **Ojo del Cielo Roto:** un huracán a tu alrededor levanta a los enemigos y siete tajos los cortan en el aire |
+| Roca Primordial | Titán de Ámbar | Corazón de Ámbar | fragmento de amatista · escombros ancestrales | **Manos del Titán:** dos manos de piedra salen del suelo, aplauden sobre los enemigos y después caen juntas |
+| Mareas Abisales | Leviatán Abisal | Perla de la Fosa | cristales de prismarina · corazón del mar | **Abrazo del Kraken:** se abre una fosa y ocho tentáculos golpean uno por uno antes de cerrarse |
+| Relámpago Carmesí | Behemot del Trueno | Cuerno del Trueno | bloque de redstone · pararrayos | **Lanza del Juicio Final:** una lanza de rayo que cargás en la mano y atraviesa 64 bloques hasta estallar |
+| Bosque Espinado | Hidra de Espinas | Semilla Devoradora | bayas dulces · rosa de Wither | **Rosa Devoradora:** una rosa gigante atrapa a los enemigos, se cierra y los devora |
+| Invierno Eterno | Dragón de Escarcha | Lágrima de Escarcha | hielo azul · diamante | **Catedral de Escarcha:** una catedral de hielo congela lo que quede adentro y se rompe en pedazos |
+| Acero Fantasmal | Saber | Empuñadura Sin Rey | bloque de hierro · lingote de netherita | **Espada del Rey Caído:** una espada gigantesca cae del cielo y desde ella salen tres ondas de cuchillas |
+| Eclipse Sombrío | Lobo del Eclipse | Ojo Umbrío | fragmento de eco · calavera de esqueleto Wither | **Fauces de la Noche:** unas fauces de sombra se abren en el suelo y muerden tres veces |
+| Vacío Estelar | Heraldo de la Ruptura | Corazón de la Ruptura | ojo de ender · estrella del Nether | **Realidad Partida**, la que ya existía |
+| Reloj Eterno | Esfinge del Tiempo | Engranaje Detenido | reloj · brújula de recuperación | **Última Hora:** un reloj da doce campanadas; la última repite el daño de las once anteriores |
+| Gravedad Soberana | Soberano del Abismo | Fragmento de Luna | caparazón de shulker · magnetita | **Caída de la Luna:** la luna baja y aplasta la zona, y después estalla |
+
+Las páginas prohibidas no son las [páginas selladas](#páginas-selladas-formas-prohibidas), que reescriben una de las ocho técnicas y siguen igual.
+
+El catálogo, con el alcance y los tiempos de cada técnica, está en `secret/Secret.java`; lo que hacen, en `magic/SecretArts.java`, y cómo se ven, en `client/vfx/SecretView.java`. `scripts/secret_assets.py` genera los íconos, los modelos, las recetas y los textos.
+
+### Realidad Partida, la de Vacío Estelar
 
 **Realidad Partida** no ocupa ninguna de las ocho casillas ni aparece en el códice hasta que se aprende. La enseña el **Corazón de la Ruptura** (`arcane_grimoires:rift_heart`): con Vacío Estelar vinculado, el clic derecho lo consume y el portador conserva la técnica para siempre, incluso si después cambia de grimorio y vuelve.
 
@@ -89,7 +119,7 @@ Los gestos del portador y las convulsiones de Sobrecarga Neural están animados 
 - Daña al cortar, al abrirse, mientras se está adentro y al cerrarse. No rompe bloques.
 - La cinemática solo la ve quien la lanza. Durante ella no puede actuar ni recibir daño.
 
-El Corazón lo suelta siempre el [Heraldo de la Ruptura](#heraldo-de-la-ruptura). Para probar la técnica sin pelear, `/give @s arcane_grimoires:rift_heart` lo entrega.
+El Corazón se craftea después de leer la página prohibida que deja el [Heraldo de la Ruptura](#heraldo-de-la-ruptura). Para probar la técnica sin pelear, `/give @s arcane_grimoires:rift_heart` lo entrega.
 
 La pose es una animación de Player Animation Library (`player_animations/reality_rift.json`), que se puede abrir y retocar en Blockbench. El espacio de adentro, la luz de la mano, el resplandor y la onda que sale con cada golpe son shaders de Veil (`pinwheel/shaders/program/reality_rift` y `pinwheel/post/reality_rift.json`). Con un paquete de shaders de Iris activo la técnica se dibuja sin esos shaders, como antes de la 0.3.30.
 
@@ -274,7 +304,7 @@ Cada portador puede llevar **dos anillos distintos y un amuleto**. Se ponen con 
 
 El Coloso suelta siempre uno de los tres amuletos al azar. Ninguna técnica pasa de 100 MP por culpa del Ímpetu. Sincronía y las burbujas de oxígeno tienen recarga fija, así que Presteza no las cambia. Los números están en `charm/Charm.java`. `scripts/charm_assets.py` dibuja los íconos y escribe las recetas.
 
-## Páginas prohibidas
+## Páginas selladas: formas prohibidas
 
 Una **Página sellada** reescribe una técnica del grimorio activo. Solo se abre con el portador en nivel 100, con clic derecho. Hay una por grimorio y no se pierde al morir ni al volver a sortear.
 
@@ -325,7 +355,7 @@ La vida, la velocidad, el altar y la reliquia de cada guardián están en `duel/
 
 ## Heraldo de la Ruptura
 
-Es el jefe final del mod y el que suelta el **Corazón de la Ruptura**. Se lo llama con el **Cuerno de la Ruptura** (`arcane_grimoires:rupture_horn`), que se arma en la mesa de trabajo:
+Es el jefe final del mod y el que deja la página prohibida de Vacío Estelar, con la receta del **Corazón de la Ruptura**. Se lo llama con el **Cuerno de la Ruptura** (`arcane_grimoires:rupture_horn`), que se arma en la mesa de trabajo:
 
 | | | |
 | --- | --- | --- |
@@ -352,7 +382,7 @@ Pelea contra todos los que estén en su círculo, de 24 bloques de radio, y solo
 
 Al llegar a dos tercios y a un tercio de la vida abre entre tres y cinco grietas, según cuántos jugadores haya, y nada lo lastima. Hay 14 segundos para pararse un momento sobre cada una. Si se cierran todas, queda aturdido y recibe un 50 % más de daño. Por cada una que quede abierta, golpea a todos y se cura un 4 %.
 
-Al vencerlo suelta siempre el Corazón de la Ruptura, la **Guja de la Ruptura** (`arcane_grimoires:relic_heraldo`), 2 páginas selladas, de 3 a 5 piedras mágicas de nivel alto, de 6 a 10 esencias de maná y de 6 a 10 de afinidad. Nada de eso se quema ni desaparece. El clic derecho de la guja abre un corte de 18 bloques que se repite, sin gastar maná y con 40 segundos de recarga.
+Al vencerlo suelta siempre la página prohibida de Vacío Estelar, la **Guja de la Ruptura** (`arcane_grimoires:relic_heraldo`), 2 páginas selladas, de 3 a 5 piedras mágicas de nivel alto, de 6 a 10 esencias de maná y de 6 a 10 de afinidad. Nada de eso se quema ni desaparece. El clic derecho de la guja abre un corte de 18 bloques que se repite, sin gastar maná y con 40 segundos de recarga.
 
 La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.java` y el cuerno y la guja en `duel/HeraldCall.java`. `scripts/herald_assets.py` genera el modelo, las texturas y las animaciones.
 
@@ -385,7 +415,8 @@ src/main/java/com/arcanegrimoires/
   net/       intenciones del cliente y estado validado por el servidor
   ritual/    invocación, entidad temporal y etapas del ritual
   magic/     impactos, proyectiles, efectos temporales y técnicas
-  page/      páginas prohibidas, su prueba y su guardado
+  page/      páginas selladas, su prueba y su guardado
+  secret/    páginas prohibidas de los jefes, reliquias y novenas técnicas
   advancement/ condiciones propias de los logros
   dungeon/   dungeons de los jefes: generador, portales, peleas y botín
   duel/      guardianes de los grimorios, el Heraldo de la Ruptura, las diez bestias, sus ataques y sus reliquias
@@ -411,6 +442,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios vincular ash_flame stellar_void` inicia el ritual doble con los dos tomos elegidos.
 - `/grimorios experiencia @s 60000` te lleva al nivel 100 para probar las ocho técnicas.
 - `/grimorios pagina dominar` abre y domina la página del grimorio activo, sin objeto ni prueba. `/grimorios pagina olvidar` la borra.
+- `/grimorios novena aprender` enseña la novena técnica del grimorio activo, sin jefe ni reliquia. `/grimorios novena olvidar` la borra junto con su receta.
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
