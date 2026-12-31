@@ -28,6 +28,11 @@ import org.joml.Vector3f;
 /** Dimensional rifts, shoulder levitation and the temporary hand pose for spirit projection. */
 public final class GrimoireCarryLayer {
     private static final float HOVER_BOB=.028F;
+    /** Seen from outside, the book stays small beside its bearer. First person has its own size. */
+    private static final float OUTSIDE_SCALE=.60F;
+    private static final float BOOK_DEPTH=-.34F;
+    /** Half the thickness of an arm plus how far the open covers come back towards the bearer. */
+    private static final float ARM_CLEARANCE=.33F;
     private static boolean firstPerson;
     private GrimoireCarryLayer(){}
 
@@ -97,6 +102,14 @@ public final class GrimoireCarryLayer {
         Vector3f value=local.last().pose().transformPosition(new Vector3f(x,y,z));
         return new Vec3(value.x,value.y,value.z);
     }
+    /** Depth of the book, in the space of the torso: in front of the arm of its side whenever that arm reaches under it. */
+    private static float ahead(ModelPart body,ModelPart arm,float side){
+        Vec3 hand=point(arm,side*.06F,.62F,0);
+        Vector3f local=torsoRotation(body).conjugate().transform(new Vector3f(
+                (float)hand.x-body.x/16,(float)hand.y-body.y/16,(float)hand.z-body.z/16));
+        float under=Mth.clamp((side*local.x-.36F)/.16F,0,1);
+        return Mth.lerp(under*under*(3-2*under),BOOK_DEPTH,Math.min(BOOK_DEPTH,local.z-ARM_CLEARANCE));
+    }
     private static float projection(ArcaneScene.Avatar avatar, GrimoireCarry carry, float partial) {
         var s = avatar.spirit;
         if (s == null || !s.bookId().equals(carry.book.id)) return 0;
@@ -142,11 +155,11 @@ public final class GrimoireCarryLayer {
             boolean shield=hasShield(player,lane==1);
             var torso=torsoRotation(model.body);
             // Lateral margin accommodates what floats around the book and the shield.
-            float x=1.16F+(shield?.16F:0),y=-.12F-(shield?.28F:0);
+            float x=.88F+(shield?.16F:0),y=-.12F-(shield?.28F:0);
             float bob=HOVER_BOB*Mth.sin(age*.12F+lane*Mth.PI)*frame.travel();
-            Vec3 shoulder=point(model.body,side*x,y+bob,-.22F);
+            Vec3 shoulder=point(model.body,side*x,y+bob,ahead(model.body,lane==0?model.leftArm:model.rightArm,side));
             Vec3 portal=point(model.body,side*(x+.12F),y-.025F,.14F);
-            drawRift(stack,buffers,portal,torso,.77F,carry,frame,age+lane*17F);
+            drawRift(stack,buffers,portal,torso,.52F,carry,frame,age+lane*17F);
             if(frame.presence()<.005F)continue;
             float summon=projection(avatar,carry,partial);
             Vec3 center=portal.lerp(shoulder,frame.travel());
@@ -165,7 +178,7 @@ public final class GrimoireCarryLayer {
             // Keep the scaled shoulder anchor and undo the creature's scale before rotating the book.
             if(transformed)stack.scale(bookWidthCorrection,bookHeightCorrection,bookWidthCorrection);
             stack.mulPose(closed.slerp(open,frame.travel()));
-            float size=frame.scale();stack.scale(size,size,size);
+            float size=frame.scale()*OUTSIDE_SCALE;stack.scale(size,size,size);
             ArcaneBookArt.centered(stack,buffers,carry.book,opening(avatar,frame,summon,partial),
                     page(frame,summon>0||casting&&avatar.cast.book==carry.book,age,lane),age,frame.presence(),
                     summon>0?LightTexture.FULL_BRIGHT:light,
