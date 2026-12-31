@@ -55,8 +55,10 @@ public final class GrimoireChecks {
         com.arcanegrimoires.charm.CharmChecks.verify();
         com.arcanegrimoires.mob.MimicChecks.verify();
         com.arcanegrimoires.page.PageChecks.verify();
+        com.arcanegrimoires.secret.SecretChecks.verify();
         com.arcanegrimoires.duel.DuelChecks.verify();
         com.arcanegrimoires.duel.HeraldChecks.verify();
+        com.arcanegrimoires.duel.BeastChecks.verify();
         com.arcanegrimoires.advancement.AdvancementChecks.verify();
         com.arcanegrimoires.worldgen.GoblinShamanChecks.verify();
         com.arcanegrimoires.client.vfx.OrbitChecks.verify();

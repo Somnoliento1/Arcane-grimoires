@@ -179,6 +179,20 @@ public final class ArcaneEntities {
                     .sized(.95F, .9F).eyeHeight(.6F).clientTrackingRange(8)
                     .build(ArcaneGrimoires.ID + ":grimoire_mimic"));
 
+    /** The ten beasts share a body. */
+    public static final java.util.Map<com.arcanegrimoires.duel.Beast, EntityType<com.arcanegrimoires.duel.BeastEntity>> BEASTS = beasts();
+
+    private static java.util.Map<com.arcanegrimoires.duel.Beast, EntityType<com.arcanegrimoires.duel.BeastEntity>> beasts() {
+        var types = new java.util.EnumMap<com.arcanegrimoires.duel.Beast, EntityType<com.arcanegrimoires.duel.BeastEntity>>(com.arcanegrimoires.duel.Beast.class);
+        for (var beast : com.arcanegrimoires.duel.Beast.values()) {
+            types.put(beast, Registry.register(BuiltInRegistries.ENTITY_TYPE, ArcaneGrimoires.id(beast.id),
+                    EntityType.Builder.<com.arcanegrimoires.duel.BeastEntity>of((type, level) -> new com.arcanegrimoires.duel.BeastEntity(type, level, beast), MobCategory.MONSTER)
+                            .sized(beast.width, beast.height).eyeHeight(beast.height * .8F).fireImmune().clientTrackingRange(10).updateInterval(1)
+                            .build(ArcaneGrimoires.ID + ":" + beast.id)));
+        }
+        return types;
+    }
+
     private ArcaneEntities() {}
 
     static void register() {

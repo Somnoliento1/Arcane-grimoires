@@ -44,7 +44,7 @@ public final class HeraldChecks {
             check(clip != null && bones.containsAll(clip.getAsJsonObject("bones").keySet()), "clip of " + act);
         }
         String loot = json(DATA + "loot_table/entities/rupture_herald.json").toString();
-        check(loot.contains("arcane_grimoires:rift_heart") && loot.contains("arcane_grimoires:relic_heraldo") && !loot.contains("random_chance"), "it always leaves the heart and the glaive");
+        check(!loot.contains("arcane_grimoires:rift_heart") && loot.contains("arcane_grimoires:relic_heraldo") && !loot.contains("random_chance"), "it always leaves the glaive, and the heart has to be crafted");
         var relics = json(DATA + "tags/item/duel_relics.json").getAsJsonArray("values").toString();
         for (var guardian : Guardian.values()) { check(relics.contains("\"arcane_grimoires:" + guardian.relic() + "\""), "any relic opens the way: " + guardian.id); }
         for (String language : List.of("en_us", "es_ar", "es_es")) {

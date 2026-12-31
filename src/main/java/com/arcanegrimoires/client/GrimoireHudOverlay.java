@@ -5,7 +5,6 @@ import com.arcanegrimoires.book.AbstractGrimoire;
 import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.book.Spell;
 import com.arcanegrimoires.client.vfx.SpellVisual;
-import com.arcanegrimoires.magic.RealityRift;
 import com.arcanegrimoires.net.ArcaneNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,6 +28,8 @@ final class GrimoireHudOverlay {
     private static final int COOLDOWN_MARGIN = 7;
     private static final int COOLDOWN_SPACING = 11;
     private static final int SLOTS = Spell.REQUIRED_LEVELS.length;
+    /** After the slots of the techniques and the two bubbles of Abyssal Tides. */
+    private static final int SECRET_SLOT = SLOTS + 2;
     private static final LinkedHashMap<CooldownKey, CooldownLine> COOLDOWNS = new LinkedHashMap<>();
 
     private record CooldownKey(AbstractGrimoire book, int slot) {}
@@ -91,7 +92,7 @@ final class GrimoireHudOverlay {
         COOLDOWNS.clear();
     }
 
-    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly,int secret) {
+    static void updateCooldowns(ArcaneNetwork.State state, int[] ticks,int oxygenPersonal,int oxygenAlly,int secretFirst,int secretSecond) {
         if (state == null || state.binding()) {
             clearCooldowns();
             return;
@@ -106,8 +107,12 @@ final class GrimoireHudOverlay {
             updateExtra(water,SLOTS,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.self"),oxygenPersonal);
             updateExtra(water,SLOTS+1,net.minecraft.client.resources.language.I18n.get("gui.arcane_grimoires.ally"),oxygenAlly);
         }
-        var stars = Grimoires.get(RealityRift.BOOK);
-        if (first == stars || second == stars) { updateExtra(stars, SLOTS, RealityRift.NAME.getString(), secret); }
+        updateSecret(first, secretFirst);
+        updateSecret(second, secretSecond);
+    }
+
+    private static void updateSecret(AbstractGrimoire book, int remaining) {
+        if (book != null) { updateExtra(book, SECRET_SLOT, com.arcanegrimoires.secret.Secret.of(book).title().getString(), remaining); }
     }
 
     private static void updateExtra(AbstractGrimoire book,int slot,String name,int remaining){

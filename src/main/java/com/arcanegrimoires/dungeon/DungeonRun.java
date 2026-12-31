@@ -3,6 +3,7 @@ package com.arcanegrimoires.dungeon;
 import com.arcanegrimoires.ArcaneEntities;
 import com.arcanegrimoires.ArcaneGrimoires;
 import com.arcanegrimoires.coliseum.Coliseum;
+import com.arcanegrimoires.duel.BeastCall;
 import com.arcanegrimoires.duel.HeraldCall;
 import com.arcanegrimoires.dungeon.Blueprint.Door;
 import com.arcanegrimoires.dungeon.Blueprint.Role;
@@ -60,7 +61,9 @@ import net.minecraft.world.phys.Vec3;
 final class DungeonRun {
     /** What building may take from each tick. */
     private static final long BUDGET = 22_000_000;
-    private static final int WAVES = 2, BREATH = 30, LEFT_ALONE = 60, HIDE = 900;
+    /** Raised when the same seed starts to give another dungeon, so nobody meets walls that are not where the plan says. */
+    private static final int PLAN = 2;
+    private static final int WAVES = 2, HORDE = 3, BREATH = 30, LEFT_ALONE = 60, BOSS_LEFT_ALONE = 200, HIDE = 900;
     private static final int TRAP_DELAY = 14, TRAP_REST = 70;
     private static final float FALL = 4, TRAP = 5;
 
@@ -106,11 +109,17 @@ final class DungeonRun {
         tag.putInt("Slot", slot);
         tag.putString("Kind", kind.getSerializedName());
         tag.putLong("Seed", seed);
+        tag.putInt("Plan", PLAN);
         tag.putInt("Cleared", cleared);
         tag.putBoolean("Built", built);
         tag.putBoolean("Won", won);
         tag.putLong("CloseAt", closeAt);
         return tag;
+    }
+
+    /** The first drawings of the beasts are no longer made; those of the three first bosses have not changed. */
+    static boolean stale(CompoundTag tag) {
+        return tag.getInt("Plan") < PLAN && Arrays.stream(DungeonKind.values()).anyMatch(each -> each.beast != null && each.getSerializedName().equals(tag.getString("Kind")));
     }
 
     static DungeonRun load(CompoundTag tag) {
@@ -235,8 +244,11 @@ final class DungeonRun {
     void welcome(ServerLevel level, ServerPlayer player) {
         Dungeons.move(player, level, feet(plan.arrival), -90);
         Dungeons.title(player, Dungeons.text(kind.getSerializedName()).withStyle(style -> style.withColor(kind.color)), Dungeons.text(kind.getSerializedName() + ".sub"));
-        player.sendSystemMessage(Dungeons.text(won ? "closing" : "goal", won ? minutes(level) : Integer.bitCount(seals())).withStyle(style -> style.withColor(kind.color)));
+        player.sendSystemMessage((won ? Dungeons.text(word("closing"), minutes(level)) : Dungeons.text(word("goal"), Integer.bitCount(seals()), plan.lamps.size())).withStyle(style -> style.withColor(kind.color)));
     }
+
+    /** A common dungeon has no boss to talk about. */
+    private String word(String key) { return kind.common() ? key + ".common" : key; }
 
     private long minutes(ServerLevel level) { return Math.max(1, (closeAt - now(level) + 1199) / 1200); }
     private static long now(ServerLevel level) { return level.getServer().overworld().getGameTime(); }
@@ -273,8 +285,13 @@ final class DungeonRun {
         traps(level, players);
         for (var room : plan.rooms) if (room.sealed() && (cleared & 1 << room.id()) == 0) fight(level, room, players);
         else if (room.role() == Role.TREASURE && (cleared & 1 << room.id()) == 0) mimics(level, room, players);
-        if (!won) boss(level, players);
+        if (won) return;
+        if (!kind.common()) boss(level, players);
+        else if (Integer.bitCount(seals()) == plan.lamps.size()) fight(level, plan.room(Role.BOSS), players);
     }
+
+    /** The last room has no doors of its own but the gate. */
+    private List<Door> doors(Room room) { return room.role() == Role.BOSS ? List.of(plan.gate) : room.doors(); }
 
     private void falls(ServerLevel level, ServerPlayer player) {
         double x = player.getX() - origin.getX(), y = player.getY(), z = player.getZ() - origin.getZ();
@@ -306,7 +323,7 @@ final class DungeonRun {
 
     /** Jets out of the floor, over the plates and a step to each side. */
     private void spring(ServerLevel level, Vec3 middle, boolean alongX, List<ServerPlayer> players) {
-        level.sendParticles(kind == DungeonKind.GLADIATOR ? ParticleTypes.FLAME : kind == DungeonKind.YETI ? ParticleTypes.SNOWFLAKE : ParticleTypes.DRAGON_BREATH,
+        level.sendParticles(kind == DungeonKind.GLADIATOR ? ParticleTypes.FLAME : kind == DungeonKind.YETI ? ParticleTypes.SNOWFLAKE : kind.theme != null ? kind.theme.breath() : ParticleTypes.DRAGON_BREATH,
                 middle.x, middle.y + 1.2, middle.z, 260, alongX ? .5 : 1.3, .9, alongX ? 1.3 : .5, .05);
         level.playSound(null, middle.x, middle.y, middle.z, kind == DungeonKind.GLADIATOR ? SoundEvents.BLAZE_SHOOT : kind == DungeonKind.YETI ? SoundEvents.PLAYER_HURT_FREEZE : SoundEvents.EVOKER_FANGS_ATTACK,
                 SoundSource.BLOCKS, 1.5F, .8F);
@@ -318,7 +335,12 @@ final class DungeonRun {
             switch (kind) {
                 case GLADIATOR -> player.igniteForSeconds(3);
                 case YETI -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-                case HERALD -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));
+                case HERALD, WOLF, SOVEREIGN -> player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80));
+                case SALAMANDER -> player.igniteForSeconds(3);
+                case HYDRA -> player.addEffect(new MobEffectInstance(MobEffects.POISON, 80));
+                case ROC -> { player.push(0, .7, 0); player.hurtMarked = true; }
+                case BEHEMOTH -> player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
+                default -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
             }
         }
     }
@@ -334,16 +356,16 @@ final class DungeonRun {
             if (inside.isEmpty() || level.getDifficulty() == Difficulty.PEACEFUL) return;
             fight = new Fight();
             fights.put(room.id(), fight);
-            for (var door : room.doors()) bar(level, door, true);
+            for (var door : doors(room)) bar(level, door, true);
             sound(level, room.middle(), SoundEvents.IRON_DOOR_CLOSE, 1.6F, .6F);
-            for (var player : inside) Dungeons.hint(player, kind, room.role() == Role.ELITE ? "elite" : "sealed");
+            for (var player : inside) Dungeons.hint(player, kind, room.role() == Role.ELITE ? "elite" : room.role() == Role.BOSS ? "horde" : "sealed");
         }
         fight.clock++;
         // Pressed against a wall is still inside.
         fight.alone = players.stream().noneMatch(player -> within(room, player, -.4)) ? fight.alone + 1 : 0;
         if (fight.alone > LEFT_ALONE || level.getDifficulty() == Difficulty.PEACEFUL) { calm(level, room, fight); return; }
         // Companions who come late are let in, not left outside.
-        for (var door : room.doors()) admit(level, players.stream().filter(player -> !within(room, player, -.4)).toList(), door, door.within(3));
+        for (var door : doors(room)) admit(level, players.stream().filter(player -> !within(room, player, -.4)).toList(), door, room.role() == Role.BOSS ? plan.hallEntry : door.within(3));
         int alive = 0;
         for (var id : fight.mobs) {
             if (!(level.getEntity(id) instanceof Mob mob) || !mob.isAlive()) continue;
@@ -353,24 +375,30 @@ final class DungeonRun {
         }
         fight.quiet = alive > 0 ? 0 : fight.quiet + 1;
         if (fight.quiet < BREATH) return;
-        int waves = room.role() == Role.ELITE ? 1 : WAVES;
+        int waves = room.role() == Role.ELITE ? 1 : room.role() == Role.BOSS ? HORDE : WAVES;
         if (fight.wave >= waves) { win(level, room, players); return; }
         fight.mobs.forEach(counted::remove);
         fight.mobs.clear();
         fight.wave++;
         fight.clock = fight.quiet = 0;
         int companions = Math.max(0, inside.size() - 1);
+        // The dungeons of the rarest grimoires are also more crowded.
+        int extra = kind.beast == null ? 0 : kind.beast.tier.ordinal() / 2;
         if (room.role() == Role.ELITE) {
             call(level, room, fight, kind.elite(), inside, true, companions);
-            for (int i = 0; i < 2 + companions; i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
-        } else for (int i = 0; i < Math.min(10, 2 + fight.wave + companions * 2); i++) call(level, room, fight, kind.fighters().get(i % 4), inside, false, companions);
+            for (int i = 0; i < 2 + extra + companions; i++) call(level, room, fight, kind.fighter(i, level.getRandom()), inside, false, companions);
+        } else {
+            boolean last = room.role() == Role.BOSS;
+            // A captain leads the end of the horde.
+            if (last && fight.wave == waves) call(level, room, fight, kind.captain(level.getRandom()), inside, true, companions);
+            for (int i = 0; i < Math.min(12, (last ? 3 : 2) + extra + fight.wave + companions * 2); i++) call(level, room, fight, kind.fighter(i, level.getRandom()), inside, false, companions);
+        }
         // Whatever failed to appear does not leave the room closed: an empty wave is simply over.
         sound(level, room.middle(), SoundEvents.EVOKER_PREPARE_SUMMON, 1, 1.2F);
     }
 
-    private void call(ServerLevel level, Room room, Fight fight, EntityType<? extends Mob> type, List<ServerPlayer> players, boolean elite, int companions) {
-        var mob = type.create(level);
-        if (mob == null) return;
+    private void call(ServerLevel level, Room room, Fight fight, EntityType<?> type, List<ServerPlayer> players, boolean elite, int companions) {
+        if (!(type.create(level) instanceof Mob mob)) return;
         var random = level.getRandom();
         Vec3 spot = feet(room.middle());
         for (int i = 0; i < 40; i++) {
@@ -421,6 +449,7 @@ final class DungeonRun {
         changed(level);
         // Not counted by any fight: it waits for as long as the dungeon stands.
         for (var local : plan.mimics) {
+            if (!room.inside(local.getX() + .5, local.getY(), local.getZ() + .5, 0)) continue;
             var mimic = ArcaneEntities.GRIMOIRE_MIMIC.create(level);
             if (mimic == null) continue;
             mimic.moveTo(feet(local).x, feet(local).y, feet(local).z, 0, 0);
@@ -438,7 +467,16 @@ final class DungeonRun {
 
     private void win(ServerLevel level, Room room, List<ServerPlayer> players) {
         fights.remove(room.id()).mobs.forEach(counted::remove);
-        for (var door : room.doors()) bar(level, door, false);
+        for (var door : doors(room)) bar(level, door, false);
+        if (room.role() == Role.BOSS) {
+            cleared |= 1 << room.id();
+            // One for each of those who made it, up to four.
+            var ways = new Direction[]{Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
+            long here = players.stream().filter(player -> within(room, player, -.4)).count();
+            for (int i = 0; i < Math.clamp(here, 1, 4); i++) chest(level, at(plan.boss.relative(ways[i], 2)), ways[i], true);
+            win(level);
+            return;
+        }
         int before = Integer.bitCount(seals());
         cleared |= 1 << room.id();
         changed(level);
@@ -447,11 +485,11 @@ final class DungeonRun {
         sound(level, room.middle(), SoundEvents.TRIAL_SPAWNER_OPEN_SHUTTER, 2, .8F);
         sound(level, room.middle(), SoundEvents.NOTE_BLOCK_CHIME.value(), 2, .7F + .3F * seals);
         if (room.role() == Role.ELITE) chest(level, at(room.middle()), room.doors().getFirst().out(), true);
-        for (var player : players) Dungeons.hint(player, kind, "seal", seals);
+        for (var player : players) Dungeons.hint(player, kind, "seal", seals, plan.lamps.size());
         if (seals < plan.lamps.size()) return;
         bar(level, plan.gate, false);
         for (var player : players) {
-            Dungeons.title(player, Dungeons.text("gate").withStyle(style -> style.withColor(kind.color)), Dungeons.text("gate.sub"));
+            Dungeons.title(player, Dungeons.text("gate").withStyle(style -> style.withColor(kind.color)), Dungeons.text(word("gate.sub")));
             player.playNotifySound(SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, .5F, .8F);
         }
     }
@@ -459,7 +497,7 @@ final class DungeonRun {
     private void calm(ServerLevel level, Room room, Fight fight) {
         dismiss(level, fight.mobs);
         fights.remove(room.id());
-        for (var door : room.doors()) bar(level, door, false);
+        for (var door : doors(room)) bar(level, door, false);
     }
 
     private void dismiss(ServerLevel level, Set<UUID> group) {
@@ -514,7 +552,7 @@ final class DungeonRun {
         if (kind == DungeonKind.GLADIATOR) return;
         var inside = players.stream().filter(player -> player.getX() - origin.getX() > plan.hallEntry.getX() - 4).toList();
         if (inside.isEmpty()) {
-            if (boss != null && ++bossAlone > LEFT_ALONE) restBoss(level);
+            if (boss != null && ++bossAlone > BOSS_LEFT_ALONE) restBoss(level);
             return;
         }
         bossAlone = 0;
@@ -548,7 +586,7 @@ final class DungeonRun {
             yeti.setHealth(yeti.getMaxHealth());
             mob = yeti;
         } else {
-            mob = HeraldCall.raise(level, home, 90);
+            mob = kind.beast != null ? BeastCall.raise(level, kind.beast, home, 90) : HeraldCall.raise(level, home, 90);
         }
         if (mob == null) return;
         boss = mob.getUUID();
@@ -579,7 +617,7 @@ final class DungeonRun {
             if (!player.isAlive() || player.isSpectator() || Dungeons.runAt(level, player.blockPosition()) != this) continue;
             Dungeons.title(player, Dungeons.text("victory").withStyle(style -> style.withColor(kind.color)), Dungeons.text("victory.sub"));
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1, 1);
-            if (player.getX() - origin.getX() > plan.hallEntry.getX() - 12) DungeonGear.award(player, kind, ledger);
+            if (!kind.common() && player.getX() - origin.getX() > plan.hallEntry.getX() - 12) DungeonGear.award(player, kind, ledger);
         }
         ledger.setDirty();
     }
@@ -600,6 +638,6 @@ final class DungeonRun {
 
     void goTo(ServerLevel level, ServerPlayer player, Role role) {
         if (role == Role.BOSS) Dungeons.move(player, level, feet(plan.hallEntry), -90);
-        else Dungeons.move(player, level, feet(plan.room(role).middle()), -90);
+        else if (plan.room(role) != null) Dungeons.move(player, level, feet(plan.room(role).middle()), -90);
     }
 }

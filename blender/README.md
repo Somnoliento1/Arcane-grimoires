@@ -22,6 +22,8 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 | `abyss/`, `textures/entity/leviatan.png` y `tabla.png` | Mareas Abisales: el leviatán y la tabla de surf, hechos de cajas como los mobs del juego, y su textura | `abismo.py` |
 | `excalibur/` | Excalibur en manos del jugador: la levanta, la sostiene y la baja, con cuánto gira la espada en la mano (`sword`) | `excalibur.py` |
 | `excalibur/derrumbe.json` | Cómo se quiebra y cae un pilar cuando el rayo le saca el pie: una simulación de cuerpos rígidos para cada altura, de 1 a 16 bloques | `derrumbe.py` |
+| `ninth/` | Las novenas técnicas ocultas: cómo se mueven el ave, el ojo del cielo, las manos, los tentáculos, la lanza, la rosa, la catedral, la espada, las fauces, el reloj y la luna | `novena.py` |
+| `player_animations/ninth_*` | Lo que hace el jugador con el cuerpo mientras lanza cada novena técnica | `novena_gestos.py` |
 | `saber/` | Saber: la llegada, la guardia, los pasos, los ataques y la derrota, y cómo se abre, se cierra y se rompe Avalon (`vaina*`) | `saber.py` |
 
 `shock.py`, `drown.py`, `crimson.py`, `tide.py`, `abismo.py`, `cosecha.py` y `saber.py` funcionan distinto: las poses y las formas están escritas en el mismo archivo (las de Saber, en `saber_clips.py`). Se cambian ahí y, con `pip install bpy`,
@@ -30,6 +32,10 @@ Acá están las fuentes de las animaciones que el mod lee de `src/main/resources
 En Saber, los momentos de `marks` (`corte 1`, `suelta`, `fija`…) son los que usa la pelea: si movés uno, el golpe se mueve con él.
 
 `mages.py` funciona igual: los clips de los magos están en `CLIPS` y duran lo mismo que sus hechizos.
+
+`novena.py` lee de `secret/Secret.java` cuánto dura cada novena técnica y en qué tick pega cada golpe, y deja esos momentos como marcadores `golpe 0`, `golpe 1`… Si cambiás un golpe en Java, volvé a correr el script: `SecretChecks` avisa si no coinciden.
+Para retocar una a mano, `python blender/novena.py thornwood --blend carpeta` guarda la escena, y `python blender/novena.py thornwood --from carpeta/thornwood.blend` exporta lo que hayas cambiado en Blender.
+Con `--preview carpeta` dibuja unos cuadros para mirarla sin abrir el juego. `novena_gestos.py` usa el jugador de `crimson.py`.
 
 ## Retocar una animación
 

@@ -38,7 +38,6 @@ final class Architect {
     /** From the wall of the last room to the hall of the boss. */
     private static final int APPROACH = 13;
     private static final int PIT = 10;
-    private static final Role[] ROAD = {Role.START, Role.COMBAT, Role.GAP, Role.COMBAT, Role.HALL, Role.ANTE};
     private static final int CORRIDOR = 5;
 
     private final Blueprint plan;
@@ -76,7 +75,8 @@ final class Architect {
         var cells = new ArrayList<Cell>();
         var at = new Cell(0, 0);
         Direction last = null;
-        for (int i = 0; i < ROAD.length; i++) {
+        var road = kind.road();
+        for (int i = 0; i < road.length; i++) {
             if (i > 0) {
                 var way = random.nextInt(5) < 2 ? Direction.EAST : random.nextBoolean() ? Direction.NORTH : Direction.SOUTH;
                 if (last != null && way == last.getOpposite()) way = Direction.EAST;
@@ -85,15 +85,18 @@ final class Architect {
             }
             if (!taken.add(at)) return false;
             cells.add(at);
-            var room = room(ROAD[i], at, i == 0 ? GROUND : next(plan.rooms.get(i - 1).floor()));
+            var room = room(road[i], at, i == 0 ? GROUND : next(plan.rooms.get(i - 1).floor()));
             if (i > 0) links.add(new Link(plan.rooms.get(i - 1), room, last, false));
             plan.rooms.add(room);
         }
         // Too straight or too folded a way is dull.
         int east = at.x();
-        if (east < 1 || east > 4) return false;
-        return branch(Role.ELITE, new int[]{1, 3, 4}, cells, taken, east) && branch(Role.TREASURE, new int[]{1, 3, 4}, cells, taken, east)
-                && branch(Role.SECRET, new int[]{1, 3, 4, 5}, cells, taken, east);
+        if (east < 1 || east > road.length - 2) return false;
+        // A secret may also hang from the last room.
+        var parents = java.util.stream.IntStream.range(0, road.length).filter(i -> road[i] == Role.COMBAT || road[i] == Role.HALL).toArray();
+        var hidden = java.util.stream.IntStream.range(0, road.length).filter(i -> road[i] == Role.COMBAT || road[i] == Role.HALL || road[i] == Role.ANTE).toArray();
+        for (var role : kind.branches()) if (!branch(role, role == Role.SECRET ? hidden : parents, cells, taken, east)) return false;
+        return true;
     }
 
     private boolean branch(Role role, int[] parents, List<Cell> cells, Set<Cell> taken, int east) {
@@ -121,7 +124,8 @@ final class Architect {
         int half = switch (role) {
             case START -> 7;
             case COMBAT -> 9 + random.nextInt(2);
-            case GAP -> 10;
+            // Any wider, and a trap would fall on the last step of its stairs.
+            case GAP, LANDMARK -> 10;
             case HALL, ANTE -> 8;
             case ELITE -> 9;
             case TREASURE -> 7;
@@ -130,6 +134,7 @@ final class Architect {
         int height = switch (role) {
             case COMBAT -> 9 + random.nextInt(3);
             case GAP, ELITE -> 10;
+            case LANDMARK -> 14;
             case ANTE -> 9;
             case SECRET -> 5;
             default -> 8;
@@ -148,6 +153,7 @@ final class Architect {
             case YETI -> cave(ante);
             case GLADIATOR -> coliseum(ante);
             case HERALD -> circle(ante);
+            default -> { if (kind.common()) den(ante); else lair(ante); }
         }
         enclose();
         for (var room : List.copyOf(plan.rooms)) furnish(room);
@@ -161,10 +167,10 @@ final class Architect {
         if (wide > half) return false;
         if (room.role() == Role.START && dx < 0 && Math.abs(dz) <= 3) return y <= 6;
         if (room.role() == Role.ANTE && dx > 0 && Math.abs(dz) <= 3 && y <= 7) return true;
-        return switch (kind) {
-            case GLADIATOR -> y < room.height() - (wide == half ? 1 : 0);
-            case HERALD -> Math.abs(dx) + Math.abs(dz) <= half * 1.45 && y < room.height() + (half - wide) / 3 - 1;
-            case YETI -> {
+        return switch (kind.shape()) {
+            case HALL -> y < room.height() - (wide == half ? 1 : 0);
+            case TEMPLE -> Math.abs(dx) + Math.abs(dz) <= half * 1.45 && y < room.height() + (half - wide) / 3 - 1;
+            case CAVE -> {
                 double reach = Math.pow(Math.abs(dx) / (half + .5), 2.6) + Math.pow(Math.abs(dz) / (half + .5), 2.6);
                 double wobble = plan.noise.patch(room.x() + dx, y, room.z() + dz, 4, 31);
                 yield reach <= 1 - .22 * wobble && y < room.height() * (1 - .45 * reach * reach) + 2 * wobble - .5;
@@ -225,6 +231,7 @@ final class Architect {
             case YETI -> Blocks.DIORITE_STAIRS;
             case GLADIATOR -> Blocks.SMOOTH_SANDSTONE_STAIRS;
             case HERALD -> Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS;
+            default -> kind.theme.stairs();
         };
         return block.defaultBlockState().setValue(StairBlock.FACING, up);
     }
@@ -342,6 +349,76 @@ final class Architect {
         hall(cx, feet, cz, r, 27, new BlockPos(cx - r + 4, feet, cz));
     }
 
+    /** Where a beast waits: a round hall under a dome, made of whatever its grimoire is made of. */
+    private void lair(Room ante) {
+        int r = 31, cx = ante.x() + ante.half() + APPROACH + r - 2, feet = ante.floor(), cz = ante.z();
+        boolean cave = kind.shape() == DungeonKind.Shape.CAVE;
+        var shape = Landmarks.hall(kind.beast);
+        var landmarks = new Landmarks(plan);
+        int low = shape.wall(), dome = shape.dome();
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            double flat = Math.hypot(x, z), rough = cave ? 5 * (plan.noise.patch(x, 0, z, 5, 51) - .5) : 0;
+            double edge = Math.pow(Math.pow(Math.abs(x), shape.corners()) + Math.pow(Math.abs(z), shape.corners()), 1 / shape.corners());
+            if (edge > r + .3) continue;
+            double height = low + rough + dome * Math.sqrt(Math.max(0, 1 - edge * edge / (r * r)));
+            for (int y = 0; y < height; y++) plan.set(cx + x, feet + y, cz + z, Blueprint.AIR);
+            // The ring where the fight ends, and the drawing of its beast.
+            boolean mark = Math.abs(flat - 24) < .7 || flat > 2 && Landmarks.drawn(kind.beast, x, z);
+            plan.set(cx + x, feet - 1, cz + z, mark ? kind.accent() : flat <= 2 ? kind.pillar() : kind.floor(plan.noise, cx + x, feet - 1, cz + z));
+        }
+        for (int i = 0; i < 12; i++) {
+            double angle = Math.PI / 12 + Math.PI * i / 6;
+            int px = cx + (int) Math.round(28 * Math.cos(angle)), pz = cz + (int) Math.round(28 * Math.sin(angle));
+            // Two of them would stand in the way in.
+            if (Math.abs(pz - cz) > 5 || px > cx) landmarks.monument(px, feet, pz, 7 + (int) (6 * plan.noise.grain(i, 0, 0, 52)));
+            glow(cx + (int) Math.round(20 * Math.cos(angle)), feet + 5, cz + (int) Math.round(20 * Math.sin(angle)), 11);
+            glow(cx + (int) Math.round(29 * Math.cos(angle + .26)), feet + 9, cz + (int) Math.round(29 * Math.sin(angle + .26)), 10);
+        }
+        // Teeth, roots or lamps from the ceiling, far above any head.
+        for (int i = 0; i < 26; i++) {
+            double angle = i * 2.4, far = 5 + 22 * Math.sqrt(plan.noise.grain(i, 1, 0, 54));
+            int x = cx + (int) Math.round(far * Math.cos(angle)), z = cz + (int) Math.round(far * Math.sin(angle)), top = feet + low;
+            while (plan.empty(x, top, z)) top++;
+            if (cave) spike(x, top - 1, z, 3 + (int) (4 * plan.noise.grain(i, 2, 0, 54)), -1);
+            else if (i % 2 == 0) {
+                int links = 2 + (int) (4 * plan.noise.grain(i, 2, 0, 54));
+                for (int k = 1; k <= links; k++) plan.furnish(x, top - k, z, Blocks.CHAIN.defaultBlockState());
+                plan.furnish(x, top - links - 1, z, kind.lantern().setValue(LanternBlock.HANGING, true));
+            }
+        }
+        glow(cx, feet + 14, cz, 13);
+        plan.boss = new BlockPos(cx, feet, cz);
+        hall(cx, feet, cz, r, low + dome + 3, new BlockPos(cx - r + 4, feet, cz));
+    }
+
+    /** Where a common dungeon ends: a hall of its own blocks, with room for a horde. */
+    private void den(Room ante) {
+        int r = 16, cx = ante.x() + ante.half() + APPROACH + r - 1, feet = ante.floor(), cz = ante.z(), low = 9;
+        boolean cave = kind.shape() == DungeonKind.Shape.CAVE;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            double flat = Math.hypot(x, z), edge = cave ? flat + 3 * plan.noise.patch(x, 0, z, 5, 55) : Math.max(Math.max(Math.abs(x), Math.abs(z)), (Math.abs(x) + Math.abs(z)) * .72);
+            // The way in is never narrower than its door.
+            if (edge > r + .3 && !(x < 0 && Math.abs(z) <= 2)) continue;
+            double height = low + (cave ? 4 * (1 - flat / (r + 6)) : Math.abs(z) < 5 ? 4 : 0);
+            for (int y = 0; y < height; y++) plan.set(cx + x, feet + y, cz + z, Blueprint.AIR);
+            plan.set(cx + x, feet - 1, cz + z, Math.abs(flat - 10) < .6 || Math.abs(flat - 3) < .5 ? kind.accent() : kind.floor(plan.noise, cx + x, feet - 1, cz + z));
+        }
+        var landmarks = new Landmarks(plan);
+        for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
+            for (int[] at : new int[][]{{11, 6}, {5, 11}}) {
+                int px = cx + dx * at[0], pz = cz + dz * at[1];
+                for (int y = 0; y < 20 && plan.empty(px, feet + y, pz); y++) plan.set(px, feet + y, pz, y == 0 ? kind.accent() : kind.pillar());
+            }
+            int lx = cx + dx * 6, lz = cz + dz * 3, top = feet + 4;
+            while (plan.empty(lx, top, lz)) top++;
+            landmarks.lanterns(lx, top, lz, 2);
+            glow(cx + dx * 9, feet + 4, cz + dz * 9, 11);
+            glow(cx + dx * 5, feet + 5, cz + dz * 5, 11);
+        }
+        plan.boss = new BlockPos(cx, feet, cz);
+        hall(cx, feet, cz, r, low + 6, new BlockPos(cx - r + 4, feet, cz));
+    }
+
     private BlockState sigil(int x, int z, double flat) {
         if (Math.abs(flat - 24) < .7 || Math.abs(flat - 9) < .6) return Blocks.CRYING_OBSIDIAN.defaultBlockState();
         double angle = Math.atan2(z, x), spoke = Math.abs(Math.sin(angle * 3)) * flat;
@@ -385,9 +462,9 @@ final class Architect {
         if (room.role() == Role.SECRET) hang(x, y, z, 0);
         else for (var way : Direction.Plane.HORIZONTAL) hang(x + way.getStepX() * out, y, z + way.getStepZ() * out, 2);
         for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2) {
-            if (room.role() != Role.SECRET) pillar(room, x + dx * (half - 3), z + dz * (half - 3));
+            if (room.role() != Role.SECRET && room.role() != Role.LANDMARK) pillar(room, x + dx * (half - 3), z + dz * (half - 3));
             glow(x + dx * (half - 2) / 2, y + 3, z + dz * (half - 2) / 2, 8);
-            if (room.role() != Role.SECRET) clutter(room, dx, dz);
+            if (room.role() != Role.SECRET && room.role() != Role.LANDMARK) clutter(room, dx, dz);
         }
         switch (room.role()) {
             case START -> entrance(room);
@@ -398,6 +475,10 @@ final class Architect {
                 for (int i = 0; i < 6; i++) plan.furnish(x + (int) Math.round(6 * Math.cos(i * Math.PI / 3 + .5)), y, z + (int) Math.round(6 * Math.sin(i * Math.PI / 3 + .5)), candles(1 + i % 3));
             }
             case HALL -> camp(room);
+            case LANDMARK -> {
+                new Landmarks(plan).room(room);
+                chest(new BlockPos(x + 4, y, z + 4), Direction.WEST, false);
+            }
             case ANTE -> {
                 for (int dx = -half + 2; dx <= half + APPROACH; dx++) for (int dz = -1; dz <= 1; dz++) if (dz == 0 || dx > 2) repaint(x + dx, y - 1, z + dz, dz == 0 ? kind.accent() : plan.at(x + dx, y - 1, z + dz));
             }
@@ -413,7 +494,7 @@ final class Architect {
     }
 
     private BlockState candles(int count) {
-        var block = switch (kind) { case YETI -> Blocks.LIGHT_BLUE_CANDLE; case GLADIATOR -> Blocks.RED_CANDLE; case HERALD -> Blocks.PURPLE_CANDLE; };
+        var block = switch (kind) { case YETI -> Blocks.LIGHT_BLUE_CANDLE; case GLADIATOR -> Blocks.RED_CANDLE; case HERALD -> Blocks.PURPLE_CANDLE; default -> kind.theme.candle(); };
         return block.defaultBlockState().setValue(CandleBlock.CANDLES, count).setValue(CandleBlock.LIT, true);
     }
 
@@ -424,21 +505,22 @@ final class Architect {
 
     private void pillar(Room room, int x, int z) {
         int floor = room.floor();
-        switch (kind) {
-            case YETI -> {
+        switch (kind.shape()) {
+            case CAVE -> {
                 int high = 2 + random.nextInt(4), low = 2 + random.nextInt(3);
                 spike(x, floor, z, high, 1);
                 int top = floor + 3;
                 while (top < floor + 20 && plan.empty(x, top, z)) top++;
                 if (top - floor > high + low + 1) spike(x, top - 1, z, low, -1);
             }
-            case GLADIATOR -> {
+            case HALL -> {
                 for (int y = 0; y < 16 && plan.empty(x, floor + y, z); y++)
-                    plan.set(x, floor + y, z, (y == 0 || !plan.empty(x, floor + y + 1, z) ? Blocks.CHISELED_SANDSTONE : Blocks.QUARTZ_PILLAR).defaultBlockState());
+                    plan.set(x, floor + y, z, (y == 0 || !plan.empty(x, floor + y + 1, z) ? kind.theme == null ? Blocks.CHISELED_SANDSTONE : kind.theme.accent() : kind.pillar().getBlock()).defaultBlockState());
             }
-            case HERALD -> {
+            case TEMPLE -> {
                 int high = room.role() == Role.START ? 3 : 4 + random.nextInt(3);
-                for (int y = 0; y < high; y++) plan.furnish(x, floor + y, z, (y == high - 1 ? Blocks.CRYING_OBSIDIAN : Blocks.OBSIDIAN).defaultBlockState());
+                for (int y = 0; y < high; y++) plan.furnish(x, floor + y, z, y == high - 1 ? kind.accent() : kind.pillar());
+                if (kind.theme != null) { plan.furnish(x, floor + high, z, candles(4)); return; }
                 plan.furnish(x, floor + high, z, Blocks.AMETHYST_CLUSTER.defaultBlockState());
                 for (var side : Direction.Plane.HORIZONTAL) plan.furnish(x + side.getStepX(), floor, z + side.getStepZ(),
                         random.nextInt(3) == 0 ? Blocks.MEDIUM_AMETHYST_BUD.defaultBlockState().setValue(AmethystClusterBlock.FACING, Direction.UP) : Blocks.POLISHED_BLACKSTONE_SLAB.defaultBlockState());
@@ -447,9 +529,9 @@ final class Architect {
     }
 
     private void spike(int x, int y, int z, int length, int up) {
-        for (int i = 0; i < length; i++) plan.furnish(x, y + i * up, z, (i == length - 1 ? Blocks.BLUE_ICE : Blocks.PACKED_ICE).defaultBlockState());
+        for (int i = 0; i < length; i++) plan.furnish(x, y + i * up, z, i == length - 1 ? kind.accent() : kind.pillar());
         for (var side : Direction.Plane.HORIZONTAL) for (int i = 0; i < Math.max(1, length - 2 - random.nextInt(2)); i++)
-            plan.furnish(x + side.getStepX(), y + i * up, z + side.getStepZ(), Blocks.PACKED_ICE.defaultBlockState());
+            plan.furnish(x + side.getStepX(), y + i * up, z + side.getStepZ(), kind.pillar());
     }
 
     /** Small things in the corners. */
@@ -462,6 +544,7 @@ final class Architect {
                 case YETI -> new Block[]{Blocks.BONE_BLOCK, Blocks.SNOW, Blocks.SKELETON_SKULL, Blocks.SNOW, Blocks.DECORATED_POT};
                 case GLADIATOR -> new Block[]{Blocks.DECORATED_POT, Blocks.HAY_BLOCK, Blocks.BARREL, Blocks.DECORATED_POT, Blocks.SKELETON_SKULL};
                 case HERALD -> new Block[]{Blocks.CHISELED_BOOKSHELF, Blocks.DECORATED_POT, Blocks.AMETHYST_CLUSTER, Blocks.PURPLE_CANDLE, Blocks.WITHER_SKELETON_SKULL};
+                default -> kind.theme.clutter();
             };
             plan.furnish(x, room.floor(), z, block[random.nextInt(block.length)].defaultBlockState());
         }
@@ -487,7 +570,7 @@ final class Architect {
     /** Somewhere to breathe: a fire, tools and a few supplies. */
     private void camp(Room room) {
         int x = room.x(), y = room.floor(), z = room.z();
-        plan.furnish(x + 4, y, z + 3, (kind == DungeonKind.GLADIATOR ? Blocks.CAMPFIRE : Blocks.SOUL_CAMPFIRE).defaultBlockState().setValue(CampfireBlock.SIGNAL_FIRE, false));
+        plan.furnish(x + 4, y, z + 3, (kind == DungeonKind.GLADIATOR || kind.theme != null && !kind.theme.soul() ? Blocks.CAMPFIRE : Blocks.SOUL_CAMPFIRE).defaultBlockState().setValue(CampfireBlock.SIGNAL_FIRE, false));
         plan.furnish(x - 4, y, z - 3, Blocks.CRAFTING_TABLE.defaultBlockState());
         plan.furnish(x - 4, y, z + 3, Blocks.FURNACE.defaultBlockState());
         plan.furnish(x - 3, y, z + 4, Blocks.ENDER_CHEST.defaultBlockState());
@@ -523,7 +606,7 @@ final class Architect {
             glow(room.x() + dx * 5, y + 2, room.z() + dz * 5, 10);
             glow(room.x() + dx * 5, y - 5, room.z() + dz * 5, 7);
             var foot = room.middle().offset(dx * 6, -PIT, dz * 5);
-            if (kind == DungeonKind.YETI) spike(foot.getX(), foot.getY(), foot.getZ(), 5, 1);
+            if (kind.shape() == DungeonKind.Shape.CAVE) spike(foot.getX(), foot.getY(), foot.getZ(), 5, 1);
         }
     }
 
@@ -555,7 +638,9 @@ final class Architect {
 
     private void lampsOf(Room ante) {
         var above = plan.gate.pos().above(6);
-        for (int z = -2; z <= 2; z += 2) {
+        // One for each seal.
+        int seals = (int) plan.rooms.stream().filter(Room::sealed).count();
+        for (int z = 1 - seals; z < seals; z += 2) {
             plan.set(above.offset(0, 0, z), kind.lamp());
             plan.lamps.add(above.offset(0, 0, z));
         }

@@ -1,0 +1,80 @@
+{
+  "parent": "arcane_grimoires:first_beast",
+  "display": {
+    "icon": {
+      "id": "arcane_grimoires:fang_sovereign"
+    },
+    "title": {
+      "translate": "advancements.arcane_grimoires.all_beasts.title"
+    },
+    "description": {
+      "translate": "advancements.arcane_grimoires.all_beasts.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "salamander": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "salamander"
+      }
+    },
+    "roc": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "roc"
+      }
+    },
+    "titan": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "titan"
+      }
+    },
+    "leviathan": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "leviathan"
+      }
+    },
+    "behemoth": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "behemoth"
+      }
+    },
+    "hydra": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "hydra"
+      }
+    },
+    "dragon": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "dragon"
+      }
+    },
+    "wolf": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "wolf"
+      }
+    },
+    "sphinx": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "sphinx"
+      }
+    },
+    "sovereign": {
+      "trigger": "arcane_grimoires:deed",
+      "conditions": {
+        "deed": "sovereign"
+      }
+    }
+  },
+  "rewards": {
+    "experience": 500
+  }
+}

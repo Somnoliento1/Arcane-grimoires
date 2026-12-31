@@ -24,20 +24,72 @@ final class GateShape {
 
     private final DungeonKind kind;
     private final RuinNoise noise;
+    /** A hollow hill, or a broken circle under the sky. */
+    private final boolean hill;
+    private final DungeonKind.Theme theme;
 
     GateShape(DungeonKind kind, long seed) {
         this.kind = kind;
+        theme = kind.theme;
+        hill = kind == DungeonKind.YETI || theme != null && !kind.common() && theme.shape() == DungeonKind.Shape.CAVE;
         noise = new RuinNoise(seed);
     }
 
     /** Where a chest waits, and the way it looks. */
-    BlockPos chest() { return kind == DungeonKind.YETI ? new BlockPos(5, 1, 1) : new BlockPos(6, 1, -5); }
-    Direction chestFacing() { return kind == DungeonKind.YETI ? Direction.WEST : Direction.SOUTH; }
+    BlockPos chest() { return kind.common() ? new BlockPos(4, 1, -2) : hill ? new BlockPos(5, 1, 1) : new BlockPos(6, 1, -5); }
+    Direction chestFacing() { return hill ? Direction.WEST : Direction.SOUTH; }
 
     private static BlockState of(Block block) { return block.defaultBlockState(); }
 
+    /** The same shape in the blocks of a beast. Those of the yeti and the Herald stay as they are. */
+    private Block dressed(Block block) {
+        if (theme == null) return block;
+        if (block == Blocks.SNOW_BLOCK) return theme.wall()[1];
+        if (block == Blocks.PACKED_ICE || block == Blocks.DEEPSLATE_TILES) return hill ? theme.wall()[0] : theme.floor()[0];
+        if (block == Blocks.BLUE_ICE || block == Blocks.CRYING_OBSIDIAN) return theme.accent();
+        if (block == Blocks.BONE_BLOCK || block == Blocks.CALCITE || block == Blocks.OBSIDIAN) return theme.pillar();
+        if (block == Blocks.CRACKED_DEEPSLATE_TILES || block == Blocks.POLISHED_BLACKSTONE_BRICKS) return theme.floor()[2];
+        if (block == Blocks.POLISHED_BLACKSTONE) return theme.floor()[1];
+        if (block == Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS) return theme.stairs();
+        if (block == Blocks.POLISHED_BLACKSTONE_SLAB) return theme.slab();
+        if (block == Blocks.PURPLE_CANDLE || block == Blocks.AMETHYST_CLUSTER) return theme.candle();
+        if (block == Blocks.SOUL_LANTERN && !theme.soul()) return Blocks.LANTERN;
+        return block;
+    }
+
+    private BlockState dressed(BlockState state) {
+        if (theme == null || state == null || state == AIR || state == DOOR) return state;
+        var block = dressed(state.getBlock());
+        return block == state.getBlock() ? state : block.withPropertiesOf(state);
+    }
+
     /** The block here, air included, or null to leave the ground as it was. */
-    BlockState at(int x, int y, int z) { return kind == DungeonKind.YETI ? den(x, y, z) : sanctuary(x, y, z); }
+    BlockState at(int x, int y, int z) { return dressed(kind.common() ? ruin(x, y, z) : hill ? den(x, y, z) : sanctuary(x, y, z)); }
+
+    // ---------- the walls of a house without a roof ----------
+
+    /** The way into a common dungeon: small, so nobody takes it for that of a boss. */
+    private BlockState ruin(int x, int y, int z) {
+        int side = Math.abs(x);
+        double grain = noise.grain(x, y, z, 11);
+        if (side > 7 || z < -6 || z > 7) return null;
+        boolean house = side <= 6 && z >= -5 && z <= 4;
+        if (y == 0) {
+            if (!house && noise.patch(x, 0, z, 3, 12) < .5) return null;
+            return of(x == 0 && z > 0 ? Blocks.POLISHED_BLACKSTONE : grain < .7 ? Blocks.DEEPSLATE_TILES : Blocks.CRACKED_DEEPSLATE_TILES);
+        }
+        var frame = frame(x, y, z, 4);
+        if (frame != null) return frame;
+        if (!house) return y < 7 && side < 7 ? AIR : null;
+        boolean corner = side == 6 && (z == -5 || z == 4), wall = side == 6 || z == -5;
+        // What is left of each wall.
+        int high = corner ? 4 + (int) (3 * noise.grain(x, 0, z, 13)) : 1 + (int) (5 * noise.patch(x, 0, z, 3, 14));
+        if (corner && y <= high) return of(y == high ? Blocks.CRYING_OBSIDIAN : Blocks.OBSIDIAN);
+        if (corner && y == high + 1) return of(Blocks.SOUL_LANTERN);
+        if (wall && y <= high) return theme.wall()[grain < .3 ? 2 : noise.patch(x, y, z, 3, 15) > .55 ? 1 : 0].defaultBlockState();
+        if (y == 1 && !wall && side > 2 && z != -2 && grain < .1) return of(grain < .05 ? Blocks.PURPLE_CANDLE : Blocks.POLISHED_BLACKSTONE_SLAB);
+        return y < 9 ? AIR : null;
+    }
 
     // ---------- a hollow hill of ice between two tusks ----------
 
@@ -129,7 +181,8 @@ final class GateShape {
         int side = Math.abs(x);
         if (z != 0 || y < 0 || side > 3) return null;
         if (side <= 1 && y >= 1 && y <= height) return DOOR;
-        boolean yeti = kind == DungeonKind.YETI;
+        boolean yeti = hill;
+        if (kind.common() && side == 0 && y == height + 2) return of(Blocks.PURPLE_CANDLE);
         if (side == 2 && y <= height + 1 || side <= 1 && (y == 0 || y == height + 1)) return of(yeti ? y == height + 1 ? Blocks.BONE_BLOCK : Blocks.BLUE_ICE : (y + side) % 3 == 0 ? Blocks.CRYING_OBSIDIAN : Blocks.OBSIDIAN);
         if (side == 3 && y >= height && y <= height + 2) return of(yeti ? Blocks.BONE_BLOCK : Blocks.OBSIDIAN);
         if (side == 0 && y == height + 2) return of(yeti ? Blocks.SKELETON_SKULL : Blocks.AMETHYST_CLUSTER);

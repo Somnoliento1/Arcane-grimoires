@@ -1,5 +1,6 @@
 package com.arcanegrimoires.dungeon;
 
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -37,7 +38,7 @@ final class DungeonLedger extends SavedData {
     final Map<Gate, Long> resting = new HashMap<>();
     final Map<UUID, Home> homes = new HashMap<>();
     /** The pieces that each player has already been given, five bits for each boss. */
-    final Map<UUID, Integer> gear = new HashMap<>();
+    final Map<UUID, BitSet> gear = new HashMap<>();
     private int next;
 
     static DungeonLedger of(MinecraftServer server) { return server.overworld().getDataStorage().computeIfAbsent(FACTORY, "arcane_dungeons"); }
@@ -58,6 +59,8 @@ final class DungeonLedger extends SavedData {
         var ledger = new DungeonLedger();
         ledger.next = tag.getInt("Next");
         for (var each : tag.getList("Runs", Tag.TAG_COMPOUND)) {
+            // Its portal leads to a new one.
+            if (DungeonRun.stale((CompoundTag) each)) continue;
             var run = DungeonRun.load((CompoundTag) each);
             ledger.runs.put(run.slot, run);
         }
@@ -67,7 +70,11 @@ final class DungeonLedger extends SavedData {
             ledger.homes.put(home.getUUID("Player"), new Home(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(home.getString("Level"))),
                     home.getDouble("X"), home.getDouble("Y"), home.getDouble("Z"), home.getFloat("Yaw")));
         }
-        for (var each : tag.getList("Gear", Tag.TAG_COMPOUND)) ledger.gear.put(((CompoundTag) each).getUUID("Player"), ((CompoundTag) each).getInt("Pieces"));
+        for (var each : tag.getList("Gear", Tag.TAG_COMPOUND)) {
+            var owned = (CompoundTag) each;
+            // Saves from when there were three bosses hold a single number.
+            ledger.gear.put(owned.getUUID("Player"), BitSet.valueOf(owned.contains("Owned") ? owned.getLongArray("Owned") : new long[]{owned.getInt("Pieces")}));
+        }
         return ledger;
     }
 
@@ -100,7 +107,7 @@ final class DungeonLedger extends SavedData {
         gear.forEach((player, mask) -> {
             var each = new CompoundTag();
             each.putUUID("Player", player);
-            each.putInt("Pieces", mask);
+            each.putLongArray("Owned", mask.toLongArray());
             pieces.add(each);
         });
         tag.put("Gear", pieces);

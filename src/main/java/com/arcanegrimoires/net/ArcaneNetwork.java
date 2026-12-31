@@ -61,7 +61,7 @@ public final class ArcaneNetwork {
 
     public record State(String first, String second, int active, int level, int xp, int mana, int manaMax,
                         boolean binding, int movementFlags, int[] cooldowns, SpellSets sets, boolean secret, int charms,
-                        PageLedger.Stage page, int feats, boolean duelWon, SpiritBond.Nature nature, int affinityHundredths, boolean utilityEnabled) implements CustomPacketPayload {
+                        PageLedger.Stage page, int feats, boolean duelWon, SpiritBond.Nature nature, int affinityHundredths, boolean utilityEnabled, boolean secretPage) implements CustomPacketPayload {
         public int affinity() { return affinityHundredths/100; }
         public static final Type<State> ID = new Type<>(ArcaneGrimoires.id("state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
@@ -86,6 +86,7 @@ public final class ArcaneNetwork {
             buf.writeEnum(value.nature);
             buf.writeShort(value.affinityHundredths);
             buf.writeBoolean(value.utilityEnabled);
+            buf.writeBoolean(value.secretPage);
         }, buf -> {
             String first = buf.readUtf(40), second = buf.readUtf(40);
             int active = buf.readUnsignedByte(), level = buf.readVarInt(), xp = buf.readVarInt();
@@ -98,7 +99,7 @@ public final class ArcaneNetwork {
                 cooldowns[i] = buf.readVarInt();
             }
             return new State(first, second, active, level, xp, mana, manaMax, binding, movementFlags, cooldowns, sets, buf.readBoolean(), buf.readVarInt(),
-                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean(), buf.readEnum(SpiritBond.Nature.class), buf.readUnsignedShort(), buf.readBoolean());
+                    buf.readEnum(PageLedger.Stage.class), buf.readVarInt(), buf.readBoolean(), buf.readEnum(SpiritBond.Nature.class), buf.readUnsignedShort(), buf.readBoolean(), buf.readBoolean());
         });
         @Override public Type<State> type() { return ID; }
     }
@@ -111,16 +112,16 @@ public final class ArcaneNetwork {
         @Override public Type<Flash> type() { return ID; }
     }
 
-    public record Cooldowns(int[] ticks,int oxygenPersonal,int oxygenAlly,int secret) implements CustomPacketPayload {
+    public record Cooldowns(int[] ticks,int oxygenPersonal,int oxygenAlly,int secretFirst,int secretSecond) implements CustomPacketPayload {
         public static final Type<Cooldowns> ID = new Type<>(ArcaneGrimoires.id("cooldowns"));
         private static final int SLOTS = Spell.REQUIRED_LEVELS.length * 2;
         public static final StreamCodec<RegistryFriendlyByteBuf, Cooldowns> CODEC = StreamCodec.of((buf, value) -> {
             for (int ticks : value.ticks) { buf.writeVarInt(ticks); }
-            buf.writeVarInt(value.oxygenPersonal);buf.writeVarInt(value.oxygenAlly);buf.writeVarInt(value.secret);
+            buf.writeVarInt(value.oxygenPersonal);buf.writeVarInt(value.oxygenAlly);buf.writeVarInt(value.secretFirst);buf.writeVarInt(value.secretSecond);
         }, buf -> {
             int[] ticks = new int[SLOTS];
             for (int i = 0; i < ticks.length; i++) { ticks[i] = buf.readVarInt(); }
-            return new Cooldowns(ticks,buf.readVarInt(),buf.readVarInt(),buf.readVarInt());
+            return new Cooldowns(ticks,buf.readVarInt(),buf.readVarInt(),buf.readVarInt(),buf.readVarInt());
         });
         @Override public Type<Cooldowns> type() { return ID; }
     }
@@ -429,7 +430,7 @@ public final class ArcaneNetwork {
         return true;
     }
 
-    /** The secret technique has no slot: it answers only to a bearer who learned it from its relic. */
+    /** The secret technique has no slot: it answers only to a bearer who learned the one of the active grimoire from its relic. */
     public static boolean castSecret(ServerPlayer player) {
         Progression data = GrimoireHolder.of(player);
         if (player.containerMenu instanceof com.arcanegrimoires.storage.DimensionalStorageMenu || !player.isAlive()
@@ -438,24 +439,28 @@ public final class ArcaneNetwork {
                 || com.arcanegrimoires.magic.SolarPillar.channeling(player)
                 || com.arcanegrimoires.magic.LeviathanDeluge.invoking(player)) { return false; }
         var book = data.activeBook();
-        if (!RealityRift.belongsTo(book) || !data.realityRift) { return false; }
-        if (data.realityRiftCooldown > 0) {
-            tell(player, "message.arcane_grimoires.rift.cooldown", RealityRift.NAME,
-                    String.format(java.util.Locale.ROOT, "%.1f", data.realityRiftCooldown / 20.0));
+        var secret = com.arcanegrimoires.secret.Secret.of(book);
+        if (!data.knows(secret)) { return false; }
+        boolean rift = RealityRift.belongsTo(book);
+        int waiting = data.secretCooldown(secret);
+        if (waiting > 0) {
+            tell(player, "message.arcane_grimoires.rift.cooldown", secret.title(),
+                    String.format(java.util.Locale.ROOT, "%.1f", waiting / 20.0));
             return false;
         }
-        int mana = SpiritBond.discount(data.bond().value(), com.arcanegrimoires.charm.Charm.cost(data.charms(), RealityRift.MANA));
+        int mana = SpiritBond.discount(data.bond().value(), com.arcanegrimoires.charm.Charm.cost(data.charms(), rift ? RealityRift.MANA : com.arcanegrimoires.secret.Secret.MANA));
         if (data.mana < mana) {
             data.bond().insufficient(); com.arcanegrimoires.magic.BoundSpirit.warn(player,"mana");
             tell(player, "message.arcane_grimoires.mana");
             return false;
         }
-        if (!RealityRift.ready(player) || !MagicRuntime.beginCast(player)) { return false; }
+        if (rift && !RealityRift.ready(player) || !MagicRuntime.beginCast(player)) { return false; }
         if (!SpiritAffinity.allow(player,mana)) return false;
-        RealityRift.cast(new Cast(player, book));
+        com.arcanegrimoires.magic.SecretArts.cast(new Cast(player, book), secret);
         data.bond().cast(8,data.level);
         data.mana = Math.max(0, data.mana - mana);
-        data.realityRiftCooldown = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, RealityRift.COOLDOWN);
+        int recharge = data.cooldownBypass ? 0 : SpellEffects.cooldown(player, secret.cooldown());
+        if (rift) { data.realityRiftCooldown = recharge; } else { data.secrets.recharge(secret, recharge); }
         data.award(40);
         data.focusCast(book);
         send(player);
@@ -502,12 +507,13 @@ public final class ArcaneNetwork {
         SpiritAffinity.tick(player,data);
         com.arcanegrimoires.magic.BookUtility.tick(player,data);
         if (data.synchronyCooldown > 0) data.synchronyCooldown--;
-        boolean oxygenChanged=data.oxygenPersonalCooldown>0||data.oxygenAllyCooldown>0||data.realityRiftCooldown>0;
+        boolean oxygenChanged=data.oxygenPersonalCooldown>0||data.oxygenAllyCooldown>0||data.realityRiftCooldown>0||data.secrets.charging();
         boolean oxygenEnded=false;
         if(data.oxygenPersonalCooldown>0)oxygenEnded|=--data.oxygenPersonalCooldown==0;
         if(data.oxygenAllyCooldown>0)oxygenEnded|=--data.oxygenAllyCooldown==0;
         boolean landing = GravitySpells.land(player);
         if (data.realityRiftCooldown > 0) { oxygenEnded |= --data.realityRiftCooldown == 0; }
+        oxygenEnded |= data.secrets.tick();
         if (data.flightLease && (SpellEffects.movementFlags(player) & 3) == 0) {
             SpellEffects.releaseFlight(player);
         }
@@ -559,12 +565,13 @@ public final class ArcaneNetwork {
         int volley = WindBarrage.heldCooldown(player);
         if (volley == data.active*8+WindBarrage.SLOT) cooldowns[WindBarrage.SLOT] = 0;
         var page = ForbiddenPage.of(data.binding ? null : data.activeBook());
+        var secret = com.arcanegrimoires.secret.Secret.of(data.binding ? null : data.activeBook());
         ServerPlayNetworking.send(player, new State(first, second, data.active, data.level, data.xp, data.mana,
                 data.maxMana(), data.binding, SpellEffects.movementFlags(player), cooldowns, data.binding ? SpellSets.DEFAULT : data.sets(),
-                data.realityRift, data.charms(), data.pages.stage(page), data.pages.feats(page),
+                secret != null && data.knows(secret), data.charms(), data.pages.stage(page), data.pages.feats(page),
                 data.assigned() && data.duelsWon.contains(data.activeBook().id),
                 data.assigned() ? data.bond().nature : SpiritBond.Nature.PROUD,
-                data.assigned() ? data.bond().hundredths() : 1500, data.assigned() && data.bond().enabled()));
+                data.assigned() ? data.bond().hundredths() : 1500, data.assigned() && data.bond().enabled(), data.secrets.read(secret)));
         sendCooldowns(player, data, MeteorShower.heldCooldown(player), Supernova.heldCooldown(player), BladeStorm.heldCooldown(player),
                 TwinBlades.heldCooldown(player), com.arcanegrimoires.magic.GrapplingVine.heldCooldown(player), volley);
         ArcaneVisuals.sync(player);
@@ -579,12 +586,14 @@ public final class ArcaneNetwork {
         player.getCooldowns().removeCooldown(BuiltInRegistries.ITEM.get(ArcaneGrimoires.id("excalibur")));
         for (var guardian : com.arcanegrimoires.duel.Guardian.values()) { player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.Duels.relic(guardian)); }
         player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.HeraldCall.GLAIVE);
+        for (var beast : com.arcanegrimoires.duel.Beast.values()) { player.getCooldowns().removeCooldown(com.arcanegrimoires.duel.BeastCall.fang(beast)); }
         send(player);
     }
 
     private static boolean zeroCooldowns(Progression data, int... held) {
         boolean any = data.synchronyCooldown > 0 || data.oxygenPersonalCooldown > 0 || data.oxygenAllyCooldown > 0
-                || data.realityRiftCooldown > 0;
+                || data.realityRiftCooldown > 0 || data.secrets.charging();
+        data.secrets.clearCooldowns();
         data.synchronyCooldown = data.oxygenPersonalCooldown = data.oxygenAllyCooldown = data.realityRiftCooldown = 0;
         for (int i = 0; i < data.cooldowns.length; i++) {
             int slot = i;
@@ -601,7 +610,8 @@ public final class ArcaneNetwork {
         int[] ticks = data.binding ? new int[Cooldowns.SLOTS] : data.cooldowns.clone();
         for (int slot : held) { if (slot >= 0) { ticks[slot] = 0; } }
         ServerPlayNetworking.send(player, new Cooldowns(ticks,data.binding?0:data.oxygenPersonalCooldown,data.binding?0:data.oxygenAllyCooldown,
-                data.binding ? 0 : data.realityRiftCooldown));
+                data.binding ? 0 : data.secretCooldown(com.arcanegrimoires.secret.Secret.of(data.first)),
+                data.binding ? 0 : data.secretCooldown(com.arcanegrimoires.secret.Secret.of(data.second))));
     }
 
     public static void tell(ServerPlayer player, String message, Object... args) {

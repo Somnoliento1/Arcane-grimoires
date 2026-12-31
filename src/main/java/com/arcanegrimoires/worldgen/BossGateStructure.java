@@ -35,7 +35,7 @@ import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSeriali
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.storage.loot.LootTable;
 
-/** The places of the overworld where the portal of a boss stands. */
+/** The places of the overworld where the portal of a dungeon stands. */
 public final class BossGateStructure extends Structure {
     private static final int SLOPE = 7, FOUNDATION = 16, NEIGHBOUR_CHUNKS = 4;
     private static final int[][] SITES = {{0, 0}, {24, 0}, {-24, 0}, {0, 24}, {0, -24}, {24, 24}, {-24, -24}, {24, -24}, {-24, 24}};
@@ -65,6 +65,8 @@ public final class BossGateStructure extends Structure {
             if (center == null) continue;
             if (ColiseumStructure.crowded(context, new ChunkPos(center), NEIGHBOUR_CHUNKS, ColiseumStructure.OUTPOSTS, ArcaneGrimoires.id("goblin_camps"),
                     ArcaneGrimoires.id("coliseums"), ArcaneGrimoires.id("ruined_castles"), ArcaneGrimoires.id("gnome_workshops"))) return Optional.empty();
+            if (kind.theme != null && ColiseumStructure.crowded(context, new ChunkPos(center), NEIGHBOUR_CHUNKS, ArcaneGrimoires.id("yeti_dens"), ArcaneGrimoires.id("rupture_sanctuaries"))) return Optional.empty();
+            if (kind.common() && ColiseumStructure.crowded(context, new ChunkPos(center), NEIGHBOUR_CHUNKS, ArcaneGrimoires.id("beast_gates"))) return Optional.empty();
             var turn = Rotation.getRandom(context.random());
             long seed = context.random().nextLong();
             return Optional.of(new GenerationStub(center, builder -> builder.addPiece(new Piece(kind, center, turn, seed))));
@@ -126,7 +128,7 @@ public final class BossGateStructure extends Structure {
                     var local = YetiCaveShape.unrotate(x - center.getX(), z - center.getZ(), turn);
                     pos.set(x, center.getY(), z);
                     if (shape.at(local.getX(), 0, local.getZ()) != null) for (int y = 1; y < FOUNDATION && loose(level, pos.setY(center.getY() - y)); y++)
-                        level.setBlock(pos, (kind == DungeonKind.YETI ? Blocks.SNOW_BLOCK : Blocks.DEEPSLATE_BRICKS).defaultBlockState(), Block.UPDATE_CLIENTS);
+                        level.setBlock(pos, (kind == DungeonKind.YETI ? Blocks.SNOW_BLOCK : kind.theme != null ? kind.theme.wall()[0] : Blocks.DEEPSLATE_BRICKS).defaultBlockState(), Block.UPDATE_CLIENTS);
                     for (int y = 0; y <= GateShape.TOP; y++) {
                         var state = shape.at(local.getX(), y, local.getZ());
                         if (state == null) continue;

@@ -17,6 +17,9 @@ public final class DungeonChecks {
     private DungeonChecks() {}
 
     public static void verify() {
+        // No two dungeons of a beast share their way, their hall and their drawing.
+        var shapes = new HashSet<String>();
+        for (var kind : DungeonKind.values()) if (kind.beast != null) check(shapes.add(Landmarks.hall(kind.beast).toString()), kind + " hall of another");
         long slowest = 0;
         for (var kind : DungeonKind.values()) for (int i = 0; i < SEEDS; i++) {
             long seed = i * 7919L + 13, start = System.nanoTime();
@@ -28,7 +31,7 @@ public final class DungeonChecks {
         var again = Architect.draw(DungeonKind.HERALD, 5, BuiltInRegistries.BLOCK.asLookup());
         check(first.low().equals(again.low()) && first.high().equals(again.high()), "same size");
         for (var pos : BlockPos.betweenClosed(first.low(), first.high())) check(first.at(pos) == again.at(pos), "same seed, same dungeon " + pos);
-        System.out.println("Verificadas " + SEEDS * 3 + " dungeons: cerradas, con camino hasta el jefe y todas las salas alcanzables (" + slowest / 1_000_000 + " ms la mas lenta).");
+        System.out.println("Verificadas " + SEEDS * DungeonKind.values().length + " dungeons: cerradas, con camino hasta el jefe y todas las salas alcanzables (" + slowest / 1_000_000 + " ms la mas lenta).");
     }
 
     private static void verify(Blueprint plan, String name) {
@@ -45,9 +48,15 @@ public final class DungeonChecks {
                 check(!state.is(Blocks.ICE) && state.getFluidState().isEmpty(), name + " melting or fluid " + state);
             }
         }
-        check(plan.rooms.size() == 10, name + " rooms");
-        check(plan.rooms.stream().filter(Blueprint.Room::sealed).count() == 3 && plan.lamps.size() == 3, name + " seals");
-        check(!plan.traps.isEmpty() && plan.chests.size() == 4, name + " treasures " + plan.chests.size());
+        var kind = plan.kind;
+        check(plan.rooms.size() == kind.road().length + kind.branches().length + 1 && plan.rooms.size() < 31, name + " rooms");
+        long seals = plan.rooms.stream().filter(Blueprint.Room::sealed).count();
+        check(seals == plan.lamps.size() && seals >= (kind.common() ? 2 : 3) && seals <= 4, name + " seals " + seals);
+        for (var lamp : plan.lamps) check(plan.at(lamp) == kind.lamp() && plan.open(lamp.getX() - 1, lamp.getY(), lamp.getZ()), name + " hidden lamp");
+        int chests = plan.rooms.stream().mapToInt(room -> switch (room.role()) { case HALL, LANDMARK, SECRET -> 1; case TREASURE -> 2; default -> 0; }).sum();
+        check(!plan.traps.isEmpty() && plan.chests.size() == chests, name + " treasures " + plan.chests.size());
+        // Only a beast has a room that no other dungeon has.
+        check((plan.room(Role.LANDMARK) != null) == (kind.beast != null) && (plan.room(Role.ELITE) == null) == kind.common(), name + " own rooms");
         check(fits(plan, plan.arrival), name + " arrival");
         var reached = walk(plan, plan.arrival);
         for (var room : plan.rooms) if (room.role() != Role.BOSS)
@@ -58,7 +67,7 @@ public final class DungeonChecks {
         check(reached.stream().anyMatch(pos -> pos.closerThan(plan.boss, 3.5)), name + " no way to the boss " + plan.boss);
         check(reached.stream().anyMatch(pos -> pos.closerThan(plan.exit, 2)), name + " no way to the exit");
         // The boss needs as much room as its body.
-        if (plan.kind != DungeonKind.GLADIATOR) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < 5; y++) check(open(plan, plan.boss.offset(x, y, z)), name + " boss room");
+        if (plan.kind != DungeonKind.GLADIATOR) for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < (plan.kind.beast == null ? 5 : 9); y++) check(open(plan, plan.boss.offset(x, y, z)), name + " boss room");
         for (var cell : plan.gate.cells()) check(plan.at(cell) != null, name + " gate");
     }
 

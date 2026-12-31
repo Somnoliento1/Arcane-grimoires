@@ -33,7 +33,12 @@ public enum SpellPose {
     TIDE_SHELL("tide_shell", 26, 2, 9), TIDE_PRISON("tide_prison", 26, 1, 9), TIDE_BITE("tide_bite", 26, 1, 10), TIDE_MIST("tide_mist", 36, 3, 10),
     TIDE_VORTEX("tide_vortex", 34, 2, 12), TIDE_DELUGE("tide_deluge", 84, 4, 8), TIDE_DELUGE_FALL("tide_deluge_fall", 30, 3, 10),
     // Jardín del Edén Perdido, exported from blender/cosecha.py.
-    EDEN_HARVEST("eden_harvest", 40, 2, 8);
+    EDEN_HARVEST("eden_harvest", 40, 2, 8),
+    // The ninth techniques, exported from blender/novena_gestos.py.
+    NINTH_ASH_FLAME("ninth_ash_flame", 104, 3, 10), NINTH_CUTTING_GALE("ninth_cutting_gale", 152, 3, 10), NINTH_PRIMORDIAL_STONE("ninth_primordial_stone", 92, 3, 10),
+    NINTH_ABYSSAL_TIDES("ninth_abyssal_tides", 118, 3, 10), NINTH_CRIMSON_LIGHTNING("ninth_crimson_lightning", 52, 3, 10), NINTH_THORNWOOD("ninth_thornwood", 146, 3, 10),
+    NINTH_ETERNAL_WINTER("ninth_eternal_winter", 108, 3, 10), NINTH_PHANTOM_STEEL("ninth_phantom_steel", 106, 3, 10), NINTH_SHADOW_ECLIPSE("ninth_shadow_eclipse", 100, 3, 10),
+    NINTH_ETERNAL_CLOCK("ninth_eternal_clock", 134, 3, 10), NINTH_SOVEREIGN_GRAVITY("ninth_sovereign_gravity", 98, 3, 10);
 
     /** The length of a movement that goes on until it is ended. */
     private static final int LOOP = 1 << 20;
@@ -41,6 +46,9 @@ public enum SpellPose {
             CRIMSON_SPEARS, CRIMSON_THROW, CRIMSON_OVERLOAD, CRIMSON_GOD, CRIMSON_JUDGMENT);
     static final java.util.List<SpellPose> TIDE = java.util.List.of(TIDE_BURST, TIDE_SURF, TIDE_BOARD, TIDE_RIDE, TIDE_SHELL, TIDE_PRISON,
             TIDE_BITE, TIDE_MIST, TIDE_VORTEX, TIDE_DELUGE, TIDE_DELUGE_FALL);
+    static final java.util.List<SpellPose> NINTH = java.util.Arrays.stream(values()).filter(pose -> pose.name().startsWith("NINTH_")).toList();
+    /** The caster sees their own arms, and can walk meanwhile. */
+    private static final java.util.List<SpellPose> SEEN = java.util.stream.Stream.concat(TIDE.stream(), NINTH.stream()).toList();
 
     private final ResourceLocation id;
     /** Length of the animation, and how long it takes to come in from the pose the player had and to give it back. */
@@ -60,7 +68,13 @@ public enum SpellPose {
         }
     }
 
-    int length() { return length; }
+    public int length() { return length; }
+
+    /** @return null for the one that has its own cinematic */
+    public static SpellPose ninth(com.arcanegrimoires.secret.Secret secret) {
+        for (var pose : NINTH) { if (pose.id.getPath().equals("ninth_" + secret.book)) { return pose; } }
+        return null;
+    }
 
     void play(AbstractClientPlayer player, float age) { play(player, age, null); }
 
@@ -83,7 +97,7 @@ public enum SpellPose {
 
     /** Whether the player is doing something with the hands that they should see themselves. The rides are only a way of standing. */
     static boolean inSight(AbstractClientPlayer player, float partial) {
-        for (var pose : TIDE) {
+        for (var pose : SEEN) {
             if (pose == TIDE_SURF || pose == TIDE_RIDE || pose == TIDE_DELUGE
                     || !(PlayerAnimationAccess.getPlayerAnimationLayer(player, pose.id) instanceof PlayerAnimationController controller) || !controller.isActive()) { continue; }
             for (var modifier : controller.getModifiers()) { if (modifier instanceof Blend blend && blend.calculateProgress(partial, "") > 0) { return true; } }
@@ -92,7 +106,7 @@ public enum SpellPose {
     }
 
     /** Someone who walks meanwhile goes on walking, and only the upper body does the movement. */
-    private boolean walks() { return this != TIDE_SURF && this != TIDE_RIDE && TIDE.contains(this); }
+    private boolean walks() { return this != TIDE_SURF && this != TIDE_RIDE && SEEN.contains(this); }
 
     void stop(AbstractClientPlayer player) {
         if (PlayerAnimationAccess.getPlayerAnimationLayer(player, id) instanceof PlayerAnimationController controller) {
@@ -126,7 +140,7 @@ public enum SpellPose {
         @Override
         protected float getAlpha(String bone, float progress) {
             // The usual hand does not move with it, see TideHands.
-            if (ProceduralPlayerPose.firstPersonHand && TIDE.contains(SpellPose.this)) { return 0; }
+            if (ProceduralPlayerPose.firstPersonHand && SEEN.contains(SpellPose.this)) { return 0; }
             boolean low = bone.equals("body") || bone.endsWith("_leg");
             float still = low && walks() ? 1 - Mth.clamp(player.walkAnimation.speed(tickDelta) * 2.4F, 0, 1) : 1;
             return ProceduralPlayerPose.inOutSine(progress) * still;

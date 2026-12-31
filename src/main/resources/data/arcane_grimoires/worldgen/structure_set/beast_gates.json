@@ -1,0 +1,54 @@
+{
+  "structures": [
+    {
+      "structure": "arcane_grimoires:salamander_gate",
+      "weight": 10
+    },
+    {
+      "structure": "arcane_grimoires:roc_gate",
+      "weight": 10
+    },
+    {
+      "structure": "arcane_grimoires:titan_gate",
+      "weight": 10
+    },
+    {
+      "structure": "arcane_grimoires:leviathan_gate",
+      "weight": 6
+    },
+    {
+      "structure": "arcane_grimoires:behemoth_gate",
+      "weight": 6
+    },
+    {
+      "structure": "arcane_grimoires:hydra_gate",
+      "weight": 6
+    },
+    {
+      "structure": "arcane_grimoires:dragon_gate",
+      "weight": 4
+    },
+    {
+      "structure": "arcane_grimoires:wolf_gate",
+      "weight": 4
+    },
+    {
+      "structure": "arcane_grimoires:sphinx_gate",
+      "weight": 2
+    },
+    {
+      "structure": "arcane_grimoires:sovereign_gate",
+      "weight": 2
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 24,
+    "separation": 10,
+    "salt": 1187306429,
+    "exclusion_zone": {
+      "other_set": "minecraft:villages",
+      "chunk_count": 6
+    }
+  }
+}

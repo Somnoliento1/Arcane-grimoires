@@ -118,7 +118,7 @@ public final class BlenderClip {
         }).get(model);
     }
 
-    private static Optional<JsonObject> read(String path) {
+    static Optional<JsonObject> read(String path) {
         var id = ArcaneGrimoires.id(path + ".json");
         return Minecraft.getInstance().getResourceManager().getResource(id).map(file -> {
             try (var reader = file.openAsReader()) {
@@ -135,5 +135,6 @@ public final class BlenderClip {
         LOADED.clear();
         INDEXES.clear();
         ForceView.forget();
+        NinthClip.forget();
     }
 }

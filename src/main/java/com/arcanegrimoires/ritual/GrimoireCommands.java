@@ -53,6 +53,9 @@ public final class GrimoireCommands {
                 .then(Commands.literal("pagina")
                         .then(Commands.literal("dominar").executes(ctx -> page(ctx, true)))
                         .then(Commands.literal("olvidar").executes(ctx -> page(ctx, false))))
+                .then(Commands.literal("novena")
+                        .then(Commands.literal("aprender").executes(ctx -> secret(ctx, true)))
+                        .then(Commands.literal("olvidar").executes(ctx -> secret(ctx, false))))
                 .then(Commands.literal("duelo")
                         .executes(ctx -> duel(ctx, ""))
                         .then(Commands.argument("grimorio", StringArgumentType.word())
@@ -65,6 +68,13 @@ public final class GrimoireCommands {
                         .then(Commands.argument("ataque", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.HeraldCall.moves(), builder))
                                 .executes(GrimoireCommands::heraldMove)))
+                .then(Commands.literal("bestia")
+                        .then(Commands.argument("bestia", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(com.arcanegrimoires.duel.Beast.values()).map(beast -> beast.id), builder))
+                                .executes(GrimoireCommands::beast)
+                                .then(Commands.argument("ataque", StringArgumentType.word())
+                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.BeastCall.moves(StringArgumentType.getString(ctx, "bestia")), builder))
+                                        .executes(GrimoireCommands::beastMove))))
                 .then(Commands.literal("enfriamientos")
                         .then(cooldownAction("omitir", CooldownAction.OMIT))
                         .then(cooldownAction("restaurar", CooldownAction.RESTORE))
@@ -152,6 +162,27 @@ public final class GrimoireCommands {
         return 1;
     }
 
+    /** For testing: teaches or forgets the ninth technique of the active grimoire, with its page. */
+    private static int secret(CommandContext<CommandSourceStack> ctx, boolean learn) throws CommandSyntaxException {
+        var player = ctx.getSource().getPlayerOrException();
+        var data = GrimoireHolder.of(player);
+        var secret = com.arcanegrimoires.secret.Secret.of(data.activeBook());
+        if (secret == null || data.binding) {
+            ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.page.unbound"));
+            return 0;
+        }
+        data.secrets.forget(secret);
+        if (learn) {
+            data.secrets.open(secret);
+            data.secrets.learn(secret);
+        }
+        if (secret == com.arcanegrimoires.secret.Secret.STELLAR_VOID) { data.realityRift = learn; }
+        ArcaneNetwork.send(player);
+        ctx.getSource().sendSuccess(() -> Component.translatable(learn ? "message.arcane_grimoires.secret.learned"
+                : "message.arcane_grimoires.secret.forgotten", secret.title(), Component.keybind("key.arcane_grimoires.secret")), false);
+        return 1;
+    }
+
     /** For testing: calls a guardian at any level and without its altar. Saber keeps her own command. */
     private static int duel(CommandContext<CommandSourceStack> ctx, String book) throws CommandSyntaxException {
         var player = ctx.getSource().getPlayerOrException();
@@ -180,6 +211,20 @@ public final class GrimoireCommands {
     private static int heraldMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         if (com.arcanegrimoires.duel.HeraldCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
         ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald.not_now"));
+        return 0;
+    }
+
+    /** For testing: calls a beast without its dungeon. */
+    private static int beast(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        if (com.arcanegrimoires.duel.BeastCall.summon(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "bestia"))) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald.no_space"));
+        return 0;
+    }
+
+    /** For testing: makes the beast in front start one of its attacks. */
+    private static int beastMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        if (com.arcanegrimoires.duel.BeastCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("beast.arcane_grimoires.not_now"));
         return 0;
     }
 
