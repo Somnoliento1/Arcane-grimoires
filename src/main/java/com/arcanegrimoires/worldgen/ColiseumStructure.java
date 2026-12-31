@@ -1,7 +1,8 @@
 package com.arcanegrimoires.worldgen;
 
 import com.arcanegrimoires.ArcaneGrimoires;
-import com.arcanegrimoires.coliseum.Coliseum;
+import com.arcanegrimoires.dungeon.BossPortalBlock;
+import com.arcanegrimoires.dungeon.DungeonKind;
 import com.mojang.serialization.MapCodec;
 import java.util.Optional;
 import java.util.function.IntBinaryOperator;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -162,11 +164,26 @@ public final class ColiseumStructure extends Structure {
                     var local = YetiCaveShape.unrotate(x - center.getX(), z - center.getZ(), turn);
                     build(level, shape.column(local.getX(), local.getZ()), x, z);
                 }
-            if (clip.isInside(center.above())) level.setBlock(center.above(), Coliseum.ALTAR.defaultBlockState().rotate(turn), Block.UPDATE_CLIENTS);
+            gate(level, clip);
             chest(level, clip, random, new BlockPos(5, 1, 20), Direction.WEST);
             chest(level, clip, random, new BlockPos(-5, 1, -20), Direction.EAST);
         }
 
+        /** The portal of the Champion stands in the middle of the arena, across the way between the two great gates. */
+        private void gate(WorldGenLevel level, BoundingBox clip) {
+            for (int z = -3; z <= 3; z++) for (int y = 1; y <= 7; y++) {
+                int side = Math.abs(z);
+                BlockState state = side <= 1 && y <= 4 ? BossPortalBlock.of(DungeonKind.GLADIATOR, Direction.Axis.Z, true)
+                        : side == 2 && y <= 5 ? (y == 1 || y == 5 ? Blocks.CHISELED_SANDSTONE : Blocks.QUARTZ_PILLAR).defaultBlockState()
+                        : side <= 1 && y == 5 ? Blocks.RED_TERRACOTTA.defaultBlockState()
+                        : side <= 2 && y == 6 ? Blocks.SMOOTH_SANDSTONE.defaultBlockState()
+                        : side == 0 && y == 7 ? Blocks.CHISELED_SANDSTONE.defaultBlockState()
+                        : side == 3 && y == 1 ? Blocks.CUT_SANDSTONE.defaultBlockState()
+                        : side == 3 && y == 2 ? Blocks.LANTERN.defaultBlockState() : null;
+                var pos = center.offset(new BlockPos(0, y, z).rotate(turn));
+                if (state != null && clip.isInside(pos)) level.setBlock(pos, state.rotate(turn), Block.UPDATE_CLIENTS);
+            }
+        }
         private void build(WorldGenLevel level, ColiseumShape.Column column, int x, int z) {
             var pos = new BlockPos.MutableBlockPos(x, 0, z);
             boolean building = column.building();

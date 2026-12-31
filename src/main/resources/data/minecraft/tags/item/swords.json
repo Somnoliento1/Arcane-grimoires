@@ -1,6 +1,7 @@
 {
   "values": [
-    "arcane_grimoires:excalibur", "arcane_grimoires:glacier_breaker",
+    "arcane_grimoires:excalibur",
+    "arcane_grimoires:glacier_breaker",
     "arcane_grimoires:relic_ignar",
     "arcane_grimoires:relic_cefira",
     "arcane_grimoires:relic_tectus",
@@ -12,6 +13,7 @@
     "arcane_grimoires:relic_astrael",
     "arcane_grimoires:relic_eon",
     "arcane_grimoires:relic_magna",
-    "arcane_grimoires:relic_heraldo"
+    "arcane_grimoires:relic_heraldo",
+    "arcane_grimoires:champion_gladius"
   ]
 }

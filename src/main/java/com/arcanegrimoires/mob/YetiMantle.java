@@ -46,5 +46,6 @@ public final class YetiMantle extends ArmorItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         super.appendHoverText(stack, context, lines, flag);
         for (String tip : List.of("frost", "snow", "winter")) lines.add(Component.translatable(TIP + tip).withStyle(ChatFormatting.AQUA));
+        com.arcanegrimoires.dungeon.DungeonGear.tooltip(lines, com.arcanegrimoires.dungeon.DungeonKind.YETI);
     }
 }

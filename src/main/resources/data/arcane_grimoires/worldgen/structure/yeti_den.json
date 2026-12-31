@@ -1,0 +1,13 @@
+{
+  "type": "arcane_grimoires:boss_gate",
+  "kind": "yeti",
+  "biomes": "#arcane_grimoires:has_structure/yeti_cave",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    }
+  }
+}

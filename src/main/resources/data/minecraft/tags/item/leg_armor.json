@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "arcane_grimoires:waxed_leggings",
-    "arcane_grimoires:wyvern_leggings"
+    "arcane_grimoires:wyvern_leggings",
+    "arcane_grimoires:yeti_leggings",
+    "arcane_grimoires:champion_leggings",
+    "arcane_grimoires:rupture_leggings"
   ]
 }

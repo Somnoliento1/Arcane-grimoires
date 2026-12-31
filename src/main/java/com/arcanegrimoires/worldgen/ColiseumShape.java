@@ -36,8 +36,13 @@ public final class ColiseumShape {
     private final RuinNoise noise;
     /** Desert ruins have no moss. */
     private final boolean dry;
+    /** As it was before time and wars: the one that the Champion's portal leads to. */
+    private final boolean whole;
 
-    ColiseumShape(long seed, boolean dry) {
+    ColiseumShape(long seed, boolean dry) { this(seed, dry, false); }
+
+    ColiseumShape(long seed, boolean dry, boolean whole) {
+        this.whole = whole;
         noise = new RuinNoise(seed);
         this.dry = dry;
     }
@@ -79,7 +84,7 @@ public final class ColiseumShape {
             double angle = Mth.atan2(z / (double) (SHORT + 14), x / (double) (LONG + 14));
             bay = Mth.positiveModulo(angle * BAYS / Mth.TWO_PI, BAYS);
             off = (bay - Math.round(bay)) * BAY_WIDTH;
-            ruin = Mth.smoothstep(Mth.clamp((Math.cos(angle - FALLEN) - .05) / .8, 0, 1));
+            ruin = whole ? 0 : Mth.smoothstep(Mth.clamp((Math.cos(angle - FALLEN) - .05) / .8, 0, 1));
             double dx = x / (double) (LONG * LONG), dz = z / (double) (SHORT * SHORT);
             outward = Math.abs(dx) >= Math.abs(dz) ? x >= 0 ? Direction.EAST : Direction.WEST : z >= 0 ? Direction.SOUTH : Direction.NORTH;
             double jag = (noise.patch(x, 0, z, 4, 1) - .5) * 9 + (noise.grain(x, 0, z, 2) - .5) * 1.6;
@@ -88,7 +93,7 @@ public final class ColiseumShape {
             if (box()) whole = 5;
             // A pediment over each great gate.
             if (portal()) whole = 8 + (6 - Math.abs(z)) / 2;
-            top = Math.max(0, Math.min(whole, (int) standing));
+            top = ColiseumShape.this.whole ? Math.max(0, whole) : Math.max(0, Math.min(whole, (int) standing));
         }
 
         private boolean pilaster() { return depth <= FACE + 1 && Math.abs(off) > 2.2; }

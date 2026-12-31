@@ -31,6 +31,7 @@ public final class DevRitualCommands {
                                 .then(Commands.argument("nivel", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
                                         .executes(ctx -> ArcaneNetwork.cast(ctx.getSource().getPlayerOrException(),
                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "nivel") - 1) ? 1 : 0)))
+                        .then(com.arcanegrimoires.dungeon.DungeonTests.command())
                         .then(Commands.literal("vincular").then(Commands.argument("primero", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         Grimoires.ALL.stream().map(book -> book.id), builder))
