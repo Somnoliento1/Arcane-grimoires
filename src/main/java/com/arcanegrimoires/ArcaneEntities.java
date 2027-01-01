@@ -157,6 +157,11 @@ public final class ArcaneEntities {
                     .sized(.75F, 2.3F).eyeHeight(2).fireImmune().clientTrackingRange(10).updateInterval(1)
                     .build(ArcaneGrimoires.ID + ":corrupted_scribe"));
 
+    public static final EntityType<com.arcanegrimoires.duel.ScribeEchoEntity> SCRIBE_ECHO = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+            ArcaneGrimoires.id("scribe_echo"), EntityType.Builder.<com.arcanegrimoires.duel.ScribeEchoEntity>of(com.arcanegrimoires.duel.ScribeEchoEntity::new, MobCategory.MONSTER)
+                    .sized(.9F, 2).eyeHeight(1.4F).noSave().noSummon().fireImmune().clientTrackingRange(10).updateInterval(1)
+                    .build(ArcaneGrimoires.ID + ":scribe_echo"));
+
     public static final EntityType<com.arcanegrimoires.duel.DuelBoltEntity> DUEL_BOLT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ArcaneGrimoires.id("duel_bolt"), EntityType.Builder.<com.arcanegrimoires.duel.DuelBoltEntity>of(com.arcanegrimoires.duel.DuelBoltEntity::new, MobCategory.MISC)
                     .sized(.4F, .4F).noSave().noSummon().fireImmune().clientTrackingRange(8).updateInterval(1)

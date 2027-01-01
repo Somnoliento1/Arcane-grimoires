@@ -16,15 +16,21 @@ public final class ScribeMoves {
         IDLE(0, Act.IDLE), ENTER(70, Act.ENTER), FLARE(42, Act.CAST), EMBERS(52, Act.CAST), CRESCENTS(44, Act.CAST), DASH(36, Act.CAST),
         PILLARS(56, Act.CAST), CAGE(54, Act.CAST), FALTER(84, Act.STAGGER), DEFEAT(80, Act.DEFEAT),
         TURN(88, Act.STAGGER), TIDE(62, Act.CAST), WHIRL(60, Act.CAST), STORM(68, Act.CAST), STEPS(58, Act.CAST), BRAMBLES(50, Act.CAST), THORNS(54, Act.CAST), FALTER_BRIEF(54, Act.STAGGER),
-        GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST);
+        GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST),
+        UNBOUND(24, Act.CAST, true), SEAL(26, Act.CAST, true), IMAGES(24, Act.CAST, true);
 
         public final int ticks;
         public final Act like;
+        /** Afterwards it goes on with a clip that repeats, until something ends it. */
+        public final boolean holds;
         public final String clip = name().toLowerCase(Locale.ROOT);
 
-        Pose(int ticks, Act like) {
+        Pose(int ticks, Act like) { this(ticks, like, false); }
+
+        Pose(int ticks, Act like, boolean holds) {
             this.ticks = ticks;
             this.like = like;
+            this.holds = holds;
         }
 
         private static final Pose[] ALL = values();
@@ -254,8 +260,23 @@ public final class ScribeMoves {
     /** The phases that exist. What comes after the epic grimoires is added here. */
     static final List<Phase> PHASES = List.of(COMMON, RARE, EPIC);
 
+    /**
+     * From the middle of each phase on, the grimoire that she has just used answers by itself when the next one finishes:
+     * a small stroke over where each of them is.
+     */
+    static void answer(ScribeEntity s, int book) {
+        DuelMagic magic = s.with(book);
+        double turn = s.getRandom().nextDouble() * Math.PI;
+        for (var foe : s.targets()) {
+            Vec3 at = foe.position(), way = new Vec3(Math.cos(turn), 0, Math.sin(turn)).scale(6.5);
+            boolean line = s.phase() == 3 ? book != 1 : book == 1;
+            if (line) { magic.line(at.subtract(way), at.add(way), .9, 22, 6); } else { magic.circle(at, 2, 22, 6); }
+        }
+    }
+
     /** The phase where she has that move, from 1, or 0. */
     static int phaseOf(String name) {
+        if (ScribeTrial.NAMES.contains(name)) { return ScribeTrial.NAMES.indexOf(name) + 1; }
         for (int i = 0; i < PHASES.size(); i++) { if (PHASES.get(i).moves().stream().anyMatch(move -> move.name().equals(name))) { return i + 1; } }
         return 0;
     }
@@ -272,6 +293,7 @@ public final class ScribeMoves {
     /** Every name, for the test command. */
     static List<String> names() {
         var names = new ArrayList<>(PHASES.stream().flatMap(phase -> phase.moves().stream()).map(Move::name).toList());
+        names.addAll(ScribeTrial.NAMES);
         for (int phase = 2; phase <= PHASES.size(); phase++) { names.add(SKIP + phase); }
         return names;
     }

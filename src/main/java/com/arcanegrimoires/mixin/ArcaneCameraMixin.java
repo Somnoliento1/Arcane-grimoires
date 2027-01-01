@@ -89,7 +89,7 @@ abstract class ArcaneCameraMixin {
             setPosition(finale.position().x, finale.position().y, finale.position().z);
             this.detached = finale.showBody();
         }
-        var shake = ArcaneScene.shake(viewer, partial).add(com.arcanegrimoires.client.MalakorRenderer.shake(viewer,partial));
+        var shake = ArcaneScene.shake(viewer, partial).add(com.arcanegrimoires.client.MalakorRenderer.shake(viewer,partial)).add(com.arcanegrimoires.client.vfx.DuelCamera.shake(viewer,partial));
         var thorn = !detached && viewer instanceof LocalPlayer local ? ArcaneScene.thornCamera(local, partial) : null;
         float thornYaw = thorn == null ? 0 : thorn.yawOffset();
         if (shake.lengthSqr() > .0001 || thornYaw != 0) {

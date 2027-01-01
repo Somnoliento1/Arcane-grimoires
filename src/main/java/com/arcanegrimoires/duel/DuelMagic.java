@@ -234,6 +234,7 @@ public final class DuelMagic {
     int ink() { return steel ? DuelCue.STEEL : style == null ? DuelCue.RUPTURE : style.ordinal(); }
 
     void cue(Shape shape, Vec3 at, Vec3 end, double radius, double inner, int delay, int life) {
+        if (caster instanceof ScribeEntity) { life += switch (shape) { case CIRCLE, LINE, DONUT, HALF -> DuelCue.LINGER; default -> 0; }; }
         new DuelCue(shape, caster.getId(), ink(), at, end, (float) radius, (float) inner, delay, life).send(level);
     }
 
@@ -246,6 +247,7 @@ public final class DuelMagic {
         var source = caster instanceof Player ? level.damageSources().indirectMagic(caster, caster) : level.damageSources().mobAttack(caster);
         if (!victim.hurt(source, damage * power)) { return false; }
         touch(victim, from);
+        if (caster instanceof ScribeEntity scribe) { scribe.gloat(); }
         return true;
     }
 

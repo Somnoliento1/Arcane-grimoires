@@ -22,6 +22,7 @@ public final class ScribeCall {
 
     static void register() {
         FabricDefaultAttributeRegistry.register(ArcaneEntities.CORRUPTED_SCRIBE, ScribeEntity.createAttributes());
+        FabricDefaultAttributeRegistry.register(ArcaneEntities.SCRIBE_ECHO, ScribeEchoEntity.createAttributes());
         Item egg = Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id("corrupted_scribe_spawn_egg"), new SpawnEggItem(ArcaneEntities.CORRUPTED_SCRIBE, 0x1F3467, 0x9938FF, new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> entries.accept(egg));
     }

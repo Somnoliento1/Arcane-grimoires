@@ -31,7 +31,7 @@ public final class ChannelHud {
 
     private final LocalPlayer owner;
     private final int session, start, count, duration;
-    private final boolean dodge, laser;
+    private final boolean dodge, laser, strikeOut;
     public static boolean dodging() {
         return current != null && current.dodge && current.done < 0;
     }
@@ -49,7 +49,7 @@ public final class ChannelHud {
             enabled = !Files.exists(OPTION) || !Files.readString(OPTION).trim().equals("off");
         } catch (IOException e) { log(e); }
         ClientPlayNetworking.registerGlobalReceiver(ChannelPacket.ID, (packet, context) -> {
-            if (packet.index() == ChannelPacket.OPEN || packet.index() == ChannelPacket.DODGE || packet.index() == ChannelPacket.LASER) current = new ChannelHud(context.player(), packet);
+            if (packet.index() == ChannelPacket.OPEN || packet.index() == ChannelPacket.DODGE || packet.index() == ChannelPacket.LASER || packet.index() == ChannelPacket.STRIKE_OUT) current = new ChannelHud(context.player(), packet);
             else if (current != null && current.session == packet.session()) current.finish();
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { current = null; held = 0; });
@@ -89,8 +89,9 @@ public final class ChannelHud {
         session = packet.session();
         laser = packet.index() == ChannelPacket.LASER;
         dodge = laser || packet.index() == ChannelPacket.DODGE;
-        count = dodge ? 2 : ChannelTrial.COUNT;
-        duration = dodge ? com.arcanegrimoires.magic.Malakor.DODGE_TICKS : ChannelTrial.TICKS;
+        strikeOut = packet.index() == ChannelPacket.STRIKE_OUT;
+        count = dodge ? 2 : strikeOut ? ChannelPacket.STROKES : ChannelTrial.COUNT;
+        duration = dodge ? com.arcanegrimoires.magic.Malakor.DODGE_TICKS : strikeOut ? ChannelPacket.STROKE_TICKS : ChannelTrial.TICKS;
         start = player.tickCount;
         trial = new ChannelTrial(packet.value());
         layout = new ChannelLayout(session, lastShape);
@@ -130,6 +131,8 @@ public final class ChannelHud {
         float age = owner.tickCount - start + partial;
         float fade = done < 0 ? 1 : Math.clamp(1 - (owner.tickCount - done + partial) / 5, 0F, 1F);
         double w = g.guiWidth(), h = g.guiHeight(), span = Math.min(w, h * 1.85);
+        // Her seal explains itself above the hotbar, so its keys leave that line free.
+        double row = h * (strikeOut ? .57 : .66);
         double radius = ChannelLayout.radius(span, h);
         Vec3[] nodes = new Vec3[4];
         double[] sizes = new double[4];
@@ -137,7 +140,7 @@ public final class ChannelHud {
         g.flush();
         var mesh = new ArcaneMesh(g.pose(), g.bufferSource().getBuffer(RenderType.gui())).twoSided();
         for (int i = 0; i < count; i++) {
-            nodes[i] = dodge ? new Vec3(w*.5 + span*(i==0 ? -.105 : .105), h*.66, 170) : new Vec3(w * .5 + span * layout.x(i), h * layout.y(i), 170);
+            nodes[i] = strikeOut ? new Vec3(w*.5 + span*.15*(i-1), row, 170) : dodge ? new Vec3(w*.5 + span*(i==0 ? -.105 : .105), h*.66, 170) : new Vec3(w * .5 + span * layout.x(i), h * layout.y(i), 170);
             boolean focus = i == trial.cursor() && done < 0;
             double pulse = Math.sin(age * .54 - i * .85);
             sizes[i] = radius * (focus ? 1.09 + .11 * pulse : 1 + .035 * pulse);
@@ -173,8 +176,8 @@ public final class ChannelHud {
         mesh.line(left,left.lerp(right, Math.clamp(1-age/duration,0F,1F)),Z,1.8,GOLD,fade);
         g.flush();
         if (fade < .04F) return;
-        if (dodge) g.drawCenteredString(Minecraft.getInstance().font,
-                Component.translatable(laser ? "malakor.arcane_grimoires.laser" : "malakor.arcane_grimoires.dodge"), (int)(w*.5), (int)(h*.66-radius*1.6-11),
+        if (dodge || strikeOut) g.drawCenteredString(Minecraft.getInstance().font,
+                Component.translatable(strikeOut ? "scribe.arcane_grimoires.strike_out" : laser ? "malakor.arcane_grimoires.laser" : "malakor.arcane_grimoires.dodge"), (int)(w*.5), (int)(row-radius*1.6-11),
                 (int)(255*fade)<<24 | GOLD);
         for (int i = 0; i < count; i++) {
             float scale = (float) sizes[i] * .122F;

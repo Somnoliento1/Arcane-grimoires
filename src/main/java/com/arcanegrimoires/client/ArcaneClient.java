@@ -150,6 +150,7 @@ public final class ArcaneClient implements ClientModInitializer {
         EntityRendererRegistry.register(ArcaneEntities.GUARDIAN, GuardianRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.RUPTURE_HERALD, HeraldRenderer::new);
         EntityRendererRegistry.register(ArcaneEntities.CORRUPTED_SCRIBE, ScribeRenderer::new);
+        EntityRendererRegistry.register(ArcaneEntities.SCRIBE_ECHO, ScribeEchoRenderer::new);
         ArcaneEntities.BEASTS.forEach((beast, type) -> EntityRendererRegistry.register(type, context -> new BeastRenderer(context, beast)));
         EntityRendererRegistry.register(ArcaneEntities.DUEL_BOLT, net.minecraft.client.renderer.entity.NoopRenderer::new);   // DuelView draws them.
         ClientPlayNetworking.registerGlobalReceiver(ArcaneNetwork.State.ID, (packet, context) -> {

@@ -49,7 +49,7 @@ public final class UltimateChannel {
         PayloadTypeRegistry.playS2C().register(ChannelPacket.ID, ChannelPacket.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ChannelPacket.ID, (packet, ctx) -> {
             var p = ctx.player();
-            if (com.arcanegrimoires.magic.MalakorDomain.answer(p, packet)) return;
+            if (com.arcanegrimoires.magic.MalakorDomain.answer(p, packet) || com.arcanegrimoires.duel.ScribeTrial.answer(p, packet)) return;
             var channel = ACTIVE.get(p);
             if (channel == null || channel.session != packet.session()) return;
             if (p.serverLevel().getGameTime() < channel.deadline)
