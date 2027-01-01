@@ -49,17 +49,16 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 /**
  * The corrupted scribe: whoever wields the twelve grimoires ends up like her. In each phase only the three that she is using
  * go around her. She casts once with each of them, and after two rounds the corruption asks for its price: she falls on her
- * knees and everything hurts her more. What each grimoire does is in {@link ScribeMoves}.
+ * knees and everything hurts her more. When a phase runs out of health, the next three come. What each does is in {@link ScribeMoves}.
  */
 public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public static final int COLOR = 0xB98CFF;
     static final float PHASE_HEALTH = 300;
     /** No blow takes more than this share of a phase. */
     private static final float HARDEST_BLOW = .15F;
-    private static final float EXPOSED = 1.5F;
     private static final int REST = 16, LATE_REST = 9, ROUNDS = 2, FORGET_AFTER = 200;
-    /** When the books break out, how long she is on her knees and when she gets up. */
-    private static final int BOOKS_OUT = 36, KNEELS = 9, RISES = 66;
+    /** When the books break out, when the next three do, and when she is on her knees. */
+    private static final int BOOKS_OUT = 36, NEXT_OUT = 46, KNEELS = 9;
     private static final double SPEED = .2, DISTANCE = 6.5, TOO_FAR = 22;
     private static final int STUCK = 30;
     /** Players see a pose this much after it began, so what it does waits for it. */
@@ -88,6 +87,9 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private Vec3 aim = new Vec3(0, 0, 1), spot = Vec3.ZERO, landing = Vec3.ZERO, home, pace = Vec3.ZERO;
     private final List<Vec3> marks = new ArrayList<>();
     private boolean met, explained;
+    /** What a move remembers between its strokes. */
+    int gap;
+    double turn;
     private int defeatTick = -1;
     private DamageSource lastBlow;
     /** Whoever asked to see a move, who may be in creative mode. */
@@ -124,7 +126,12 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     /** From 1. */
     public int phase() { return entityData.get(PHASE); }
     public int book() { return entityData.get(BOOK); }
-    public boolean exposed() { return pose() == Pose.FALTER && actAge(0) >= KNEELS && actAge(0) < RISES; }
+    public boolean exposed() { return kneeling() && actAge(0) >= KNEELS && actAge(0) < volume().price().rises(); }
+    private boolean kneeling() { return pose() == Pose.FALTER || pose() == Pose.FALTER_BRIEF; }
+    /** The health with which this phase ends. */
+    private float floor() { return PHASE_HEALTH * (ScribeMoves.PHASES.size() - phase()); }
+    /** How much of this phase is left. */
+    private float left() { return Mth.clamp((getHealth() - floor()) / PHASE_HEALTH, 0, 1); }
     private Phase volume() { return ScribeMoves.PHASES.get(phase() - 1); }
 
     // ---------- arrival and rest ----------
@@ -132,7 +139,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     /** Both a new one and one that comes back with its chunk find their bearings here. */
     private void awaken() {
         own = new DuelMagic(this, null, this::foe);
-        for (int i = 0; i < magics.length; i++) { magics[i] = new DuelMagic(this, volume().books().get(i), this::foe); }
+        open(phase());
         if (home == null) { home = own.ground(position()); }
         aim = Vec3.directionFromRotation(0, getYRot());
         if (met) { rest = 30; return; }
@@ -141,9 +148,21 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         own.sound(SoundEvents.SOUL_ESCAPE.value(), position(), 2, .6F);
     }
 
+    /** Takes up the three grimoires of a phase. */
+    private void open(int phase) {
+        for (DuelMagic magic : magics) { if (magic != null) { magic.hush(); } }
+        entityData.set(PHASE, phase);
+        for (int i = 0; i < magics.length; i++) { magics[i] = new DuelMagic(this, volume().books().get(i), this::foe); }
+        round.clear();
+        rounds = 0;
+        lastBook = -1;
+        bar.setColor(phase == 1 ? BossEvent.BossBarColor.PURPLE : BossEvent.BossBarColor.BLUE);
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.putInt("Phase", phase());
         tag.putBoolean("Met", met);
         if (home != null) {
             tag.putDouble("HomeX", home.x);
@@ -156,6 +175,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         met = tag.getBoolean("Met");
+        entityData.set(PHASE, Mth.clamp(tag.getInt("Phase"), 1, ScribeMoves.PHASES.size()));
         if (tag.contains("HomeX")) { home = new Vec3(tag.getDouble("HomeX"), tag.getDouble("HomeY"), tag.getDouble("HomeZ")); }
     }
 
@@ -201,6 +221,15 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         magics[1].sound(magics[1].voice(), from, 1.6F, 1.1F + .1F * count);
     }
 
+    /** An open hand of thorns from over her head. */
+    void volley(int count, double spread) {
+        Vec3 from = position().add(0, 1.5, 0).add(aim.scale(.8)), way = spot.add(0, .9, 0).subtract(from);
+        way = way.multiply(1, 0, 1).lengthSqr() < 2 ? aim : way.normalize();
+        magics[2].fan(from, way, count, spread, .85, 0, 6, null);
+    }
+
+    void turnTo() { face(spot); }
+
     /** Where a rush of that length would end: before the first wall. */
     void plan(double distance) {
         Vec3 from = position().add(0, 1.1, 0), to = from.add(aim.scale(distance));
@@ -228,8 +257,9 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (rushing == 0) { pace = Vec3.ZERO; }
         if (tickCount % 10 == 1) { announce(level); }
         if (defeatTick >= 0) { fall(); return; }
-        bar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0, 1));
+        bar.setProgress(pose() == Pose.TURN ? Mth.clamp((actAge(0) - NEXT_OUT) / (Pose.TURN.ticks - NEXT_OUT), 0, 1) : left());
         if (pose() == Pose.ENTER) { emerge(); return; }
+        if (pose() == Pose.TURN) { turnPage(); return; }
         List<ServerPlayer> foes = targets();
         if (foes.isEmpty()) {
             setTarget(null);
@@ -242,9 +272,9 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (!(getTarget() instanceof ServerPlayer player) || !foes.contains(player)) { setTarget(foes.get(random.nextInt(foes.size()))); }
         // In creative mode nobody can be a target, but may be watching.
         spot = getTarget() == null ? foes.getFirst().position() : getTarget().position();
-        if (pose() == Pose.FALTER) {
+        if (kneeling()) {
             if (actAge(0) == KNEELS) { playSound(SoundEvents.WARDEN_HURT, 1.4F, 1.3F); }
-            if (actAge(0) >= Pose.FALTER.ticks) { calm(); }
+            if (actAge(0) >= pose().ticks) { calm(); }
             return;
         }
         if (move != null) { advance(); return; }
@@ -271,6 +301,33 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
             }
         }
         if (age >= Pose.ENTER.ticks) { calm(); }
+    }
+
+    /** The three grimoires go back into her, and the next three break out with more of the corruption. */
+    private void turnPage() {
+        float age = actAge(0);
+        if (age < NEXT_OUT && age % 9 == 0) { playSound(SoundEvents.WARDEN_HEARTBEAT, 2, .8F + age * .012F); }
+        if (age == NEXT_OUT - 22) { own.circle(position(), 4.5, 22, 6); }
+        if (age == NEXT_OUT) {
+            open(phase() + 1);
+            own.cue(Shape.SHATTER, position().add(0, 1.2, 0), position(), 3.2, 0, 0, 22);
+            own.sound(SoundEvents.EVOKER_PREPARE_ATTACK, position(), 2, .6F);
+            own.sound(SoundEvents.BOOK_PAGE_TURN, position(), 2, .5F);
+            say("phase_" + phase());
+        }
+        if (age >= Pose.TURN.ticks) { calm(); }
+    }
+
+    private void endPhase() {
+        setHealth(floor());
+        move = null;
+        pace = Vec3.ZERO;
+        rushing = 0;
+        own.hush();
+        for (DuelMagic magic : magics) { magic.hush(); }
+        entityData.set(BOOK, -1);
+        pose(Pose.TURN);
+        playSound(SoundEvents.BEACON_DEACTIVATE, 2, .6F);
     }
 
     /** Holds still while something binds her, but not for long and not twice in a row. */
@@ -313,7 +370,18 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
 
     /** For the test command: the next thing she does is this. Works for whoever watches in creative mode too. */
     boolean perform(ServerPlayer player, String name) {
-        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || !near(player)) { return false; }
+        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || pose() == Pose.TURN || !near(player)) { return false; }
+        int asked = ScribeMoves.phaseOf(name);
+        if (asked == 0) {
+            if (!name.equals(ScribeMoves.SKIP + (phase() + 1)) || phase() == ScribeMoves.PHASES.size()) { return false; }
+            viewer = player;
+            endPhase();
+            return true;
+        }
+        if (asked != phase()) {
+            open(asked);
+            setHealth(floor() + PHASE_HEALTH);
+        }
         for (Move each : volume().moves()) {
             if (each.name().equals(name)) {
                 viewer = player;
@@ -343,7 +411,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         rounds = 0;
         for (DuelMagic magic : magics) { magic.hush(); }
         entityData.set(BOOK, -1);
-        pose(Pose.FALTER);
+        pose(volume().price().pose());
         playSound(SoundEvents.BEACON_DEACTIVATE, 2, .7F);
         own.cue(Shape.SHATTER, position().add(0, 1.3, 0), position(), 1.6, 0, 0, 16);
         if (explained) { return; }
@@ -358,14 +426,12 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         rushing = 0;
         entityData.set(BOOK, -1);
         pose(Pose.IDLE);
-        rest = getHealth() < getMaxHealth() * .5F ? LATE_REST : REST;
+        rest = left() < .5F ? LATE_REST : REST;
     }
 
     /** With nobody left to fight she goes back to where she was, whole again. */
     private void forget() {
-        for (DuelMagic magic : magics) { magic.hush(); }
-        round.clear();
-        rounds = 0;
+        open(1);
         viewer = null;
         setHealth(getMaxHealth());
         if (DuelMagic.flat(position(), home) > 2) { own.blink(this, home); }
@@ -413,11 +479,13 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide() || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) { return super.hurt(source, amount); }
-        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || amount <= 0 || isInvulnerableTo(source)) { return false; }
+        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || pose() == Pose.TURN || amount <= 0 || isInvulnerableTo(source)) { return false; }
         int foes = (int) targets().stream().filter(this::foe).count();
-        boolean hit = super.hurt(source, amount * HeraldEntity.share(foes) * (exposed() ? EXPOSED : 1));
-        if (hit) { lastBlow = source; }
-        return hit;
+        boolean hit = super.hurt(source, amount * HeraldEntity.share(foes) * (exposed() ? volume().price().exposed() : 1));
+        if (!hit) { return false; }
+        lastBlow = source;
+        if (phase() < ScribeMoves.PHASES.size() && getHealth() <= floor()) { endPhase(); }
+        return true;
     }
 
     @Override
@@ -483,12 +551,12 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
             out[i] = Mth.clamp(out[i] + (book() == i ? .12F : -.09F), 0, 1);
         }
         gatheredBefore = gathered;
-        gathered = Mth.clamp(gathered + (pose == Pose.ENTER && age < BOOKS_OUT ? -1 : pose == Pose.ENTER ? .06F : 1), 0, 1);
+        gathered = Mth.clamp(gathered + (pose == Pose.ENTER && age < BOOKS_OUT ? -1 : pose == Pose.TURN && age <= NEXT_OUT ? (age < 10 ? 0 : -.045F) : pose == Pose.ENTER || pose == Pose.TURN ? .06F : 1), 0, 1);
         fallenBefore = fallen;
         // While she is on her knees they only sink; when she is defeated they end on the floor.
-        float low = pose == Pose.DEFEAT && age > 8 ? 1 : pose == Pose.FALTER && age > 4 && age < RISES ? .45F : 0;
+        float low = pose == Pose.DEFEAT && age > 8 ? 1 : kneeling() && age > 4 && age < volume().price().rises() ? .45F : 0;
         fallen += Mth.clamp(low - fallen, -.05F, .07F);
-        int drops = exposed() || pose == Pose.DEFEAT ? 3 : 1;
+        int drops = exposed() || pose == Pose.DEFEAT || pose == Pose.TURN ? 3 : phase();
         for (int i = 0; i < drops; i++) {
             if (random.nextInt(3) == 0) { continue; }
             double angle = random.nextDouble() * Math.TAU, reach = .25 + random.nextDouble() * .35;

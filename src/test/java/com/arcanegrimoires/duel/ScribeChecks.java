@@ -36,8 +36,16 @@ public final class ScribeChecks {
                 check(round.size() == 3 && Set.copyOf(round).equals(Set.of(0, 1, 2)) && round.getFirst() != last, "every grimoire once in each round, never twice in a row");
                 last = round.getLast();
             }
+            var price = phase.price();
+            check(price.pose().like == Act.STAGGER && price.rises() > 9 && price.rises() < price.pose().ticks && price.exposed() > 1, "she pays in phase " + number);
+            if (number > 1) {
+                var before = ScribeMoves.PHASES.get(number - 2).price();
+                check(number != 2 || price.exposed() == 1.25F && price.rises() < before.rises() && price.pose().ticks < before.pose().ticks, "in the second phase she falls for less time and takes a quarter more");
+            }
             for (String end : List.of("", "_glowmask")) { check(ScribeChecks.class.getResource(ASSETS + "textures/entity/corrupted_scribe_" + number + end + ".png") != null, "texture of phase " + number + end); }
         }
+
+        for (String name : ScribeMoves.names()) { check(ScribeMoves.phaseOf(name) > 0 || name.startsWith(ScribeMoves.SKIP), "the test command finds " + name); }
 
         var bones = new HashSet<String>();
         json("geo/corrupted_scribe.geo.json").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> bones.add(bone.getAsJsonObject().get("name").getAsString()));
@@ -52,6 +60,7 @@ public final class ScribeChecks {
         for (String language : List.of("en_us", "es_ar", "es_es")) {
             var strings = json("lang/" + language + ".json");
             for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
+            for (int phase = 2; phase <= ScribeMoves.PHASES.size(); phase++) { check(strings.has("scribe.arcane_grimoires.phase_" + phase), "line of phase " + phase + " in " + language); }
             check(strings.has("entity.arcane_grimoires.corrupted_scribe") && strings.has("item.arcane_grimoires.corrupted_scribe_spawn_egg"), "her name in " + language);
         }
     }

@@ -404,7 +404,7 @@ La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.jav
 
 ## Escriba corrupta
 
-Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existe solo la primera. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
+Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existen las dos primeras. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
 
 Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grimorios cada una, de los comunes a los legendarios, y solo lleva alrededor los de la fase en la que está. Cuando usa uno, ese libro sale de la rueda y se abre a su lado.
 
@@ -416,8 +416,14 @@ Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grim
 | 1 | Vendaval Cortante | **Ráfaga:** atraviesa a su objetivo en línea recta | Salir de la línea |
 | 1 | Roca Primordial | **Pilares:** golpea el piso, abre dos filas de pilares y manda una onda | Ponerse entre las filas y saltar la onda |
 | 1 | Roca Primordial | **Cerco:** un anillo de piedra y después el centro | Quedarse adentro y salir enseguida |
+| 2 | Mareas Abisales | **Marejada:** una pared de agua con un solo hueco, y otra con el hueco corrido | Meterse en el hueco y pasar al de al lado |
+| 2 | Mareas Abisales | **Remolino:** arrastra hacia el centro y revienta | Correr hacia afuera enseguida |
+| 2 | Relámpago Carmesí | **Tormenta:** rayos cruzados sobre cada jugador, tres veces y cada vez con más líneas | Pararse entre dos rayos |
+| 2 | Relámpago Carmesí | **Relámpago:** atraviesa a su objetivo tres veces seguidas | Salir de la línea cada vez |
+| 2 | Bosque Espinado | **Zarzal:** cinco matas de espinas que quedan en el piso unos segundos | Salir y no volver a pisarlas |
+| 2 | Bosque Espinado | **Espinas:** tres abanicos de cinco, seis y siete espinas | Pasar entre las espinas |
 
-En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena: cae de rodillas unos segundos y recibe un 50 % más de daño. Tiene 300 de vida en la primera fase y un solo golpe no le saca más del 15 %. Si no queda nadie peleando, se cura y vuelve a empezar.
+En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena y cae de rodillas: en la primera fase queda vulnerable unos 3 segundos y recibe un 50 % más de daño; en la segunda, menos de un segundo y medio y un 25 %. Tiene 300 de vida por fase y un solo golpe no le saca más del 15 %. Al terminar una fase nada la lastima: los tres grimorios vuelven a ella, avisa un golpe a su alrededor y salen los tres siguientes, con más corrupción en el cuerpo. Si no queda nadie peleando, se cura y vuelve a empezar desde la primera fase.
 
 La pelea está en `duel/ScribeEntity.java`, los ataques y las fases en `duel/ScribeMoves.java` y los grimorios que la rodean en `client/vfx/ScribeBooks.java`. `scripts/scribe_assets.py` genera el modelo y una textura por fase, cada vez más corrupta, a partir de `scripts/scribe_skin.png`; `blender/scribe.py`, las animaciones.
 
@@ -481,7 +487,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
-- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo; **Tab** muestra los nombres.
+- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo, y `/grimorios escriba fase2` la pasa a la segunda fase; **Tab** muestra los nombres.
 - `/grimorios bestia salamander` llama a esa bestia delante de vos. `/grimorios bestia salamander aliento` le hace usar ese ataque a la que esté cerca, si está peleando; **Tab** muestra los nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
