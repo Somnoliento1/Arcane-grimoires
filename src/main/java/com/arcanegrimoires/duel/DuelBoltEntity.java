@@ -18,11 +18,17 @@ public final class DuelBoltEntity extends Projectile {
     private static final EntityDataAccessor<Integer> STYLE = SynchedEntityData.defineId(DuelBoltEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> SIZE = SynchedEntityData.defineId(DuelBoltEntity.class, EntityDataSerializers.FLOAT);
 
+    private static final int LONGEST_HOLD = 14;
+    /** Hardly a movement: what it looks at while it is held. */
+    private static final double AIM = .012;
+
     private DuelMagic magic;
     private LivingEntity target;
     private double turn;
     private int life;
     private float damage, blast;
+    /** In the air next to whoever is going to throw it. */
+    private boolean held;
 
     public DuelBoltEntity(EntityType<? extends DuelBoltEntity> type, Level level) {
         super(type, level);
@@ -50,10 +56,26 @@ public final class DuelBoltEntity extends Projectile {
         builder.define(SIZE, .45F);
     }
 
-    /** Null for the ones that the Herald throws. */
-    public Guardian style() { return ink() == DuelCue.RUPTURE ? null : Guardian.at(ink()); }
+    /** Null for the ones that the Herald throws and for those of steel. */
+    public Guardian style() { return ink() >= DuelCue.RUPTURE ? null : Guardian.at(ink()); }
     public int ink() { return entityData.get(STYLE); }
     public float size() { return entityData.get(SIZE); }
+
+    /** Keeps it at a spot, looking where it will go. */
+    void hold(Vec3 at, Vec3 way) {
+        held = true;
+        setPos(at);
+        setDeltaMovement(way.normalize().scale(AIM));
+    }
+
+    void loose(Vec3 speed) {
+        held = false;
+        setDeltaMovement(speed);
+        hasImpulse = true;
+    }
+
+    /** Client: whether it is still waiting to be thrown. */
+    public boolean waiting() { return getDeltaMovement().lengthSqr() < AIM * AIM * 4; }
 
     @Override
     public void tick() {
@@ -63,6 +85,10 @@ public final class DuelBoltEntity extends Projectile {
             return;
         }
         if (magic == null || !magic.valid() || tickCount > life + 40) { discard(); return; }
+        if (held) {
+            if (tickCount > LONGEST_HOLD) { discard(); }
+            return;
+        }
         if (tickCount > life) { burst(position()); return; }
         if (turn > 0 && target != null && target.isAlive() && target.level() == level()) {
             Vec3 way = target.getBoundingBox().getCenter().subtract(position());

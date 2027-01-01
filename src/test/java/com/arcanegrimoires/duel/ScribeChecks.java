@@ -1,5 +1,6 @@
 package com.arcanegrimoires.duel;
 
+import com.arcanegrimoires.book.Grimoires;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
@@ -17,12 +18,12 @@ public final class ScribeChecks {
 
     public static void verify() throws IOException {
         var names = new HashSet<String>();
-        var books = new HashSet<Guardian>();
+        var books = new HashSet<String>();
         var random = RandomSource.create(12);
         for (int number = 1; number <= ScribeMoves.PHASES.size(); number++) {
             var phase = ScribeMoves.PHASES.get(number - 1);
             check(phase.books().size() == 3, "three grimoires in phase " + number);
-            phase.books().forEach(book -> check(books.add(book), "no grimoire comes back in another phase: " + book.id));
+            phase.books().forEach(book -> check(books.add(book) && Grimoires.get(book) != null, "a grimoire that exists and comes back in no other phase: " + book));
             for (var move : phase.moves()) { check(names.add(move.name()) && move.near() < move.far() && move.pose().like == Act.CAST, "sane move: " + move.name()); }
             for (int book = 0; book < 3; book++) {
                 for (double distance = 0; distance <= 40; distance += .5) {
@@ -37,12 +38,24 @@ public final class ScribeChecks {
                 last = round.getLast();
             }
             var price = phase.price();
-            check(price.pose().like == Act.STAGGER && price.rises() > 9 && price.rises() < price.pose().ticks && price.exposed() > 1, "she pays in phase " + number);
-            if (number > 1) {
-                var before = ScribeMoves.PHASES.get(number - 2).price();
-                check(number != 2 || price.exposed() == 1.25F && price.rises() < before.rises() && price.pose().ticks < before.pose().ticks, "in the second phase she falls for less time and takes a quarter more");
+            check((price == null) == (number == 3), "nothing stops her with the epic grimoires, and only with them: phase " + number);
+            check(price == null || price.pose().like == Act.STAGGER && price.rises() > 9 && price.rises() < price.pose().ticks && price.exposed() > 1, "she pays in phase " + number);
+            if (number == 2) {
+                var before = ScribeMoves.PHASES.getFirst().price();
+                check( price.exposed() == 1.25F && price.rises() < before.rises() && price.pose().ticks < before.pose().ticks, "in the second phase she falls for less time and takes a quarter more");
             }
             for (String end : List.of("", "_glowmask")) { check(ScribeChecks.class.getResource(ASSETS + "textures/entity/corrupted_scribe_" + number + end + ".png") != null, "texture of phase " + number + end); }
+        }
+
+        // Phantom Steel has no guardian, and the client has to tell it from the Herald.
+        check(Guardian.of(Grimoires.get(DuelMagic.STEEL)) == null && DuelCue.STEEL > DuelCue.RUPTURE && DuelCue.STEEL < 256, "steel has colours of its own");
+        for (String plant : List.of("briar", "briar_thorn")) {
+            var parts = new HashSet<String>();
+            json("geo/" + plant + ".geo.json").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> parts.add(bone.getAsJsonObject().get("name").getAsString()));
+            var moves = json("animations/" + plant + ".animation.json").getAsJsonObject("animations");
+            for (String clip : plant.equals("briar") ? List.of("burst", "beat", "wither") : List.of("sprout", "fly")) {
+                check(moves.has(clip) && parts.containsAll(moves.getAsJsonObject(clip).getAsJsonObject("bones").keySet()), clip + " of " + plant);
+            }
         }
 
         for (String name : ScribeMoves.names()) { check(ScribeMoves.phaseOf(name) > 0 || name.startsWith(ScribeMoves.SKIP), "the test command finds " + name); }

@@ -18,6 +18,9 @@ public final class ScribeBooks {
     /** Where each one opens: to her right, to her left and over her head. */
     private static final Vec3[] OPEN = {new Vec3(-1.3, 1.65, .3), new Vec3(1.3, 1.65, .3), new Vec3(0, 3.05, -.6)};
 
+    /** While one of her shadows is drawn with her own model, how much of it is seen; otherwise 0. */
+    public static float shade;
+
     private ScribeBooks() {}
 
     /** Seen from her: x to her left, z ahead. Turns in degrees. */

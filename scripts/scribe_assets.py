@@ -14,7 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ASSETS = HERE.parent / "src/main/resources/assets/arcane_grimoires"
 NAME = "corrupted_scribe"
 # How much of her is taken in each phase that exists.
-TAKEN = {1: .2, 2: .4}
+TAKEN = {1: .2, 2: .4, 3: .62}
 INK, GLOW = np.array((.13, .07, .20)), np.array((.60, .22, 1))
 # part: u, v, width, height, depth, middle x, floor of the part; and where the outer layer of the skin is
 PARTS = {"head": (0, 0, 8, 8, 8, 0, 24), "torso": (16, 16, 8, 12, 4, 0, 12), "right-arm2": (40, 16, 4, 12, 4, -6, 12), "left-arm": (32, 48, 4, 12, 4, 6, 12),

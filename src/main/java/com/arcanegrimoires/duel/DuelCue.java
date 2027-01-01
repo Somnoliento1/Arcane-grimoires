@@ -17,7 +17,7 @@ public record DuelCue(Shape shape, int caster, int guardian, Vec3 at, Vec3 end, 
         implements CustomPacketPayload {
     public enum Shape {
         /** at, radius. */ CIRCLE,
-        /** at to end, radius is half its width. */ LINE,
+        /** at to end, radius is half its width. Of steel: a gust, or a row of falling swords when inner is not 0. */ LINE,
         /** Safe within inner, struck as far as radius. */ DONUT,
         /** Grows from at to radius during its life. */ WAVE,
         /** Burns during its whole life. */ ZONE,
@@ -33,6 +33,8 @@ public record DuelCue(Shape shape, int caster, int guardian, Vec3 at, Vec3 end, 
 
     /** The colours of the Herald come after those of the guardians. */
     public static final int RUPTURE = Guardian.values().length;
+    /** Phantom Steel has no guardian: what it looks like comes from Saber. */
+    public static final int STEEL = RUPTURE + 1;
 
     private static final Shape[] SHAPES = Shape.values();
     public static final Type<DuelCue> ID = new Type<>(ArcaneGrimoires.id("duel_cue"));

@@ -15,7 +15,8 @@ public final class ScribeMoves {
     public enum Pose {
         IDLE(0, Act.IDLE), ENTER(70, Act.ENTER), FLARE(42, Act.CAST), EMBERS(52, Act.CAST), CRESCENTS(44, Act.CAST), DASH(36, Act.CAST),
         PILLARS(56, Act.CAST), CAGE(54, Act.CAST), FALTER(84, Act.STAGGER), DEFEAT(80, Act.DEFEAT),
-        TURN(88, Act.STAGGER), TIDE(62, Act.CAST), WHIRL(60, Act.CAST), STORM(68, Act.CAST), STEPS(58, Act.CAST), BRAMBLES(50, Act.CAST), THORNS(54, Act.CAST), FALTER_BRIEF(54, Act.STAGGER);
+        TURN(88, Act.STAGGER), TIDE(62, Act.CAST), WHIRL(60, Act.CAST), STORM(68, Act.CAST), STEPS(58, Act.CAST), BRAMBLES(50, Act.CAST), THORNS(54, Act.CAST), FALTER_BRIEF(54, Act.STAGGER),
+        GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST);
 
         public final int ticks;
         public final Act like;
@@ -43,8 +44,11 @@ public final class ScribeMoves {
     /** How she falls on her knees, when she gets up, and what every blow is multiplied by meanwhile. */
     record Price(Pose pose, int rises, float exposed) {}
 
-    /** Three grimoires and what she does with them. Only these three are with her while the phase lasts. */
-    record Phase(List<Guardian> books, Price price, List<Move> moves) {
+    /**
+     * Three grimoires and what she does with them. Only these three are with her while the phase lasts.
+     * @param price null when nothing ever stops her
+     */
+    record Phase(List<String> books, Price price, List<Move> moves) {
         /** One move for each grimoire, in no particular order, so that none is left out nor comes twice in a row. */
         List<Integer> round(RandomSource random, int last) {
             var order = new ArrayList<>(List.of(0, 1, 2));
@@ -56,7 +60,7 @@ public final class ScribeMoves {
 
     static final double ARENA = 20;
 
-    private static final Phase COMMON = new Phase(List.of(Guardian.IGNAR, Guardian.CEFIRA, Guardian.TECTUS), new Price(Pose.FALTER, 66, 1.5F), List.of(
+    private static final Phase COMMON = new Phase(List.of(Guardian.IGNAR.book, Guardian.CEFIRA.book, Guardian.TECTUS.book), new Price(Pose.FALTER, 66, 1.5F), List.of(
             // One fire ahead, and then two more where whoever dodged it may have gone: back to the middle.
             new Move("llamarada", Pose.FLARE, 0, 0, 13, 4, (s, t) -> {
                 if (t == 1) { s.with(0).line(s.ahead(.8), s.ahead(14), 1.15, 13, 8); }
@@ -123,7 +127,10 @@ public final class ScribeMoves {
         }
     }
 
-    private static final Phase RARE = new Phase(List.of(Guardian.NEREA, Guardian.VOLKAR, Guardian.SYLVARA), new Price(Pose.FALTER_BRIEF, 36, 1.25F), List.of(
+    /** How long the thorns take to grow. */
+    private static final int SPROUT = 9;
+
+    private static final Phase RARE = new Phase(List.of(Guardian.NEREA.book, Guardian.VOLKAR.book, Guardian.SYLVARA.book), new Price(Pose.FALTER_BRIEF, 36, 1.25F), List.of(
             // A wall of water with one way through, and then another one with the way through next to where it was.
             new Move("marejada", Pose.TIDE, 0, 0, 16, 2, (s, t) -> {
                 if (t == 2) { s.gap = s.getRandom().nextBoolean() ? 1 : 3; tide(s, s.gap); }
@@ -157,15 +164,95 @@ public final class ScribeMoves {
                     }
                 }
             }),
-            // Three open hands of thorns. In the second one the gap is where the first one aimed.
+            // Three open hands of thorns, which grow in the air before they leave. In the second one the gap is where the first one aimed.
             new Move("espinas", Pose.THORNS, 2, 0, 40, 34, (s, t) -> {
-                if (t == 12) { s.volley(5, .24); }
-                if (t == 23) { s.volley(6, .24); }
-                if (t == 34) { s.volley(7, .24); }
+                for (int hand = 0; hand < 3; hand++) {
+                    int leaves = 12 + hand * 11;
+                    if (t == leaves - SPROUT) { s.sprout(5 + hand); }
+                    if (t > leaves - SPROUT && t <= leaves) { s.volley(.24, t == leaves); }
+                }
             })));
 
-    /** The phases that exist. What comes after the rare grimoires is added here. */
-    static final List<Phase> PHASES = List.of(COMMON, RARE);
+    private static final double ROW = 1.35;
+
+    /** Rows of swords over the place where somebody was, one yes and one no. */
+    private static void rows(ScribeEntity s, int first, int delay) {
+        Vec3 side = s.aim().yRot((float) Math.PI / 2);
+        for (Vec3 at : s.marks()) {
+            for (int row = first; row <= 3; row += 2) {
+                Vec3 middle = at.add(s.aim().scale(row * ROW * 2));
+                s.with(1).blades(middle.subtract(side.scale(9)), middle.add(side.scale(9)), ROW, delay, 9);
+            }
+        }
+    }
+
+    /** The eye of the blizzard: everything around it freezes. */
+    private static void eye(ScribeEntity s, double away, int delay) {
+        Vec3 from = s.marks().isEmpty() ? s.spot() : s.marks().getFirst(), at = from.add(new Vec3(away, 0, 0).yRot((float) (s.getRandom().nextDouble() * Math.TAU)));
+        // Never so far from her hall that nobody could reach it.
+        s.marks().clear();
+        s.marks().add(s.inside(at));
+        s.with(0).donut(s.marks().getFirst(), 2.7, 15, delay, 10);
+    }
+
+    private static final int TURNS = 36;
+    private static final double SHADOW_SPEED = .03;
+
+    private static final Phase EPIC = new Phase(List.of(Guardian.HIELA.book, DuelMagic.STEEL, Guardian.UMBRA.book), null, List.of(
+            // Ice breaks out in rows that open like a fan: whoever goes against it is soon behind it. Then it closes around her.
+            new Move("glaciares", Pose.GLACIER, 0, 0, 15, 3, (s, t) -> {
+                if (t == 3) { s.gap = s.getRandom().nextBoolean() ? 1 : -1; }
+                if (t >= 4 && t <= 34 && (t - 4) % 5 == 0) {
+                    Vec3 way = s.aim().yRot((float) Math.toRadians(s.gap * ((t - 4) / 5 * 20 - 60)));
+                    s.with(0).line(s.position().add(way.scale(1)), s.position().add(way.scale(15)), .95, 17, 9);
+                }
+                if (t == 36) { s.with(0).circle(s.position(), 4.2, 17, 9); }
+            }),
+            // Everything freezes except for the eye of the blizzard, which opens twice in different places.
+            new Move("ventisca", Pose.BLIZZARD, 0, 0, 40, 99, (s, t) -> {
+                if (t == 4) { s.mark(); eye(s, 4.5, 32); }
+                if (t == 37) { eye(s, 4.8, 27); }
+            }),
+            // Two cuts with a sword that the wind hides, each with a step; the third one shows it and throws all that wind ahead.
+            new Move("tajos", Pose.SLASHES, 1, 0, 9, -1, (s, t) -> {
+                if (t == 2 || t == 15) {
+                    s.step(3.4);
+                    s.with(1).half(s.landing(), s.aim().yRot(t == 2 ? -.6F : .6F), 5.4, 12, 9);
+                }
+                if (t == 9 || t == 22) { s.rush(5); }
+                if (t == 29) { s.turnTo(); s.with(1).line(s.position(), s.ahead(17), 1.5, 15, 13); }
+            }),
+            // Swords hang over the whole hall and fall in rows; then the rows that were safe. The last one is for each of them.
+            new Move("hojas", Pose.BLADES, 1, 5, 40, 4, (s, t) -> {
+                if (t == 4) { s.mark(); rows(s, -2, 26); }
+                if (t == 22) { rows(s, -3, 26); }
+                if (t == 42) { s.targets().forEach(foe -> s.with(1).circle(foe.position(), 2.9, 20, 12)); }
+            }),
+            // She sinks into her shadow. Four of them come out of the floor and go through whoever they look at; the last one is her.
+            new Move("acecho", Pose.STALK, 2, 3, 40, 2, (s, t) -> {
+                if (t == 1) { s.turn = s.getRandom().nextDouble() * Math.TAU; }
+                if (t >= 10 && t <= 37 && (t - 10) % 9 == 0) {
+                    int shade = (t - 10) / 9;
+                    for (var foe : s.targets()) {
+                        Vec3 way = new Vec3(1, 0, 0).yRot((float) (s.turn + shade * 2.2));
+                        s.with(2).line(foe.position().subtract(way.scale(6.5)), foe.position().add(way.scale(6.5)), 1.05, 16, 10);
+                        if (shade == 3 && foe == s.targets().getFirst()) { s.emerge(foe.position().subtract(way.scale(6.5)), way, 13); }
+                    }
+                }
+                if (t == 52) { s.rush(6); }
+            }),
+            // A black sun over her: four shadows turn around her, stop, and come back.
+            new Move("eclipse", Pose.ECLIPSE, 2, 0, 13, 3, (s, t) -> {
+                if (t == 3) {
+                    s.turn = s.getRandom().nextDouble() * Math.TAU;
+                    s.gap = s.getRandom().nextBoolean() ? 1 : -1;
+                    s.with(2).hands(s.position(), 15, 4, s.turn, s.gap * SHADOW_SPEED, 24, TURNS, 8);
+                }
+                if (t == 3 + 24 + TURNS) { s.with(2).hands(s.position(), 15, 4, s.turn + s.gap * SHADOW_SPEED * TURNS, -s.gap * SHADOW_SPEED * 1.15, 8, TURNS - 4, 8); }
+            })));
+
+    /** The phases that exist. What comes after the epic grimoires is added here. */
+    static final List<Phase> PHASES = List.of(COMMON, RARE, EPIC);
 
     /** The phase where she has that move, from 1, or 0. */
     static int phaseOf(String name) {
@@ -176,6 +263,12 @@ public final class ScribeMoves {
     /** What the test command uses to take her straight to a phase. */
     static final String SKIP = "fase";
 
+    /** The phase that the test command asks to go to, or 0. */
+    static int skipTo(String name) {
+        for (int phase = 2; phase <= PHASES.size(); phase++) { if (name.equals(SKIP + phase)) { return phase; } }
+        return 0;
+    }
+
     /** Every name, for the test command. */
     static List<String> names() {
         var names = new ArrayList<>(PHASES.stream().flatMap(phase -> phase.moves().stream()).map(Move::name).toList());
@@ -184,7 +277,7 @@ public final class ScribeMoves {
     }
 
     /** The grimoires that go around her in a phase, counted from 1. */
-    public static List<String> books(int phase) { return PHASES.get(Math.clamp(phase, 1, PHASES.size()) - 1).books().stream().map(guardian -> guardian.book).toList(); }
+    public static List<String> books(int phase) { return PHASES.get(Math.clamp(phase, 1, PHASES.size()) - 1).books(); }
 
     static boolean reaches(Move move, double distance) { return distance >= move.near() && distance <= move.far(); }
 }

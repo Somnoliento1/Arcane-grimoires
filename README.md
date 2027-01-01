@@ -404,7 +404,7 @@ La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.jav
 
 ## Escriba corrupta
 
-Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existen las dos primeras. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
+Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existen las tres primeras. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
 
 Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grimorios cada una, de los comunes a los legendarios, y solo lleva alrededor los de la fase en la que está. Cuando usa uno, ese libro sale de la rueda y se abre a su lado.
 
@@ -420,12 +420,18 @@ Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grim
 | 2 | Mareas Abisales | **Remolino:** arrastra hacia el centro y revienta | Correr hacia afuera enseguida |
 | 2 | Relámpago Carmesí | **Tormenta:** rayos cruzados sobre cada jugador, tres veces y cada vez con más líneas | Pararse entre dos rayos |
 | 2 | Relámpago Carmesí | **Relámpago:** atraviesa a su objetivo tres veces seguidas | Salir de la línea cada vez |
-| 2 | Bosque Espinado | **Zarzal:** cinco matas de espinas que quedan en el piso unos segundos | Salir y no volver a pisarlas |
-| 2 | Bosque Espinado | **Espinas:** tres abanicos de cinco, seis y siete espinas | Pasar entre las espinas |
+| 2 | Bosque Espinado | **Zarzal:** cinco zarzas revientan el piso y se quedan unos segundos dando latigazos | Salir y no volver a pisarlas |
+| 2 | Bosque Espinado | **Espinas:** le crecen alrededor de la mano y salen en tres abanicos de cinco, seis y siete | Pasar entre las espinas |
+| 3 | Invierno Eterno | **Glaciares:** filas de hielo que se abren como un abanico, de un lado al otro, y al final se cierran a su alrededor | Cruzar hacia el lado que ya pasó y alejarse de ella |
+| 3 | Invierno Eterno | **Ventisca:** se congela todo menos el ojo de la tormenta, dos veces y en lugares distintos | Correr al ojo |
+| 3 | Acero Fantasmal | **Tajos:** dos cortes con una espada escondida en el viento, cada uno con un paso, y un golpe que manda ese viento al frente | Ponerse del lado libre y salir de la línea |
+| 3 | Acero Fantasmal | **Hojas:** filas de espadas que caen una sí y una no, después las otras, y una espada enorme sobre cada jugador | Pararse en la fila libre y cambiar |
+| 3 | Eclipse Sombrío | **Acecho:** se hunde en el piso y cuatro sombras atraviesan a cada jugador; la última es ella | Salir de la línea cada vez |
+| 3 | Eclipse Sombrío | **Eclipse:** un sol negro proyecta cuatro sombras que giran alrededor de ella, frenan y vuelven | Girar con las sombras o saltarlas |
 
-En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena y cae de rodillas: en la primera fase queda vulnerable unos 3 segundos y recibe un 50 % más de daño; en la segunda, menos de un segundo y medio y un 25 %. Tiene 300 de vida por fase y un solo golpe no le saca más del 15 %. Al terminar una fase nada la lastima: los tres grimorios vuelven a ella, avisa un golpe a su alrededor y salen los tres siguientes, con más corrupción en el cuerpo. Si no queda nadie peleando, se cura y vuelve a empezar desde la primera fase.
+En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena y cae de rodillas: en la primera fase queda vulnerable unos 3 segundos y recibe un 50 % más de daño; en la segunda, menos de un segundo y medio y un 25 %. En la tercera ya nada la frena: no tiene momentos de vulnerabilidad. Tiene 300 de vida por fase y un solo golpe no le saca más del 15 %. Al terminar una fase nada la lastima: los tres grimorios vuelven a ella, avisa un golpe a su alrededor y salen los tres siguientes, con más corrupción en el cuerpo. Si no queda nadie peleando, se cura y vuelve a empezar desde la primera fase.
 
-La pelea está en `duel/ScribeEntity.java`, los ataques y las fases en `duel/ScribeMoves.java` y los grimorios que la rodean en `client/vfx/ScribeBooks.java`. `scripts/scribe_assets.py` genera el modelo y una textura por fase, cada vez más corrupta, a partir de `scripts/scribe_skin.png`; `blender/scribe.py`, las animaciones.
+La pelea está en `duel/ScribeEntity.java`, los ataques y las fases en `duel/ScribeMoves.java` y los grimorios que la rodean en `client/vfx/ScribeBooks.java`. `scripts/scribe_assets.py` genera el modelo y una textura por fase, cada vez más corrupta, a partir de `scripts/scribe_skin.png`; `blender/scribe.py`, las animaciones. Las zarzas y las espinas son modelos aparte: `scripts/briar_assets.py` hace los modelos y la textura, y `blender/briar.py`, sus animaciones. Los ataques de Acero Fantasmal, que no tiene guardián, toman el viento y los cortes de Saber (`DuelCue.STEEL`), pero no Excalibur.
 
 ## Logros
 
@@ -487,7 +493,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
-- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo, y `/grimorios escriba fase2` la pasa a la segunda fase; **Tab** muestra los nombres.
+- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo, y `/grimorios escriba fase2` o `fase3` la lleva a esa fase; **Tab** muestra los nombres.
 - `/grimorios bestia salamander` llama a esa bestia delante de vos. `/grimorios bestia salamander aliento` le hace usar ese ataque a la que esté cerca, si está peleando; **Tab** muestra los nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 

@@ -1,5 +1,6 @@
 package com.arcanegrimoires.duel;
 
+import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.duel.DuelCue.Shape;
 import com.arcanegrimoires.magic.MagicRuntime;
 import com.arcanegrimoires.magic.SpellEffects;
@@ -33,22 +34,31 @@ public final class DuelMagic {
     private static final int ZONE_BEAT = 10;
     /** Whoever stands on the dividing line is spared. */
     private static final double EDGE = .25;
+    static final String STEEL = "phantom_steel";
 
     final LivingEntity caster;
     final ServerLevel level;
-    /** Null when it is the magic of the Herald. */
+    /** Null when it is the magic of the Herald or that of Phantom Steel. */
     final Guardian style;
+    /** Phantom Steel has no guardian: its keeper is Saber, and from her come its wind and its weight. */
+    private final boolean steel;
     private final Predicate<LivingEntity> foe;
     /** What all its damage is multiplied by. */
     float power = 1;
     private int breath;
 
-    DuelMagic(LivingEntity caster, Guardian style, Predicate<LivingEntity> foe) {
+    DuelMagic(LivingEntity caster, Guardian style, Predicate<LivingEntity> foe) { this(caster, style, false, foe); }
+
+    private DuelMagic(LivingEntity caster, Guardian style, boolean steel, Predicate<LivingEntity> foe) {
+        this.steel = steel;
         this.caster = caster;
         this.level = (ServerLevel) caster.level();
         this.style = style;
         this.foe = foe;
     }
+
+    /** The magic of any of the twelve grimoires. */
+    static DuelMagic of(LivingEntity caster, String book, Predicate<LivingEntity> foe) { return new DuelMagic(caster, Guardian.of(Grimoires.get(book)), book.equals(STEEL), foe); }
 
     // ---------- strokes ----------
 
@@ -74,13 +84,18 @@ public final class DuelMagic {
     }
 
     /** Stops at the first wall. */
-    void line(Vec3 from, Vec3 to, double halfWidth, int delay, float damage) {
+    void line(Vec3 from, Vec3 to, double halfWidth, int delay, float damage) { line(from, to, halfWidth, 0, delay, 14, damage); }
+
+    /** A row of swords that hang over the floor and fall all at once. */
+    void blades(Vec3 from, Vec3 to, double halfWidth, int delay, float damage) { line(from, to, halfWidth, 1, delay, 24, damage); }
+
+    private void line(Vec3 from, Vec3 to, double halfWidth, double look, int delay, int life, float damage) {
         Vec3 start = ground(from), way = to.subtract(from).multiply(1, 0, 1);
         var wall = level.clip(new ClipContext(start.add(0, 1.1, 0), start.add(way).add(0, 1.1, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
         double length = Math.min(way.length(), flat(wall.getLocation(), start) + .4);
         if (length < .5) { return; }
         Vec3 axis = way.normalize(), end = start.add(axis.scale(length));
-        cue(Shape.LINE, start, end, halfWidth, 0, delay, 14);
+        cue(Shape.LINE, start, end, halfWidth, look, delay, life);
         after(delay, () -> {
             boom(start.lerp(end, .5), 4);
             var box = new AABB(start, end).inflate(halfWidth + 1, 3.5, halfWidth + 1);
@@ -216,7 +231,7 @@ public final class DuelMagic {
     }
 
     /** Which colours the client paints it with. */
-    int ink() { return style == null ? DuelCue.RUPTURE : style.ordinal(); }
+    int ink() { return steel ? DuelCue.STEEL : style == null ? DuelCue.RUPTURE : style.ordinal(); }
 
     void cue(Shape shape, Vec3 at, Vec3 end, double radius, double inner, int delay, int life) {
         new DuelCue(shape, caster.getId(), ink(), at, end, (float) radius, (float) inner, delay, life).send(level);
@@ -237,6 +252,7 @@ public final class DuelMagic {
     /** What the magic of each grimoire leaves on its victim. */
     private void touch(LivingEntity victim, Vec3 from) {
         Vec3 away = victim.position().subtract(from).multiply(1, 0, 1).normalize();
+        if (steel) { shove(victim, away.scale(.8).add(0, .2, 0)); return; }
         if (style == null) { shove(victim, away.scale(.35).add(0, .15, 0)); return; }
         switch (style) {
             case IGNAR -> victim.igniteForSeconds(3);
@@ -343,6 +359,7 @@ public final class DuelMagic {
     private void boom(Vec3 at, double radius) { sound(landing(), at, (float) Math.min(2, .9 + radius * .12), (float) Math.max(.6, 1.15 - radius * .05)); }
 
     SoundEvent landing() {
+        if (steel) { return SoundEvents.TRIDENT_HIT_GROUND; }
         if (style == null) { return SoundEvents.WARDEN_ATTACK_IMPACT; }
         return switch (style) {
             case IGNAR -> SoundEvents.FIRECHARGE_USE;
@@ -361,6 +378,7 @@ public final class DuelMagic {
 
     /** The sound of its magic leaving the hand. */
     SoundEvent voice() {
+        if (steel) { return SoundEvents.BREEZE_SHOOT; }
         if (style == null) { return SoundEvents.ILLUSIONER_CAST_SPELL; }
         return switch (style) {
             case IGNAR -> SoundEvents.BLAZE_SHOOT;

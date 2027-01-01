@@ -41,17 +41,20 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/** One animated Blockbench model of the Roca Primordial. Its clock is the scene's, so it follows the server cues. */
+/** One animated model of the Roca Primordial, or of the plants of the corrupted scribe. Its clock is the scene's, so it follows the server cues. */
 final class StoneProp implements GeoAnimatable {
     enum Shape {
         HAMMER("mountain_hammer"), SPIKE("stalagmite"), BOULDER("shale_boulder"), PILLAR("ground_pillar"),
-        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor"), CAGE("ground_cage"), LIP("fault_lip");
+        WAVE("earth_wave"), SLAB("quake_slab"), ARMOR("granite_armor"), CAGE("ground_cage"), LIP("fault_lip"),
+        BRIAR("briar", "briar"), THORN("briar_thorn", "briar");
 
         private final ResourceLocation model, texture, animations;
 
-        Shape(String name) {
+        Shape(String name) { this(name, "stone/" + name); }
+
+        Shape(String name, String skin) {
             model = ArcaneGrimoires.id("geo/" + name + ".geo.json");
-            texture = ArcaneGrimoires.id("textures/entity/stone/" + name + ".png");
+            texture = ArcaneGrimoires.id("textures/entity/" + skin + ".png");
             animations = ArcaneGrimoires.id("animations/" + name + ".animation.json");
         }
 
