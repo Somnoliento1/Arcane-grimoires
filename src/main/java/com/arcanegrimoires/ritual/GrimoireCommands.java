@@ -68,6 +68,11 @@ public final class GrimoireCommands {
                         .then(Commands.argument("ataque", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.HeraldCall.moves(), builder))
                                 .executes(GrimoireCommands::heraldMove)))
+                .then(Commands.literal("escriba")
+                        .executes(GrimoireCommands::scribe)
+                        .then(Commands.argument("ataque", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(com.arcanegrimoires.duel.ScribeCall.moves(), builder))
+                                .executes(GrimoireCommands::scribeMove)))
                 .then(Commands.literal("bestia")
                         .then(Commands.argument("bestia", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(com.arcanegrimoires.duel.Beast.values()).map(beast -> beast.id), builder))
@@ -211,6 +216,21 @@ public final class GrimoireCommands {
     private static int heraldMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         if (com.arcanegrimoires.duel.HeraldCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
         ctx.getSource().sendFailure(Component.translatable("message.arcane_grimoires.herald.not_now"));
+        return 0;
+    }
+
+    /** For testing: calls the corrupted scribe, who has no place in the world yet. */
+    private static int scribe(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String trouble = com.arcanegrimoires.duel.ScribeCall.summon(ctx.getSource().getPlayerOrException());
+        if (trouble == null) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("scribe.arcane_grimoires." + trouble));
+        return 0;
+    }
+
+    /** For testing: makes the scribe in front start one of her attacks, even for somebody in creative mode. */
+    private static int scribeMove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        if (com.arcanegrimoires.duel.ScribeCall.perform(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "ataque"))) { return 1; }
+        ctx.getSource().sendFailure(Component.translatable("scribe.arcane_grimoires.not_now"));
         return 0;
     }
 

@@ -71,7 +71,7 @@ public final class Weight {
 
     /** Whoever decides by itself where it is, like the bosses that float or that are too big: gravity hurts it and weighs on it, but does not take it anywhere. */
     static boolean rooted(LivingEntity entity) {
-        return entity instanceof EnderDragon || entity instanceof Shulker || entity instanceof HeraldEntity || entity instanceof com.arcanegrimoires.duel.BeastEntity || entity instanceof ColossusEntity
+        return entity instanceof EnderDragon || entity instanceof Shulker || entity instanceof HeraldEntity || entity instanceof com.arcanegrimoires.duel.ScribeEntity || entity instanceof com.arcanegrimoires.duel.BeastEntity || entity instanceof ColossusEntity
                 || entity instanceof ColossusPartEntity || entity instanceof PocketTurretEntity;
     }
 

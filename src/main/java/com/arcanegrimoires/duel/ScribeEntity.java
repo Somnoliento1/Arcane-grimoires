@@ -1,0 +1,545 @@
+package com.arcanegrimoires.duel;
+
+import com.arcanegrimoires.duel.DuelCue.Shape;
+import com.arcanegrimoires.duel.ScribeMoves.Move;
+import com.arcanegrimoires.duel.ScribeMoves.Phase;
+import com.arcanegrimoires.duel.ScribeMoves.Pose;
+import com.arcanegrimoires.magic.SpellEffects;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.animation.AnimationController;
+import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+/**
+ * The corrupted scribe: whoever wields the twelve grimoires ends up like her. In each phase only the three that she is using
+ * go around her. She casts once with each of them, and after two rounds the corruption asks for its price: she falls on her
+ * knees and everything hurts her more. What each grimoire does is in {@link ScribeMoves}.
+ */
+public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
+    public static final int COLOR = 0xB98CFF;
+    static final float PHASE_HEALTH = 300;
+    /** No blow takes more than this share of a phase. */
+    private static final float HARDEST_BLOW = .15F;
+    private static final float EXPOSED = 1.5F;
+    private static final int REST = 16, LATE_REST = 9, ROUNDS = 2, FORGET_AFTER = 200;
+    /** When the books break out, how long she is on her knees and when she gets up. */
+    private static final int BOOKS_OUT = 36, KNEELS = 9, RISES = 66;
+    private static final double SPEED = .2, DISTANCE = 6.5, TOO_FAR = 22;
+    private static final int STUCK = 30;
+    /** Players see a pose this much after it began, so what it does waits for it. */
+    private static final int SEEN = 2;
+    /** Nets, frosts and stuns hold her for this long, and then not again for a while. */
+    private static final int HELD_TICKS = 30, HELD_GRACE = 200;
+    private static final SpellEffects.Mark[] BONDS = {SpellEffects.Mark.FROZEN, SpellEffects.Mark.DAZED, SpellEffects.Mark.MAGMA_STUN, SpellEffects.Mark.NETTED, SpellEffects.Mark.ROOT_GRIP};
+
+    private static final EntityDataAccessor<Integer> POSE = SynchedEntityData.defineId(ScribeEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> SINCE = SynchedEntityData.defineId(ScribeEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Integer> PHASE = SynchedEntityData.defineId(ScribeEntity.class, EntityDataSerializers.INT);
+    /** The grimoire that she has open, from 0 to 2, or -1. */
+    private static final EntityDataAccessor<Integer> BOOK = SynchedEntityData.defineId(ScribeEntity.class, EntityDataSerializers.INT);
+
+    private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
+    private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.arcane_grimoires.corrupted_scribe").withStyle(style -> style.withColor(COLOR)),
+            BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
+
+    /** The corruption itself, which has no grimoire, and the magic of the three that she is using. */
+    private DuelMagic own;
+    private final DuelMagic[] magics = new DuelMagic[3];
+    private final List<Integer> round = new ArrayList<>();
+    private int rounds, lastBook = -1;
+    private Move move;
+    private int moveTick, rest, away, held, stuck, rushing;
+    private Vec3 aim = new Vec3(0, 0, 1), spot = Vec3.ZERO, landing = Vec3.ZERO, home, pace = Vec3.ZERO;
+    private final List<Vec3> marks = new ArrayList<>();
+    private boolean met, explained;
+    private int defeatTick = -1;
+    private DamageSource lastBlow;
+    /** Whoever asked to see a move, who may be in creative mode. */
+    private ServerPlayer viewer;
+
+    /** Client: how far each book has come forward, and how far the three are from her chest and from the floor. */
+    public final float[] out = new float[3], outBefore = new float[3];
+    public float gathered, gatheredBefore, fallen, fallenBefore;
+    private long shownSince = Long.MIN_VALUE;
+
+    public ScribeEntity(EntityType<? extends ScribeEntity> type, Level level) {
+        super(type, level);
+        xpReward = 150;
+        setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, PHASE_HEALTH * ScribeMoves.PHASES.size()).add(Attributes.ARMOR, 8).add(Attributes.ARMOR_TOUGHNESS, 2)
+                .add(Attributes.MOVEMENT_SPEED, .3).add(Attributes.FOLLOW_RANGE, 48).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.STEP_HEIGHT, 1.25).add(Attributes.ATTACK_DAMAGE, 8);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(POSE, 0);
+        builder.define(SINCE, 0L);
+        builder.define(PHASE, 1);
+        builder.define(BOOK, -1);
+    }
+
+    public Pose pose() { return Pose.at(entityData.get(POSE)); }
+    @Override public Act act() { return pose().like; }
+    @Override public float actAge(float partial) { return Math.max(0, level().getGameTime() - entityData.get(SINCE) + partial); }
+    /** From 1. */
+    public int phase() { return entityData.get(PHASE); }
+    public int book() { return entityData.get(BOOK); }
+    public boolean exposed() { return pose() == Pose.FALTER && actAge(0) >= KNEELS && actAge(0) < RISES; }
+    private Phase volume() { return ScribeMoves.PHASES.get(phase() - 1); }
+
+    // ---------- arrival and rest ----------
+
+    /** Both a new one and one that comes back with its chunk find their bearings here. */
+    private void awaken() {
+        own = new DuelMagic(this, null, this::foe);
+        for (int i = 0; i < magics.length; i++) { magics[i] = new DuelMagic(this, volume().books().get(i), this::foe); }
+        if (home == null) { home = own.ground(position()); }
+        aim = Vec3.directionFromRotation(0, getYRot());
+        if (met) { rest = 30; return; }
+        met = true;
+        pose(Pose.ENTER);
+        own.sound(SoundEvents.SOUL_ESCAPE.value(), position(), 2, .6F);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("Met", met);
+        if (home != null) {
+            tag.putDouble("HomeX", home.x);
+            tag.putDouble("HomeY", home.y);
+            tag.putDouble("HomeZ", home.z);
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        met = tag.getBoolean("Met");
+        if (tag.contains("HomeX")) { home = new Vec3(tag.getDouble("HomeX"), tag.getDouble("HomeY"), tag.getDouble("HomeZ")); }
+    }
+
+    private boolean foe(LivingEntity living) {
+        return living instanceof ServerPlayer player && player.isAlive() && !player.isSpectator() && !player.isCreative() && near(player);
+    }
+
+    private boolean near(Entity entity) { return entity.level() == level() && DuelMagic.flat(entity.position(), home) < ScribeMoves.ARENA * 2 && Math.abs(entity.getY() - home.y) < 24; }
+
+    // ---------- what the moves use ----------
+
+    private void pose(Pose pose) {
+        entityData.set(POSE, pose.ordinal());
+        // Two poses may start on the same tick: the clip has to notice the second one.
+        long now = level().getGameTime();
+        entityData.set(SINCE, entityData.get(SINCE) == now ? now + 1 : now);
+    }
+
+    DuelMagic with(int book) { return magics[book]; }
+    Vec3 aim() { return aim; }
+    Vec3 spot() { return spot; }
+    Vec3 landing() { return landing; }
+    Vec3 ahead(double distance) { return position().add(aim.scale(distance)); }
+
+    /** Everyone she is fighting, or whoever asked to see the move. */
+    List<ServerPlayer> targets() {
+        List<ServerPlayer> foes = ((ServerLevel) level()).getPlayers(this::foe).stream().sorted(Comparator.comparingDouble(this::distanceToSqr)).toList();
+        return foes.isEmpty() && viewer != null && !viewer.isRemoved() && near(viewer) ? List.of(viewer) : foes;
+    }
+
+    /** Remembers where each of them is now. */
+    void mark() {
+        marks.clear();
+        targets().forEach(foe -> marks.add(foe.position()));
+    }
+
+    List<Vec3> marks() { return marks; }
+
+    void crescents(int count, double spread) {
+        Vec3 from = position().add(0, 1.35, 0).add(aim.scale(.9)), way = spot.add(0, .9, 0).subtract(from);
+        way = way.multiply(1, 0, 1).lengthSqr() < 2 ? aim : way.normalize();
+        for (int i = 0; i < count; i++) { magics[1].bolt(from, way.yRot((float) ((i - (count - 1) * .5) * spread)), 1, 0, 45, .95F, 6, 0, null); }
+        magics[1].sound(magics[1].voice(), from, 1.6F, 1.1F + .1F * count);
+    }
+
+    /** Where a rush of that length would end: before the first wall. */
+    void plan(double distance) {
+        Vec3 from = position().add(0, 1.1, 0), to = from.add(aim.scale(distance));
+        var wall = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        landing = position().add(aim.scale(Math.max(1, wall.getLocation().distanceTo(from) - (wall.getLocation().equals(to) ? 0 : .7))));
+    }
+
+    void rush(int ticks) {
+        rushing = ticks;
+        pace = landing.subtract(position()).multiply(1, 0, 1).scale(1.0 / ticks);
+        playSound(SoundEvents.BREEZE_JUMP, 2, .9F);
+    }
+
+    // ---------- the fight ----------
+
+    @Override
+    public void tick() {
+        // The ordinary walk of a mob carries her, so that walls and steps stop her and lift her as they do with anyone.
+        if (!level().isClientSide()) { setDeltaMovement(pace.x, isInWater() ? .12 : getDeltaMovement().y, pace.z); }
+        super.tick();
+        if (level().isClientSide()) { shown(); return; }
+        if (!(level() instanceof ServerLevel level) || !isAlive()) { return; }
+        if (own == null) { awaken(); }
+        if (rushing > 0) { rushing--; }
+        if (rushing == 0) { pace = Vec3.ZERO; }
+        if (tickCount % 10 == 1) { announce(level); }
+        if (defeatTick >= 0) { fall(); return; }
+        bar.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0, 1));
+        if (pose() == Pose.ENTER) { emerge(); return; }
+        List<ServerPlayer> foes = targets();
+        if (foes.isEmpty()) {
+            setTarget(null);
+            if (pose() != Pose.IDLE) { calm(); }
+            if (++away == FORGET_AFTER) { forget(); }
+            return;
+        }
+        away = 0;
+        if (bound() || isNoAi()) { return; }
+        if (!(getTarget() instanceof ServerPlayer player) || !foes.contains(player)) { setTarget(foes.get(random.nextInt(foes.size()))); }
+        // In creative mode nobody can be a target, but may be watching.
+        spot = getTarget() == null ? foes.getFirst().position() : getTarget().position();
+        if (pose() == Pose.FALTER) {
+            if (actAge(0) == KNEELS) { playSound(SoundEvents.WARDEN_HURT, 1.4F, 1.3F); }
+            if (actAge(0) >= Pose.FALTER.ticks) { calm(); }
+            return;
+        }
+        if (move != null) { advance(); return; }
+        // Whoever only watches sees what was asked for and nothing else.
+        if (foes.getFirst() == viewer && !foe(viewer)) { face(spot); return; }
+        if (rest > 0) { rest--; }
+        else if (rounds >= ROUNDS) { falter(); return; }
+        else if (choose(foes)) { return; }
+        drift();
+    }
+
+    private void emerge() {
+        float age = actAge(0);
+        if (age < BOOKS_OUT && age % 12 == 0) { playSound(SoundEvents.WARDEN_HEARTBEAT, 2, .8F + age * .01F); }
+        if (age == BOOKS_OUT) {
+            own.cue(Shape.SHATTER, position().add(0, 1.2, 0), position(), 2.6, 0, 0, 20);
+            own.sound(SoundEvents.EVOKER_PREPARE_ATTACK, position(), 2, .7F);
+            own.sound(SoundEvents.BOOK_PAGE_TURN, position(), 2, .6F);
+            say("enter");
+            for (ServerPlayer player : ((ServerLevel) level()).getPlayers(this::near)) {
+                player.connection.send(new ClientboundSetTitlesAnimationPacket(8, 50, 16));
+                player.connection.send(new ClientboundSetSubtitleTextPacket(line("subtitle").withStyle(ChatFormatting.GRAY)));
+                player.connection.send(new ClientboundSetTitleTextPacket(getTypeName().copy().withStyle(style -> style.withColor(COLOR))));
+            }
+        }
+        if (age >= Pose.ENTER.ticks) { calm(); }
+    }
+
+    /** Holds still while something binds her, but not for long and not twice in a row. */
+    private boolean bound() {
+        if (held < 0) {
+            held++;
+            for (var bond : BONDS) { SpellEffects.unmark(this, bond); }
+            return false;
+        }
+        if (SpellEffects.canAttack(this)) { return false; }
+        if (++held < HELD_TICKS) { return true; }
+        held = -HELD_GRACE;
+        return false;
+    }
+
+    /** One move of each grimoire, and then another round in a different order. */
+    private boolean choose(List<ServerPlayer> foes) {
+        if (round.isEmpty()) { round.addAll(volume().round(random, lastBook)); }
+        setTarget(foes.get(random.nextInt(foes.size())));
+        spot = foes.contains(getTarget()) ? getTarget().position() : foes.getFirst().position();
+        double distance = DuelMagic.flat(position(), spot);
+        int book = round.getFirst();
+        List<Move> able = volume().moves().stream().filter(each -> each.book() == book && ScribeMoves.reaches(each, distance)).toList();
+        if (able.isEmpty()) { return false; }
+        round.removeFirst();
+        start(able.get(random.nextInt(able.size())));
+        return true;
+    }
+
+    private void start(Move next) {
+        move = next;
+        moveTick = 0;
+        lastBook = next.book();
+        pace = Vec3.ZERO;
+        face(spot);
+        entityData.set(BOOK, next.book());
+        pose(next.pose());
+        playSound(SoundEvents.BOOK_PAGE_TURN, 2, .8F);
+    }
+
+    /** For the test command: the next thing she does is this. Works for whoever watches in creative mode too. */
+    boolean perform(ServerPlayer player, String name) {
+        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || !near(player)) { return false; }
+        for (Move each : volume().moves()) {
+            if (each.name().equals(name)) {
+                viewer = player;
+                spot = player.position();
+                own.hush();
+                for (DuelMagic magic : magics) { magic.hush(); }
+                start(each);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void advance() {
+        int tick = moveTick++ - SEEN;
+        if (tick <= move.lock() && rushing == 0) { face(spot); }
+        holdFacing();
+        if (tick >= 0) { move.play().at(this, tick); }
+        if (moveTick < move.pose().ticks + SEEN) { return; }
+        move = null;
+        if (round.isEmpty()) { rounds++; }
+        calm();
+    }
+
+    /** The price of so many grimoires. */
+    private void falter() {
+        rounds = 0;
+        for (DuelMagic magic : magics) { magic.hush(); }
+        entityData.set(BOOK, -1);
+        pose(Pose.FALTER);
+        playSound(SoundEvents.BEACON_DEACTIVATE, 2, .7F);
+        own.cue(Shape.SHATTER, position().add(0, 1.3, 0), position(), 1.6, 0, 0, 16);
+        if (explained) { return; }
+        explained = true;
+        say("falter");
+        for (ServerPlayer player : targets()) { player.displayClientMessage(line("falter_help").withStyle(ChatFormatting.LIGHT_PURPLE), true); }
+    }
+
+    private void calm() {
+        move = null;
+        pace = Vec3.ZERO;
+        rushing = 0;
+        entityData.set(BOOK, -1);
+        pose(Pose.IDLE);
+        rest = getHealth() < getMaxHealth() * .5F ? LATE_REST : REST;
+    }
+
+    /** With nobody left to fight she goes back to where she was, whole again. */
+    private void forget() {
+        for (DuelMagic magic : magics) { magic.hush(); }
+        round.clear();
+        rounds = 0;
+        viewer = null;
+        setHealth(getMaxHealth());
+        if (DuelMagic.flat(position(), home) > 2) { own.blink(this, home); }
+    }
+
+    /** Between moves she floats around her target. Where she cannot get through, she steps out of the air. */
+    private void drift() {
+        face(spot);
+        Vec3 from = position().subtract(spot).multiply(1, 0, 1);
+        from = from.lengthSqr() < .01 ? aim.scale(-1) : from.normalize();
+        Vec3 goal = spot.add(from.yRot(tickCount / 90 % 2 == 0 ? .5F : -.5F).scale(DISTANCE)), off = goal.subtract(home).multiply(1, 0, 1);
+        if (off.length() > ScribeMoves.ARENA) { goal = home.add(off.normalize().scale(ScribeMoves.ARENA)); }
+        Vec3 way = goal.subtract(position()).multiply(1, 0, 1);
+        double gone = Math.hypot(getX() - xo, getZ() - zo);
+        stuck = way.length() > 2 && gone < SPEED * .3 ? stuck + 1 : Math.max(0, stuck - 2);
+        boolean lost = DuelMagic.flat(position(), spot) > TOO_FAR || Math.abs(getY() - spot.y) > 5;
+        if (stuck > STUCK || lost && tickCount % 20 == 0) {
+            stuck = 0;
+            for (float turn : new float[]{0, .8F, -.8F, 1.6F, -1.6F, 3.1F}) { if (own.blink(this, spot.add(from.yRot(turn).scale(DISTANCE)))) { return; } }
+        }
+        pace = way.length() < .3 ? Vec3.ZERO : way.normalize().scale(Math.min(SPEED, way.length() * .2));
+    }
+
+    private void face(Vec3 at) {
+        Vec3 flat = at.subtract(position()).multiply(1, 0, 1);
+        if (flat.lengthSqr() > .01) { aim = flat.normalize(); }
+        holdFacing();
+    }
+
+    private void holdFacing() {
+        float yaw = (float) Math.toDegrees(Mth.atan2(-aim.x, aim.z));
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
+    }
+
+    // ---------- blows ----------
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        // Only what somebody does can hurt her: no lava, falls, walls or lightning from the sky.
+        return super.isInvulnerableTo(source) || !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && source.getEntity() == null;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide() || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) { return super.hurt(source, amount); }
+        if (own == null || defeatTick >= 0 || pose() == Pose.ENTER || amount <= 0 || isInvulnerableTo(source)) { return false; }
+        int foes = (int) targets().stream().filter(this::foe).count();
+        boolean hit = super.hurt(source, amount * HeraldEntity.share(foes) * (exposed() ? EXPOSED : 1));
+        if (hit) { lastBlow = source; }
+        return hit;
+    }
+
+    @Override
+    protected void actuallyHurt(DamageSource source, float amount) {
+        super.actuallyHurt(source, source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) ? amount : Math.min(amount, PHASE_HEALTH * HARDEST_BLOW));
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        if (!(level() instanceof ServerLevel) || own == null || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) { super.die(source); return; }
+        if (defeatTick >= 0) { return; }
+        defeatTick = 0;
+        lastBlow = source;
+        move = null;
+        pace = Vec3.ZERO;
+        rushing = 0;
+        setHealth(1);
+        clearFire();
+        removeAllEffects();
+        own.hush();
+        for (DuelMagic magic : magics) { magic.hush(); }
+        entityData.set(BOOK, -1);
+        pose(Pose.DEFEAT);
+        bar.setProgress(0);
+        say("defeat");
+        playSound(SoundEvents.BEACON_DEACTIVATE, 2, .5F);
+    }
+
+    private void fall() {
+        if (++defeatTick < Pose.DEFEAT.ticks) { return; }
+        // valid() refuses the strokes of whoever has fallen, but a cue is only a picture.
+        own.cue(Shape.SHATTER, position().add(0, 1, 0), position(), 2.8, 0, 0, 24);
+        own.cue(Shape.BLINK, position(), position(), 1, 0, 0, 14);
+        own.sound(SoundEvents.SOUL_ESCAPE.value(), position(), 2, .6F);
+        super.die(lastBlow == null ? damageSources().generic() : lastBlow);
+        remove(RemovalReason.KILLED);
+    }
+
+    // ---------- voice ----------
+
+    private static MutableComponent line(String key) { return Component.translatable("scribe.arcane_grimoires." + key); }
+
+    private void say(String key) {
+        Component speech = Component.empty().append(getTypeName().copy().withStyle(style -> style.withColor(COLOR))).append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
+                .append(line(key).withStyle(ChatFormatting.ITALIC));
+        for (ServerPlayer player : ((ServerLevel) level()).getPlayers(this::near)) { player.sendSystemMessage(speech); }
+    }
+
+    /** Her bar is for those who are in her hall. */
+    private void announce(ServerLevel level) {
+        for (ServerPlayer player : List.copyOf(bar.getPlayers())) { if (!near(player)) { bar.removePlayer(player); } }
+        level.getPlayers(this::near).forEach(bar::addPlayer);
+    }
+
+    // ---------- body ----------
+
+    /** Client: where her books are going, and the ink that comes off her. */
+    private void shown() {
+        Pose pose = pose();
+        float age = actAge(0);
+        for (int i = 0; i < out.length; i++) {
+            outBefore[i] = out[i];
+            out[i] = Mth.clamp(out[i] + (book() == i ? .12F : -.09F), 0, 1);
+        }
+        gatheredBefore = gathered;
+        gathered = Mth.clamp(gathered + (pose == Pose.ENTER && age < BOOKS_OUT ? -1 : pose == Pose.ENTER ? .06F : 1), 0, 1);
+        fallenBefore = fallen;
+        // While she is on her knees they only sink; when she is defeated they end on the floor.
+        float low = pose == Pose.DEFEAT && age > 8 ? 1 : pose == Pose.FALTER && age > 4 && age < RISES ? .45F : 0;
+        fallen += Mth.clamp(low - fallen, -.05F, .07F);
+        int drops = exposed() || pose == Pose.DEFEAT ? 3 : 1;
+        for (int i = 0; i < drops; i++) {
+            if (random.nextInt(3) == 0) { continue; }
+            double angle = random.nextDouble() * Math.TAU, reach = .25 + random.nextDouble() * .35;
+            level().addParticle(random.nextInt(3) == 0 ? GLOW : INK, getX() + Math.cos(angle) * reach, getY() + .3 + random.nextDouble() * 1.6, getZ() + Math.sin(angle) * reach, 0, .04, 0);
+        }
+    }
+
+    private static final DustParticleOptions INK = new DustParticleOptions(new Vector3f(.07F, .03F, .12F), .9F), GLOW = new DustParticleOptions(new Vector3f(.58F, .22F, 1), .7F);
+
+    @Override public void stopSeenByPlayer(ServerPlayer player) { super.stopSeenByPlayer(player); bar.removePlayer(player); }
+    @Override public void remove(RemovalReason reason) { bar.removeAllPlayers(); super.remove(reason); }
+    @Override protected void registerGoals() {}
+    @Override protected void customServerAiStep() {}
+    @Override protected boolean shouldDespawnInPeaceful() { return false; }
+    @Override public boolean removeWhenFarAway(double distance) { return false; }
+    @Override public boolean isPushable() { return false; }
+    @Override protected void doPush(Entity other) {}
+    @Override public void push(double x, double y, double z) {}
+    @Override public boolean isPushedByFluid() { return false; }
+    @Override public boolean canBeLeashed() { return false; }
+    @Override protected boolean canRide(Entity vehicle) { return false; }
+    @Override public boolean canBeAffected(MobEffectInstance effect) { return effect.getEffect().value().isBeneficial(); }
+    @Override public boolean canChangeDimensions(Level from, Level to) { return false; }
+    @Override public boolean isInWall() { return false; }
+    @Override protected void playStepSound(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {}
+    @Override protected SoundEvent getAmbientSound() { return null; }
+    @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.AMETHYST_CLUSTER_HIT; }
+    @Override protected SoundEvent getDeathSound() { return null; }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "body", 4, state -> {
+            Pose pose = pose();
+            // Every clip starts from her rest, and a longer blend would make her late for her own blows.
+            state.getController().transitionLength(pose == Pose.IDLE ? 5 : 1);
+            if (pose == Pose.IDLE) {
+                shownSince = Long.MIN_VALUE;
+                return state.setAndContinue(state.isMoving() ? GLIDE : CLIPS[0]);
+            }
+            long since = entityData.get(SINCE);
+            if (since != shownSince) {
+                shownSince = since;
+                state.getController().forceAnimationReset();
+            }
+            return state.setAndContinue(CLIPS[pose.ordinal()]);
+        }));
+    }
+
+    private static final RawAnimation GLIDE = RawAnimation.begin().thenLoop("glide");
+    private static final RawAnimation[] CLIPS = java.util.Arrays.stream(Pose.values()).map(pose -> pose == Pose.IDLE
+            ? RawAnimation.begin().thenLoop(pose.clip) : RawAnimation.begin().thenPlayAndHold(pose.clip)).toArray(RawAnimation[]::new);
+
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return animations; }
+}

@@ -40,6 +40,7 @@ public final class Duels {
             RELICS.put(guardian, Registry.register(BuiltInRegistries.ITEM, ArcaneGrimoires.id(guardian.relic()), new RelicItem(guardian)));
         }
         HeraldCall.register();
+        ScribeCall.register();
         BeastCall.register();
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> RELICS.values().forEach(entries::accept));
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {

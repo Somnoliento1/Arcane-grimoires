@@ -1,0 +1,68 @@
+package com.arcanegrimoires.duel;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.util.RandomSource;
+
+public final class ScribeChecks {
+    private static final String ASSETS = "/assets/arcane_grimoires/";
+
+    private ScribeChecks() {}
+
+    public static void verify() throws IOException {
+        var names = new HashSet<String>();
+        var books = new HashSet<Guardian>();
+        var random = RandomSource.create(12);
+        for (int number = 1; number <= ScribeMoves.PHASES.size(); number++) {
+            var phase = ScribeMoves.PHASES.get(number - 1);
+            check(phase.books().size() == 3, "three grimoires in phase " + number);
+            phase.books().forEach(book -> check(books.add(book), "no grimoire comes back in another phase: " + book.id));
+            for (var move : phase.moves()) { check(names.add(move.name()) && move.near() < move.far() && move.pose().like == Act.CAST, "sane move: " + move.name()); }
+            for (int book = 0; book < 3; book++) {
+                for (double distance = 0; distance <= 40; distance += .5) {
+                    int from = book;
+                    double at = distance;
+                    check(phase.moves().stream().anyMatch(move -> move.book() == from && at >= move.near() && at <= move.far()), "book " + book + " of phase " + number + " can answer at " + distance + " blocks");
+                }
+            }
+            for (int last = -1, draw = 0; draw < 60; draw++) {
+                var round = phase.round(random, last);
+                check(round.size() == 3 && Set.copyOf(round).equals(Set.of(0, 1, 2)) && round.getFirst() != last, "every grimoire once in each round, never twice in a row");
+                last = round.getLast();
+            }
+            for (String end : List.of("", "_glowmask")) { check(ScribeChecks.class.getResource(ASSETS + "textures/entity/corrupted_scribe_" + number + end + ".png") != null, "texture of phase " + number + end); }
+        }
+
+        var bones = new HashSet<String>();
+        json("geo/corrupted_scribe.geo.json").getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject().getAsJsonArray("bones").forEach(bone -> bones.add(bone.getAsJsonObject().get("name").getAsString()));
+        var clips = json("animations/corrupted_scribe.animation.json").getAsJsonObject("animations");
+        check(clips.has("glide"), "she can move");
+        for (var pose : ScribeMoves.Pose.values()) {
+            var clip = clips.getAsJsonObject(pose.clip);
+            check(clip != null && bones.containsAll(clip.getAsJsonObject("bones").keySet()), "clip of " + pose);
+            check(pose.ticks == 0 || Math.abs(clip.get("animation_length").getAsDouble() * 20 - pose.ticks) < .01, "the clip lasts as long as the pose: " + pose);
+        }
+
+        for (String language : List.of("en_us", "es_ar", "es_es")) {
+            var strings = json("lang/" + language + ".json");
+            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
+            check(strings.has("entity.arcane_grimoires.corrupted_scribe") && strings.has("item.arcane_grimoires.corrupted_scribe_spawn_egg"), "her name in " + language);
+        }
+    }
+
+    private static JsonObject json(String path) throws IOException {
+        var stream = ScribeChecks.class.getResourceAsStream(ASSETS + path);
+        check(stream != null, path);
+        try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) { return JsonParser.parseReader(reader).getAsJsonObject(); }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) { throw new AssertionError(message); }
+    }
+}

@@ -9,6 +9,7 @@ import com.arcanegrimoires.duel.Duelist;
 import com.arcanegrimoires.duel.GuardianEntity;
 import com.arcanegrimoires.duel.BeastEntity;
 import com.arcanegrimoires.duel.HeraldEntity;
+import com.arcanegrimoires.duel.ScribeEntity;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -142,14 +143,16 @@ final class DuelView {
         List<GuardianEntity> guardians = new ArrayList<>();
         List<HeraldEntity> heralds = new ArrayList<>();
         List<BeastEntity> beasts = new ArrayList<>();
+        List<ScribeEntity> scribes = new ArrayList<>();
         List<DuelBoltEntity> bolts = new ArrayList<>();
         for (Entity entity : world.entitiesForRendering()) {
             if (entity instanceof GuardianEntity guardian) { guardians.add(guardian); }
             else if (entity instanceof HeraldEntity herald) { heralds.add(herald); }
             else if (entity instanceof BeastEntity beast) { beasts.add(beast); }
+            else if (entity instanceof ScribeEntity scribe) { scribes.add(scribe); }
             else if (entity instanceof DuelBoltEntity bolt) { bolts.add(bolt); }
         }
-        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && beasts.isEmpty() && bolts.isEmpty()) { return; }
+        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && beasts.isEmpty() && scribes.isEmpty() && bolts.isEmpty()) { return; }
         if (solids == null) {
             solids = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
             inks = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
@@ -172,6 +175,7 @@ final class DuelView {
         for (GuardianEntity guardian : guardians) { ward(guardian, partial); }
         for (HeraldEntity herald : heralds) { herald(herald, partial); }
         for (BeastEntity beast : beasts) { beast(beast, partial); }
+        for (ScribeEntity scribe : scribes) { scribe(scribe, partial); }
         spaces.endBatch();
         solids.endBatch();
         inks.endBatch();
@@ -820,6 +824,13 @@ final class DuelView {
             }
         }
         fence(herald.getId(), DuelCue.RUPTURE, herald.home(), c, age, alive);
+    }
+
+    private static void scribe(ScribeEntity scribe, float partial) {
+        Vec3 feet = scribe.getPosition(partial);
+        if (feet.distanceToSqr(eye) > FAR || scribe.isInvisible()) { return; }
+        ScribeBooks.threads(scribe, partial, ink, light);
+        if (scribe.exposed()) { dizzy(feet.add(0, 1.85, 0), .5, scribe.tickCount + partial); }
     }
 
     private static void beast(BeastEntity beast, float partial) {

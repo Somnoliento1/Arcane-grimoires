@@ -402,6 +402,25 @@ Al vencerlo suelta siempre la página prohibida de Vacío Estelar, la **Guja de 
 
 La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.java` y el cuerno y la guja en `duel/HeraldCall.java`. `scripts/herald_assets.py` genera el modelo, las texturas y las animaciones.
 
+## Escriba corrupta
+
+Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existe solo la primera. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
+
+Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grimorios cada una, de los comunes a los legendarios, y solo lleva alrededor los de la fase en la que está. Cuando usa uno, ese libro sale de la rueda y se abre a su lado.
+
+| Fase | Grimorio | Ataque | Qué hacer |
+| --- | --- | --- | --- |
+| 1 | Llama Ceniza | **Llamarada:** una línea de fuego al frente y después dos en diagonal | Salir al costado y volver al medio |
+| 1 | Llama Ceniza | **Ascuas:** tres brasas caen sobre cada jugador y la última deja fuego | No quedarse quieto |
+| 1 | Vendaval Cortante | **Medialunas:** un giro que empuja y tandas de una, dos y tres cuchillas de viento | Alejarse y pasar entre las cuchillas |
+| 1 | Vendaval Cortante | **Ráfaga:** atraviesa a su objetivo en línea recta | Salir de la línea |
+| 1 | Roca Primordial | **Pilares:** golpea el piso, abre dos filas de pilares y manda una onda | Ponerse entre las filas y saltar la onda |
+| 1 | Roca Primordial | **Cerco:** un anillo de piedra y después el centro | Quedarse adentro y salir enseguida |
+
+En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena: cae de rodillas unos segundos y recibe un 50 % más de daño. Tiene 300 de vida en la primera fase y un solo golpe no le saca más del 15 %. Si no queda nadie peleando, se cura y vuelve a empezar.
+
+La pelea está en `duel/ScribeEntity.java`, los ataques y las fases en `duel/ScribeMoves.java` y los grimorios que la rodean en `client/vfx/ScribeBooks.java`. `scripts/scribe_assets.py` genera el modelo y una textura por fase, cada vez más corrupta, a partir de `scripts/scribe_skin.png`; `blender/scribe.py`, las animaciones.
+
 ## Logros
 
 La pestaña **Arcane Grimoires** de la pantalla de progresos (**L**) aparece al vincular el primer grimorio. Son 27, y cada uno explica dónde está lo que pide. El tronco lleva de un jefe al siguiente:
@@ -435,7 +454,7 @@ src/main/java/com/arcanegrimoires/
   secret/    páginas prohibidas de los jefes, reliquias y novenas técnicas
   advancement/ condiciones propias de los logros
   dungeon/   dungeons de los jefes: generador, portales, peleas y botín
-  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, las diez bestias, sus ataques y sus reliquias
+  duel/      guardianes de los grimorios, el Heraldo de la Ruptura, las diez bestias, la Escriba corrupta, sus ataques y sus reliquias
   client/    bienvenida, códice, acciones, HUD y renderizador del ritual
   client/vfx/ poses, libro flotante, geometría y efectos de cámara
   mixin/     guardado del jugador, bloqueo de movimiento y daño
@@ -462,6 +481,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
+- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo; **Tab** muestra los nombres.
 - `/grimorios bestia salamander` llama a esa bestia delante de vos. `/grimorios bestia salamander aliento` le hace usar ese ataque a la que esté cerca, si está peleando; **Tab** muestra los nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
