@@ -4,6 +4,7 @@ import com.arcanegrimoires.book.Grimoires;
 import com.arcanegrimoires.duel.ScribeEchoEntity;
 import com.arcanegrimoires.duel.ScribeEntity;
 import com.arcanegrimoires.duel.ScribeMoves;
+import com.arcanegrimoires.duel.ScribeTrial;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import java.util.List;
@@ -42,7 +43,7 @@ public final class ScribeBooks {
     }
 
     private static boolean missing(ScribeEntity scribe, int book) {
-        return image != null ? image.kind() - 3 == book : scribe.pose() == ScribeMoves.Pose.UNBOUND && (scribe.apart(book) || scribe.broken(book));
+        return image != null ? image.kind() - 3 == book : ScribeLegends.striking(scribe) || scribe.pose() == ScribeMoves.Pose.UNBOUND && (scribe.apart(book) || scribe.broken(book));
     }
 
     /** One that has broken loose: open, shaking more the less it has left, and it jumps when it casts. */
@@ -82,8 +83,32 @@ public final class ScribeBooks {
                 smooth(Mth.clamp((used - .35) / .65, 0, 1)), Math.max(.12, 1 - 1.4 * fallen), out * (.7 + .3 * Math.sin(age * .5)));
     }
 
+    /** All the grimoires that there are, one over each hour of the dial. They come out of her, and the one that the hand chooses opens. */
+    private static void twelve(ScribeEntity scribe, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        float age = scribe.tickCount + partial, sign = scribe.signAge(partial);
+        double born = scribe.struck() > 0 || scribe.pointed() >= 0 ? 1 : scribe.actAge(partial) / 26;
+        for (int hour = 0; hour < 12; hour++) {
+            double own = smooth(Mth.clamp(born * 1.6 - hour * .05, 0, 1)), angle = ScribeTrial.hourAngle(hour) + (1 - own) * 2.5, away = ScribeTrial.BOOK_AWAY * own;
+            if (own < .02) { continue; }
+            boolean closed = scribe.closed(hour), missed = scribe.missed(hour), now = scribe.pointed() == hour, fresh = scribe.latest() == hour;
+            double opening = now ? smooth(Mth.clamp(sign / 9, 0, 1)) : missed ? 1 : closed && fresh ? 1 - Mth.clamp(sign / 4, 0, 1) : 0, shake = closed && fresh && sign < 12 ? (12 - sign) * 1.6 * Math.sin(sign * 2.2) : missed ? 3 * Math.sin(age * 1.7 + hour) : 0;
+            stack.pushPose();
+            stack.translate(Math.cos(angle) * away, 2.1 + (closed ? -.55 * (fresh ? Mth.clamp(sign / 8, 0, 1) : 1) : .12 * Math.sin(age * .1 + hour)) + Math.sin(Math.PI * own) * 1.6, Math.sin(angle) * away);
+            stack.mulPose(Axis.YP.rotation((float) (Math.PI / 2 - angle)));
+            stack.mulPose(Axis.ZP.rotationDegrees((float) shake));
+            stack.mulPose(Axis.XP.rotationDegrees(closed ? 20 : 8));
+            stack.mulPose(Axis.YP.rotationDegrees((float) (-90 * (1 - opening))));
+            stack.mulPose(Axis.XP.rotationDegrees(180));
+            float size = (float) ((closed ? .8 : now ? 1.25 : 1) * own);
+            stack.scale(size, size, size);
+            ArcaneBookArt.centered(stack, buffers, Grimoires.get(ScribeTrial.TWELVE.get(hour)), (float) opening, (float) Math.sin(age * .35), age + hour * 37, 1, closed ? light : Math.max(light, 0xF000A0), closed ? .1F : 1, now ? 1 : missed ? .8F : .25F);
+            stack.popPose();
+        }
+    }
+
     /** With the feet of the scribe at the origin. */
     public static void render(ScribeEntity scribe, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        if (ScribeLegends.striking(scribe)) { twelve(scribe, partial, stack, buffers, light); return; }
         List<String> books = ScribeMoves.books(scribe.phase());
         float age = scribe.tickCount + partial;
         stack.pushPose();

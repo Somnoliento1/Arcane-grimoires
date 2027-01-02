@@ -60,7 +60,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private static final int REST = 16, LATE_REST = 9, ROUNDS = 2, FORGET_AFTER = 200;
     /** When the books break out, when the next three do, and when she is on her knees. */
     private static final int BOOKS_OUT = 36, NEXT_OUT = 46, KNEELS = 9;
-    private static final BossEvent.BossBarColor[] COLORS = {BossEvent.BossBarColor.PURPLE, BossEvent.BossBarColor.BLUE, BossEvent.BossBarColor.PINK};
+    private static final BossEvent.BossBarColor[] COLORS = {BossEvent.BossBarColor.PURPLE, BossEvent.BossBarColor.BLUE, BossEvent.BossBarColor.PINK, BossEvent.BossBarColor.YELLOW};
     private static final double SPEED = .2, DISTANCE = 6.5, TOO_FAR = 22;
     private static final int STUCK = 30;
     /** Stalking: when the floor has closed over her, and when she comes out of it somewhere else. */
@@ -80,7 +80,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private static final EntityDataAccessor<Integer> SIGN = SynchedEntityData.defineId(ScribeEntity.class, EntityDataSerializers.INT);
 
     private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
-    private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.arcane_grimoires.corrupted_scribe").withStyle(style -> style.withColor(COLOR)),
+    private static final Component NAME = Component.translatable("entity.arcane_grimoires.corrupted_scribe").withStyle(style -> style.withColor(COLOR));
+    private final ServerBossEvent bar = new ServerBossEvent(NAME,
             BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
 
     /** The corruption itself, which has no grimoire, and the magic of the three that she is using. */
@@ -111,7 +112,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public final float[] out = new float[3], outBefore = new float[3];
     public float gathered, gatheredBefore, fallen, fallenBefore;
     private long shownSince = Long.MIN_VALUE;
-    private int shownSign, signedAt, breaking;
+    private int shownSign, signedAt, breaking, previous = -1;
 
     public ScribeEntity(EntityType<? extends ScribeEntity> type, Level level) {
         super(type, level);
@@ -122,6 +123,13 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, PHASE_HEALTH * ScribeMoves.PHASES.size()).add(Attributes.ARMOR, 8).add(Attributes.ARMOR_TOUGHNESS, 2)
                 .add(Attributes.MOVEMENT_SPEED, .3).add(Attributes.FOLLOW_RANGE, 48).add(Attributes.KNOCKBACK_RESISTANCE, 1).add(Attributes.STEP_HEIGHT, 1.25).add(Attributes.ATTACK_DAMAGE, 8);
+    }
+
+    /** The game allows no more than 1024, and her four phases need more. */
+    @Override
+    public double getAttributeValue(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key) {
+        double value = super.getAttributeValue(key);
+        return key == Attributes.MAX_HEALTH && value == 1024 ? Math.max(value, getAttributeBaseValue(key)) : value;
     }
 
     @Override
@@ -153,6 +161,17 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     /** Client: ticks since any of that changed. */
     public float signAge(float partial) { return tickCount - signedAt + partial; }
     void sign(int apart, int broken, int writing) { entityData.set(SIGN, apart | broken << 3 | writing << 6); }
+    /** At midnight the same number is twelve bits of grimoires that are closed, twelve of those that nobody closed, and the hour that the hand points to. */
+    public boolean closed(int hour) { return (entityData.get(SIGN) >> hour & 1) != 0; }
+    public boolean missed(int hour) { return (entityData.get(SIGN) >> hour + 12 & 1) != 0; }
+    public int pointed() { return (entityData.get(SIGN) >> 24 & 15) - 1; }
+    /** Client: the hour before that one. */
+    public int pointedBefore() { return previous; }
+    /** Client: the hour of the last stroke. */
+    public int latest() { return previous; }
+    /** How many times it has already struck. */
+    public int struck() { return Integer.bitCount(entityData.get(SIGN) & 0xFFFFFF); }
+    void hours(int closed, int missed, int pointed) { entityData.set(SIGN, closed | missed << 12 | pointed + 1 << 24); }
     private boolean kneeling() { return pose() == Pose.FALTER || pose() == Pose.FALTER_BRIEF; }
     /** Client: how much of her is under the floor while she goes into her shadow or comes out of it. */
     public float sunk(float partial) {
@@ -249,6 +268,19 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     }
 
     List<Vec3> marks() { return marks; }
+
+    /** What her bar says while a trial counts something; null for her name again. */
+    void banner(Component text) { bar.setName(text == null ? NAME : text); }
+
+    /** The magic of any grimoire, also of those that are not of this phase. */
+    DuelMagic grimoire(String book) { return DuelMagic.of(this, book, this::foe); }
+
+    /** A door in the air that looks somewhere. What goes through it is another matter. */
+    void door(Vec3 at, Vec3 towards, int life) {
+        Vec3 middle = magics[0].ground(at).add(0, 1.5, 0);
+        magics[0].cue(Shape.GATE, middle, towards.subtract(at).multiply(1, 0, 1).normalize(), 1.7, 0, 0, life);
+        magics[0].sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, middle, .9F, 1.5F);
+    }
 
     void crescents(int count, double spread) {
         Vec3 from = position().add(0, 1.35, 0).add(aim.scale(.9)), way = spot.add(0, .9, 0).subtract(from);
@@ -734,7 +766,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
             out[i] = Mth.clamp(out[i] + (book() == i ? .12F : -.09F), 0, 1);
         }
         int sign = entityData.get(SIGN);
-        if (sign != shownSign) { breaking = (sign & ~shownSign) >> 3 & 7; shownSign = sign; signedAt = tickCount; }
+        if (sign != shownSign) { previous = (shownSign >> 24 & 15) - 1; breaking = (sign & ~shownSign) >> 3 & 7; shownSign = sign; signedAt = tickCount; }
         gatheredBefore = gathered;
         gathered = Mth.clamp(gathered + (pose == Pose.STALK && age < SURFACES ? (age < 4 ? 0 : -.12F) : pose == Pose.ENTER && age < BOOKS_OUT ? -1 : pose == Pose.TURN && age <= NEXT_OUT ? (age < 10 ? 0 : -.045F) : pose == Pose.ENTER || pose == Pose.TURN ? .06F : 1), 0, 1);
         fallenBefore = fallen;
@@ -751,6 +783,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
 
     private static final DustParticleOptions INK = new DustParticleOptions(new Vector3f(.07F, .03F, .12F), .9F), GLOW = new DustParticleOptions(new Vector3f(.58F, .22F, 1), .7F);
 
+    /** At midnight the dial is around her, and whoever looks at it may have her behind. */
+    @Override public net.minecraft.world.phys.AABB getBoundingBoxForCulling() { return pose() == Pose.MIDNIGHT || phase() == 4 && struck() > 0 ? getBoundingBox().inflate(10, 4, 10) : super.getBoundingBoxForCulling(); }
     @Override public void stopSeenByPlayer(ServerPlayer player) { super.stopSeenByPlayer(player); bar.removePlayer(player); }
     @Override public void remove(RemovalReason reason) { bar.removeAllPlayers(); super.remove(reason); }
     @Override protected void registerGoals() {}

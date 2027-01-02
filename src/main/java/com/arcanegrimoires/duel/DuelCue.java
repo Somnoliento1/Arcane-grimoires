@@ -29,7 +29,11 @@ public record DuelCue(Shape shape, int caster, int guardian, Vec3 at, Vec3 end, 
         /** Half of a disc of that radius; end looks towards the half that is struck. */ HALF,
         /** An oval door in the air; end is the way it faces. */ GATE,
         /** A crack that has to be closed by standing on it; end.x is its number. */ SEAM,
-        /** The sky goes black over that radius; with inner over 0 it clears up again. */ NIGHT
+        /** The sky goes black over that radius; with inner over 0 it clears up again. */ NIGHT,
+        /** A slice of a dial; end is the way it opens and inner half of its angle. */ WEDGE,
+        /** The face of a clock whose hand waits for inner ticks and goes from the angle end.x to end.y during its delay; end.z over 0 when it runs backwards. */ DIAL,
+        /** A star that bursts over the whole radius. Only what lies behind a rock is spared: end = (first angle, distance, how many), inner = half the width of a shadow. */ NOVA,
+        /** Moons that leave the middle turning: end = (first angle, turn per tick, how many); from inner to radius during its life. */ ORBIT
     }
 
     /** The colours of the Herald come after those of the guardians. */

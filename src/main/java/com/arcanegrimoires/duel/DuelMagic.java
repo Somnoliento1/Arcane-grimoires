@@ -30,6 +30,8 @@ public final class DuelMagic {
     /** Blocks that a wave covers each tick. A jump clears it. */
     static final double WAVE_SPEED = .55;
     private static final double WAVE_HEIGHT = .55, WAVE_DEPTH = 1.1;
+    /** How close one of her moons has to pass. */
+    public static final double MOON = 1.05;
     private static final double HAND_WIDTH = .55, HAND_HEIGHT = 1.0;
     private static final int ZONE_BEAT = 10;
     /** Whoever stands on the dividing line is spared. */
@@ -123,6 +125,67 @@ public final class DuelMagic {
             for (LivingEntity hit : around(spot, radius)) {
                 if (hit.position().subtract(spot).dot(way) > EDGE) { strike(hit, damage, hit.position().subtract(way)); }
             }
+        });
+    }
+
+    /** A slice of a dial. {@code half} is half of its angle. */
+    void wedge(Vec3 at, double angle, double half, double radius, int delay, float damage) {
+        Vec3 spot = ground(at), way = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+        cue(Shape.WEDGE, spot, way, radius, half, delay, 12);
+        after(delay, () -> {
+            sound(landing(), spot.add(way.scale(radius * .5)), 1.3F, 1.2F);
+            for (LivingEntity hit : around(spot, radius)) {
+                Vec3 off = hit.position().subtract(spot).multiply(1, 0, 1);
+                if (off.length() < .3 || off.normalize().dot(way) > Math.cos(half)) { strike(hit, damage, spot); }
+            }
+        });
+    }
+
+    /** Where a rock that hides from a star stands. */
+    public static Vec3 shelter(Vec3 middle, double first, double away, int count, int which) {
+        double angle = first + Math.TAU * which / count;
+        return middle.add(Math.cos(angle) * away, 0, Math.sin(angle) * away);
+    }
+
+    /** Whether a rock stands between the middle and a point, no wider than its shadow. */
+    public static boolean sheltered(Vec3 middle, double first, double away, int count, double half, Vec3 at) {
+        double x = at.x - middle.x, z = at.z - middle.z;
+        for (int i = 0; i < count; i++) {
+            double angle = first + Math.TAU * i / count, along = x * Math.cos(angle) + z * Math.sin(angle), across = Math.abs(z * Math.cos(angle) - x * Math.sin(angle));
+            if (along > away && across <= half) { return true; }
+        }
+        return false;
+    }
+
+    /** A star that bursts over everything except what is behind the rocks around it. */
+    void nova(Vec3 at, double radius, double first, double away, int count, double half, int delay, float damage) {
+        Vec3 spot = ground(at);
+        cue(Shape.NOVA, spot, new Vec3(first, away, count), radius, half, delay, 26);
+        after(delay, () -> {
+            boom(spot, radius);
+            sound(SoundEvents.GENERIC_EXPLODE.value(), spot, 3, .6F);
+            for (LivingEntity hit : around(spot, radius)) { if (!sheltered(spot, first, away, count, half, hit.position())) { strike(hit, damage, spot); } }
+        });
+    }
+
+    /** How far from the middle the moons of an orbit are, from 0 to 1 of its life. */
+    public static double orbit(double inner, double reach, double part) { return inner + (reach - inner) * part; }
+
+    /** Moons that turn around a point, further and further away. */
+    void orbits(Vec3 at, double inner, double reach, int count, double first, double turn, int delay, int life, float damage) {
+        Vec3 spot = ground(at);
+        cue(Shape.ORBIT, spot, new Vec3(first, turn, count), reach, inner, delay, life);
+        run(delay + life, age -> {
+            if (age < delay) { return true; }
+            double away = orbit(inner, reach, (age - delay) / (double) life);
+            for (LivingEntity hit : around(spot, reach + 1)) {
+                if (hit.getY() > spot.y + 2) { continue; }
+                for (int moon = 0; moon < count; moon++) {
+                    double angle = first + turn * (age - delay) + Math.TAU * moon / count;
+                    if (flat(hit.position(), spot.add(Math.cos(angle) * away, 0, Math.sin(angle) * away)) < MOON + hit.getBbWidth() * .4) { strike(hit, damage, spot); break; }
+                }
+            }
+            return true;
         });
     }
 
@@ -234,7 +297,7 @@ public final class DuelMagic {
     int ink() { return steel ? DuelCue.STEEL : style == null ? DuelCue.RUPTURE : style.ordinal(); }
 
     void cue(Shape shape, Vec3 at, Vec3 end, double radius, double inner, int delay, int life) {
-        if (caster instanceof ScribeEntity) { life += switch (shape) { case CIRCLE, LINE, DONUT, HALF -> DuelCue.LINGER; default -> 0; }; }
+        if (caster instanceof ScribeEntity) { life += switch (shape) { case CIRCLE, LINE, DONUT, HALF, WEDGE -> DuelCue.LINGER; default -> 0; }; }
         new DuelCue(shape, caster.getId(), ink(), at, end, (float) radius, (float) inner, delay, life).send(level);
     }
 

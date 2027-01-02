@@ -168,7 +168,7 @@ final class DuelView {
         return mark.seen && (caster == null || caster instanceof Duelist duelist && duelist.act() == Act.DEFEAT);
     }
 
-    private static boolean lingers(Shape shape) { return shape == Shape.CIRCLE || shape == Shape.LINE || shape == Shape.DONUT || shape == Shape.HALF; }
+    private static boolean lingers(Shape shape) { return shape == Shape.CIRCLE || shape == Shape.LINE || shape == Shape.DONUT || shape == Shape.HALF || shape == Shape.WEDGE; }
 
     /** Degrees that the camera moves with the blows of the scribe. */
     public static Vec3 shake(Entity viewer, float partial) {
@@ -177,7 +177,7 @@ final class DuelView {
     }
 
     private static void select(ClientLevel level) {
-        if (world != level) { MARKS.clear(); circles.clear(); THORNS.clear(); world = level; tick = 0; }
+        if (world != level) { MARKS.clear(); circles.clear(); ScribeLegends.forget(); THORNS.clear(); world = level; tick = 0; }
     }
 
     private static void render(WorldRenderContext context) {
@@ -265,7 +265,11 @@ final class DuelView {
             case HALF -> { if (since < 0) { warnHalf(mark, full, age); } else if (mark.steel) { cut(mark, since, t); } else { half(mark, since, t); } }
             case GATE -> gate(mark, since, cue.life() - since);
             case SEAM -> seam(mark, since, cue.life() - since);
-            case NIGHT -> ScribeStrokes.night(mark, age);
+            case NIGHT -> { if (mark.style == Guardian.EON) { ScribeLegends.night(mark, age); } else { ScribeStrokes.night(mark, age); } }
+            case WEDGE -> { if (since < 0) { ScribeLegends.warnWedge(mark, full, age); } else { ScribeLegends.wedge(mark, since); } }
+            case DIAL -> ScribeLegends.dial(mark, age);
+            case NOVA -> ScribeLegends.nova(mark, age, since, full);
+            case ORBIT -> ScribeLegends.orbit(mark, since, full);
         }
     }
 
@@ -318,6 +322,12 @@ final class DuelView {
     private static void omen(Mark mark, double left) {
         double radius = mark.cue.radius();
         if (mark.scribe && mark.style == Guardian.IGNAR) { if (radius < 3.5) { ScribeStrokes.meteor(mark, left); } return; }
+        if (mark.scribe && mark.style == Guardian.ASTRAEL) { ScribeLegends.fallen(mark, left); return; }
+        if (mark.scribe && mark.style == Guardian.MAGNA) {
+            if (radius > 4) { ScribeLegends.planet(mark, left); return; }
+            // Around her own feet only the weight falls.
+            if (world.getEntity(mark.cue.caster()) instanceof ScribeEntity scribe && scribe.distanceToSqr(mark.cue.at()) < 4) { return; }
+        }
         if (mark.steel) {
             double born = 1 - Math.max(0, left - 8) / 12, high = 3.4 + .25 * Math.sin(left * .4) + Math.max(0, 3 - left) * .7;
             greatsword(mark, left < 3 ? high * left / 3 : high, (float) Math.clamp(born, 0, 1), (float) Math.clamp(born, 0, 1));
@@ -922,6 +932,7 @@ final class DuelView {
         if (scribe.exposed()) { dizzy(feet.add(0, 1.85, 0), .5, scribe.tickCount + partial); }
         ScribeSword.render(scribe, partial, eye, solid, ink, light);
         if (scribe.pose() == ScribeMoves.Pose.ECLIPSE) { sun(feet.add(0, 5.3, 0), scribe.actAge(partial)); }
+        if (ScribeLegends.striking(scribe)) { ScribeLegends.midnight(scribe, feet, partial); }
         if (scribe.pose() == ScribeMoves.Pose.UNBOUND) { ScribeStrokes.shell(scribe, feet, partial); }
         if (ScribeStrokes.sealing(scribe)) { ScribeStrokes.seal(scribe, feet, partial); }
         if (scribe.pose() == ScribeMoves.Pose.STALK) { puddle(feet, scribe.actAge(partial)); }
@@ -1357,7 +1368,7 @@ final class DuelView {
         for (int i = 0; i < 4; i++) { ink.ring(at, EAST, tilt, radius * (1.5 + i * .28), age * (.12 - i * .02), 30, .13 - i * .02, i % 2 == 0 ? c.light : c.main, alpha * (.9F - i * .17F)); }
     }
 
-    private static void gear(Vec3 at, Vec3 u, Vec3 v, double radius, double turn, Ink c, float alpha) {
+    static void gear(Vec3 at, Vec3 u, Vec3 v, double radius, double turn, Ink c, float alpha) {
         if (radius < .04) { return; }
         ink.ring(at, u, v, radius * .8, turn, 16, radius * .34, c.main, alpha);
         ink.ring(at, u, v, radius * .62, turn, 16, radius * .08, c.dark, alpha);

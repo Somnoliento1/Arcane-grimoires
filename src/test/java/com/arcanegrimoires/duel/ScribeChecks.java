@@ -38,7 +38,7 @@ public final class ScribeChecks {
                 last = round.getLast();
             }
             var price = phase.price();
-            check((price == null) == (number == 3), "nothing stops her with the epic grimoires, and only with them: phase " + number);
+            check((price == null) == (number >= 3), "nothing stops her from the epic grimoires on: phase " + number);
             check(price == null || price.pose().like == Act.STAGGER && price.rises() > 9 && price.rises() < price.pose().ticks && price.exposed() > 1, "she pays in phase " + number);
             if (number == 2) {
                 var before = ScribeMoves.PHASES.getFirst().price();
@@ -73,11 +73,27 @@ public final class ScribeChecks {
 
         check(ScribeTrial.NAMES.size() == ScribeMoves.PHASES.size() && ScribeTrial.NAMES.stream().distinct().count() == ScribeTrial.NAMES.size(), "one trial for each phase");
 
+        check(ScribeTrial.TWELVE.size() == 12 && Set.copyOf(ScribeTrial.TWELVE).size() == 12, "a grimoire for each hour");
+        for (int draw = 0; draw < 200; draw++) {
+            var hours = ScribeTrial.hours(random);
+            check(hours.size() == 12 && Set.copyOf(hours).size() == 12, "the hand points to every hour once");
+            for (int i = 1; i < 12; i++) {
+                int gap = Math.floorMod(hours.get(i) - hours.get(i - 1), 12);
+                double way = 2 * ScribeTrial.HOUR_AWAY * Math.sin(Math.PI * Math.min(gap, 12 - gap) / 12) - ScribeTrial.HOUR_WIDE;
+                check(way / .28 + 7 < ScribeTrial.interval(i), "whoever runs gets to hour " + i + " in time");
+            }
+        }
+        // Behind a rock one is safe from the star, and beside it or in front of it one is not.
+        var middle = new net.minecraft.world.phys.Vec3(3, 0, 5);
+        var rock = DuelMagic.shelter(middle, .7, 6, 3, 1);
+        var way = rock.subtract(middle).normalize();
+        check(DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.add(way.scale(2))) && !DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.subtract(way.scale(2))) && !DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.add(way.scale(2)).add(-way.z * 2, 0, way.x * 2)), "the shadow of a rock");
+
         for (String language : List.of("en_us", "es_ar", "es_es")) {
             var strings = json("lang/" + language + ".json");
-            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
+            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "midnight_count", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
             for (int phase = 2; phase <= ScribeMoves.PHASES.size(); phase++) { check(strings.has("scribe.arcane_grimoires.phase_" + phase), "line of phase " + phase + " in " + language); }
-            for (String trial : List.of("loose", "sign", "images")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
+            for (String trial : List.of("loose", "sign", "images", "midnight")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
             check(strings.has("entity.arcane_grimoires.scribe_echo") && strings.has("entity.arcane_grimoires.corrupted_scribe") && strings.has("item.arcane_grimoires.corrupted_scribe_spawn_egg"), "her name in " + language);
         }
     }

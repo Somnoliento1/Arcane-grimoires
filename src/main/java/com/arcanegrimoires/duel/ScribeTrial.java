@@ -14,17 +14,20 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * What happens once in each phase, when half of it is left: the rest of the fight stops until whoever fights her finds the
- * way out. What is at stake is the same in the three of them: to do it well hurts her, and to do it badly has a price.
+ * way out. What is at stake is the same in all of them: to do it well hurts her, and to do it badly has a price.
  */
 public abstract class ScribeTrial {
     /** In the order of the phases. */
-    static final List<String> NAMES = List.of("sueltos", "sello", "espejos");
+    static final List<String> NAMES = List.of("sueltos", "sello", "espejos", "medianoche");
 
     final ScribeEntity self;
     int tick;
@@ -33,7 +36,7 @@ public abstract class ScribeTrial {
     ScribeTrial(ScribeEntity self) { this.self = self; }
 
     static ScribeTrial of(ScribeEntity self, int phase) {
-        return switch (phase) { case 1 -> new Loose(self); case 2 -> new Sign(self); default -> new Images(self); };
+        return switch (phase) { case 1 -> new Loose(self); case 2 -> new Sign(self); case 3 -> new Images(self); default -> new Midnight(self); };
     }
 
     abstract Pose pose();
@@ -369,6 +372,142 @@ public abstract class ScribeTrial {
             for (var image : images) { self.with(2).shatter(image.position().add(0, 1.2, 0), 1.6); image.discard(); }
             images.clear();
             if (middle != null) { self.own().cue(Shape.NIGHT, self.own().ground(middle), middle, NIGHT, 1, 0, 24); }
+        }
+    }
+
+    // ---------- the legendary ones ----------
+
+    /** Every grimoire that there is, in the order in which she read them: one for each hour. */
+    public static final List<String> TWELVE = ScribeMoves.PHASES.stream().flatMap(phase -> phase.books().stream()).toList();
+    /** How far from the middle of the dial the hours are, and how wide the place is where one closes them. */
+    public static final double HOUR_AWAY = 6.5, HOUR_WIDE = 1.65;
+    /** They float past the place of their hour, so that whoever stands there still sees the hand. */
+    public static final double BOOK_AWAY = HOUR_AWAY + 2.9;
+    /** When the hand moves for the first time, and how many grimoires have to be closed. */
+    static final int FIRST_HOUR = 34, ENOUGH = 8;
+
+    /** Which way an hour is: twelve is to the north. */
+    public static double hourAngle(int hour) { return -Math.PI / 2 + Math.TAU * hour / 12; }
+    /** How long there is between one stroke of the bell and the next. */
+    public static int interval(int struck) { return Math.max(28, 40 - struck * 2); }
+    /** How many hours the hand may jump over: fewer when there is less time. */
+    static int leap(int struck) { return struck < 3 ? 3 : 2; }
+
+    /** The twelve hours in an order that whoever runs can follow. */
+    static List<Integer> hours(RandomSource random) {
+        var order = new ArrayList<Integer>();
+        order.add(random.nextInt(12));
+        follow(order, random);
+        return order;
+    }
+
+    private static boolean follow(List<Integer> order, RandomSource random) {
+        if (order.size() == 12) { return true; }
+        var next = new ArrayList<Integer>();
+        for (int way = -leap(order.size()); way <= leap(order.size()); way++) {
+            int hour = Math.floorMod(order.getLast() + way, 12);
+            if (!order.contains(hour) && !next.contains(hour)) { next.add(hour); }
+        }
+        Collections.shuffle(next, new java.util.Random(random.nextLong()));
+        for (int hour : next) {
+            order.add(hour);
+            if (follow(order, random)) { return true; }
+            order.removeLast();
+        }
+        return false;
+    }
+
+    /** The clock strikes twelve, and at each stroke one of the twelve grimoires opens. Whoever stands on it when the bell sounds closes it. */
+    static final class Midnight extends ScribeTrial {
+        private static final int ALL = 26;
+        private final DuelMagic[] magics = new DuelMagic[12];
+        private List<Integer> order;
+        private Vec3 middle;
+        private int closed, missed, next = -1, lastly = -1;
+
+        Midnight(ScribeEntity self) { super(self); }
+
+        @Override Pose pose() { return Pose.MIDNIGHT; }
+        @Override String name() { return "midnight"; }
+
+        private Vec3 place(int hour) { return around(middle, HOUR_AWAY, hourAngle(hour)); }
+
+        @Override
+        void step(List<ServerPlayer> foes) {
+            if (tick == 0) {
+                order = hours(self.getRandom());
+                middle = self.inside(self.position(), HOUR_AWAY + 3);
+                for (int i = 0; i < 12; i++) { magics[i] = self.grimoire(TWELVE.get(i)); }
+                self.hours(0, 0, -1);
+                self.own().blink(self, middle);
+                middle = self.position();
+                self.with(1).cue(Shape.NIGHT, self.own().ground(middle), middle, 15, 0, 24, FIRST_HOUR + 12 * 40 + 80);
+                self.own().sound(SoundEvents.BELL_RESONATE, middle, 3, .5F);
+                self.banner(Component.translatable("scribe.arcane_grimoires.midnight_help").withStyle(ChatFormatting.GOLD));
+            }
+            self.regard(closest(foes, middle).position());
+            if (tick < FIRST_HOUR) { return; }
+            if (lastly >= 0) { if (tick - lastly == ALL + 20) { lost(); } return; }
+            if (tick == FIRST_HOUR) { point(); return; }
+            int left = next - tick;
+            if (left > 0) {
+                if (left % 8 == 0) { self.own().sound(SoundEvents.NOTE_BLOCK_HAT.value(), middle, 1.6F, left <= 8 ? 1.6F : 1.1F); }
+                return;
+            }
+            strike(foes);
+            int struck = Integer.bitCount(closed | missed);
+            self.banner(Component.translatable("scribe.arcane_grimoires.midnight_count", struck, Integer.bitCount(closed)).withStyle(ChatFormatting.GOLD));
+            if (struck < 12) { point(); return; }
+            self.hours(closed, missed, -1);
+            if (Integer.bitCount(closed) >= ENOUGH) { self.wound(40); won(); } else { together(foes); }
+        }
+
+        /** The hand goes to the next one. */
+        private void point() {
+            int struck = Integer.bitCount(closed | missed);
+            self.hours(closed, missed, order.get(struck));
+            next = tick + interval(struck);
+            Vec3 at = place(order.get(struck));
+            self.own().sound(SoundEvents.BOOK_PAGE_TURN, at, 2, 1.1F);
+        }
+
+        private void strike(List<ServerPlayer> foes) {
+            int hour = order.get(Integer.bitCount(closed | missed));
+            Vec3 at = magics[hour].ground(place(hour));
+            self.own().sound(SoundEvents.BELL_BLOCK, middle, 3, .55F);
+            if (foes.stream().anyMatch(foe -> DuelMagic.flat(foe.position(), at) <= HOUR_WIDE + .35 && Math.abs(foe.getY() - at.y) < 2.5)) {
+                closed |= 1 << hour;
+                magics[hour].shatter(around(middle, BOOK_AWAY, hourAngle(hour)).add(0, 2.1, 0), 1.5);
+                self.own().sound(SoundEvents.PLAYER_LEVELUP, at, .8F, 1.5F);
+                return;
+            }
+            missed |= 1 << hour;
+            magics[hour].sound(magics[hour].voice(), at, 1.5F, 1);
+            for (ServerPlayer foe : foes) {
+                Vec3 to = foe.position(), way = to.subtract(at).multiply(1, 0, 1);
+                if (hour % 3 == 1) { magics[hour].line(at, at.add(way.lengthSqr() < .1 ? around(Vec3.ZERO, 12, 0) : way.normalize().scale(Math.max(12, way.length() + 4))), .95, 20, 8); }
+                else { magics[hour].circle(to, 2.2, 20, 8); }
+            }
+        }
+
+        /** Too many are still open, and all of them cast through the middle of the dial. */
+        private void together(List<ServerPlayer> foes) {
+            lastly = tick;
+            self.gesture(Pose.TIDE);
+            self.own().sound(SoundEvents.END_PORTAL_SPAWN, middle, 1, 1.2F);
+            for (int hour = 0; hour < 12; hour++) { if ((missed >> hour & 1) != 0) { magics[hour].line(place(hour), middle.subtract(place(hour).subtract(middle).scale(1.9)), .85, ALL, 12); } }
+            self.own().circle(middle, 2.6, ALL, 10);
+        }
+
+        @Override
+        void close() {
+            super.close();
+            self.banner(null);
+            for (DuelMagic magic : magics) { if (magic != null) { magic.hush(); } }
+            if (middle == null) { return; }
+            for (int hour = 0; hour < 12; hour++) { if ((closed >> hour & 1) == 0) { magics[hour].shatter(around(middle, BOOK_AWAY, hourAngle(hour)).add(0, 2.1, 0), 1.2); } }
+            self.hours(0, 0, -1);
+            self.with(1).cue(Shape.NIGHT, self.own().ground(middle), middle, 15, 1, 0, 24);
         }
     }
 }

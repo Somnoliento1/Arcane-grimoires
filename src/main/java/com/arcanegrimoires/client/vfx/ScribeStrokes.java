@@ -68,10 +68,11 @@ final class ScribeStrokes {
     private static int[] figure(Mark mark) {
         if (mark.steel) { return new int[]{4, 1}; }
         if (mark.style == null) { return new int[]{6, 2}; }
-        return switch (mark.style) { case IGNAR -> new int[]{3, 1}; case CEFIRA -> new int[]{5, 2}; case TECTUS -> new int[]{4, 1}; case NEREA -> new int[]{7, 3}; case VOLKAR -> new int[]{7, 2}; case HIELA -> new int[]{6, 2}; default -> new int[]{9, 4}; };
+        return switch (mark.style) { case IGNAR -> new int[]{3, 1}; case CEFIRA -> new int[]{5, 2}; case TECTUS -> new int[]{4, 1}; case NEREA -> new int[]{7, 3}; case VOLKAR -> new int[]{7, 2}; case HIELA -> new int[]{6, 2}; case ASTRAEL -> new int[]{5, 2}; case EON -> new int[]{12, 5}; case MAGNA -> new int[]{8, 3}; default -> new int[]{9, 4}; };
     }
 
     static void writeRing(Mark mark, double inner, double full, double age) {
+        if (mark.style == Guardian.EON) { ScribeLegends.watch(mark, full, age); return; }
         double outer = mark.cue.radius(), written = Math.min(1, full * 1.45), first = mark.seed * .7;
         float open = (float) Math.min(1, age / 3), urge = (float) smooth((full - .7) / .3);
         int count = Math.clamp((int) (outer * 4.6), 9, 46);
@@ -267,6 +268,9 @@ final class ScribeStrokes {
             }
             case VOLKAR -> shock(at.add(0, .05, 0), radius * 1.3, since, .9, mark.ink.main(), mark.ink.light());
             case HIELA -> { shock(at.add(0, .05, 0), radius * 1.3, since, 1.3, mark.ink.main(), WHITE); mist(mark, 0, radius, since); }
+            case ASTRAEL -> shock(at.add(0, .05, 0), radius * 1.6, since, 1.6, mark.ink.main(), mark.ink.light());
+            case EON -> { scar(mark, 0, radius, since, t); shock(at.add(0, .05, 0), radius * 1.3, since, .9, 0xE6A82C, 0xFFF0B0); ScribeLegends.chime(mark, since); return true; }
+            case MAGNA -> { scar(mark, 0, radius, since, t); shock(at.add(0, .05, 0), radius * 1.5, since, radius > 4 ? 3.2 : 1.2, mark.ink.main(), mark.ink.light()); ScribeLegends.impact(mark, since); return true; }
             default -> shock(at.add(0, .05, 0), radius * 1.25, since, 1, 0x1C0C30, mark.ink.main());
         }
         return false;
@@ -441,6 +445,7 @@ final class ScribeStrokes {
             }
             case HIELA -> { mist(mark, from, axis, across, length, half, since); frost(mark, from, axis, across, length, half, after); }
             case UMBRA -> { for (int i = -1; i <= 1; i++) { slash(mark, from.add(across.scale(i * half * .55)), axis, across, length, half * .2, after); } }
+            case ASTRAEL -> { slash(mark, from, axis, across, length, half * .2, after); ScribeLegends.beam(mark, since); return true; }
             default -> {}
         }
         return false;
@@ -642,7 +647,7 @@ final class ScribeStrokes {
         DuelCue cue = mark.cue;
         Vec3 from = cue.at(), way = cue.end().subtract(from).multiply(1, 0, 1);
         boolean line = cue.shape() == Shape.LINE;
-        if (!line && cue.shape() != Shape.CIRCLE && cue.shape() != Shape.DONUT && cue.shape() != Shape.HALF) { return; }
+        if (!line && cue.shape() != Shape.CIRCLE && cue.shape() != Shape.DONUT && cue.shape() != Shape.HALF && cue.shape() != Shape.WEDGE) { return; }
         double length = way.length(), radius = cue.radius();
         int count = Math.clamp((int) (line ? length * (1 + radius) * 1.2 : radius * radius * 2.4), 10, 54);
         Vec3 across = line ? new Vec3(-way.z / length, 0, way.x / length) : Vec3.ZERO;
@@ -653,6 +658,7 @@ final class ScribeStrokes {
                 double reach = Math.sqrt(Mth.lerp(noise(mark.seed + i), cue.inner() * cue.inner(), radius * radius)), angle = noise(mark.seed + i * 7) * TURN;
                 at = from.add(Math.cos(angle) * reach, 0, Math.sin(angle) * reach);
                 if (cue.shape() == Shape.HALF && at.subtract(from).dot(cue.end()) < 0) { continue; }
+                if (cue.shape() == Shape.WEDGE) { angle = Math.atan2(cue.end().z, cue.end().x) + cue.inner() * signed(mark.seed + i * 7); reach = radius * Math.sqrt(noise(mark.seed + i)); at = from.add(Math.cos(angle) * reach, 0, Math.sin(angle) * reach); }
             }
             at = mark.lay(at, .1);
             Vec3 out = at.subtract(from).multiply(1, 0, 1).normalize();
@@ -675,6 +681,9 @@ final class ScribeStrokes {
             case SYLVARA -> i % 2 == 0 ? new BlockParticleOption(ParticleTypes.BLOCK, Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState()) : ParticleTypes.CHERRY_LEAVES;
             case HIELA -> i % 4 == 0 ? new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLUE_ICE.defaultBlockState()) : ParticleTypes.SNOWFLAKE;
             case UMBRA -> i % 3 == 0 ? ParticleTypes.SCULK_SOUL : DARK;
+            case ASTRAEL -> i % 3 == 0 ? ParticleTypes.WITCH : ParticleTypes.REVERSE_PORTAL;
+            case EON -> i % 2 == 0 ? ParticleTypes.WAX_ON : ParticleTypes.ELECTRIC_SPARK;
+            case MAGNA -> i % 3 == 0 ? ParticleTypes.CAMPFIRE_COSY_SMOKE : ParticleTypes.WITCH;
             default -> null;
         };
     }
@@ -713,7 +722,7 @@ final class ScribeStrokes {
     private static double weight(Mark mark) {
         if (mark.steel) { return .9; }
         if (mark.style == null) { return .8; }
-        return switch (mark.style) { case TECTUS -> 1.5; case IGNAR, VOLKAR -> 1.1; case NEREA -> 1; case CEFIRA -> .55; default -> .75; };
+        return switch (mark.style) { case TECTUS, MAGNA -> 1.5; case IGNAR, VOLKAR, ASTRAEL -> 1.1; case NEREA -> 1; case CEFIRA -> .55; default -> .75; };
     }
 
     /** Degrees that the head of whoever is close moves when something lands. */
@@ -723,7 +732,7 @@ final class ScribeStrokes {
             DuelCue cue = mark.cue;
             double since = tick - mark.start + partial - cue.delay();
             if (!mark.scribe || since < 0 || since > 9) { continue; }
-            switch (cue.shape()) { case CIRCLE, LINE, DONUT, HALF, SHATTER, WAVE -> {} default -> { continue; } }
+            switch (cue.shape()) { case CIRCLE, LINE, DONUT, HALF, SHATTER, WAVE, WEDGE, NOVA -> {} default -> { continue; } }
             double away = Math.max(0, viewer.distanceTo(cue.shape() == Shape.LINE ? cue.at().lerp(cue.end(), .5) : cue.at()) - cue.radius());
             double power = weight(mark) * Math.min(1.5, .55 + cue.radius() * .12) * Mth.square(1 - since / 9) * Math.max(0, 1 - away / 15);
             total = total.add(Math.sin(since * 3.1 + mark.seed) * power, Math.cos(since * 2.7 + mark.seed) * power, 0);
@@ -873,6 +882,7 @@ final class ScribeStrokes {
                     p[i] = middle.add(Math.cos(high) * Math.cos(turn) * radius, Math.sin(high) * radius * .8, Math.cos(high) * Math.sin(turn) * radius);
                     deep[i] = (.80F + .12F * (float) Math.sin(turn * 3 + high * 4 + age * .05)) * open;
                 }
+                if (p[0].subtract(middle).dot(eye.subtract(p[0])) > 0) { continue; }
                 ink.shaded(p[0], INK, deep[0], p[1], INK, deep[1], p[2], 0x160828, deep[2], p[3], 0x160828, deep[3]);
             }
         }

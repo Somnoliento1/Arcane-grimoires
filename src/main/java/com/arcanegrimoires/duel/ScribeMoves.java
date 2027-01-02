@@ -17,7 +17,8 @@ public final class ScribeMoves {
         PILLARS(56, Act.CAST), CAGE(54, Act.CAST), FALTER(84, Act.STAGGER), DEFEAT(80, Act.DEFEAT),
         TURN(88, Act.STAGGER), TIDE(62, Act.CAST), WHIRL(60, Act.CAST), STORM(68, Act.CAST), STEPS(58, Act.CAST), BRAMBLES(50, Act.CAST), THORNS(54, Act.CAST), FALTER_BRIEF(54, Act.STAGGER),
         GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST),
-        UNBOUND(24, Act.CAST, true), SEAL(26, Act.CAST, true), IMAGES(24, Act.CAST, true);
+        UNBOUND(24, Act.CAST, true), SEAL(26, Act.CAST, true), IMAGES(24, Act.CAST, true),
+        GATES(76, Act.CAST), NOVA(100, Act.CAST), HOURS(106, Act.CAST), TRACES(92, Act.CAST), ORBITS(92, Act.CAST), PLANET(96, Act.CAST), MIDNIGHT(30, Act.CAST, true);
 
         public final int ticks;
         public final Act like;
@@ -257,8 +258,85 @@ public final class ScribeMoves {
                 if (t == 3 + 24 + TURNS) { s.with(2).hands(s.position(), 15, 4, s.turn + s.gap * SHADOW_SPEED * TURNS, -s.gap * SHADOW_SPEED * 1.15, 8, TURNS - 4, 8); }
             })));
 
-    /** The phases that exist. What comes after the epic grimoires is added here. */
-    static final List<Phase> PHASES = List.of(COMMON, RARE, EPIC);
+    /** The points of the star that her beam draws, and the three rocks that hide from hers. */
+    private static final int POINTS = 5, ROCKS = 3;
+    private static final int SLICES = 6, STEPS = 9;
+
+    /** Where each of them is now, without those that are already inside the place of another. */
+    private static List<Vec3> places(ScribeEntity s, double apart) {
+        var places = new ArrayList<Vec3>();
+        for (var foe : s.targets()) { if (places.stream().allMatch(other -> DuelMagic.flat(other, foe.position()) >= apart)) { places.add(foe.position()); } }
+        return places;
+    }
+
+    /** One turn of the clock: the slices of the dial fall one after another, or the other way round when time runs back. */
+    private static void dial(ScribeEntity s, boolean back, int delay, int beat) {
+        double slice = Math.TAU / SLICES, last = s.turn + s.gap * slice * (SLICES - 1);
+        for (Vec3 at : s.marks()) {
+            s.with(1).cue(DuelCue.Shape.DIAL, s.with(1).ground(at), new Vec3(back ? last : s.turn, back ? s.turn : last, back ? 1 : 0), 9, delay, beat * (SLICES - 1), delay + 12);
+            for (int i = 0; i < SLICES; i++) { s.with(1).wedge(at, s.turn + s.gap * slice * (back ? SLICES - 1 - i : i), slice / 2, 9, delay + beat * i, 10); }
+        }
+    }
+
+    private static final Phase LEGENDARY = new Phase(List.of(Guardian.ASTRAEL.book, Guardian.EON.book, Guardian.MAGNA.book), null, List.of(
+            // Five doors around each of them. Her beam goes in through one and comes out of another until it has drawn a star; then all of them look inside.
+            new Move("portales", Pose.GATES, 0, 0, 40, 6, (s, t) -> {
+                if (t == 3) {
+                    s.marks().clear();
+                    s.marks().addAll(places(s, 7));
+                    s.turn = s.getRandom().nextDouble() * Math.TAU;
+                    for (Vec3 at : s.marks()) { for (int i = 0; i < POINTS; i++) { s.door(ScribeTrial.around(at, 7.5, s.turn + Math.TAU * i / POINTS), at, 64); } }
+                }
+                for (Vec3 at : t == 4 || t == 40 ? s.marks() : List.<Vec3>of()) {
+                    for (int i = 0; i < POINTS; i++) {
+                        Vec3 from = ScribeTrial.around(at, 7.5, s.turn + Math.TAU * (t == 4 ? i * 2 : i) / POINTS);
+                        if (t == 4) { s.with(0).line(from, ScribeTrial.around(at, 7.5, s.turn + Math.TAU * (i * 2 + 2) / POINTS), .8, 16 + i * 5, 11); }
+                        else { s.with(0).line(from, at.add(at.subtract(from).scale(.12)), .8, 20, 13); }
+                    }
+                }
+            }),
+            // Three rocks fall from the sky, and then the star over her bursts: only their shadows are safe.
+            new Move("nova", Pose.NOVA, 0, 0, 40, 99, (s, t) -> {
+                if (t == 2) {
+                    s.turn = s.getRandom().nextDouble() * Math.TAU;
+                    for (int i = 0; i < ROCKS; i++) { s.with(0).circle(DuelMagic.shelter(s.position(), s.turn, 6, ROCKS, i), 1.7, 20, 9); }
+                }
+                if (t == 22) { s.with(0).nova(s.position(), 24, s.turn, 6, ROCKS, 1.5, 48, 18); }
+            }),
+            // The dial falls slice by slice. When it has gone all the way round, time runs back.
+            new Move("horas", Pose.HOURS, 1, 0, 40, 99, (s, t) -> {
+                if (t == 3) {
+                    s.marks().clear();
+                    s.marks().addAll(places(s, 9));
+                    s.turn = s.getRandom().nextDouble() * Math.TAU;
+                    s.gap = s.getRandom().nextBoolean() ? 1 : -1;
+                    dial(s, false, 20, 6);
+                }
+                if (t == 57) { dial(s, true, 15, 5); }
+            }),
+            // Each step they take is written down. Then she reads it backwards.
+            new Move("huellas", Pose.TRACES, 1, 0, 40, 99, (s, t) -> {
+                if (t < 4 || (t - 4) % 5 != 0 || (t - 4) / 5 >= STEPS) { return; }
+                int step = (t - 4) / 5;
+                s.targets().forEach(foe -> s.with(1).circle(foe.position(), 1.9, 58 + (STEPS - 1 - step) * 3 - t, 10));
+            }),
+            // Moons that turn one way and the other, further and further away.
+            new Move("orbitas", Pose.ORBITS, 2, 0, 14, 99, (s, t) -> {
+                if (t != 2 && t != 18) { return; }
+                int way = t == 2 ? 1 : -1;
+                if (t == 2) { s.gap = s.getRandom().nextBoolean() ? 1 : -1; s.with(2).circle(s.position(), 2.8, 18, 9); }
+                s.with(2).orbits(s.position(), 2, 15, t == 2 ? 4 : 5, s.getRandom().nextDouble() * Math.TAU, s.gap * way * (t == 2 ? .045 : .036), 18, 62, 11);
+            }),
+            // She tears a planet out of the sky. Everything leans towards where it is going to fall, and its blow comes back three times.
+            new Move("planeta", Pose.PLANET, 2, 0, 40, 99, (s, t) -> {
+                if (t != 3) { return; }
+                var places = places(s, 8);
+                for (Vec3 at : places) { s.with(2).pull(at, 9, 42, .028); s.with(2).circle(at, 4.8, 42, 17); }
+                for (int i = 0; i < 3 && !places.isEmpty(); i++) { s.with(2).wave(places.getFirst(), 15, 43 + i * 14, 9); }
+            })));
+
+    /** One phase for each rank of grimoires. */
+    static final List<Phase> PHASES = List.of(COMMON, RARE, EPIC, LEGENDARY);
 
     /**
      * From the middle of each phase on, the grimoire that she has just used answers by itself when the next one finishes:
@@ -269,7 +347,7 @@ public final class ScribeMoves {
         double turn = s.getRandom().nextDouble() * Math.PI;
         for (var foe : s.targets()) {
             Vec3 at = foe.position(), way = new Vec3(Math.cos(turn), 0, Math.sin(turn)).scale(6.5);
-            boolean line = s.phase() == 3 ? book != 1 : book == 1;
+            boolean line = s.phase() == 3 ? book != 1 : s.phase() == 4 ? book == 0 : book == 1;
             if (line) { magic.line(at.subtract(way), at.add(way), .9, 22, 6); } else { magic.circle(at, 2, 22, 6); }
         }
     }

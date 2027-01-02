@@ -404,9 +404,9 @@ La pelea está en `duel/HeraldEntity.java`, los ataques en `duel/HeraldMoves.jav
 
 ## Escriba corrupta
 
-Es un jefe del mundo normal, todavía en desarrollo: se hace fase por fase y por ahora existen las tres primeras. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
+Es un jefe del mundo normal, todavía en desarrollo. Sus cuatro fases ya se pueden pelear. No aparece sola ni suelta nada. Se la llama con `/grimorios escriba` o con su huevo generador.
 
-Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grimorios cada una, de los comunes a los legendarios, y solo lleva alrededor los de la fase en la que está. Cuando usa uno, ese libro sale de la rueda y se abre a su lado.
+Usa los doce grimorios y eso la corrompió. Tiene cuatro fases de tres grimorios cada una, de los comunes a los legendarios, y solo lleva alrededor los de la fase en la que está. Cuando usa uno, ese libro sale de la rueda y se abre a su lado.
 
 | Fase | Grimorio | Ataque | Qué hacer |
 | --- | --- | --- | --- |
@@ -428,8 +428,14 @@ Usa los doce grimorios y eso la corrompió. Va a tener cuatro fases de tres grim
 | 3 | Acero Fantasmal | **Hojas:** filas de espadas que caen una sí y una no, después las otras, y una espada enorme sobre cada jugador | Pararse en la fila libre y cambiar |
 | 3 | Eclipse Sombrío | **Acecho:** se hunde en el piso y cuatro sombras atraviesan a cada jugador; la última es ella | Salir de la línea cada vez |
 | 3 | Eclipse Sombrío | **Eclipse:** un sol negro proyecta cuatro sombras que giran alrededor de ella, frenan y vuelven | Girar con las sombras o saltarlas |
+| 4 | Vacío Estelar | **Portales:** cinco portales alrededor de cada jugador; un rayo va de uno a otro hasta dibujar una estrella y después todos disparan al centro | Quedarse en el medio de la estrella y salir apenas se termina |
+| 4 | Vacío Estelar | **Nova:** caen tres rocas del cielo y una estrella crece sobre ella hasta estallar en 24 bloques a la redonda | Esconderse detrás de una roca, sobre la franja de sombra |
+| 4 | Reloj Eterno | **Horas:** un reloj en el piso con seis porciones que caen una tras otra; cuando da toda la vuelta, el tiempo retrocede | Ir a la porción que ya cayó y volver por el mismo camino |
+| 4 | Reloj Eterno | **Huellas:** anota dónde estuvo cada jugador y después esos lugares revientan, del último al primero | Moverse siempre y no volver sobre los pasos |
+| 4 | Gravedad Soberana | **Órbitas:** nueve lunas se alejan girando, cuatro para un lado y cinco para el otro | Pasar entre las lunas mirando el camino que les queda |
+| 4 | Gravedad Soberana | **Planeta:** atrae hacia un punto, deja caer un planeta ahí y el golpe vuelve en tres ondas | Salir de la sombra del planeta y saltar las tres ondas |
 
-En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena y cae de rodillas: en la primera fase queda vulnerable unos 3 segundos y recibe un 50 % más de daño; en la segunda, menos de un segundo y medio y un 25 %. En la tercera ya nada la frena: no tiene momentos de vulnerabilidad. Tiene 300 de vida por fase y un solo golpe no le saca más del 15 %. Al terminar una fase nada la lastima: los tres grimorios vuelven a ella, avisa un golpe a su alrededor y salen los tres siguientes, con más corrupción en el cuerpo. Si no queda nadie peleando, se cura y vuelve a empezar desde la primera fase.
+En cada vuelta usa una vez cada grimorio, en un orden distinto. Después de dos vueltas la corrupción la frena y cae de rodillas: en la primera fase queda vulnerable unos 3 segundos y recibe un 50 % más de daño; en la segunda, menos de un segundo y medio y un 25 %. En la tercera y en la cuarta ya nada la frena: no tiene momentos de vulnerabilidad. Tiene 300 de vida por fase y un solo golpe no le saca más del 15 %. Al terminar una fase nada la lastima: los tres grimorios vuelven a ella, avisa un golpe a su alrededor y salen los tres siguientes, con más corrupción en el cuerpo. Si no queda nadie peleando, se cura y vuelve a empezar desde la primera fase.
 
 A mitad de cada fase deja de atacar y empieza una prueba. Hasta que termina, los golpes no le hacen nada:
 
@@ -438,6 +444,7 @@ A mitad de cada fase deja de atacar y empieza una prueba. Hasta que termina, los
 | 1 | **Grimorios sueltos:** los tres libros la dejan, la protegen con un escudo y atacan por su cuenta | Romper los tres (36 de vida cada uno) antes de 22 segundos; el aro que los rodea muestra cuánto les queda | Cae de rodillas | Los tres vuelven y atacan a la vez |
 | 2 | **El sello:** escribe un sello de tres anillos detrás de ella | Cada anillo pide tres teclas del 1 al 4 a cada jugador; hay que tachar al menos dos. Al que falla lo golpea ese grimorio | El sello le revienta encima: pierde 36 de vida y cae de rodillas | Caen juntos los anillos que quedaron sin tachar |
 | 3 | **Imágenes:** se hace de noche y hay cuatro Escribas alrededor, que cambian de lugar | Golpear a la verdadera, la única que lleva los tres grimorios. Las falsas revientan en hielo al tocarlas | Pierde 24 de vida además del golpe, sin momento de vulnerabilidad | Las cuatro atacan a la vez a los 20 segundos |
+| 4 | **Medianoche:** sube al centro de un reloj gigante con los doce grimorios en las horas; da doce campanadas, cada vez más seguidas, y en cada una la aguja elige un grimorio | Que alguien esté parado sobre el grimorio elegido cuando suena la campana: eso lo cierra. Hay que cerrar al menos 8 de los 12; cada uno que queda abierto ataca en el momento | Pierde 40 de vida, sin momento de vulnerabilidad | Todos los que quedaron abiertos disparan a la vez a través del reloj |
 
 Ningún golpe se saltea la prueba. Después de ella, cuando un grimorio termina su ataque, el que había usado antes responde solo con uno chico.
 
@@ -503,7 +510,7 @@ Estos comandos existen también en el JAR instalado. Requieren trucos en un mund
 - `/grimorios duelo` llama al guardián del grimorio activo sin altar ni nivel. `/grimorios duelo ash_flame` llama al de otro. Solo pelean en supervivencia o aventura.
 - `/grimorios mago acero` hace aparecer a ese mago corrupto delante de vos. Los nombres son `abisal`, `ceniza`, `roca`, `rayo`, `vendaval`, `espinas`, `escarcha`, `sombra` y `acero`, y **Tab** los muestra. `/grimorios mago todos` hace aparecer a los nueve a tu alrededor. En dificultad pacífica no aparecen.
 - `/grimorios heraldo` llama al Heraldo de la Ruptura sin cuerno. `/grimorios heraldo mitades` le hace usar ese ataque al que esté cerca, si está peleando; **Tab** muestra los diez nombres.
-- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo, y `/grimorios escriba fase2` o `fase3` la lleva a esa fase. `sueltos`, `sello` y `espejos` empiezan la prueba de cada fase; **Tab** muestra los nombres.
+- `/grimorios escriba` llama a la Escriba corrupta delante de vos. `/grimorios escriba pilares` le hace usar ese ataque, también si estás en creativo, y `/grimorios escriba fase2`, `fase3` o `fase4` la lleva a esa fase. `sueltos`, `sello`, `espejos` y `medianoche` empiezan la prueba de cada fase; **Tab** muestra los nombres.
 - `/grimorios bestia salamander` llama a esa bestia delante de vos. `/grimorios bestia salamander aliento` le hace usar ese ataque a la que esté cerca, si está peleando; **Tab** muestra los nombres.
 - `/grimorios enfriamientos omitir` quita las recargas para probar técnicas sin esperar. `restaurar` las devuelve, `reiniciar` las pone en cero una vez y `estado` muestra cómo están. Todos aceptan jugadores al final.
 
