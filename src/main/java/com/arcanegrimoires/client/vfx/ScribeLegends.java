@@ -92,7 +92,7 @@ final class ScribeLegends {
     }
 
     /** A ball of stone with burning cracks, lit from above. */
-    private static void ball(Vec3 at, double radius, double spin, int seed, int low, int high, int vein, double heat, int rows) {
+    static void ball(Vec3 at, double radius, double spin, int seed, int low, int high, int vein, double heat, int rows) {
         int sides = rows * 2;
         double tilt = .5;
         for (int row = 0; row < rows; row++) {
@@ -123,7 +123,7 @@ final class ScribeLegends {
     }
 
     /** A line of light that goes from one place to another, with stars that turn around it. */
-    private static void lance(Vec3 a, Vec3 b, double half, double age, Ink c, float power) {
+    static void lance(Vec3 a, Vec3 b, double half, double age, Ink c, float power) {
         if (power < .02F) { return; }
         Vec3 way = b.subtract(a), axis = way.normalize(), u = perpendicular(axis), v = axis.cross(u), side = axis.cross(eye.subtract(a.lerp(b, .5))).normalize();
         double[] wide = {1.5, .95, .42};
@@ -423,9 +423,6 @@ final class ScribeLegends {
     private static final double PLANET = 3.5;
 
     /** A planet that grows over their heads until there is no sky. */
-    /** A circle of gravity wider than this is the black hole that falls, not a planet. */
-    static final double WHOLE = 6;
-
     static void planet(Mark mark, double left) {
         double late = Math.max(0, left), born = ease(Math.clamp((mark.cue.delay() - left) / 14, 0, 1)), high = 2.2 + .9 * late + .016 * late * late;
         Vec3 at = mark.cue.at().add(0, high, 0);
@@ -451,7 +448,7 @@ final class ScribeLegends {
         double reach = mark.cue.radius();
         float fade = (float) (1 - smooth(since / mark.brief()));
         boolean planet = reach > 4;
-        if (since < 6 && planet && reach < WHOLE) { ball(at.add(0, 2.2 - since * .5, 0), PLANET * (1 - since * .05), 0, mark.seed, STONE, 0x9A8088, 0xFF8A3A, 1, 13); }
+        if (since < 6 && planet) { ball(at.add(0, 2.2 - since * .5, 0), PLANET * (1 - since * .05), 0, mark.seed, STONE, 0x9A8088, 0xFF8A3A, 1, 13); }
         if (fade < .02F) { return; }
         int count = planet ? 46 : 16;
         for (int i = 0; i < count; i++) {

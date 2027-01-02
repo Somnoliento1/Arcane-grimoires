@@ -38,6 +38,7 @@ final class GrimoireHudOverlay {
     private GrimoireHudOverlay() {}
 
     static void render(GuiGraphics g, Minecraft client) {
+        if (com.arcanegrimoires.client.vfx.ScribeClashView.filming()) { return; }
         var book = ArcaneClient.activeBook();
         var state = ArcaneClient.state;
         var player = client.player;

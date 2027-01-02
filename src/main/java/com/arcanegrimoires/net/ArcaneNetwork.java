@@ -135,6 +135,7 @@ public final class ArcaneNetwork {
         PayloadTypeRegistry.playS2C().register(Cooldowns.ID, Cooldowns.CODEC);
         ArcaneVisuals.register();
         UltimateChannel.register();
+        com.arcanegrimoires.duel.ScribeClash.register();
         ServerPlayNetworking.registerGlobalReceiver(Action.ID,
                 (payload, context) -> handle(context.player(), payload));
     }

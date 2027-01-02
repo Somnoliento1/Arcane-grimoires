@@ -13,6 +13,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import com.arcanegrimoires.duel.ScribeEchoEntity;
 
 import java.util.Optional;
 import java.util.function.Function;
@@ -38,7 +39,9 @@ public enum SpellPose {
     NINTH_ASH_FLAME("ninth_ash_flame", 104, 3, 10), NINTH_CUTTING_GALE("ninth_cutting_gale", 152, 3, 10), NINTH_PRIMORDIAL_STONE("ninth_primordial_stone", 92, 3, 10),
     NINTH_ABYSSAL_TIDES("ninth_abyssal_tides", 118, 3, 10), NINTH_CRIMSON_LIGHTNING("ninth_crimson_lightning", 52, 3, 10), NINTH_THORNWOOD("ninth_thornwood", 146, 3, 10),
     NINTH_ETERNAL_WINTER("ninth_eternal_winter", 108, 3, 10), NINTH_PHANTOM_STEEL("ninth_phantom_steel", 106, 3, 10), NINTH_SHADOW_ECLIPSE("ninth_shadow_eclipse", 100, 3, 10),
-    NINTH_ETERNAL_CLOCK("ninth_eternal_clock", 134, 3, 10), NINTH_SOVEREIGN_GRAVITY("ninth_sovereign_gravity", 98, 3, 10);
+    NINTH_ETERNAL_CLOCK("ninth_eternal_clock", 134, 3, 10), NINTH_SOVEREIGN_GRAVITY("ninth_sovereign_gravity", 98, 3, 10),
+    // The clashes with the corrupted scribe, exported from blender/choques.py.
+    CLASH_GUARD("clash_guard", SpellPose.LOOP, 2, 7), CLASH_BEAMS("clash_beams", SpellPose.LOOP, 6, 7), CLASH_BUBBLE("clash_bubble", SpellPose.LOOP, 8, 7), CLASH_INSTANT("clash_instant", SpellPose.LOOP, 3, 7);
 
     /** The length of a movement that goes on until it is ended. */
     private static final int LOOP = 1 << 20;
@@ -74,6 +77,11 @@ public enum SpellPose {
     public static SpellPose ninth(com.arcanegrimoires.secret.Secret secret) {
         for (var pose : NINTH) { if (pose.id.getPath().equals("ninth_" + secret.book)) { return pose; } }
         return null;
+    }
+
+    /** How they stand while the corrupted scribe has them in front. */
+    static SpellPose clash(int kind) {
+        return switch (kind) { case ScribeEchoEntity.GUARD -> CLASH_GUARD; case ScribeEchoEntity.BEAMS -> CLASH_BEAMS; case ScribeEchoEntity.BUBBLE -> CLASH_BUBBLE; default -> CLASH_INSTANT; };
     }
 
     void play(AbstractClientPlayer player, float age) { play(player, age, null); }

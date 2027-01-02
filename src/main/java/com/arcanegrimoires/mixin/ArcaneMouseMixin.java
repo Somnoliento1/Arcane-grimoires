@@ -16,7 +16,7 @@ abstract class ArcaneMouseMixin {
 
     @Inject(method="turnPlayer",at=@At("HEAD"),cancellable=true)
     private void arcane$lockIntro(double delta, CallbackInfo ci) {
-        if(com.arcanegrimoires.client.MalakorRenderer.inIntro()) ci.cancel();
+        if(com.arcanegrimoires.client.MalakorRenderer.inIntro() || com.arcanegrimoires.client.vfx.ScribeClashView.held(minecraft.player)) ci.cancel();
     }
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)

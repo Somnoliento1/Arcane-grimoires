@@ -21,6 +21,12 @@ abstract class MagmaStunInputMixin extends Input {
             player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
             return;
         }
+        if (com.arcanegrimoires.client.vfx.ScribeClashView.held(player)) {
+            forwardImpulse = leftImpulse = 0;
+            up = down = left = right = jumping = shiftKeyDown = false;
+            player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            return;
+        }
         if (com.arcanegrimoires.client.vfx.ChannelHud.dodging()) {
             forwardImpulse *= .1f;
             leftImpulse *= .1f;

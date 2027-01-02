@@ -93,19 +93,33 @@ public final class ScribeChecks {
         check(ScribeFeats.faces(new net.minecraft.world.phys.Vec3(1, -.4, .3), here, new net.minecraft.world.phys.Vec3(6, 0, 0)) && !ScribeFeats.faces(new net.minecraft.world.phys.Vec3(0, 0, 1), here, new net.minecraft.world.phys.Vec3(6, 0, 0))
                 && !ScribeFeats.faces(new net.minecraft.world.phys.Vec3(.05, -1, 0), here, new net.minecraft.world.phys.Vec3(6, 0, 0)), "she is stopped by whoever looks at her, not by whoever looks at the floor");
         check(ScribeFeats.PARRIES < ScribeFeats.CHARGES && ScribeFeats.warning(ScribeFeats.CHARGES) >= 28, "there is time to turn round");
-        // Whoever leaves as soon as it stops following them gets away, and a root can be reached by lightning that falls next to it.
-        check(.28 * (ScribeFeats.Rods.FALLS - 2) > ScribeFeats.BOLT + .3 && ScribeFeats.Rods.LONGEST / ScribeFeats.Rods.BEAT >= ScribeFeats.ROOTS * ScribeFeats.CHARRED + 3, "her lightning can be lured in time");
-        // A player who runs (.28) against the hole, with the friction of the floor (.454), still gets out when it is about to burst.
-        check(ScribeFeats.drag(ScribeFeats.MEALS - 1) * 1.25 / .454 < .16, "nobody is trapped by the hole");
-        check(ScribeFeats.pace(ScribeFeats.RETURNS - 1) < .8, "the last ball can still be seen");
+        for (int[] windows : List.of(ScribeFeats.GUARD_WINDOWS, ScribeFeats.BEAM_WINDOWS, ScribeFeats.DROWN_WINDOWS, ScribeFeats.INSTANT_WINDOWS)) {
+            for (int i = 0; i < windows.length; i++) { check(windows[i] >= 32 && windows[i] <= com.arcanegrimoires.net.ChannelPacket.CLASH_TIME && (i == 0 || windows[i] <= windows[i - 1]), "four keys can be pressed in time, and each round is faster"); }
+        }
+        // Whoever makes one mistake in each round still holds her beam for a while, whoever makes none wins in four, and whoever does nothing loses.
+        check(beams(4, 30) > 0 && beams(4, 30) <= 4 && beams(0, 58) < 0 && Math.abs(beams(3, 30)) > 4, "the beams");
+        check(ScribeFeats.cracked(4) * ScribeFeats.BANDS == ScribeFeats.CRACKS && ScribeFeats.BANDS < ScribeFeats.TRIES && ScribeFeats.cracked(2) == 0, "one can get out of the water with a mistake");
+        check(ScribeFeats.SPARED < ScribeFeats.LAYERS, "one can get out of the instant with a mistake");
 
         for (String language : List.of("en_us", "es_ar", "es_es")) {
             var strings = json("lang/" + language + ".json");
-            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "midnight_count", "rally_count", "rods_count", "ambush_count", "hole_count", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
+            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "midnight_count", "beams_count", "drown_count", "ambush_count", "instant_count", "clash_guard", "clash_beams", "clash_bubble", "clash_instant", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
             for (int phase = 2; phase <= ScribeMoves.PHASES.size(); phase++) { check(strings.has("scribe.arcane_grimoires.phase_" + phase), "line of phase " + phase + " in " + language); }
-            for (String trial : List.of("loose", "sign", "images", "midnight", "rally", "rods", "ambush", "hole")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
+            for (String trial : List.of("loose", "sign", "images", "midnight", "beams", "drown", "ambush", "instant")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
             check(strings.has("entity.arcane_grimoires.scribe_echo") && strings.has("entity.arcane_grimoires.corrupted_scribe") && strings.has("item.arcane_grimoires.corrupted_scribe_spawn_egg"), "her name in " + language);
         }
+    }
+
+    /** In how many rounds somebody that always gets that many keys right, in that many ticks, wins; below zero when they lose. */
+    private static int beams(int right, int ticks) {
+        double balance = 0;
+        int now = 0;
+        for (int round = 1; round < 40; round++) {
+            for (int i = 0; i < ticks + 7; i++) { balance -= ScribeFeats.push(now++); }
+            balance += right * ScribeFeats.RIGHT - (4 - right) * ScribeFeats.WRONG + (right == 4 ? ScribeFeats.FLAWLESS : 0);
+            if (Math.abs(balance) >= 1) { return balance > 0 ? round : -round; }
+        }
+        return 40;
     }
 
     private static JsonObject json(String path) throws IOException {

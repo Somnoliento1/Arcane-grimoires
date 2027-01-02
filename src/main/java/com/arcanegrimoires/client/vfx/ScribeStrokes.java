@@ -43,7 +43,7 @@ final class ScribeStrokes {
             {0, 0, 0, 3, 0, 3, 2, 2, 2, 2, 0, 1}, {1, 0, 1, 3, 0, 2, 2, 3, 0, 0, 2, 1}, {0, 3, 1, 0, 1, 0, 2, 3, 0, 1, 2, 1}, {0, 0, 2, 0, 1, 0, 1, 3, 0, 2, 2, 2},
             {0, 3, 2, 3, 2, 3, 0, 0, 0, 0, 2, 0}, {0, 0, 0, 2, 0, 2, 2, 3, 2, 3, 2, 1}, {1, 3, 0, 1, 0, 1, 2, 1, 2, 1, 1, 0}, {0, 0, 2, 3, 2, 0, 0, 3, 1, 2, 1, 3}};
 
-    private static void glyph(Mark floor, Vec3 middle, Vec3 u, Vec3 v, Vec3 normal, double size, int which, double written, int color, float alpha) {
+    static void glyph(Mark floor, Vec3 middle, Vec3 u, Vec3 v, Vec3 normal, double size, int which, double written, int color, float alpha) {
         int[] strokes = GLYPHS[Math.floorMod(which, GLYPHS.length)];
         int count = strokes.length / 4;
         for (int i = 0; i < count; i++) {
@@ -743,7 +743,7 @@ final class ScribeStrokes {
 
     // ---------- her trials ----------
 
-    private static Ink inkOf(ScribeEntity scribe, int book) {
+    static Ink inkOf(ScribeEntity scribe, int book) {
         var guardian = Guardian.of(com.arcanegrimoires.book.Grimoires.get(ScribeMoves.books(scribe.phase()).get(Math.min(2, book))));
         return INKS[guardian == null ? DuelCue.STEEL : guardian.ordinal()];
     }
@@ -778,7 +778,7 @@ final class ScribeStrokes {
         if (at.distanceToSqr(eye) > FAR) { return; }
         double age = echo.tickCount + partial;
         if (echo.kind() == ScribeEchoEntity.SHADE) { return; }
-        if (!echo.loose() && !echo.image()) { ScribeTrials.draw(echo, scribe, at, partial); return; }
+        if (!echo.loose() && !echo.image()) { ScribeClashView.draw(echo, scribe, at, partial); return; }
         if (echo.image()) { ScribeBooks.as(echo, scribe, partial, () -> ScribeBooks.threads(scribe, partial, ink, light)); return; }
         Ink c = inkOf(scribe, echo.kind());
         Vec3 heart = at.add(0, 1, 0), her = scribe.getPosition(partial).add(0, 2.1, 0), before = heart, way = her.subtract(heart), side = way.cross(UP).normalize();

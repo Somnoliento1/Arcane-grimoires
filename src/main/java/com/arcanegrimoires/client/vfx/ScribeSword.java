@@ -50,7 +50,7 @@ public final class ScribeSword extends GeoRenderLayer<ScribeEntity> {
                 new Vec3(pose.transformDirection(FLAT, new Vector3f())).normalize()));
     }
 
-    private static boolean armed(Pose pose) { return pose == Pose.SLASHES || pose == Pose.LURK || pose == Pose.LUNGE || pose == Pose.PARRIED; }
+    private static boolean armed(Pose pose) { return pose == Pose.SLASHES || pose == Pose.LURK || pose == Pose.LUNGE || pose == Pose.LOCKED || pose == Pose.PARRIED; }
 
     static void render(ScribeEntity scribe, float partial, Vec3 eye, ArcaneMesh solid, ArcaneMesh wind, ArcaneMesh light) {
         Grip grip = GRIPS.remove(scribe.getId());

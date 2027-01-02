@@ -145,7 +145,7 @@ final class DuelView {
             select(client.level);
             if (world == null || client.isPaused()) { return; }
             tick++;
-            ScribeTrials.tick(client.player);
+            ScribeClashView.tick(client);
             THORNS.keySet().removeIf(id -> world.getEntity(id) == null);
             for (Mark mark : MARKS) {
                 if (!mark.scribe || mark.cue.at().distanceToSqr(eye) > FAR) { continue; }
@@ -180,7 +180,7 @@ final class DuelView {
     }
 
     private static void select(ClientLevel level) {
-        if (world != level) { MARKS.clear(); circles.clear(); ScribeLegends.forget(); ScribeTrials.forget(); THORNS.clear(); world = level; tick = 0; }
+        if (world != level) { MARKS.clear(); circles.clear(); ScribeLegends.forget(); ScribeClashView.forget(); THORNS.clear(); world = level; tick = 0; }
     }
 
     private static void render(WorldRenderContext context) {
@@ -273,7 +273,6 @@ final class DuelView {
             case DIAL -> ScribeLegends.dial(mark, age);
             case NOVA -> ScribeLegends.nova(mark, age, since, full);
             case ORBIT -> ScribeLegends.orbit(mark, since, full);
-            case TRACK -> ScribeTrials.track(mark, age, full, moment);
         }
     }
 
@@ -328,7 +327,6 @@ final class DuelView {
         if (mark.scribe && mark.style == Guardian.IGNAR) { if (radius < 3.5) { ScribeStrokes.meteor(mark, left); } return; }
         if (mark.scribe && mark.style == Guardian.ASTRAEL) { ScribeLegends.fallen(mark, left); return; }
         if (mark.scribe && mark.style == Guardian.MAGNA) {
-            if (radius > ScribeLegends.WHOLE) { return; }       // What comes down is the black hole itself.
             if (radius > 4) { ScribeLegends.planet(mark, left); return; }
             // Around her own feet only the weight falls.
             if (world.getEntity(mark.cue.caster()) instanceof ScribeEntity scribe && scribe.distanceToSqr(mark.cue.at()) < 4) { return; }
@@ -935,8 +933,7 @@ final class DuelView {
         if (feet.distanceToSqr(eye) > FAR || scribe.isInvisible()) { return; }
         if (!scribe.hidden()) { ScribeBooks.threads(scribe, partial, ink, light); }
         if (scribe.exposed()) { dizzy(feet.add(0, 1.85, 0), .5, scribe.tickCount + partial); }
-        if (scribe.pose() == ScribeMoves.Pose.SHELL) { ScribeTrials.dome(scribe, feet, partial); }
-        if (!scribe.hidden() && (scribe.pose() == ScribeMoves.Pose.LURK || scribe.pose() == ScribeMoves.Pose.LUNGE)) { ScribeTrials.lurking(scribe, feet, partial); }
+        if (!scribe.hidden() && (scribe.pose() == ScribeMoves.Pose.LURK || scribe.pose() == ScribeMoves.Pose.LUNGE || scribe.pose() == ScribeMoves.Pose.LOCKED)) { ScribeClashView.lurking(scribe, feet, partial); }
         ScribeSword.render(scribe, partial, eye, solid, ink, light);
         if (scribe.pose() == ScribeMoves.Pose.ECLIPSE) { sun(feet.add(0, 5.3, 0), scribe.actAge(partial)); }
         if (ScribeLegends.striking(scribe)) { ScribeLegends.midnight(scribe, feet, partial); }

@@ -788,7 +788,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private static final DustParticleOptions INK = new DustParticleOptions(new Vector3f(.07F, .03F, .12F), .9F), GLOW = new DustParticleOptions(new Vector3f(.58F, .22F, 1), .7F);
 
     /** At midnight the dial is around her, and whoever looks at it may have her behind. */
-    @Override public net.minecraft.world.phys.AABB getBoundingBoxForCulling() { return pose() == Pose.MIDNIGHT || pose() == Pose.SHELL || pose() == Pose.HOLE || phase() == 4 && struck() > 0 ? getBoundingBox().inflate(10, 4, 10) : super.getBoundingBoxForCulling(); }
+    @Override public net.minecraft.world.phys.AABB getBoundingBoxForCulling() { return pose() == Pose.MIDNIGHT || pose() == Pose.BEAM || pose() == Pose.DROWN || pose() == Pose.INSTANT || phase() == 4 && struck() > 0 ? getBoundingBox().inflate(10, 4, 10) : super.getBoundingBoxForCulling(); }
     @Override public void stopSeenByPlayer(ServerPlayer player) { super.stopSeenByPlayer(player); bar.removePlayer(player); }
     @Override public void remove(RemovalReason reason) { bar.removeAllPlayers(); super.remove(reason); }
     @Override protected void registerGoals() {}

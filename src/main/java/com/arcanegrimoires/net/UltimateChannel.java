@@ -64,6 +64,9 @@ public final class UltimateChannel {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ACTIVE.clear());
     }
 
+    /** Something stops the caster before the technique comes out: it costs nothing. */
+    public static void interrupt(ServerPlayer p) { cancel(p); }
+
     public static boolean active(ServerPlayer p) { return ACTIVE.containsKey(p); }
 
     static void begin(ServerPlayer p, Predicate<Cast> launch) {

@@ -31,7 +31,7 @@ abstract class ArcaneFirstPersonMixin {
     @Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void arcane$showBothSolarHands(float partial, PoseStack stack, MultiBufferSource.BufferSource buffers,
                                           LocalPlayer player, int light, CallbackInfo ci) {
-        if (com.arcanegrimoires.client.MalakorRenderer.inIntro()) { ci.cancel(); return; }
+        if (com.arcanegrimoires.client.MalakorRenderer.inIntro() || com.arcanegrimoires.client.vfx.ScribeClashView.filming()) { ci.cancel(); return; }
         if (ArcaneScene.renderThornHands(player, stack, buffers, light, partial)) {
             buffers.endBatch();
             ci.cancel();

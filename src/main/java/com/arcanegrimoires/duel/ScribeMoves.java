@@ -19,7 +19,7 @@ public final class ScribeMoves {
         GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST),
         UNBOUND(24, Act.CAST, true), SEAL(26, Act.CAST, true), IMAGES(24, Act.CAST, true),
         GATES(76, Act.CAST), NOVA(100, Act.CAST), HOURS(106, Act.CAST), TRACES(92, Act.CAST), ORBITS(92, Act.CAST), PLANET(96, Act.CAST), MIDNIGHT(30, Act.CAST, true),
-        RALLY(24, Act.CAST, true), SERVE(18, Act.CAST, true), SHELL(26, Act.CAST, true), LURK(20, Act.CAST, true), LUNGE(34, Act.CAST, true), PARRIED(24, Act.CAST, true), HOLE(30, Act.CAST, true);
+        BEAM(28, Act.CAST, true), DROWN(26, Act.CAST, true), LURK(20, Act.CAST, true), LUNGE(34, Act.CAST, true), LOCKED(8, Act.CAST, true), PARRIED(24, Act.CAST, true), INSTANT(26, Act.CAST, true), DROP(24, Act.CAST, true);
 
         public final int ticks;
         public final Act like;

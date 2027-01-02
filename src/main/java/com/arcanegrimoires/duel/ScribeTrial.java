@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public abstract class ScribeTrial {
     /** In the order in which they come. */
-    static final List<String> NAMES = List.of("sueltos", "peloteo", "sello", "pararrayos", "espejos", "emboscada", "singularidad", "medianoche");
+    static final List<String> NAMES = List.of("sueltos", "choque", "sello", "ahogo", "espejos", "emboscada", "instante", "medianoche");
     static final int EACH = 2;
 
     final ScribeEntity self;
@@ -38,8 +38,8 @@ public abstract class ScribeTrial {
 
     static ScribeTrial of(ScribeEntity self, int phase, int which) {
         return switch ((phase - 1) * EACH + which) {
-            case 0 -> new Loose(self); case 1 -> new ScribeFeats.Rally(self); case 2 -> new Sign(self); case 3 -> new ScribeFeats.Rods(self);
-            case 4 -> new Images(self); case 5 -> new ScribeFeats.Ambush(self); case 6 -> new ScribeFeats.Hole(self); default -> new Midnight(self);
+            case 0 -> new Loose(self); case 1 -> new ScribeFeats.Beams(self); case 2 -> new Sign(self); case 3 -> new ScribeFeats.Drown(self);
+            case 4 -> new Images(self); case 5 -> new ScribeFeats.Ambush(self); case 6 -> new ScribeFeats.Instant(self); default -> new Midnight(self);
         };
     }
 
@@ -59,7 +59,12 @@ public abstract class ScribeTrial {
     void close() { over = true; }
     final boolean over() { return over; }
 
-    final void advance(List<ServerPlayer> foes) { step(foes); tick++; }
+    /** Before each step, for those who are held. */
+    void hold(List<ServerPlayer> foes) {}
+    /** Somebody has pressed one of the keys that it asked for. */
+    void pressed(ServerPlayer foe, boolean right) {}
+
+    final void advance(List<ServerPlayer> foes) { hold(foes); step(foes); tick++; }
 
     /** She has lost it. */
     void won() {
@@ -167,15 +172,26 @@ public abstract class ScribeTrial {
     // ---------- the rare ones ----------
 
     /** What somebody has to press before she finishes a part of the seal. */
-    private record Prompt(int session, long until, ChannelTrial keys, int[] right) {}
+    record Prompt(int session, long until, ChannelTrial keys, int[] right, int count, ScribeTrial trial) {}
 
     private static final Map<UUID, Prompt> PROMPTS = new HashMap<>();
+
+    static void put(ServerPlayer foe, Prompt prompt) { PROMPTS.put(foe.getUUID(), prompt); }
+
+    static void dismiss(ServerPlayer foe, Prompt prompt) {
+        PROMPTS.remove(foe.getUUID(), prompt);
+        if (!foe.hasDisconnected() && ServerPlayNetworking.canSend(foe, ChannelPacket.ID)) { ServerPlayNetworking.send(foe, new ChannelPacket(prompt.session, ChannelPacket.CLOSE, 0)); }
+    }
 
     /** True when that key was for her seal. */
     public static boolean answer(ServerPlayer player, ChannelPacket packet) {
         Prompt prompt = PROMPTS.get(player.getUUID());
         if (prompt == null || prompt.session != packet.session()) { return false; }
-        if (player.serverLevel().getGameTime() <= prompt.until && prompt.keys.cursor() < ChannelPacket.STROKES && prompt.keys.press(packet.index(), packet.value())) { prompt.right[0]++; }
+        int before = prompt.keys.cursor();
+        if (player.serverLevel().getGameTime() > prompt.until || before >= prompt.count) { return true; }
+        boolean right = prompt.keys.press(packet.index(), packet.value());
+        if (right) { prompt.right[0]++; }
+        if (prompt.keys.cursor() > before) { prompt.trial.pressed(player, right); }
         return true;
     }
 
@@ -225,12 +241,8 @@ public abstract class ScribeTrial {
             if (UltimateChannel.active(foe) || !ServerPlayNetworking.canSend(foe, ChannelPacket.ID)) { return; }
             int session = self.getRandom().nextInt(), pattern = self.getRandom().nextInt(64);
             asked.add(foe.getUUID());
-            PROMPTS.put(foe.getUUID(), new Prompt(session, foe.serverLevel().getGameTime() + ChannelPacket.STROKE_TICKS + 2, new ChannelTrial(pattern), new int[1]));
+            PROMPTS.put(foe.getUUID(), new Prompt(session, foe.serverLevel().getGameTime() + ChannelPacket.STROKE_TICKS + 2, new ChannelTrial(pattern), new int[1], ChannelPacket.STROKES, this));
             ServerPlayNetworking.send(foe, new ChannelPacket(session, ChannelPacket.STRIKE_OUT, pattern));
-        }
-
-        private static void dismiss(ServerPlayer foe, Prompt prompt) {
-            if (!foe.hasDisconnected()) { ServerPlayNetworking.send(foe, new ChannelPacket(prompt.session, ChannelPacket.CLOSE, 0)); }
         }
 
         /** That ring is finished, and what it says falls on whoever let it. */

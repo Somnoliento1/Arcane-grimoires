@@ -52,11 +52,14 @@ abstract class ArcaneCameraMixin {
     @Inject(method = "setup", at = @At("TAIL"))
     private void arcane$shake(BlockGetter level, Entity viewer, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
         var archive=com.arcanegrimoires.client.MalakorRenderer.shot(viewer,partial);
+        boolean clash=archive==null;
+        if(clash)archive=com.arcanegrimoires.client.vfx.ScribeClashView.shot(viewer,partial);
         if(archive!=null){
             float f=(float)archive.weight();
             Vec3 point=getPosition().lerp(archive.position(),f);
             Vec3 d=archive.focus().subtract(point);
-            this.detached=true;
+            // On the way back to their own eyes it does not go through their head.
+            this.detached=!clash || detached || point.distanceTo(viewer.getEyePosition(partial))>1.25;
             setPosition(point.x,point.y,point.z);
             setRotation(Mth.rotLerp(f,getYRot(),(float)Math.toDegrees(Math.atan2(-d.x,d.z))),
                     Mth.lerp(f,getXRot(),(float)Math.toDegrees(Math.atan2(-d.y,d.horizontalDistance()))));

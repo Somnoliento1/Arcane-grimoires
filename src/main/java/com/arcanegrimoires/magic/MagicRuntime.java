@@ -290,7 +290,7 @@ public final class MagicRuntime {
     }
 
     public static boolean actionsBlocked(LivingEntity entity) {
-        return entity instanceof ServerPlayer player && (MalakorDomain.stunned(player) || MalakorDomain.ambushed(player) || Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
+        return entity instanceof ServerPlayer player && (MalakorDomain.stunned(player) || MalakorDomain.ambushed(player) || com.arcanegrimoires.duel.ScribeClash.holds(player) || Chronostasis.invoking(player) || EdenGarden.invoking(player) || IceAge.channeling(player)
                         || RealityRift.invoking(player) || PlasmaStorm.invoking(player) || Imbue.striking(player) || GravityCollapse.casting(player))
                 || SpellEffects.has(entity, SpellEffects.Mark.ROOT_GRIP) || marked(entity, Mark.PINNED) || SpellEffects.frozenBeforeAction(entity)
                 || SpellEffects.has(entity, SpellEffects.Mark.MAGMA_STUN) || BubblePrison.suspended(entity)

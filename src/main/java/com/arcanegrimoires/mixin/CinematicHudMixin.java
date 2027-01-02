@@ -38,6 +38,11 @@ abstract class CinematicHudMixin {
     }
     @Inject(method = {"renderHotbarAndDecorations", "renderExperienceLevel", "renderCrosshair"}, at = @At("HEAD"), cancellable = true)
     private void arcane$cinematic(GuiGraphics graphics, DeltaTracker timer, CallbackInfo ci) {
-        if (ColossusCinematic.active() || SaberCinematic.active()) ci.cancel();
+        if (ColossusCinematic.active() || SaberCinematic.active() || com.arcanegrimoires.client.vfx.ScribeClashView.filming()) ci.cancel();
+    }
+    /** What she says stays in the chat, and is read once the keys are no longer there. */
+    @Inject(method = {"renderChat", "renderEffects"}, at = @At("HEAD"), cancellable = true)
+    private void arcane$clash(GuiGraphics graphics, DeltaTracker timer, CallbackInfo ci) {
+        if (com.arcanegrimoires.client.vfx.ScribeClashView.filming()) ci.cancel();
     }
 }
