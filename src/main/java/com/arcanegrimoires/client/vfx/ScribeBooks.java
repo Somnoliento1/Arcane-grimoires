@@ -42,6 +42,8 @@ public final class ScribeBooks {
         }
     }
 
+    static boolean imagining() { return image != null; }
+
     private static boolean missing(ScribeEntity scribe, int book) {
         return image != null ? image.kind() - 3 == book : ScribeLegends.striking(scribe) || scribe.pose() == ScribeMoves.Pose.UNBOUND && (scribe.apart(book) || scribe.broken(book));
     }

@@ -18,7 +18,8 @@ public final class ScribeMoves {
         TURN(88, Act.STAGGER), TIDE(62, Act.CAST), WHIRL(60, Act.CAST), STORM(68, Act.CAST), STEPS(58, Act.CAST), BRAMBLES(50, Act.CAST), THORNS(54, Act.CAST), FALTER_BRIEF(54, Act.STAGGER),
         GLACIER(66, Act.CAST), BLIZZARD(76, Act.CAST), SLASHES(64, Act.CAST), BLADES(74, Act.CAST), STALK(72, Act.CAST), ECLIPSE(108, Act.CAST),
         UNBOUND(24, Act.CAST, true), SEAL(26, Act.CAST, true), IMAGES(24, Act.CAST, true),
-        GATES(76, Act.CAST), NOVA(100, Act.CAST), HOURS(106, Act.CAST), TRACES(92, Act.CAST), ORBITS(92, Act.CAST), PLANET(96, Act.CAST), MIDNIGHT(30, Act.CAST, true);
+        GATES(76, Act.CAST), NOVA(100, Act.CAST), HOURS(106, Act.CAST), TRACES(92, Act.CAST), ORBITS(92, Act.CAST), PLANET(96, Act.CAST), MIDNIGHT(30, Act.CAST, true),
+        RALLY(24, Act.CAST, true), SERVE(18, Act.CAST, true), SHELL(26, Act.CAST, true), LURK(20, Act.CAST, true), LUNGE(34, Act.CAST, true), PARRIED(24, Act.CAST, true), HOLE(30, Act.CAST, true);
 
         public final int ticks;
         public final Act like;
@@ -339,7 +340,7 @@ public final class ScribeMoves {
     static final List<Phase> PHASES = List.of(COMMON, RARE, EPIC, LEGENDARY);
 
     /**
-     * From the middle of each phase on, the grimoire that she has just used answers by itself when the next one finishes:
+     * From the first trial of each phase on, the grimoire that she has just used answers by itself when the next one finishes:
      * a small stroke over where each of them is.
      */
     static void answer(ScribeEntity s, int book) {
@@ -354,7 +355,7 @@ public final class ScribeMoves {
 
     /** The phase where she has that move, from 1, or 0. */
     static int phaseOf(String name) {
-        if (ScribeTrial.NAMES.contains(name)) { return ScribeTrial.NAMES.indexOf(name) + 1; }
+        if (ScribeTrial.NAMES.contains(name)) { return ScribeTrial.NAMES.indexOf(name) / ScribeTrial.EACH + 1; }
         for (int i = 0; i < PHASES.size(); i++) { if (PHASES.get(i).moves().stream().anyMatch(move -> move.name().equals(name))) { return i + 1; } }
         return 0;
     }

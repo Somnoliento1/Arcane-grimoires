@@ -777,6 +777,8 @@ final class ScribeStrokes {
         Vec3 at = echo.getPosition(partial);
         if (at.distanceToSqr(eye) > FAR) { return; }
         double age = echo.tickCount + partial;
+        if (echo.kind() == ScribeEchoEntity.SHADE) { return; }
+        if (!echo.loose() && !echo.image()) { ScribeTrials.draw(echo, scribe, at, partial); return; }
         if (echo.image()) { ScribeBooks.as(echo, scribe, partial, () -> ScribeBooks.threads(scribe, partial, ink, light)); return; }
         Ink c = inkOf(scribe, echo.kind());
         Vec3 heart = at.add(0, 1, 0), her = scribe.getPosition(partial).add(0, 2.1, 0), before = heart, way = her.subtract(heart), side = way.cross(UP).normalize();

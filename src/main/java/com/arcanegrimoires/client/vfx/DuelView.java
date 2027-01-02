@@ -137,12 +137,15 @@ final class DuelView {
                 MARKS.removeIf(mark -> (mark.cue.shape() == Shape.SEED || mark.cue.shape() == Shape.SEAM) && mark.cue.at().distanceToSqr(cue.at()) < 1);
             }
             if (cue.shape() == Shape.NIGHT) { MARKS.removeIf(mark -> mark.cue.shape() == Shape.NIGHT && mark.cue.caster() == cue.caster()); }
+            // The hole has closed, and with it everything that came out of it.
+            if (cue.shape() == Shape.PULL && cue.inner() > 0) { MARKS.removeIf(mark -> mark.cue.caster() == cue.caster() && (mark.cue.shape() == Shape.PULL || mark.cue.shape() == Shape.ZONE || mark.cue.shape() == Shape.ORBIT)); return; }
             MARKS.add(new Mark(cue, tick, world.random.nextInt(10000)));
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             select(client.level);
             if (world == null || client.isPaused()) { return; }
             tick++;
+            ScribeTrials.tick(client.player);
             THORNS.keySet().removeIf(id -> world.getEntity(id) == null);
             for (Mark mark : MARKS) {
                 if (!mark.scribe || mark.cue.at().distanceToSqr(eye) > FAR) { continue; }
@@ -177,7 +180,7 @@ final class DuelView {
     }
 
     private static void select(ClientLevel level) {
-        if (world != level) { MARKS.clear(); circles.clear(); ScribeLegends.forget(); THORNS.clear(); world = level; tick = 0; }
+        if (world != level) { MARKS.clear(); circles.clear(); ScribeLegends.forget(); ScribeTrials.forget(); THORNS.clear(); world = level; tick = 0; }
     }
 
     private static void render(WorldRenderContext context) {
@@ -196,7 +199,7 @@ final class DuelView {
             else if (entity instanceof DuelBoltEntity bolt) { bolts.add(bolt); }
             else if (entity instanceof ScribeEchoEntity echo) { echoes.add(echo); }
         }
-        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && beasts.isEmpty() && scribes.isEmpty() && bolts.isEmpty()) { return; }
+        if (MARKS.isEmpty() && guardians.isEmpty() && heralds.isEmpty() && beasts.isEmpty() && scribes.isEmpty() && bolts.isEmpty() && echoes.isEmpty()) { return; }
         if (solids == null) {
             solids = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
             inks = MultiBufferSource.immediate(new ByteBufferBuilder(65536));
@@ -270,6 +273,7 @@ final class DuelView {
             case DIAL -> ScribeLegends.dial(mark, age);
             case NOVA -> ScribeLegends.nova(mark, age, since, full);
             case ORBIT -> ScribeLegends.orbit(mark, since, full);
+            case TRACK -> ScribeTrials.track(mark, age, full, moment);
         }
     }
 
@@ -324,6 +328,7 @@ final class DuelView {
         if (mark.scribe && mark.style == Guardian.IGNAR) { if (radius < 3.5) { ScribeStrokes.meteor(mark, left); } return; }
         if (mark.scribe && mark.style == Guardian.ASTRAEL) { ScribeLegends.fallen(mark, left); return; }
         if (mark.scribe && mark.style == Guardian.MAGNA) {
+            if (radius > ScribeLegends.WHOLE) { return; }       // What comes down is the black hole itself.
             if (radius > 4) { ScribeLegends.planet(mark, left); return; }
             // Around her own feet only the weight falls.
             if (world.getEntity(mark.cue.caster()) instanceof ScribeEntity scribe && scribe.distanceToSqr(mark.cue.at()) < 4) { return; }
@@ -930,6 +935,8 @@ final class DuelView {
         if (feet.distanceToSqr(eye) > FAR || scribe.isInvisible()) { return; }
         if (!scribe.hidden()) { ScribeBooks.threads(scribe, partial, ink, light); }
         if (scribe.exposed()) { dizzy(feet.add(0, 1.85, 0), .5, scribe.tickCount + partial); }
+        if (scribe.pose() == ScribeMoves.Pose.SHELL) { ScribeTrials.dome(scribe, feet, partial); }
+        if (!scribe.hidden() && (scribe.pose() == ScribeMoves.Pose.LURK || scribe.pose() == ScribeMoves.Pose.LUNGE)) { ScribeTrials.lurking(scribe, feet, partial); }
         ScribeSword.render(scribe, partial, eye, solid, ink, light);
         if (scribe.pose() == ScribeMoves.Pose.ECLIPSE) { sun(feet.add(0, 5.3, 0), scribe.actAge(partial)); }
         if (ScribeLegends.striking(scribe)) { ScribeLegends.midnight(scribe, feet, partial); }

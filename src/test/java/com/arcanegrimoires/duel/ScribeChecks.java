@@ -71,7 +71,7 @@ public final class ScribeChecks {
             check(!pose.holds || clips.has(pose.clip + "_hold"), "it goes on after " + pose);
         }
 
-        check(ScribeTrial.NAMES.size() == ScribeMoves.PHASES.size() && ScribeTrial.NAMES.stream().distinct().count() == ScribeTrial.NAMES.size(), "one trial for each phase");
+        check(ScribeTrial.NAMES.size() == ScribeMoves.PHASES.size() * ScribeTrial.EACH && ScribeTrial.NAMES.stream().distinct().count() == ScribeTrial.NAMES.size(), "two trials for each phase");
 
         check(ScribeTrial.TWELVE.size() == 12 && Set.copyOf(ScribeTrial.TWELVE).size() == 12, "a grimoire for each hour");
         for (int draw = 0; draw < 200; draw++) {
@@ -89,11 +89,21 @@ public final class ScribeChecks {
         var way = rock.subtract(middle).normalize();
         check(DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.add(way.scale(2))) && !DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.subtract(way.scale(2))) && !DuelMagic.sheltered(middle, .7, 6, 3, 1.5, rock.add(way.scale(2)).add(-way.z * 2, 0, way.x * 2)), "the shadow of a rock");
 
+        var here = net.minecraft.world.phys.Vec3.ZERO;
+        check(ScribeFeats.faces(new net.minecraft.world.phys.Vec3(1, -.4, .3), here, new net.minecraft.world.phys.Vec3(6, 0, 0)) && !ScribeFeats.faces(new net.minecraft.world.phys.Vec3(0, 0, 1), here, new net.minecraft.world.phys.Vec3(6, 0, 0))
+                && !ScribeFeats.faces(new net.minecraft.world.phys.Vec3(.05, -1, 0), here, new net.minecraft.world.phys.Vec3(6, 0, 0)), "she is stopped by whoever looks at her, not by whoever looks at the floor");
+        check(ScribeFeats.PARRIES < ScribeFeats.CHARGES && ScribeFeats.warning(ScribeFeats.CHARGES) >= 28, "there is time to turn round");
+        // Whoever leaves as soon as it stops following them gets away, and a root can be reached by lightning that falls next to it.
+        check(.28 * (ScribeFeats.Rods.FALLS - 2) > ScribeFeats.BOLT + .3 && ScribeFeats.Rods.LONGEST / ScribeFeats.Rods.BEAT >= ScribeFeats.ROOTS * ScribeFeats.CHARRED + 3, "her lightning can be lured in time");
+        // A player who runs (.28) against the hole, with the friction of the floor (.454), still gets out when it is about to burst.
+        check(ScribeFeats.drag(ScribeFeats.MEALS - 1) * 1.25 / .454 < .16, "nobody is trapped by the hole");
+        check(ScribeFeats.pace(ScribeFeats.RETURNS - 1) < .8, "the last ball can still be seen");
+
         for (String language : List.of("en_us", "es_ar", "es_es")) {
             var strings = json("lang/" + language + ".json");
-            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "midnight_count", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
+            for (String key : List.of("subtitle", "enter", "falter", "falter_help", "defeat", "peaceful", "no_space", "not_now", "strike_out", "images_wrong", "midnight_count", "rally_count", "rods_count", "ambush_count", "hole_count", "gloat_1", "gloat_2", "gloat_3", "gloat_4")) { check(strings.has("scribe.arcane_grimoires." + key), "line " + key + " in " + language); }
             for (int phase = 2; phase <= ScribeMoves.PHASES.size(); phase++) { check(strings.has("scribe.arcane_grimoires.phase_" + phase), "line of phase " + phase + " in " + language); }
-            for (String trial : List.of("loose", "sign", "images", "midnight")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
+            for (String trial : List.of("loose", "sign", "images", "midnight", "rally", "rods", "ambush", "hole")) { for (String end : List.of("", "_help", "_won", "_lost")) { check(strings.has("scribe.arcane_grimoires." + trial + end), "line of the trial " + trial + end + " in " + language); } }
             check(strings.has("entity.arcane_grimoires.scribe_echo") && strings.has("entity.arcane_grimoires.corrupted_scribe") && strings.has("item.arcane_grimoires.corrupted_scribe_spawn_egg"), "her name in " + language);
         }
     }

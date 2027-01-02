@@ -30,28 +30,42 @@ public final class ScribeSword extends GeoRenderLayer<ScribeEntity> {
     private record Grip(Vec3 hand, Vec3 way, Vec3 flat) {}
 
     private static final Map<Integer, Grip> GRIPS = new HashMap<>();
+    private static final Vector3f RIGHT_EYE = new Vector3f(.12F, 28 / 16F, -.29F), LEFT_EYE = new Vector3f(-.12F, 28 / 16F, -.29F);
+    /** Her eyes, when they are what gives her away in the dark. */
+    private static final Map<Integer, Vec3[]> FACES = new HashMap<>();
+
+    /** Seen from the camera, or null. */
+    static Vec3[] eyes(ScribeEntity scribe) { return FACES.remove(scribe.getId()); }
 
     public ScribeSword(GeoRenderer<ScribeEntity> renderer) { super(renderer); }
 
     @Override
     public void renderForBone(PoseStack stack, ScribeEntity scribe, GeoBone bone, RenderType type, MultiBufferSource buffers, VertexConsumer vertices,
                               float partial, int light, int overlay) {
-        if (scribe.pose() != Pose.SLASHES || !bone.getName().equals("right-forearm") || ScribeBooks.shade > 0) { return; }
+        if (!armed(scribe.pose()) || ScribeBooks.imagining() || ScribeBooks.shade > 0) { return; }
         Matrix4f pose = stack.last().pose();
+        if (bone.getName().equals("head") && scribe.pose() != Pose.SLASHES) { FACES.put(scribe.getId(), new Vec3[]{new Vec3(pose.transformPosition(RIGHT_EYE, new Vector3f())), new Vec3(pose.transformPosition(LEFT_EYE, new Vector3f()))}); }
+        if (!bone.getName().equals("right-forearm")) { return; }
         GRIPS.put(scribe.getId(), new Grip(new Vec3(pose.transformPosition(HAND, new Vector3f())), new Vec3(pose.transformDirection(WAY, new Vector3f())).normalize(),
                 new Vec3(pose.transformDirection(FLAT, new Vector3f())).normalize()));
     }
 
+    private static boolean armed(Pose pose) { return pose == Pose.SLASHES || pose == Pose.LURK || pose == Pose.LUNGE || pose == Pose.PARRIED; }
+
     static void render(ScribeEntity scribe, float partial, Vec3 eye, ArcaneMesh solid, ArcaneMesh wind, ArcaneMesh light) {
         Grip grip = GRIPS.remove(scribe.getId());
         if (grip == null) { return; }
-        double age = scribe.actAge(partial), born = AshFire.ease(age / 5), gone = AshFire.smooth((age - 52) / 9);
-        float shown = (float) (AshFire.smooth((age - SHOWN) / 4) * (1 - gone)), there = (float) (born * (1 - gone));
+        double age = scribe.actAge(partial);
+        double born = AshFire.ease(age / 5), gone = AshFire.smooth((age - 52) / 9);
+        boolean ambush = scribe.pose() != Pose.SLASHES;
+        // When she comes out of the dark she no longer hides it.
+        if (ambush) { born = scribe.pose() == Pose.LURK ? AshFire.ease(age / 5) : 1; gone = 0; }
+        float shown = ambush ? (float) born : (float) (AshFire.smooth((age - SHOWN) / 4) * (1 - gone)), there = (float) (born * (1 - gone));
         if (there < .02F) { return; }
         Vec3 hand = eye.add(grip.hand), way = grip.way, flat = grip.flat, up = way.cross(flat);
         SteelArmory.draw(solid, light, SteelArmory.Model.LONGSWORD, hand.subtract(way.scale(.26)), way, flat, SCALE, shown, shown);
         float veil = there * (1 - .7F * shown);
-        for (int lane = 0; lane < 5; lane++) {
+        for (int lane = 0; lane < (ambush ? 0 : 5); lane++) {
             Vec3 before = null;
             for (int i = 0; i <= 18; i++) {
                 double k = i / 18.0, angle = lane * Math.PI * .4 + k * 8 - age * 1.1, open = .06 + .13 * Math.sin(Math.PI * Math.min(1, k * 1.1 + .1)) + .15 * shown;

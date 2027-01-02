@@ -95,9 +95,10 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private final List<Vec3> marks = new ArrayList<>();
     private final List<DuelBoltEntity> thorns = new ArrayList<>();
     private boolean met, explained;
-    /** The trial of this phase, and whether it has already come. */
+    /** The trial that is going on, whether another one is about to begin, and how many of this phase have already come. */
     private ScribeTrial trial;
-    private boolean tried, due;
+    private boolean due;
+    private int tried;
     /** The grimoire that answers by itself after the next move, and when she last laughed and was last touched in vain. */
     private int ally = -1, gloated, shrugged;
     /** What a move remembers between its strokes. */
@@ -150,7 +151,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public int book() { return entityData.get(BOOK); }
     public boolean exposed() { return kneeling() && volume().price() != null && actAge(0) >= KNEELS && actAge(0) < volume().price().rises(); }
     /** While she is inside her own shadow there is nobody to see nor to hit. */
-    public boolean hidden() { return pose() == Pose.STALK && actAge(0) >= SINKS && actAge(0) < SURFACES; }
+    public boolean hidden() { return isInvisible() && (pose() == Pose.LURK || pose() == Pose.LUNGE || pose() == Pose.PARRIED) || pose() == Pose.STALK && actAge(0) >= SINKS && actAge(0) < SURFACES; }
     /** A grimoire that is not with her, or a ring of her seal that is finished. */
     public boolean apart(int book) { return (entityData.get(SIGN) >> book & 1) != 0; }
     public boolean broken(int book) { return (entityData.get(SIGN) >> book + 3 & 1) != 0; }
@@ -180,6 +181,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     }
     /** The health with which this phase ends. */
     private float floor() { return PHASE_HEALTH * (ScribeMoves.PHASES.size() - phase()); }
+    /** The health with which the next trial begins. */
+    private float ordeal() { return floor() + PHASE_HEALTH * (ScribeTrial.EACH - tried) / (ScribeTrial.EACH + 1F); }
     /** How much of this phase is left. */
     private float left() { return Mth.clamp((getHealth() - floor()) / PHASE_HEALTH, 0, 1); }
     private Phase volume() { return ScribeMoves.PHASES.get(phase() - 1); }
@@ -189,7 +192,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     /** Both a new one and one that comes back with its chunk find their bearings here. */
     private void awaken() {
         own = new DuelMagic(this, null, this::foe);
-        boolean before = tried;
+        int before = tried;
         open(phase());
         tried = before;
         if (home == null) { home = own.ground(position()); }
@@ -208,7 +211,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         round.clear();
         rounds = 0;
         lastBook = ally = -1;
-        tried = due = false;
+        tried = 0;
+        due = false;
         bar.setColor(COLORS[Math.min(phase, COLORS.length) - 1]);
     }
 
@@ -217,7 +221,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         super.addAdditionalSaveData(tag);
         tag.putInt("Phase", phase());
         tag.putBoolean("Met", met);
-        tag.putBoolean("Tried", tried);
+        tag.putInt("Tried", tried);
         if (home != null) {
             tag.putDouble("HomeX", home.x);
             tag.putDouble("HomeY", home.y);
@@ -229,7 +233,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         met = tag.getBoolean("Met");
-        tried = tag.getBoolean("Tried");
+        tried = tag.getInt("Tried");
         entityData.set(PHASE, Mth.clamp(tag.getInt("Phase"), 1, ScribeMoves.PHASES.size()));
         if (tag.contains("HomeX")) { home = new Vec3(tag.getDouble("HomeX"), tag.getDouble("HomeY"), tag.getDouble("HomeZ")); }
     }
@@ -379,12 +383,11 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     /** Everything stops, and it is the turn of the trial of this phase. */
     private void begin() {
         due = false;
-        tried = true;
         calm();
         own.hush();
         for (DuelMagic magic : magics) { magic.hush(); }
-        trial = ScribeTrial.of(this, phase());
-        if (phase() < 3 && DuelMagic.flat(position(), home) > 2) { own.blink(this, home); }
+        trial = ScribeTrial.of(this, phase(), Math.min(tried++, ScribeTrial.EACH - 1));
+        if (trial.athome() && DuelMagic.flat(position(), home) > 2) { own.blink(this, home); }
         pose(trial.pose());
         playSound(SoundEvents.EVOKER_PREPARE_SUMMON, 2, .7F);
         say(trial.name());
@@ -439,7 +442,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (foes.isEmpty()) {
             setTarget(null);
             // It will be for whoever comes next.
-            if (trial != null) { dropTrial(); tried = false; }
+            if (trial != null) { dropTrial(); tried--; }
             if (pose() != Pose.IDLE) { calm(); }
             if (++away == FORGET_AFTER) { forget(); }
             return;
@@ -575,7 +578,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (ScribeTrial.NAMES.contains(name)) {
             viewer = player;
             spot = player.position();
-            setHealth(floor() + PHASE_HEALTH / 2);
+            tried = ScribeTrial.NAMES.indexOf(name) % ScribeTrial.EACH;
+            setHealth(ordeal());
             due = true;
             return true;
         }
@@ -597,7 +601,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (tick <= move.lock() && rushing == 0) { face(spot); }
         holdFacing();
         if (tick >= 0) { move.play().at(this, tick); }
-        if (moveTick == move.pose().ticks - 10 && tried && ally >= 0 && ally != move.book() && targets().stream().anyMatch(this::foe)) {
+        if (moveTick == move.pose().ticks - 10 && tried > 0 && ally >= 0 && ally != move.book() && targets().stream().anyMatch(this::foe)) {
             entityData.set(BOOK, ally);
             playSound(SoundEvents.BOOK_PAGE_TURN, 2, 1.2F);
             ScribeMoves.answer(this, ally);
@@ -696,8 +700,8 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
         if (!hit) { return false; }
         lastBlow = source;
         if (trial != null) { trial.wounded(); }
-        // However hard the blow, no phase ends without its trial.
-        if (!tried && getHealth() <= floor() + PHASE_HEALTH / 2) { setHealth(floor() + PHASE_HEALTH / 2); due = true; }
+        // However hard the blow, no phase ends without its trials.
+        if (trial == null && tried < ScribeTrial.EACH && getHealth() <= ordeal()) { setHealth(ordeal()); due = true; }
         if (phase() < ScribeMoves.PHASES.size() && getHealth() <= floor()) { endPhase(); }
         return true;
     }
@@ -784,7 +788,7 @@ public final class ScribeEntity extends Monster implements GeoEntity, Duelist {
     private static final DustParticleOptions INK = new DustParticleOptions(new Vector3f(.07F, .03F, .12F), .9F), GLOW = new DustParticleOptions(new Vector3f(.58F, .22F, 1), .7F);
 
     /** At midnight the dial is around her, and whoever looks at it may have her behind. */
-    @Override public net.minecraft.world.phys.AABB getBoundingBoxForCulling() { return pose() == Pose.MIDNIGHT || phase() == 4 && struck() > 0 ? getBoundingBox().inflate(10, 4, 10) : super.getBoundingBoxForCulling(); }
+    @Override public net.minecraft.world.phys.AABB getBoundingBoxForCulling() { return pose() == Pose.MIDNIGHT || pose() == Pose.SHELL || pose() == Pose.HOLE || phase() == 4 && struck() > 0 ? getBoundingBox().inflate(10, 4, 10) : super.getBoundingBoxForCulling(); }
     @Override public void stopSeenByPlayer(ServerPlayer player) { super.stopSeenByPlayer(player); bar.removePlayer(player); }
     @Override public void remove(RemovalReason reason) { bar.removeAllPlayers(); super.remove(reason); }
     @Override protected void registerGoals() {}

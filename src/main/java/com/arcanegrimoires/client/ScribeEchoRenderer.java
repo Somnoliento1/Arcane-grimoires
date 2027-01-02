@@ -18,6 +18,13 @@ final class ScribeEchoRenderer extends EntityRenderer<ScribeEchoEntity> {
         var scribe = echo.owner();
         if (scribe == null || echo.isInvisible()) { return; }
         shadowRadius = echo.image() ? .5F : .3F;
+        if (!echo.image() && !echo.loose()) { shadowRadius = 0; return; }   // DuelView draws them.
+        if (echo.kind() == ScribeEchoEntity.SHADE) {
+            ScribeBooks.shade = Math.min(.82F, (echo.tickCount + partial) * .1F);
+            try { ScribeBooks.as(echo, scribe, partial, () -> entityRenderDispatcher.getRenderer(scribe).render(scribe, yaw, partial, stack, buffers, light)); }
+            finally { ScribeBooks.shade = 0; }
+            return;
+        }
         if (!echo.image()) { ScribeBooks.loose(echo, scribe, partial, stack, buffers, light); return; }
         ScribeBooks.as(echo, scribe, partial, () -> entityRenderDispatcher.getRenderer(scribe).render(scribe, yaw, partial, stack, buffers, light));
     }

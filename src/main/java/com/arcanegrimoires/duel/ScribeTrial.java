@@ -22,12 +22,13 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * What happens once in each phase, when half of it is left: the rest of the fight stops until whoever fights her finds the
- * way out. What is at stake is the same in all of them: to do it well hurts her, and to do it badly has a price.
+ * What happens twice in each phase, when two thirds and one third of it are left: the rest of the fight stops until whoever
+ * fights her finds the way out. What is at stake is the same in all of them: to do it well hurts her, and to do it badly has a price.
  */
 public abstract class ScribeTrial {
-    /** In the order of the phases. */
-    static final List<String> NAMES = List.of("sueltos", "sello", "espejos", "medianoche");
+    /** In the order in which they come. */
+    static final List<String> NAMES = List.of("sueltos", "peloteo", "sello", "pararrayos", "espejos", "emboscada", "singularidad", "medianoche");
+    static final int EACH = 2;
 
     final ScribeEntity self;
     int tick;
@@ -35,8 +36,11 @@ public abstract class ScribeTrial {
 
     ScribeTrial(ScribeEntity self) { this.self = self; }
 
-    static ScribeTrial of(ScribeEntity self, int phase) {
-        return switch (phase) { case 1 -> new Loose(self); case 2 -> new Sign(self); case 3 -> new Images(self); default -> new Midnight(self); };
+    static ScribeTrial of(ScribeEntity self, int phase, int which) {
+        return switch ((phase - 1) * EACH + which) {
+            case 0 -> new Loose(self); case 1 -> new ScribeFeats.Rally(self); case 2 -> new Sign(self); case 3 -> new ScribeFeats.Rods(self);
+            case 4 -> new Images(self); case 5 -> new ScribeFeats.Ambush(self); case 6 -> new ScribeFeats.Hole(self); default -> new Midnight(self);
+        };
     }
 
     abstract Pose pose();
@@ -45,6 +49,8 @@ public abstract class ScribeTrial {
     abstract void step(List<ServerPlayer> foes);
     /** One of her echoes has been struck down. */
     void touched(ScribeEchoEntity echo) {}
+    /** Whether it happens in the middle of her hall. */
+    boolean athome() { return true; }
     /** Whether blows reach her. */
     boolean open() { return false; }
     /** She has been hurt, which only happens while she is open. */
@@ -286,6 +292,7 @@ public abstract class ScribeTrial {
 
         @Override Pose pose() { return Pose.IMAGES; }
         @Override String name() { return "images"; }
+        @Override boolean athome() { return false; }
         @Override boolean open() { return tick > COME + SHUFFLE && lastly < 0; }
 
         private Vec3 place(int who) { return around(middle, REACH, turn + Math.TAU * places.get(who) / 4 + Math.max(0, tick - COME) * .012); }
@@ -429,6 +436,7 @@ public abstract class ScribeTrial {
 
         @Override Pose pose() { return Pose.MIDNIGHT; }
         @Override String name() { return "midnight"; }
+        @Override boolean athome() { return false; }
 
         private Vec3 place(int hour) { return around(middle, HOUR_AWAY, hourAngle(hour)); }
 
